@@ -65,7 +65,7 @@ func (publicModule) CurrentStore(context.Context, ids.AccountID) (seller.Store, 
 	return seller.Store{}, nil
 }
 
-func (publicModule) RecordProductView(context.Context, uuid.UUID, modcatalog.ProductViewer) error {
+func (publicModule) RecordProductView(context.Context, ids.ProductID, modcatalog.ProductViewer) error {
 	return nil
 }
 

@@ -289,7 +289,7 @@ func validTWDest() postaladdr.Address {
 	}
 }
 
-func sampleSnap(skuID ids.SkuID, prodID uuid.UUID, storeID ids.StoreID, price int64, stock int32) catalog.SkuSnapshot {
+func sampleSnap(skuID ids.SkuID, prodID ids.ProductID, storeID ids.StoreID, price int64, stock int32) catalog.SkuSnapshot {
 	return catalog.SkuSnapshot{
 		SkuID:        skuID,
 		ProductID:    prodID,
@@ -364,7 +364,7 @@ func newTestServiceWithRepo(t *testing.T, cal *bizcalendar.Calendar, buyers Buye
 func TestPreviewCheckoutSelectsCheapestOrRequestedOptionAndAppliesCoupon(t *testing.T) {
 	t.Parallel()
 	skuID := ids.New[ids.SkuID](uuid.NewV7)
-	prodID := uuid.NewV7()
+	prodID := ids.New[ids.ProductID](uuid.NewV7)
 	voucherID := uuid.NewV7()
 	svc := newTestService(
 		t,
@@ -404,7 +404,7 @@ func TestPreviewCheckoutSelectsCheapestOrRequestedOptionAndAppliesCoupon(t *test
 func TestConfirmCheckoutPrechecksRejectSelfBuyPriceChangeAndUncoveredCalendar(t *testing.T) {
 	t.Parallel()
 	skuID := ids.New[ids.SkuID](uuid.NewV7)
-	prodID := uuid.NewV7()
+	prodID := ids.New[ids.ProductID](uuid.NewV7)
 	baseInput := func() model.ConfirmCheckoutInput {
 		return model.ConfirmCheckoutInput{
 			Owner:          model.Owner{BuyerID: idfixture.Buyer(101), AccountID: idfixture.Account(1)},
@@ -463,7 +463,7 @@ func TestConfirmCheckoutPrechecksRejectSelfBuyPriceChangeAndUncoveredCalendar(t 
 func TestConfirmCheckoutPreTxReplayAndKeyReuse(t *testing.T) {
 	t.Parallel()
 	skuID := ids.New[ids.SkuID](uuid.NewV7)
-	prodID := uuid.NewV7()
+	prodID := ids.New[ids.ProductID](uuid.NewV7)
 	in := model.ConfirmCheckoutInput{
 		Owner:          model.Owner{BuyerID: idfixture.Buyer(101), AccountID: idfixture.Account(1)},
 		IdempotencyKey: "idem-replay",
@@ -525,7 +525,7 @@ func TestConfirmCheckoutPreTxReplayAndKeyReuse(t *testing.T) {
 func TestConfirmCheckoutInTxRaceReplayAndKeyReuse(t *testing.T) {
 	t.Parallel()
 	skuID := ids.New[ids.SkuID](uuid.NewV7)
-	prodID := uuid.NewV7()
+	prodID := ids.New[ids.ProductID](uuid.NewV7)
 	in := model.ConfirmCheckoutInput{
 		Owner:          model.Owner{BuyerID: idfixture.Buyer(101), AccountID: idfixture.Account(1)},
 		IdempotencyKey: "idem-race",
@@ -594,7 +594,7 @@ func (r *inTxRaceRepo) InsertCheckout(_ context.Context, _ store.InsertCheckoutP
 func TestConfirmCheckoutAllowsBuyingExactRemainingStock(t *testing.T) {
 	t.Parallel()
 	skuID := ids.New[ids.SkuID](uuid.NewV7)
-	prodID := uuid.NewV7()
+	prodID := ids.New[ids.ProductID](uuid.NewV7)
 	r := newFakeRepo()
 	crt := &fakeCart{}
 	cat := &fakeCatalog{
@@ -649,7 +649,7 @@ func TestConfirmCheckoutLocksOpenStoresBeforeDeductingStock(t *testing.T) {
 			var steps []string
 			skuID := ids.New[ids.SkuID](uuid.NewV7)
 			r := newFakeRepo()
-			cat := &fakeCatalog{snaps: map[ids.SkuID]catalog.SkuSnapshot{skuID: sampleSnap(skuID, uuid.NewV7(), idfixture.Store(201), 250, 3)}, steps: &steps}
+			cat := &fakeCatalog{snaps: map[ids.SkuID]catalog.SkuSnapshot{skuID: sampleSnap(skuID, ids.New[ids.ProductID](uuid.NewV7), idfixture.Store(201), 250, 3)}, steps: &steps}
 			svc := newTestServiceWithRepo(t, buildCalendar(t, 2026, 2027), &fakeBuyers{steps: &steps}, fakeStores{quote: sampleShippingQuote(), lockErr: tc.lockErr, steps: &steps}, cat, fakeCoupon{}, &fakeCart{}, r, time.Date(2026, 12, 10, 8, 0, 0, 0, time.UTC))
 
 			_, err := svc.Confirm(context.Background(), model.ConfirmCheckoutInput{
@@ -679,7 +679,7 @@ func TestConfirmCheckoutLocksOpenStoresBeforeDeductingStock(t *testing.T) {
 func TestConfirmCheckoutZeroYuanOrderBecomesPaidWithHandlingDueAndEvent(t *testing.T) {
 	t.Parallel()
 	skuID := ids.New[ids.SkuID](uuid.NewV7)
-	prodID := uuid.NewV7()
+	prodID := ids.New[ids.ProductID](uuid.NewV7)
 	voucherID := uuid.NewV7()
 	r := newFakeRepo()
 	cat := &fakeCatalog{snaps: map[ids.SkuID]catalog.SkuSnapshot{skuID: sampleSnap(skuID, prodID, idfixture.Store(201), 200, 5)}}
@@ -717,7 +717,7 @@ func TestConfirmCheckoutZeroYuanOrderBecomesPaidWithHandlingDueAndEvent(t *testi
 func TestConfirmCheckoutErrorMappings(t *testing.T) {
 	t.Parallel()
 	skuID := ids.New[ids.SkuID](uuid.NewV7)
-	prodID := uuid.NewV7()
+	prodID := ids.New[ids.ProductID](uuid.NewV7)
 	voucherID := uuid.NewV7()
 	base := model.ConfirmCheckoutInput{
 		Owner:          model.Owner{BuyerID: idfixture.Buyer(101), AccountID: idfixture.Account(1)},
@@ -878,8 +878,8 @@ func TestRequestHashDeterminismAndSensitivity(t *testing.T) {
 
 func TestMultiStorePreviewConfirmCouponAllocationAndMixedZeroYuan(t *testing.T) {
 	t.Parallel()
-	skuA, prodA := ids.New[ids.SkuID](uuid.NewV7), uuid.NewV7()
-	skuB, prodB := ids.New[ids.SkuID](uuid.NewV7), uuid.NewV7()
+	skuA, prodA := ids.New[ids.SkuID](uuid.NewV7), ids.New[ids.ProductID](uuid.NewV7)
+	skuB, prodB := ids.New[ids.SkuID](uuid.NewV7), ids.New[ids.ProductID](uuid.NewV7)
 	voucherID := uuid.NewV7()
 
 	quoteA := sampleShippingQuote()
@@ -962,8 +962,8 @@ func TestMultiStorePreviewConfirmCouponAllocationAndMixedZeroYuan(t *testing.T) 
 
 func TestMultiStoreStoreVoucherOnlySetsVoucherOnMatchedStoreAndRejectsSelfBuyOnSecondStore(t *testing.T) {
 	t.Parallel()
-	skuA, prodA := ids.New[ids.SkuID](uuid.NewV7), uuid.NewV7()
-	skuB, prodB := ids.New[ids.SkuID](uuid.NewV7), uuid.NewV7()
+	skuA, prodA := ids.New[ids.SkuID](uuid.NewV7), ids.New[ids.ProductID](uuid.NewV7)
+	skuB, prodB := ids.New[ids.SkuID](uuid.NewV7), ids.New[ids.ProductID](uuid.NewV7)
 	voucherID := uuid.NewV7()
 	snaps := map[ids.SkuID]catalog.SkuSnapshot{
 		skuA: sampleSnap(skuA, prodA, idfixture.Store(201), 300, 5),
@@ -1012,7 +1012,7 @@ func TestMultiStoreStoreVoucherOnlySetsVoucherOnMatchedStoreAndRejectsSelfBuyOnS
 func TestConfirmCheckoutRejectsWhenCompletionDeadlineExceedsCalendar(t *testing.T) {
 	t.Parallel()
 	skuID := ids.New[ids.SkuID](uuid.NewV7)
-	prodID := uuid.NewV7()
+	prodID := ids.New[ids.ProductID](uuid.NewV7)
 	in := model.ConfirmCheckoutInput{
 		Owner:          model.Owner{BuyerID: idfixture.Buyer(101), AccountID: idfixture.Account(1)},
 		IdempotencyKey: "idem-transit",
@@ -1084,7 +1084,7 @@ func TestARestrictedBuyerCanReplayACheckoutButNotStartOne(t *testing.T) {
 	r.checkoutsByKey[keyFor(idfixture.Buyer(101), "idem-restricted")] = store.OrderingCheckout{ID: checkoutID, BuyerID: idfixture.Buyer(101), IdempotencyKey: "idem-restricted", RequestHash: hashConfirmRequest(normIn)}
 	r.ordersByCheckoutID[checkoutID] = []store.ListOrdersByCheckoutIDRow{{ID: uuid.NewV7(), OrderNo: "20261227-FIRST", StoreID: idfixture.Store(201), Currency: "TWD"}}
 	buyers := &fakeBuyers{restricted: apperr.DeveloperOnly(apperr.KindPermissionDenied, "restricted").WithReason(apperr.ReasonBuyerRestricted)}
-	cat := &fakeCatalog{snaps: map[ids.SkuID]catalog.SkuSnapshot{skuID: sampleSnap(skuID, uuid.NewV7(), idfixture.Store(201), 250, 5)}}
+	cat := &fakeCatalog{snaps: map[ids.SkuID]catalog.SkuSnapshot{skuID: sampleSnap(skuID, ids.New[ids.ProductID](uuid.NewV7), idfixture.Store(201), 250, 5)}}
 	svc := newTestServiceWithRepo(t, buildCalendar(t, 2026, 2027), buyers, fakeStores{quote: sampleShippingQuote()}, cat, fakeCoupon{}, &fakeCart{}, r, time.Date(2026, 12, 10, 8, 0, 0, 0, time.UTC))
 
 	replayed, err := svc.Confirm(context.Background(), in)

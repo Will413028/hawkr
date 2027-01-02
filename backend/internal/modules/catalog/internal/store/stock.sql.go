@@ -100,7 +100,7 @@ type GetOwnLiveSkuParams struct {
 
 type GetOwnLiveSkuRow struct {
 	ID        ids.SkuID
-	ProductID uuid.UUID
+	ProductID ids.ProductID
 	StockQty  int32
 }
 

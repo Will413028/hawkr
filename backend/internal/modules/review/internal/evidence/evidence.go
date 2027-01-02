@@ -62,13 +62,13 @@ type Target struct {
 }
 
 type Content struct {
-	Body       string      `json:"body"`
-	AuthoredAt time.Time   `json:"authored_at"`
-	ProductID  uuid.UUID   `json:"product_id,omitempty"`
-	ReviewerID ids.BuyerID `json:"reviewer_id,omitzero"`
-	Rating     int         `json:"rating,omitempty"`
-	Images     []Image     `json:"images,omitempty"`
-	ReplyBody  string      `json:"reply_body,omitempty"`
+	Body       string        `json:"body"`
+	AuthoredAt time.Time     `json:"authored_at"`
+	ProductID  ids.ProductID `json:"product_id,omitempty"`
+	ReviewerID ids.BuyerID   `json:"reviewer_id,omitzero"`
+	Rating     int           `json:"rating,omitempty"`
+	Images     []Image       `json:"images,omitempty"`
+	ReplyBody  string        `json:"reply_body,omitempty"`
 }
 
 type Image struct {

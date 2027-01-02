@@ -48,6 +48,10 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "BuyerID"
+          - column: "buyer.favorites.product_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ProductID"
           - column: "buyer.restrictions.buyer_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -68,6 +72,10 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "BuyerID"
+          - column: "buyer.visit_history.product_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ProductID"
           - db_type: "uuid"
             go_type:
               import: "uuid"

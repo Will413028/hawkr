@@ -13,7 +13,7 @@ import (
 )
 
 type ReportInput struct {
-	ProductID  uuid.UUID
+	ProductID  ids.ProductID
 	AccountID  ids.AccountID
 	CapturedAt time.Time
 }

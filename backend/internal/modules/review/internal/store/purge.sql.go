@@ -110,7 +110,7 @@ type LockBuyerReviewBatchParams struct {
 type LockBuyerReviewBatchRow struct {
 	ID        uuid.UUID
 	StoreID   ids.StoreID
-	ProductID uuid.UUID
+	ProductID ids.ProductID
 }
 
 func (q *Queries) LockBuyerReviewBatch(ctx context.Context, arg LockBuyerReviewBatchParams) ([]LockBuyerReviewBatchRow, error) {

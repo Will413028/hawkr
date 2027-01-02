@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -32,7 +33,7 @@ type ClaimRatingRecomputeParams struct {
 }
 
 type ClaimRatingRecomputeRow struct {
-	ProductID uuid.UUID
+	ProductID ids.ProductID
 	Seq       int64
 	Attempts  int32
 }
@@ -71,7 +72,7 @@ type FailRatingRecomputeParams struct {
 	DueAt      time.Time
 	LastError  *string
 	FailedAt   *time.Time
-	ProductID  uuid.UUID
+	ProductID  ids.ProductID
 	Seq        int64
 	ClaimToken uuid.UUID
 }
@@ -96,7 +97,7 @@ DELETE FROM review.rating_recompute_queue WHERE product_id = $1 AND seq = $2 AND
 `
 
 type FinishRatingRecomputeParams struct {
-	ProductID  uuid.UUID
+	ProductID  ids.ProductID
 	Seq        int64
 	ClaimToken uuid.UUID
 }
@@ -117,7 +118,7 @@ WHERE product_id = $3 AND claim_token = $4::uuid
 type RearmRatingRecomputeParams struct {
 	DueAt      time.Time
 	Attempts   int32
-	ProductID  uuid.UUID
+	ProductID  ids.ProductID
 	ClaimToken uuid.UUID
 }
 
@@ -205,7 +206,7 @@ WHERE product_id = $1 AND claim_token = $2::uuid
 `
 
 type StartRatingRecomputeParams struct {
-	ProductID  uuid.UUID
+	ProductID  ids.ProductID
 	ClaimToken uuid.UUID
 }
 

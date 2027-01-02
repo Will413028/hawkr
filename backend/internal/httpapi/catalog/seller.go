@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
@@ -186,7 +185,7 @@ func (h *App) ListMyProducts(ctx context.Context, req *connect.Request[pb.ListMy
 }
 
 func (h *App) GetMyProduct(ctx context.Context, req *connect.Request[pb.GetMyProductRequest]) (*connect.Response[pb.GetMyProductResponse], error) {
-	id, err := rpc.ParseUUID("product_id", req.Msg.GetProductId())
+	id, err := rpc.ParseEntityUUID[ids.ProductID]("product_id", req.Msg.GetProductId())
 	if err != nil {
 		return nil, err
 	}
@@ -260,7 +259,7 @@ func (h *App) CreateProduct(ctx context.Context, req *connect.Request[pb.CreateP
 
 func (h *App) UpdateProduct(ctx context.Context, req *connect.Request[pb.UpdateProductRequest]) (*connect.Response[pb.UpdateProductResponse], error) {
 	msg := req.Msg
-	id, err := rpc.ParseUUID("product_id", msg.GetProductId())
+	id, err := rpc.ParseEntityUUID[ids.ProductID]("product_id", msg.GetProductId())
 	if err != nil {
 		return nil, err
 	}
@@ -301,7 +300,7 @@ func (h *App) UpdateProduct(ctx context.Context, req *connect.Request[pb.UpdateP
 
 func (h *App) SetProductStatus(ctx context.Context, req *connect.Request[pb.SetProductStatusRequest]) (*connect.Response[pb.SetProductStatusResponse], error) {
 	msg := req.Msg
-	id, err := rpc.ParseUUID("product_id", msg.GetProductId())
+	id, err := rpc.ParseEntityUUID[ids.ProductID]("product_id", msg.GetProductId())
 	if err != nil {
 		return nil, err
 	}
@@ -345,7 +344,7 @@ func (h *App) SetProductStatus(ctx context.Context, req *connect.Request[pb.SetP
 
 func (h *App) DeleteProduct(ctx context.Context, req *connect.Request[pb.DeleteProductRequest]) (*connect.Response[pb.DeleteProductResponse], error) {
 	msg := req.Msg
-	id, err := rpc.ParseUUID("product_id", msg.GetProductId())
+	id, err := rpc.ParseEntityUUID[ids.ProductID]("product_id", msg.GetProductId())
 	if err != nil {
 		return nil, err
 	}
@@ -459,9 +458,9 @@ func batchItems(l uitext.Locale, in []*pb.BatchArchiveItem) ([]catalog.Versioned
 		return nil, rpc.UserFieldError("items", httptext.CatalogBatchSize(l, httptext.CatalogBatchSizeArgs{Max: moddelegation.DelegationMaxBatch}))
 	}
 	out := make([]catalog.VersionedProduct, len(in))
-	seen := make(map[uuid.UUID]bool, len(in))
+	seen := make(map[ids.ProductID]bool, len(in))
 	for i, it := range in {
-		id, err := rpc.ParseUUID(fmt.Sprintf("items[%d].product_id", i), it.GetProductId())
+		id, err := rpc.ParseEntityUUID[ids.ProductID](fmt.Sprintf("items[%d].product_id", i), it.GetProductId())
 		if err != nil {
 			return nil, err
 		}
@@ -507,7 +506,7 @@ func (h *App) BatchArchiveProducts(ctx context.Context, req *connect.Request[pb.
 }
 
 func archivedProducts(items []catalog.VersionedProduct, done []catalog.UnpublishedItem) (*pb.BatchArchiveProductsResponse, error) {
-	after := make(map[uuid.UUID]int64, len(done))
+	after := make(map[ids.ProductID]int64, len(done))
 	for _, it := range done {
 		after[it.ProductID] = it.VersionAfter
 	}

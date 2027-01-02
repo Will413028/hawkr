@@ -6,7 +6,6 @@ import (
 	"strings"
 	"testing"
 	"unicode"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/review/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/review/internal/text"
@@ -17,7 +16,7 @@ import (
 
 func TestAnOutOfRangeRatingFilterIsRejectedInTheRequestLocale(t *testing.T) {
 	ctx := uitext.WithLocale(context.Background(), uitext.EN)
-	_, err := (&Service{}).ListProductReviews(ctx, uuid.UUID{}, ids.BuyerID{}, model.Filter{Rating: model.MaxRating + 1}, nil, 1)
+	_, err := (&Service{}).ListProductReviews(ctx, ids.ProductID{}, ids.BuyerID{}, model.Filter{Rating: model.MaxRating + 1}, nil, 1)
 	var ae *apperr.Error
 	if !errors.As(err, &ae) {
 		t.Fatalf("err = %v", err)

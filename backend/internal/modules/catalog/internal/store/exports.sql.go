@@ -21,7 +21,7 @@ WHERE id = $2
 
 type DecrementProductFavoritesParams struct {
 	Now time.Time
-	ID  uuid.UUID
+	ID  ids.ProductID
 }
 
 func (q *Queries) DecrementProductFavorites(ctx context.Context, arg DecrementProductFavoritesParams) (int64, error) {
@@ -60,7 +60,7 @@ type GetProductCardsParams struct {
 }
 
 type GetProductCardsRow struct {
-	ID                uuid.UUID
+	ID                ids.ProductID
 	StoreID           ids.StoreID
 	CategoryID        uuid.UUID
 	Title             string
@@ -136,7 +136,7 @@ ORDER BY p.id
 `
 
 type GetProductStoreIDsRow struct {
-	ID      uuid.UUID
+	ID      ids.ProductID
 	StoreID ids.StoreID
 }
 
@@ -180,7 +180,7 @@ type GetSkuSnapshotsParams struct {
 
 type GetSkuSnapshotsRow struct {
 	SkuID             ids.SkuID
-	ProductID         uuid.UUID
+	ProductID         ids.ProductID
 	StoreID           ids.StoreID
 	ShippingProfileID *uuid.UUID
 	Title             string
@@ -244,7 +244,7 @@ WHERE id = $2 AND deleted_at IS NULL
 
 type IncrementProductFavoritesParams struct {
 	Now time.Time
-	ID  uuid.UUID
+	ID  ids.ProductID
 }
 
 func (q *Queries) IncrementProductFavorites(ctx context.Context, arg IncrementProductFavoritesParams) (int64, error) {

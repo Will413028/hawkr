@@ -25,7 +25,7 @@ type FingerprintReader interface {
 	ImageFingerprints(context.Context, db.DBTX, []ids.AssetID) (map[ids.AssetID]media.ImageFingerprint, error)
 }
 
-func (s *Service) MatchContent(ctx context.Context, productID, onlyMeasureID uuid.UUID, excluded ...uuid.UUID) (contentmatch.ContentHit, error) {
+func (s *Service) MatchContent(ctx context.Context, productID ids.ProductID, onlyMeasureID uuid.UUID, excluded ...uuid.UUID) (contentmatch.ContentHit, error) {
 	content, storeID, err := s.matchable(ctx, productID)
 	out := contentmatch.ContentHit{StoreID: storeID, Identity: content.Identity}
 	if err != nil || content.Identity == "" {
@@ -35,7 +35,7 @@ func (s *Service) MatchContent(ctx context.Context, productID, onlyMeasureID uui
 	return out, err
 }
 
-func (s *Service) matchable(ctx context.Context, productID uuid.UUID) (contentmatch.Content, ids.StoreID, error) {
+func (s *Service) matchable(ctx context.Context, productID ids.ProductID) (contentmatch.Content, ids.StoreID, error) {
 	p, err := s.GetAdmin(ctx, productID)
 	if errors.Is(err, model.ErrProductNotFound) {
 		return contentmatch.Content{}, ids.StoreID{}, nil
@@ -47,7 +47,7 @@ func (s *Service) matchable(ctx context.Context, productID uuid.UUID) (contentma
 	if p.Status == model.StatusDraft || len(assetIDs) == 0 {
 		return contentmatch.Content{}, ids.StoreID{}, nil
 	}
-	content := contentmatch.Content{Kind: contentkind.Product, ID: p.ID, Identity: model.ProductIdentity(p), Title: p.Title}
+	content := contentmatch.Content{Kind: contentkind.Product, ID: p.ID.UUID(), Identity: model.ProductIdentity(p), Title: p.Title}
 	byAsset, err := s.d.Fingerprints.ImageFingerprints(ctx, s.d.DB.Conn(ctx), assetIDs)
 	if err != nil {
 		return content, p.StoreID, err
@@ -61,7 +61,7 @@ func (s *Service) matchable(ctx context.Context, productID uuid.UUID) (contentma
 	return content, p.StoreID, err
 }
 
-func (s *Service) holdIfMatched(ctx context.Context, productID uuid.UUID) error {
+func (s *Service) holdIfMatched(ctx context.Context, productID ids.ProductID) error {
 	content, _, err := s.matchable(ctx, productID)
 	if err != nil {
 		return fmt.Errorf("catalog: read product %s to match: %w", productID, err)
@@ -82,7 +82,7 @@ func (s *Service) holdIfMatched(ctx context.Context, productID uuid.UUID) error 
 	return nil
 }
 
-func (s *Service) ReleaseHold(ctx context.Context, productID uuid.UUID, identity string) error {
+func (s *Service) ReleaseHold(ctx context.Context, productID ids.ProductID, identity string) error {
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		p, err := s.LockForEvidence(ctx, productID)
 		if errors.Is(err, model.ErrProductNotFound) {
@@ -122,9 +122,9 @@ func (s *Service) ListScreenable(ctx context.Context, accountIDs []ids.AccountID
 	if len(storeIDs) == 0 {
 		return nil, nil
 	}
-	ids, err := s.q(ctx).ListScreenableProducts(ctx, store.ListScreenableProductsParams{StoreIds: ids.UUIDs(storeIDs), AfterID: after, PageSize: limit})
+	productIDs, err := s.q(ctx).ListScreenableProducts(ctx, store.ListScreenableProductsParams{StoreIds: ids.UUIDs(storeIDs), AfterID: after, PageSize: limit})
 	if err != nil {
 		return nil, fmt.Errorf("catalog: list screenable products: %w", err)
 	}
-	return ids, nil
+	return ids.UUIDs(productIDs), nil
 }

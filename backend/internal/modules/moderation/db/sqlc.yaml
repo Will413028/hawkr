@@ -43,6 +43,10 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AdminID"
+          - column: "moderation.authority_order_missing_evidence.product_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ProductID"
           - column: "moderation.authority_order_prepurged_accounts.account_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -60,6 +64,11 @@ sql:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AdminID"
               pointer: true
+          - column: "moderation.authority_order_targets.product_ids"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ProductID"
+              slice: true
           - column: "moderation.authority_order_targets.store_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"

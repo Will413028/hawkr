@@ -30,12 +30,12 @@ func usd(minor int64) *moneypb.Money {
 }
 
 var (
-	prod90  = uuid.UUID{15: 90}
-	prod91  = uuid.UUID{15: 91}
-	prod404 = uuid.UUID{15: 200}
+	prod90  = ids.From[ids.ProductID](uuid.UUID{15: 90})
+	prod91  = ids.From[ids.ProductID](uuid.UUID{15: 91})
+	prod404 = ids.From[ids.ProductID](uuid.UUID{15: 200})
 )
 
-func withProduct(p social.Post, id uuid.UUID) social.Post {
+func withProduct(p social.Post, id ids.ProductID) social.Post {
 	p.ProductID = &id
 	return p
 }
@@ -44,7 +44,7 @@ func TestPostsCarryTheProductSummaryFromOneBatchCall(t *testing.T) {
 	r := &fakeReads{feed: social.PostPage{Posts: []social.Post{
 		withProduct(post(idfixture.Store(5)), prod90), withProduct(post(idfixture.Store(5)), prod91), withProduct(post(idfixture.Store(5)), prod90), withProduct(post(idfixture.Store(5)), prod404), post(idfixture.Store(5)),
 	}}}
-	products := &fakeProducts{cards: map[uuid.UUID]ProductInfo{
+	products := &fakeProducts{cards: map[ids.ProductID]ProductInfo{
 		prod90: {ID: prod90, Currency: "USD", StoreID: idfixture.Store(5), Name: "Tea", ImageKey: "p/90.jpg", MinPrice: 100, MaxPrice: 150, Available: true},
 		prod91: {ID: prod91, Currency: "TWD", StoreID: idfixture.Store(5), Name: "Sold out", MinPrice: 200, MaxPrice: 200},
 	}}
@@ -53,7 +53,7 @@ func TestPostsCarryTheProductSummaryFromOneBatchCall(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(products.asked) != 1 || !slices.Equal(products.asked[0], []uuid.UUID{prod90, prod91, prod404}) {
+	if len(products.asked) != 1 || !slices.Equal(products.asked[0], []ids.ProductID{prod90, prod91, prod404}) {
 		t.Fatalf("商品要一個批次查詢、ID 去重：%v", products.asked)
 	}
 	if products.incl[0] {
@@ -76,7 +76,7 @@ func TestPostsCarryTheProductSummaryFromOneBatchCall(t *testing.T) {
 
 func TestGetPostCarriesTheProductSummary(t *testing.T) {
 	r := &fakeReads{post: withProduct(post(idfixture.Store(5)), prod90)}
-	products := &fakeProducts{cards: map[uuid.UUID]ProductInfo{prod90: {ID: prod90, Currency: "TWD", Name: "Tea", MinPrice: 100, MaxPrice: 100, Available: true}}}
+	products := &fakeProducts{cards: map[ids.ProductID]ProductInfo{prod90: {ID: prod90, Currency: "TWD", Name: "Tea", MinPrice: 100, MaxPrice: 100, Available: true}}}
 	h := newPublicWithProducts(t, r, &fakeViews{}, fakeBuyers{id: idfixture.Buyer(7).UUID()}, &fakeStores{}, products)
 	resp, err := h.GetPost(accessCtx("GetPost", asBuyer(t.Context())), connect.NewRequest(&pb.GetPostRequest{PostId: r.post.ID.String()}))
 	if err != nil {
@@ -114,7 +114,7 @@ func TestProductLookupFailureDegradesTheReadToNoProduct(t *testing.T) {
 }
 
 func TestOwnerReadsAskForInactiveProductsToo(t *testing.T) {
-	products := &fakeProducts{cards: map[uuid.UUID]ProductInfo{prod90: {ID: prod90, Currency: "TWD", Name: "Hidden", Available: false}}}
+	products := &fakeProducts{cards: map[ids.ProductID]ProductInfo{prod90: {ID: prod90, Currency: "TWD", Name: "Hidden", Available: false}}}
 	h := &presenter{buyers: fakeBuyers{}, stores: &fakeStores{}, products: products, ownerView: true, images: mustImages(t), webOrigin: mustWeb(t), liked: noViewerLikes, log: slog.New(slog.DiscardHandler)}
 	out, err := h.toPosts(t.Context(), social.Caller{}, []social.Post{withProduct(post(idfixture.Store(5)), prod90)}, h.productsAlongside)
 	if err != nil {
@@ -127,7 +127,7 @@ func TestOwnerReadsAskForInactiveProductsToo(t *testing.T) {
 
 func TestProductWithABadImageKeyKeepsTheSummaryWithoutTheImage(t *testing.T) {
 	r := &fakeReads{feed: social.PostPage{Posts: []social.Post{withProduct(post(idfixture.Store(5)), prod90)}}}
-	products := &fakeProducts{cards: map[uuid.UUID]ProductInfo{
+	products := &fakeProducts{cards: map[ids.ProductID]ProductInfo{
 		prod90: {ID: prod90, Currency: "TWD", Name: "Tea", ImageKey: "https://legacy.example/p.jpg", MinPrice: 100, MaxPrice: 100, Available: true},
 	}}
 	h := newPublicWithProducts(t, r, &fakeViews{}, fakeBuyers{id: idfixture.Buyer(7).UUID()}, &fakeStores{}, products)
@@ -143,7 +143,7 @@ func TestProductWithABadImageKeyKeepsTheSummaryWithoutTheImage(t *testing.T) {
 
 type blockingProducts struct{}
 
-func (blockingProducts) Cards(ctx context.Context, _ []uuid.UUID, _ bool) (map[uuid.UUID]ProductInfo, error) {
+func (blockingProducts) Cards(ctx context.Context, _ []ids.ProductID, _ bool) (map[ids.ProductID]ProductInfo, error) {
 	<-ctx.Done()
 	return nil, ctx.Err()
 }
@@ -185,7 +185,7 @@ type signalingProducts struct {
 	met           bool
 }
 
-func (f *signalingProducts) Cards(ctx context.Context, ids []uuid.UUID, incl bool) (map[uuid.UUID]ProductInfo, error) {
+func (f *signalingProducts) Cards(ctx context.Context, ids []ids.ProductID, incl bool) (map[ids.ProductID]ProductInfo, error) {
 	close(f.started)
 	select {
 	case <-f.storesStarted:

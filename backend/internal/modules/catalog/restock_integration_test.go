@@ -224,26 +224,26 @@ func TestRestockIsNotifiedOnceTheProductIsVisibleAgain(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		name string
-		hide func(f *productFixture, storeID ids.StoreID, product uuid.UUID)
-		show func(f *productFixture, storeID ids.StoreID, product uuid.UUID)
+		hide func(f *productFixture, storeID ids.StoreID, product ids.ProductID)
+		show func(f *productFixture, storeID ids.StoreID, product ids.ProductID)
 	}{
 		{"held for review",
-			func(f *productFixture, _ ids.StoreID, p uuid.UUID) {
+			func(f *productFixture, _ ids.StoreID, p ids.ProductID) {
 				f.exec(`INSERT INTO catalog.match_holds (product_id, created_at) VALUES ($1, $2)`, p, f.clock())
 			},
-			func(f *productFixture, _ ids.StoreID, p uuid.UUID) {
+			func(f *productFixture, _ ids.StoreID, p ids.ProductID) {
 				f.exec(`DELETE FROM catalog.match_holds WHERE product_id = $1`, p)
 			}},
 		{"taken down",
-			func(f *productFixture, _ ids.StoreID, p uuid.UUID) {
+			func(f *productFixture, _ ids.StoreID, p ids.ProductID) {
 				f.exec(`INSERT INTO catalog.content_takedowns (measure_id, product_id) VALUES ($1, $2)`, uuid.NewV7(), p)
 			},
-			func(f *productFixture, _ ids.StoreID, p uuid.UUID) {
+			func(f *productFixture, _ ids.StoreID, p ids.ProductID) {
 				f.exec(`DELETE FROM catalog.content_takedowns WHERE product_id = $1`, p)
 			}},
 		{"store suspended",
-			func(f *productFixture, storeID ids.StoreID, _ uuid.UUID) { f.setExposable(storeID, false) },
-			func(f *productFixture, storeID ids.StoreID, _ uuid.UUID) { f.setExposable(storeID, true) }},
+			func(f *productFixture, storeID ids.StoreID, _ ids.ProductID) { f.setExposable(storeID, false) },
+			func(f *productFixture, storeID ids.StoreID, _ ids.ProductID) { f.setExposable(storeID, true) }},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -623,7 +623,7 @@ func TestRestockDoesNotNotifyProductUnderTakedown(t *testing.T) {
 
 	measureID := uuid.NewV7()
 	if err := f.d.InTx(f.ct, func(ctx context.Context) error {
-		return f.m.product.ApplyTakedown(ctx, measureID, []uuid.UUID{p.ID})
+		return f.m.product.ApplyTakedown(ctx, measureID, []ids.ProductID{p.ID})
 	}); err != nil {
 		t.Fatal(err)
 	}

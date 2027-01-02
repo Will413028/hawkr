@@ -25,7 +25,7 @@ import (
 type shop struct {
 	storeID ids.StoreID
 	account ids.AccountID
-	product uuid.UUID
+	product ids.ProductID
 }
 
 func (f *fixture) shop(t *testing.T) shop {
@@ -37,15 +37,15 @@ func (f *fixture) shop(t *testing.T) shop {
 	return s
 }
 
-func (f *fixture) listedProduct(t *testing.T, storeID ids.StoreID, title string) uuid.UUID {
+func (f *fixture) listedProduct(t *testing.T, storeID ids.StoreID, title string) ids.ProductID {
 	t.Helper()
-	id := uuid.NewV7()
+	id := ids.New[ids.ProductID](uuid.NewV7)
 	f.exec(t, `INSERT INTO catalog.products (id, store_id, category_id, title, status, first_published_at, min_price, max_price, currency, created_at, updated_at)
 		SELECT $1, $2, id, $3, 'ACTIVE', $4::timestamptz, 100, 100, 'TWD', $4::timestamptz, $4::timestamptz FROM catalog.categories WHERE parent_id IS NOT NULL ORDER BY id LIMIT 1`, id, storeID, title, f.clock())
 	return id
 }
 
-func productTarget(id uuid.UUID) Target { return Target{Kind: TargetProduct, ContentID: id} }
+func productTarget(id ids.ProductID) Target { return Target{Kind: TargetProduct, ContentID: id.UUID()} }
 
 func storeTarget(storeID ids.StoreID) Target { return Target{Kind: TargetStore, StoreID: storeID} }
 
@@ -531,7 +531,7 @@ func TestProductAndStoreCasesRefuseATakedownMeasureButTakeStoreLevelOnes(t *test
 		before := written()
 		in := CreateMeasureInput{Action: "test", CaseID: &c.ID, AdminID: idfixture.Admin(7), StoreID: s.storeID, Kind: MeasureContentTakedown, Statement: "仿冒品", Note: "內部紀錄",
 			Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.Counterfeit, Severity: SeverityLow}},
-			Takedown:  &ContentTakedown{Contents: f.withImages([]TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Product, ID: s.product}}})},
+			Takedown:  &ContentTakedown{Contents: f.withImages([]TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Product, ID: s.product.UUID()}}})},
 		}
 		if _, err := f.module.CreateMeasure(ctx, in); kindOf(err) != apperr.KindInvalidInput {
 			t.Fatalf("%s 案件不能用建立處分下架：%v", target.Kind, err)

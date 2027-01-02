@@ -67,14 +67,14 @@ func (f catalogSourceFake) EvidenceSnapshotsByIDs(_ context.Context, ids []uuid.
 }
 
 func TestAProductTakedownShowsItsNameAndImagesAndIsClearedWithoutASnapshot(t *testing.T) {
-	snapshotID, productID, original, secure := uuid.NewV7(), uuid.NewV7(), ids.New[ids.AssetID](uuid.NewV7), ids.New[ids.AssetID](uuid.NewV7)
+	snapshotID, productID, original, secure := uuid.NewV7(), ids.New[ids.ProductID](uuid.NewV7), ids.New[ids.AssetID](uuid.NewV7), ids.New[ids.AssetID](uuid.NewV7)
 	snapshot := catalog.EvidenceSnapshot{ID: snapshotID, ProductID: productID, Content: catalog.EvidenceSnapshotContent{
 		Title: "有機蜂蜜", Gallery: []catalog.EvidenceSnapshotImage{{OriginalAssetID: original, SecureAssetID: secure, Alt: "瓶身"}},
 	}}
 	m := riskMeasureFixture()
 	m.Kind = moderation.MeasureContentTakedown
 	m.Contents = []moderation.MeasureContent{{
-		ContentRef:  contentkind.ContentRef{Kind: contentkind.Product, ID: productID},
+		ContentRef:  contentkind.ContentRef{Kind: contentkind.Product, ID: productID.UUID()},
 		EvidenceRef: &contentkind.EvidenceSnapshotRef{OwnerKind: contentkind.EvidenceOwnerCatalog, SnapshotID: snapshotID},
 	}}
 	calls := []*evidenceCalls{{}, {}, {}}

@@ -113,8 +113,8 @@ type fakeReads struct {
 	likedAsked     [][]uuid.UUID
 }
 
-func (f *fakeReads) PostsLikedBy(_ context.Context, _ ids.BuyerID, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
-	f.likedAsked = append(f.likedAsked, ids)
+func (f *fakeReads) PostsLikedBy(_ context.Context, _ ids.BuyerID, idList []uuid.UUID) (map[uuid.UUID]bool, error) {
+	f.likedAsked = append(f.likedAsked, idList)
 	return f.likedIDs, nil
 }
 
@@ -230,33 +230,33 @@ func (*fakeStores) ActingStore(context.Context, ids.AccountID, seller.Capability
 	return seller.Store{}, errors.New("this package resolves the current store, not an acting one")
 }
 
-func (f *fakeStores) StoreCards(_ context.Context, ids []ids.StoreID) ([]seller.StoreCard, error) {
+func (f *fakeStores) StoreCards(_ context.Context, idList []ids.StoreID) ([]seller.StoreCard, error) {
 	f.cardCalls++
 	name := "shop"
-	out := make([]seller.StoreCard, len(ids))
-	for i, id := range ids {
+	out := make([]seller.StoreCard, len(idList))
+	for i, id := range idList {
 		out[i] = seller.StoreCard{StoreID: id, StoreCode: idfixture.Number(id.UUID()), Name: &name}
 	}
 	return out, nil
 }
 
-func (f *fakeStores) StoresBlockingBuyer(_ context.Context, _ ids.BuyerID, ids []ids.StoreID) (map[ids.StoreID]bool, error) {
-	f.asked = append(f.asked, ids)
+func (f *fakeStores) StoresBlockingBuyer(_ context.Context, _ ids.BuyerID, idList []ids.StoreID) (map[ids.StoreID]bool, error) {
+	f.asked = append(f.asked, idList)
 	return f.blocking, nil
 }
 
 type fakeProducts struct {
-	cards map[uuid.UUID]ProductInfo
-	asked [][]uuid.UUID
+	cards map[ids.ProductID]ProductInfo
+	asked [][]ids.ProductID
 	incl  []bool
 	err   error
 }
 
-func (f *fakeProducts) Cards(_ context.Context, ids []uuid.UUID, includeInactive bool) (map[uuid.UUID]ProductInfo, error) {
-	f.asked = append(f.asked, ids)
+func (f *fakeProducts) Cards(_ context.Context, productIDs []ids.ProductID, includeInactive bool) (map[ids.ProductID]ProductInfo, error) {
+	f.asked = append(f.asked, productIDs)
 	f.incl = append(f.incl, includeInactive)
-	out := map[uuid.UUID]ProductInfo{}
-	for _, id := range ids {
+	out := map[ids.ProductID]ProductInfo{}
+	for _, id := range productIDs {
 		if c, ok := f.cards[id]; ok {
 			out[id] = c
 		}

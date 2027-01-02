@@ -348,7 +348,7 @@ type ReplyForEvidenceRow struct {
 	ID           uuid.UUID
 	BuyerID      ids.BuyerID
 	StoreID      ids.StoreID
-	ProductID    uuid.UUID
+	ProductID    ids.ProductID
 	ReplyContent *string
 	RepliedAt    *time.Time
 }
@@ -377,7 +377,7 @@ type ReviewForEvidenceRow struct {
 	ID           uuid.UUID
 	BuyerID      ids.BuyerID
 	StoreID      ids.StoreID
-	ProductID    uuid.UUID
+	ProductID    ids.ProductID
 	Rating       int16
 	Content      *string
 	CreatedAt    time.Time

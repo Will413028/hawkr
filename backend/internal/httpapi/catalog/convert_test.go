@@ -25,7 +25,7 @@ func fullProduct(status catalog.ProductStatus) catalog.Product {
 	low, profile := int32(7), uuid.UUID{42}
 	asset := ids.From[ids.AssetID](uuid.UUID{9})
 	return catalog.Product{
-		ID: uuid.UUID{1}, StoreID: idfixture.Store(9002), CategoryID: uuid.UUID{2}, Title: "山藥", Status: status, FirstPublishedAt: &first,
+		ID: ids.From[ids.ProductID](uuid.UUID{1}), StoreID: idfixture.Store(9002), CategoryID: uuid.UUID{2}, Title: "山藥", Status: status, FirstPublishedAt: &first,
 		MinPrice: 100, MaxPrice: 120, Currency: "TWD", SalesCount: 31, FavoriteCount: 17, RatingAverage: 4.5, ReviewCount: 6,
 		Description: []catalog.Block{
 			{Kind: catalog.BlockParagraph, Text: "好吃"},
@@ -50,7 +50,7 @@ func fullSummary(status catalog.ProductStatus, stock int32) catalog.ProductSumma
 	low := int32(7)
 	sku := ids.From[ids.SkuID](uuid.UUID{3})
 	return catalog.ProductSummary{
-		ID: uuid.UUID{1}, StoreID: idfixture.Store(9002), CategoryID: uuid.UUID{2}, Title: "山藥", Status: status, FirstPublishedAt: &first,
+		ID: ids.From[ids.ProductID](uuid.UUID{1}), StoreID: idfixture.Store(9002), CategoryID: uuid.UUID{2}, Title: "山藥", Status: status, FirstPublishedAt: &first,
 		MinPrice: 100, MaxPrice: 120, Currency: "TWD", SalesCount: 31, FavoriteCount: 17, RatingAverage: 4.5, ReviewCount: 6, CoverKey: "img/cover",
 		CreatedAt: first.Add(-time.Hour), TotalStock: stock, SingleSkuID: &sku, LowStockThreshold: &low, Version: 13,
 		CompareAtMinPrice: new(int64(130)), CompareAtMaxPrice: new(int64(150)),

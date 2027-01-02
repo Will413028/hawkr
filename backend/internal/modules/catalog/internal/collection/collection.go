@@ -118,14 +118,14 @@ func (s *Service) Delete(ctx context.Context, actor adminaudit.Actor, id uuid.UU
 		if cur.Version != version {
 			return model.ErrCollectionVersionConflict
 		}
-		ids, err := q.ListCollectionItemIDs(ctx, id)
+		productIDs, err := q.ListCollectionItemIDs(ctx, id)
 		if err != nil {
 			return err
 		}
 		if _, err := q.DeleteCollection(ctx, id); err != nil {
 			return err
 		}
-		return s.record(ctx, actor, convert(cur, ids), "delete")
+		return s.record(ctx, actor, convert(cur, productIDs), "delete")
 	})
 }
 
@@ -138,13 +138,13 @@ func (s *Service) Get(ctx context.Context, id uuid.UUID) (model.Collection, erro
 	if err != nil {
 		return model.Collection{}, err
 	}
-	var ids []uuid.UUID
+	var productIDs []ids.ProductID
 	if model.CollectionKind(row.Kind) == model.CollectionManual {
-		if ids, err = q.ListCollectionItemIDs(ctx, id); err != nil {
+		if productIDs, err = q.ListCollectionItemIDs(ctx, id); err != nil {
 			return model.Collection{}, err
 		}
 	}
-	return convert(row, ids), nil
+	return convert(row, productIDs), nil
 }
 
 func (s *Service) List(ctx context.Context, after *model.ListCursor, size int32) (model.CollectionPage, error) {
@@ -303,25 +303,25 @@ func (s *Service) checkRule(ctx context.Context, in model.CollectionInput) (mode
 	return in, nil
 }
 
-func (s *Service) checkProducts(ids []uuid.UUID) error {
-	if len(ids) > model.MaxCollectionProducts {
+func (s *Service) checkProducts(productIDs []ids.ProductID) error {
+	if len(productIDs) > model.MaxCollectionProducts {
 		return model.Invalid("ProductIDs", model.ReasonTooMany)
 	}
-	if hasDuplicate(ids) {
+	if hasDuplicate(productIDs) {
 		return model.Invalid("ProductIDs", model.ReasonDuplicate)
 	}
 	return nil
 }
 
-func (s *Service) replaceItems(ctx context.Context, q *store.Queries, id uuid.UUID, ids []uuid.UUID) error {
-	if len(ids) == 0 {
+func (s *Service) replaceItems(ctx context.Context, q *store.Queries, id uuid.UUID, productIDs []ids.ProductID) error {
+	if len(productIDs) == 0 {
 		return nil
 	}
-	n, err := q.InsertCollectionItems(ctx, store.InsertCollectionItemsParams{CollectionID: id, ProductIds: ids})
+	n, err := q.InsertCollectionItems(ctx, store.InsertCollectionItemsParams{CollectionID: id, ProductIds: ids.UUIDs(productIDs)})
 	if err != nil {
 		return err
 	}
-	if n != int64(len(ids)) {
+	if n != int64(len(productIDs)) {
 		return model.Invalid("ProductIDs", model.ReasonUnknown)
 	}
 	return nil
@@ -353,9 +353,9 @@ func ruleColumns(in model.CollectionInput) (model.PublicFilter, *string) {
 	return in.Filter, &sort
 }
 
-func convert(r store.CatalogProductCollection, ids []uuid.UUID) model.Collection {
+func convert(r store.CatalogProductCollection, productIDs []ids.ProductID) model.Collection {
 	c := model.Collection{
-		ID: r.ID, Kind: model.CollectionKind(r.Kind), Name: r.Name, ProductIDs: ids, Version: r.Version, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
+		ID: r.ID, Kind: model.CollectionKind(r.Kind), Name: r.Name, ProductIDs: productIDs, Version: r.Version, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
 		Filter: model.PublicFilter{CategoryIDs: r.CategoryIds, PriceMin: r.PriceMin, PriceMax: r.PriceMax, PriceCurrency: deref(r.Currency), Hashtags: r.Hashtags, HashtagAll: r.HashtagAll, StoreIDs: r.StoreIds, OnSale: r.OnSale},
 	}
 	if r.Sort != nil {

@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1/catalogv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -150,7 +151,7 @@ func (h *Public) SuggestProductNames(ctx context.Context, req *connect.Request[p
 }
 
 func (h *Public) GetProduct(ctx context.Context, req *connect.Request[pb.GetProductRequest]) (*connect.Response[pb.GetProductResponse], error) {
-	id, err := rpc.ParseUUID("product_id", req.Msg.GetProductId())
+	id, err := rpc.ParseEntityUUID[ids.ProductID]("product_id", req.Msg.GetProductId())
 	if err != nil {
 		return nil, err
 	}

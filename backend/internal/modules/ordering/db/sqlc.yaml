@@ -47,6 +47,11 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "BuyerID"
+          - column: "ordering.order_items.product_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ProductID"
+              pointer: true
           - column: "ordering.order_items.sku_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"

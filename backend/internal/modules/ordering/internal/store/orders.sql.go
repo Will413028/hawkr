@@ -443,7 +443,7 @@ type InsertOrderItemParams struct {
 	ID           uuid.UUID
 	OrderID      uuid.UUID
 	SkuID        *ids.SkuID
-	ProductID    *uuid.UUID
+	ProductID    *ids.ProductID
 	ProductTitle string
 	SkuName      string
 	UnitPrice    *int64
@@ -1175,7 +1175,7 @@ ORDER BY product_id ASC
 `
 
 type ListSalesItemsByOrderIDRow struct {
-	ProductID *uuid.UUID
+	ProductID *ids.ProductID
 	Quantity  pgtype.Numeric
 }
 

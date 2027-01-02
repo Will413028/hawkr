@@ -50,7 +50,7 @@ type LockReviewsForTakedownRow struct {
 	ID        uuid.UUID
 	StoreID   ids.StoreID
 	BuyerID   ids.BuyerID
-	ProductID uuid.UUID
+	ProductID ids.ProductID
 }
 
 func (q *Queries) LockReviewsForTakedown(ctx context.Context, argIds []uuid.UUID) ([]LockReviewsForTakedownRow, error) {

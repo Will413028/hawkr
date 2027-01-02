@@ -66,7 +66,7 @@ func (s *Service) hideBatch(ctx context.Context, buyerID ids.BuyerID, accountID 
 		}
 		next, n = batch[len(batch)-1].ID, len(batch)
 		idList := make([]uuid.UUID, len(batch))
-		stores, products := make([]ids.StoreID, 0, len(batch)), make([]uuid.UUID, 0, len(batch))
+		stores, products := make([]ids.StoreID, 0, len(batch)), make([]ids.ProductID, 0, len(batch))
 		for i, r := range batch {
 			idList[i] = r.ID
 			stores, products = append(stores, r.StoreID), append(products, r.ProductID)

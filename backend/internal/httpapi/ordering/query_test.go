@@ -145,15 +145,15 @@ func (f fakeDisplays) BatchDisplay(_ context.Context, buyerIDs []ids.BuyerID) ([
 	return out, nil
 }
 
-type fakeProducts struct{ asked [][]uuid.UUID }
+type fakeProducts struct{ asked [][]ids.ProductID }
 
-func (f *fakeProducts) ProductCards(_ context.Context, _ time.Time, ids []uuid.UUID, includeInactive bool) (map[uuid.UUID]catalog.ProductCard, error) {
+func (f *fakeProducts) ProductCards(_ context.Context, _ time.Time, idList []ids.ProductID, includeInactive bool) (map[ids.ProductID]catalog.ProductCard, error) {
 	if !includeInactive {
 		return nil, errors.New("delisted products must keep their image on orders")
 	}
-	f.asked = append(f.asked, ids)
-	out := map[uuid.UUID]catalog.ProductCard{}
-	for _, id := range ids {
+	f.asked = append(f.asked, idList)
+	out := map[ids.ProductID]catalog.ProductCard{}
+	for _, id := range idList {
 		out[id] = catalog.ProductCard{ProductSummary: catalog.ProductSummary{ID: id, CoverKey: "products/cover.jpg"}}
 	}
 	return out, nil
@@ -224,7 +224,7 @@ func (fakeSessions) AuthorizeDelegated(context.Context, moddelegation.DelegatedC
 const sampleBuyerNote = "call 0987654321 first"
 
 func sampleOrder() modordering.Order {
-	product := uuid.NewV7()
+	product := ids.New[ids.ProductID](uuid.NewV7)
 	o := modordering.Order{
 		ID: uuid.NewV7(), OrderNo: "O1", BuyerID: idfixture.Buyer(50), StoreID: idfixture.Store(700), Source: modordering.SourceCatalog, Status: modordering.StatusPaid, Currency: "TWD",
 		PayableAmount: 120, BuyerNote: sampleBuyerNote, PlacedAt: time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC),

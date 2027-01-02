@@ -10,6 +10,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/assembly"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/paymenttest"
@@ -47,7 +48,7 @@ func TestASignedInBuyerWhoAlsoRecordsHistoryCountsOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	productID := uuid.NewV7()
+	productID := ids.New[ids.ProductID](uuid.NewV7)
 	if _, err := d.Pool().Exec(ctx, `INSERT INTO catalog.products (id, store_id, category_id, title, status, first_published_at, min_price, max_price, currency, created_at, updated_at)
 		SELECT $1, $2, id, '瀏覽商品', 'ACTIVE', $3, 100, 100, 'TWD', $3, $3 FROM catalog.categories WHERE parent_id IS NOT NULL ORDER BY id LIMIT 1`, productID, storeID, now); err != nil {
 		t.Fatal(err)

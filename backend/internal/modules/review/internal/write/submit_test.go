@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/review/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/textfilter"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
@@ -97,7 +98,7 @@ func TestSubmitSeparatesOrderNotFoundFromUnavailable(t *testing.T) {
 
 func TestSubmitForeignOrderIsIndistinguishableFromAbsent(t *testing.T) {
 	completed := now.Add(-time.Hour)
-	order := model.OrderForReview{OrderNo: "N1", BuyerID: idfixture.Buyer(99), StoreID: idfixture.Store(22), Status: model.OrderStatusCompleted, CompletedAt: completed, Items: []model.OrderItem{{OrderItemID: uuid.UUID{15: 5}, ProductID: uuid.UUID{15: 7}, SkuName: "紅茶", Price: 100}}}
+	order := model.OrderForReview{OrderNo: "N1", BuyerID: idfixture.Buyer(99), StoreID: idfixture.Store(22), Status: model.OrderStatusCompleted, CompletedAt: completed, Items: []model.OrderItem{{OrderItemID: uuid.UUID{15: 5}, ProductID: ids.From[ids.ProductID](uuid.UUID{15: 7}), SkuName: "紅茶", Price: 100}}}
 
 	_, absent := service(&orders{err: model.ErrOrderNotFound}).Submit(context.Background(), valid())
 
@@ -127,7 +128,7 @@ func TestSubmitForeignOrderIsIndistinguishableFromAbsent(t *testing.T) {
 
 func TestSubmitRefusesAFullyRefundedOrder(t *testing.T) {
 	order := model.OrderForReview{OrderNo: "N1", BuyerID: idfixture.Buyer(11), StoreID: idfixture.Store(22), Status: model.OrderStatusCompleted, CompletedAt: now.Add(-time.Hour), FullyRefunded: true,
-		Items: []model.OrderItem{{OrderItemID: uuid.UUID{15: 5}, ProductID: uuid.UUID{15: 7}, SkuName: "紅茶", Price: 100}}}
+		Items: []model.OrderItem{{OrderItemID: uuid.UUID{15: 5}, ProductID: ids.From[ids.ProductID](uuid.UUID{15: 7}), SkuName: "紅茶", Price: 100}}}
 	_, err := service(&orders{order: order}).Submit(context.Background(), valid())
 	if apperr.KindOf(err) != apperr.KindFailedPrecondition || model.ReasonOf(err) != model.ReasonOrderNotReviewable {
 		t.Fatalf("全額退款的訂單要被拒絕：%v", err)

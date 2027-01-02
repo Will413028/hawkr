@@ -61,7 +61,7 @@ func setupReal(t *testing.T) *realFixture {
 		Now: func() time.Time { return now }, Logger: slog.New(slog.DiscardHandler),
 	})}
 	f.m = content.NewForTest(content.Ports{
-		DB: d, Social: &fakeSocial{readable: map[uuid.UUID]bool{}}, Products: &fakeProducts{public: map[uuid.UUID]bool{publicProduct: true}}, Media: f.media, NewID: uuid.NewV7,
+		DB: d, Social: &fakeSocial{readable: map[uuid.UUID]bool{}}, Products: &fakeProducts{public: map[ids.ProductID]bool{publicProduct: true}}, Media: f.media, NewID: uuid.NewV7,
 		Now: func() time.Time { return now }, Logger: slog.New(slog.DiscardHandler),
 	})
 	return f

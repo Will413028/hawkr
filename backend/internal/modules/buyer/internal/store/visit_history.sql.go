@@ -22,7 +22,7 @@ SET visited_at = excluded.visited_at
 
 type AddVisitParams struct {
 	BuyerID   ids.BuyerID
-	ProductID uuid.UUID
+	ProductID ids.ProductID
 	VisitedAt time.Time
 }
 
@@ -41,15 +41,15 @@ WHERE buyer_id = $1
 RETURNING product_id
 `
 
-func (q *Queries) ClearVisit(ctx context.Context, buyerID ids.BuyerID) ([]uuid.UUID, error) {
+func (q *Queries) ClearVisit(ctx context.Context, buyerID ids.BuyerID) ([]ids.ProductID, error) {
 	rows, err := q.db.Query(ctx, clearVisit, buyerID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.ProductID{}
 	for rows.Next() {
-		var product_id uuid.UUID
+		var product_id ids.ProductID
 		if err := rows.Scan(&product_id); err != nil {
 			return nil, err
 		}

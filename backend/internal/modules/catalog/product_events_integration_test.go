@@ -187,7 +187,7 @@ func TestUnpublishProductsIsAllOrNothing(t *testing.T) {
 	if !errors.As(err, &conflict) || !errors.Is(err, ErrVersionConflict) {
 		t.Fatalf("stale batch = %v, want *BatchVersionConflictError", err)
 	}
-	if want := []uuid.UUID{ps[0].ID, ps[2].ID}; !slices.Equal(conflict.SortedIDs(), sortedIDs(want...)) {
+	if want := []ids.ProductID{ps[0].ID, ps[2].ID}; !slices.Equal(conflict.SortedIDs(), sortedIDs(want...)) {
 		t.Fatalf("conflicting ids = %v, want %v", conflict.SortedIDs(), sortedIDs(want...))
 	}
 	for _, p := range ps {

@@ -226,7 +226,7 @@ func TestAHeldAccountKeepsBuyerDataUntilTheHoldEnds(t *testing.T) {
 	if _, err := f.db.Conn(ctx).Exec(ctx, "UPDATE identity.accounts SET self_entered_email = 'own@example.com' WHERE id = $1", id); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.buyer.AddFavorite(ctx, buyerID, uuid.NewV7()); err != nil {
+	if err := f.buyer.AddFavorite(ctx, buyerID, ids.New[ids.ProductID](uuid.NewV7)); err != nil {
 		t.Fatal(err)
 	}
 	holderID := uuid.NewV7()

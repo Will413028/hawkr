@@ -236,7 +236,7 @@ type ProductInput struct {
 }
 
 type Product struct {
-	ID               uuid.UUID
+	ID               ids.ProductID
 	StoreID          ids.StoreID
 	CategoryID       uuid.UUID
 	Title            string
@@ -264,7 +264,7 @@ type Product struct {
 }
 
 type ProductSummary struct {
-	ID               uuid.UUID
+	ID               ids.ProductID
 	StoreID          ids.StoreID
 	CategoryID       uuid.UUID
 	Title            string

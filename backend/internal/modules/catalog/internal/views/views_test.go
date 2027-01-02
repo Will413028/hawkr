@@ -41,7 +41,7 @@ func TestRecordIgnoresBotsAndUnidentifiedVisitorsBeforeTouchingStorage(t *testin
 		"no identity":  {UserAgent: "Mozilla/5.0"},
 		"meta crawler": {IP: "203.0.113.7", UserAgent: "facebookexternalhit/1.1"},
 	} {
-		if err := s.Record(context.Background(), uuid.NewV7(), v); err != nil {
+		if err := s.Record(context.Background(), ids.New[ids.ProductID](uuid.NewV7), v); err != nil {
 			t.Errorf("%s: %v", name, err)
 		}
 	}

@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"reflect"
 	"testing"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
@@ -23,8 +22,8 @@ func (f *fakeOpen) OpenStoreIDs(_ context.Context, storeIDs []ids.StoreID) (map[
 	return f.open, f.err
 }
 
-func productID(n int64) uuid.UUID {
-	return uuid.MustParse(fmt.Sprintf("00000000-0000-7000-8000-%012d", n))
+func productID(n int64) ids.ProductID {
+	return ids.MustParse[ids.ProductID](fmt.Sprintf("00000000-0000-7000-8000-%012d", n))
 }
 
 func found(idList ...ids.StoreID) []Hit {
@@ -156,7 +155,7 @@ func seq(from ids.StoreID, to ids.StoreID) []Hit {
 
 func search(t *testing.T, s Searcher, open OpenStores, b BlockedStores) ([]Hit, error) {
 	t.Helper()
-	return Search(context.Background(), s, open, b, idfixture.Buyer(5), Query{CategoryID: productID(9)})
+	return Search(context.Background(), s, open, b, idfixture.Buyer(5), Query{CategoryID: productID(9).UUID()})
 }
 
 func TestSearchStopsOnceTwentyStoresAreKept(t *testing.T) {

@@ -121,7 +121,7 @@ func TestBuyerVisibilityPredicateIsInlinedAndUsesNamedIndexes(t *testing.T) {
 		t.Fatal(err)
 	}
 	type target struct {
-		id    uuid.UUID
+		id    ids.ProductID
 		store ids.StoreID
 	}
 	var targets []target

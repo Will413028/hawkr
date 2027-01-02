@@ -23,7 +23,7 @@ type Query struct {
 }
 
 type Hit struct {
-	ProductID uuid.UUID
+	ProductID ids.ProductID
 	StoreID   ids.StoreID
 }
 

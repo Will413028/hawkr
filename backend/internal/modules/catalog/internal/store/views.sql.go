@@ -42,7 +42,7 @@ ON CONFLICT DO NOTHING
 type InsertProductViewParams struct {
 	ViewDay    time.Time
 	ViewerKey  []byte
-	ProductID  uuid.UUID
+	ProductID  ids.ProductID
 	OwnStoreID uuid.UUID
 	At         time.Time
 }

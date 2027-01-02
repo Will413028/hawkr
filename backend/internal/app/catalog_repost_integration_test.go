@@ -70,7 +70,7 @@ func (r *repostScreen) repost(hash pdq.Hash) catalog.Product {
 	return p
 }
 
-func (r *repostScreen) ownProduct(id uuid.UUID) catalog.Product {
+func (r *repostScreen) ownProduct(id ids.ProductID) catalog.Product {
 	r.t.Helper()
 	p, err := r.catalog.Product(context.Background(), r.storeID, id)
 	if err != nil {
@@ -79,7 +79,7 @@ func (r *repostScreen) ownProduct(id uuid.UUID) catalog.Product {
 	return p
 }
 
-func (r *repostScreen) rename(id uuid.UUID, title string) {
+func (r *repostScreen) rename(id ids.ProductID, title string) {
 	r.t.Helper()
 	cur := r.ownProduct(id)
 	in := catalog.ProductInput{Title: title, CategoryID: cur.CategoryID, Skus: []catalog.SkuInput{{Currency: "TWD", Price: 120, StockQty: 5}}}
@@ -91,11 +91,11 @@ func (r *repostScreen) rename(id uuid.UUID, title string) {
 	}
 }
 
-func (r *repostScreen) args(id uuid.UUID) moderation.RepostArgs {
-	return moderation.RepostArgs{ContentKind: contentkind.Product, ContentID: id}
+func (r *repostScreen) args(id ids.ProductID) moderation.RepostArgs {
+	return moderation.RepostArgs{ContentKind: contentkind.Product, ContentID: id.UUID()}
 }
 
-func (r *repostScreen) screen(id uuid.UUID) {
+func (r *repostScreen) screen(id ids.ProductID) {
 	r.t.Helper()
 	if err := r.repostJob.Screen(context.Background(), r.args(id)); err != nil {
 		r.t.Fatal(err)
@@ -111,7 +111,7 @@ func (r *repostScreen) count(sql string, args ...any) int {
 	return n
 }
 
-func (r *repostScreen) openReview(productID uuid.UUID) (reviewID uuid.UUID, version int64, snapshotID *uuid.UUID) {
+func (r *repostScreen) openReview(productID ids.ProductID) (reviewID uuid.UUID, version int64, snapshotID *uuid.UUID) {
 	r.t.Helper()
 	if err := r.d.Pool().QueryRow(context.Background(), `SELECT id, version, evidence_snapshot_id FROM moderation.match_reviews WHERE content_kind = 'PRODUCT' AND content_id = $1 AND status = 'OPEN'`, productID).Scan(&reviewID, &version, &snapshotID); err != nil {
 		r.t.Fatalf("讀 OPEN 待審：%v", err)
@@ -262,7 +262,7 @@ func TestScreenSkipsDraftAndDeletedProducts(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.screen(deleted.ID)
-	if got := r.count(`SELECT count(*) FROM moderation.match_reviews WHERE content_id = ANY($1)`, []uuid.UUID{p.ID, deleted.ID}); got != 0 {
+	if got := r.count(`SELECT count(*) FROM moderation.match_reviews WHERE content_id = ANY($1)`, []ids.ProductID{p.ID, deleted.ID}); got != 0 {
 		t.Fatalf("草稿或已刪商品被篩選出 %d 筆待審", got)
 	}
 }
@@ -270,7 +270,7 @@ func TestScreenSkipsDraftAndDeletedProducts(t *testing.T) {
 func TestScreenJobIsEnqueuedOnlyWhenTheWriteCommits(t *testing.T) {
 	t.Parallel()
 	r := newRepostScreen(t)
-	jobs := func(id uuid.UUID) int {
+	jobs := func(id ids.ProductID) int {
 		return r.count(`SELECT count(*) FROM river.river_job WHERE kind = 'moderation.screen_content' AND args->>'content_id' = $1`, id.String())
 	}
 	p := r.repost(r.near(4))
@@ -462,7 +462,7 @@ func (r *repostScreen) matchReviewHolds(reviewID uuid.UUID) int {
 	return r.count(`SELECT count(*) FROM preservation.holds WHERE owner_module = 'catalog' AND holder_kind = 'MATCH_REVIEW' AND holder_id = $1`, reviewID)
 }
 
-func (r *repostScreen) enforcedTakedown(productID uuid.UUID) moderation.Measure {
+func (r *repostScreen) enforcedTakedown(productID ids.ProductID) moderation.Measure {
 	r.t.Helper()
 	var id uuid.UUID
 	if err := r.d.Pool().QueryRow(context.Background(), `SELECT m.id FROM moderation.measures m JOIN moderation.measure_contents c ON c.measure_id = m.id WHERE c.content_kind = 'PRODUCT' AND c.content_id = $1 AND m.status = 'ENFORCED'`, productID).Scan(&id); err != nil {
@@ -611,11 +611,11 @@ func (r *repostScreen) run(args moderation.RepostArgs) {
 	}
 }
 
-func (r *repostScreen) reviews(id uuid.UUID) int {
+func (r *repostScreen) reviews(id ids.ProductID) int {
 	return r.count(`SELECT count(*) FROM moderation.match_reviews WHERE content_id = $1`, id)
 }
 
-func (r *repostScreen) snapshots(id uuid.UUID) int {
+func (r *repostScreen) snapshots(id ids.ProductID) int {
 	return r.count(`SELECT count(*) FROM catalog.evidence_snapshots WHERE product_id = $1`, id)
 }
 

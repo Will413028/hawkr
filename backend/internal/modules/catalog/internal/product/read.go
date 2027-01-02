@@ -21,7 +21,7 @@ import (
 )
 
 type head struct {
-	ID                uuid.UUID
+	ID                ids.ProductID
 	StoreID           ids.StoreID
 	CategoryID        uuid.UUID
 	Title             string
@@ -80,7 +80,7 @@ type hashtagJSON struct {
 	DisplayName string `json:"display_name"`
 }
 
-func (s *Service) Get(ctx context.Context, storeID ids.StoreID, productID uuid.UUID) (model.Product, error) {
+func (s *Service) Get(ctx context.Context, storeID ids.StoreID, productID ids.ProductID) (model.Product, error) {
 	return s.load(ctx, s.q(ctx), productID, storeID, nil)
 }
 
@@ -102,25 +102,25 @@ func (s *Service) OwnSku(ctx context.Context, storeID ids.StoreID, skuID ids.Sku
 	}, nil
 }
 
-func (s *Service) GetPublic(ctx context.Context, productID uuid.UUID, at time.Time) (model.Product, error) {
+func (s *Service) GetPublic(ctx context.Context, productID ids.ProductID, at time.Time) (model.Product, error) {
 	return s.loadScoped(ctx, s.q(ctx), productID, scope{public: &at})
 }
 
-func (s *Service) GetAdmin(ctx context.Context, productID uuid.UUID) (model.Product, error) {
+func (s *Service) GetAdmin(ctx context.Context, productID ids.ProductID) (model.Product, error) {
 	return s.loadScoped(ctx, s.q(ctx), productID, scope{admin: true})
 }
 
-func (s *Service) load(ctx context.Context, q *store.Queries, id uuid.UUID, storeID ids.StoreID, public *time.Time) (model.Product, error) {
+func (s *Service) load(ctx context.Context, q *store.Queries, id ids.ProductID, storeID ids.StoreID, public *time.Time) (model.Product, error) {
 	return s.loadScoped(ctx, q, id, scope{storeID: storeID, public: public})
 }
 
-func (s *Service) loadScoped(ctx context.Context, q *store.Queries, id uuid.UUID, sc scope) (model.Product, error) {
+func (s *Service) loadScoped(ctx context.Context, q *store.Queries, id ids.ProductID, sc scope) (model.Product, error) {
 	var h head
 	var err error
 	switch {
 	case sc.public != nil:
 		var r store.GetPublicProductRow
-		r, err = q.GetPublicProduct(ctx, store.GetPublicProductParams{ID: id, At: *sc.public})
+		r, err = q.GetPublicProduct(ctx, store.GetPublicProductParams{ID: id.UUID(), At: *sc.public})
 		h = head(r)
 	case sc.admin:
 		var r store.GetAdminProductRow
@@ -197,7 +197,7 @@ func pageSize(size int32) int32 {
 }
 
 type summaryRow struct {
-	ID                uuid.UUID
+	ID                ids.ProductID
 	StoreID           ids.StoreID
 	CategoryID        uuid.UUID
 	Title             string
@@ -254,7 +254,7 @@ func finishPage(rows []summaryRow, size int32) model.ProductPage {
 	if len(rows) > int(size) {
 		page.Items = items[:size]
 		last := rows[size-1]
-		page.Next = &model.ListCursor{Key: last.SortKey, ID: last.ID}
+		page.Next = &model.ListCursor{Key: last.SortKey, ID: last.ID.UUID()}
 	}
 	return page
 }

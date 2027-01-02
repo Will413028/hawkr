@@ -69,12 +69,12 @@ type Stores interface {
 
 type Service struct {
 	d     Deps
-	queue *workqueue.Queue[uuid.UUID]
+	queue *workqueue.Queue[ids.ProductID]
 }
 
 func New(d Deps) *Service {
 	s := &Service{d: d}
-	s.queue = workqueue.New(queueConfig, workqueue.Deps[uuid.UUID]{
+	s.queue = workqueue.New(queueConfig, workqueue.Deps[ids.ProductID]{
 		Store: queueStore{db: d.DB}, Tx: d.DB, Now: d.Now, NewID: d.NewID, Logger: d.Logger,
 	})
 	return s
@@ -84,7 +84,7 @@ func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.D
 
 func (s *Service) Run(ctx context.Context) error { return s.queue.Drain(ctx, s.handle) }
 
-func (s *Service) handle(ctx context.Context, it workqueue.Item[uuid.UUID]) error {
+func (s *Service) handle(ctx context.Context, it workqueue.Item[ids.ProductID]) error {
 	if err := s.project(ctx, it.Key); err != nil {
 		if !errors.Is(err, catalog.ErrProductNotFound) {
 			return err
@@ -98,37 +98,37 @@ type queueStore struct{ db *db.DB }
 
 func (s queueStore) q(ctx context.Context) *store.Queries { return store.New(s.db.Conn(ctx)) }
 
-func (s queueStore) Claim(ctx context.Context, c workqueue.Claim) ([]workqueue.Item[uuid.UUID], error) {
+func (s queueStore) Claim(ctx context.Context, c workqueue.Claim) ([]workqueue.Item[ids.ProductID], error) {
 	rows, err := s.q(ctx).ClaimRatingRecompute(ctx, store.ClaimRatingRecomputeParams{Now: c.Now, LeaseUntil: c.LeaseUntil, ClaimToken: c.Token, MaxRows: c.Max})
 	if err != nil {
 		return nil, err
 	}
-	out := make([]workqueue.Item[uuid.UUID], len(rows))
+	out := make([]workqueue.Item[ids.ProductID], len(rows))
 	for i, r := range rows {
-		out[i] = workqueue.Item[uuid.UUID]{Key: r.ProductID, Seq: r.Seq, Attempts: r.Attempts}
+		out[i] = workqueue.Item[ids.ProductID]{Key: r.ProductID, Seq: r.Seq, Attempts: r.Attempts}
 	}
 	return out, nil
 }
 
-func (s queueStore) Start(ctx context.Context, it workqueue.Item[uuid.UUID], token uuid.UUID) (int64, error) {
+func (s queueStore) Start(ctx context.Context, it workqueue.Item[ids.ProductID], token uuid.UUID) (int64, error) {
 	return s.q(ctx).StartRatingRecompute(ctx, store.StartRatingRecomputeParams{ProductID: it.Key, ClaimToken: token})
 }
 
-func (s queueStore) Finish(ctx context.Context, it workqueue.Item[uuid.UUID], token uuid.UUID) (int64, error) {
+func (s queueStore) Finish(ctx context.Context, it workqueue.Item[ids.ProductID], token uuid.UUID) (int64, error) {
 	return s.q(ctx).FinishRatingRecompute(ctx, store.FinishRatingRecomputeParams{ProductID: it.Key, Seq: it.Seq, ClaimToken: token})
 }
 
-func (s queueStore) Rearm(ctx context.Context, it workqueue.Item[uuid.UUID], token uuid.UUID, dueAt time.Time) (int64, error) {
+func (s queueStore) Rearm(ctx context.Context, it workqueue.Item[ids.ProductID], token uuid.UUID, dueAt time.Time) (int64, error) {
 	return s.q(ctx).RearmRatingRecompute(ctx, store.RearmRatingRecomputeParams{ProductID: it.Key, DueAt: dueAt, Attempts: it.Attempts, ClaimToken: token})
 }
 
-func (s queueStore) Fail(ctx context.Context, it workqueue.Item[uuid.UUID], f workqueue.Failure) (int64, error) {
+func (s queueStore) Fail(ctx context.Context, it workqueue.Item[ids.ProductID], f workqueue.Failure) (int64, error) {
 	return s.q(ctx).FailRatingRecompute(ctx, store.FailRatingRecomputeParams{
 		ProductID: it.Key, Seq: it.Seq, ClaimToken: f.Token, DueAt: f.DueAt, LastError: &f.Message, FailedAt: f.FailedAt,
 	})
 }
 
-func (s *Service) project(ctx context.Context, productID uuid.UUID) error {
+func (s *Service) project(ctx context.Context, productID ids.ProductID) error {
 	st, err := s.q(ctx).ProductStats(ctx, productID)
 	if err != nil {
 		return err
@@ -141,7 +141,7 @@ func (s *Service) project(ctx context.Context, productID uuid.UUID) error {
 	return s.bust(ctx, storeID, productID)
 }
 
-func (s *Service) bust(ctx context.Context, storeID ids.StoreID, productID uuid.UUID) error {
+func (s *Service) bust(ctx context.Context, storeID ids.StoreID, productID ids.ProductID) error {
 	tags := []string{revalidate.ProductTag(productID)}
 	st, err := s.d.Stores.Store(ctx, storeID)
 	switch {

@@ -87,7 +87,7 @@ func newCatalogSocialReviewFixture(t *testing.T) *catalogSocialReviewFixture {
 	return f
 }
 
-func (f *catalogSocialReviewFixture) order(ctx context.Context, orderNo string, buyerID ids.BuyerID, storeID ids.StoreID, itemID, productID uuid.UUID) {
+func (f *catalogSocialReviewFixture) order(ctx context.Context, orderNo string, buyerID ids.BuyerID, storeID ids.StoreID, itemID uuid.UUID, productID ids.ProductID) {
 	f.t.Helper()
 	id, err := orderfixture.Insert(ctx, f.d, orderfixture.Order{BuyerID: buyerID, StoreID: storeID, Payable: 120, CompletedAt: f.now})
 	if err != nil {
@@ -209,8 +209,8 @@ func TestSocialProductsVerifiesCatalogProductAndStoreOwnership(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	missing := uuid.NewV7()
-	for name, badID := range map[string]uuid.UUID{
+	missing := ids.New[ids.ProductID](uuid.NewV7)
+	for name, badID := range map[string]ids.ProductID{
 		"不存在":  missing,
 		"草稿":   draft.ID,
 		"已下架":  archived.ID,
@@ -232,14 +232,14 @@ func TestSocialProductsVerifiesCatalogProductAndStoreOwnership(t *testing.T) {
 	}
 
 	cards := socialCards{catalog: f.catalog}
-	pubCards, err := cards.Cards(ctx, []uuid.UUID{active.ID, draft.ID}, false)
+	pubCards, err := cards.Cards(ctx, []ids.ProductID{active.ID, draft.ID}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(pubCards) != 1 || pubCards[active.ID].Name != active.Title || !pubCards[active.ID].Available {
 		t.Fatalf("公開卡片應只回上架商品：%+v", pubCards)
 	}
-	ownCards, err := cards.Cards(ctx, []uuid.UUID{active.ID, draft.ID}, true)
+	ownCards, err := cards.Cards(ctx, []ids.ProductID{active.ID, draft.ID}, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -262,7 +262,7 @@ func TestReviewProjectsRatingToCatalogAsynchronouslyAndToleratesMissingProduct(t
 
 	f.order(ctx, "ORD-1", b1, store1, reviewItemID(1), prod.ID)
 	f.order(ctx, "ORD-2", b2, store1, reviewItemID(2), prod.ID)
-	f.order(ctx, "ORD-MISSING", b2, store1, reviewItemID(3), uuid.NewV7())
+	f.order(ctx, "ORD-MISSING", b2, store1, reviewItemID(3), ids.New[ids.ProductID](uuid.NewV7))
 
 	r1, err := f.review.Submit(ctx, review.SubmitInput{BuyerID: b1, OrderNo: "ORD-1", OrderItemID: reviewItemID(1), Rating: 5, Content: "很棒"})
 	if err != nil {

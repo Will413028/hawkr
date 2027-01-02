@@ -76,12 +76,12 @@ func portsOf(d Deps) ports {
 }
 
 type productLinks interface {
-	VerifyLinkable(ctx context.Context, productID uuid.UUID, storeID ids.StoreID) error
+	VerifyLinkable(ctx context.Context, productID ids.ProductID, storeID ids.StoreID) error
 }
 
 type catalogProducts struct{ catalog productLinks }
 
-func (a catalogProducts) VerifyProduct(ctx context.Context, productID uuid.UUID, storeID ids.StoreID) error {
+func (a catalogProducts) VerifyProduct(ctx context.Context, productID ids.ProductID, storeID ids.StoreID) error {
 	err := a.catalog.VerifyLinkable(ctx, productID, storeID)
 	switch {
 	case errors.Is(err, catalog.ErrLinkProductUnavailable):

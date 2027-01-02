@@ -1,7 +1,6 @@
 package procurement
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -9,6 +8,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
@@ -35,7 +35,7 @@ type fakeCatalog struct {
 func newFakeCatalog(n int) *fakeCatalog {
 	f := &fakeCatalog{}
 	for i := range n {
-		f.items = append(f.items, catalog.ProductSummary{ID: searchUUID(n - i), StoreID: idfixture.Store(int64(n - i))})
+		f.items = append(f.items, catalog.ProductSummary{ID: ids.From[ids.ProductID](searchUUID(n - i)), StoreID: idfixture.Store(int64(n - i))})
 		f.keys = append(f.keys, int64((n-i)/3))
 	}
 	return f
@@ -51,7 +51,7 @@ func (f *fakeCatalog) ListPublicProducts(_ context.Context, at time.Time, filter
 	if after != nil {
 		start = len(f.items)
 		for i, it := range f.items {
-			if f.keys[i] < after.Key || (f.keys[i] == after.Key && bytes.Compare(it.ID[:], after.ID[:]) < 0) {
+			if f.keys[i] < after.Key || (f.keys[i] == after.Key && it.ID.UUID().Compare(after.ID) < 0) {
 				start = i
 				break
 			}
@@ -61,7 +61,7 @@ func (f *fakeCatalog) ListPublicProducts(_ context.Context, at time.Time, filter
 	page := catalog.ProductPage{Items: f.items[start:end]}
 	if end < len(f.items) {
 		last := f.items[end-1]
-		page.Next = &catalog.ListCursor{Key: f.keys[end-1], ID: last.ID}
+		page.Next = &catalog.ListCursor{Key: f.keys[end-1], ID: last.ID.UUID()}
 	}
 	return page, nil
 }
@@ -76,7 +76,7 @@ func TestProductSearchKeysetPagesNeitherRepeatNorSkip(t *testing.T) {
 	s := searcherOf(f)
 	q := SearchQuery{CategoryID: searchUUID(900)}
 
-	seen := map[uuid.UUID]bool{}
+	seen := map[ids.ProductID]bool{}
 	var after SearchCursor
 	pages := 0
 	for {

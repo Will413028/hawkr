@@ -24,7 +24,7 @@ type RestockListInput struct {
 
 type Restock struct {
 	BuyerID   ids.BuyerID
-	ProductID uuid.UUID
+	ProductID ids.ProductID
 	SKUID     ids.SkuID
 	CreatedAt time.Time
 }
@@ -38,7 +38,7 @@ type RestockTargeted struct {
 	OccurredAt  time.Time
 	EventID     uuid.UUID
 	BuyerID     ids.BuyerID
-	ProductID   uuid.UUID
+	ProductID   ids.ProductID
 	SKUID       ids.SkuID
 	ProductName string
 	ImageKey    string

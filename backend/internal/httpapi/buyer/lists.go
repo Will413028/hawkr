@@ -2,7 +2,6 @@ package buyer
 
 import (
 	"context"
-	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -36,10 +35,10 @@ type Ports struct {
 type listModule interface {
 	ListFavorites(context.Context, model.ProductListInput) (model.ProductPage, error)
 	FavoriteCount(context.Context, ids.BuyerID) (int64, error)
-	CheckFavorite(context.Context, ids.BuyerID, uuid.UUID) (bool, error)
-	BatchCheckFavorites(context.Context, ids.BuyerID, []uuid.UUID) (map[uuid.UUID]bool, error)
-	AddFavorite(context.Context, ids.BuyerID, uuid.UUID) error
-	RemoveFavorite(context.Context, ids.BuyerID, uuid.UUID) error
+	CheckFavorite(context.Context, ids.BuyerID, ids.ProductID) (bool, error)
+	BatchCheckFavorites(context.Context, ids.BuyerID, []ids.ProductID) (map[ids.ProductID]bool, error)
+	AddFavorite(context.Context, ids.BuyerID, ids.ProductID) error
+	RemoveFavorite(context.Context, ids.BuyerID, ids.ProductID) error
 	ListFollows(context.Context, model.ListInput) (model.Page, error)
 	FollowCount(context.Context, ids.BuyerID) (int64, error)
 	CheckFollow(context.Context, ids.BuyerID, ids.StoreID) (bool, error)
@@ -47,7 +46,7 @@ type listModule interface {
 	Follow(context.Context, ids.BuyerID, ids.StoreID) error
 	Unfollow(context.Context, ids.BuyerID, ids.StoreID) error
 	ListVisits(context.Context, model.ProductListInput) (model.ProductPage, error)
-	RecordVisit(context.Context, ids.BuyerID, uuid.UUID) error
+	RecordVisit(context.Context, ids.BuyerID, ids.ProductID) error
 	ClearVisits(context.Context, ids.BuyerID) error
 }
 
@@ -86,15 +85,15 @@ func itemIDs(items []model.Item) []ids.StoreID {
 	return out
 }
 
-func productIDs(items []model.ProductItem) []uuid.UUID {
-	out := make([]uuid.UUID, len(items))
+func productIDs(items []model.ProductItem) []ids.ProductID {
+	out := make([]ids.ProductID, len(items))
 	for i, item := range items {
 		out[i] = item.ID
 	}
 	return out
 }
 
-func (h *App) productCards(ctx context.Context, buyerID ids.BuyerID, items []model.ProductItem, includeInactive bool) (map[uuid.UUID]*pb.ProductCard, error) {
+func (h *App) productCards(ctx context.Context, buyerID ids.BuyerID, items []model.ProductItem, includeInactive bool) (map[ids.ProductID]*pb.ProductCard, error) {
 	productIDs := productIDs(items)
 	products, err := h.ports.Products.Cards(ctx, productIDs, includeInactive)
 	if err != nil {
@@ -122,7 +121,7 @@ func (h *App) productCards(ctx context.Context, buyerID ids.BuyerID, items []mod
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[uuid.UUID]*pb.ProductCard, len(productIDs))
+	out := make(map[ids.ProductID]*pb.ProductCard, len(productIDs))
 	for _, id := range productIDs {
 		card := &pb.ProductCard{Id: id.String()}
 		p, exists := products[id]
@@ -198,7 +197,7 @@ func (h *App) CheckFavorite(ctx context.Context, req *connect.Request[pb.CheckFa
 	if err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseUUID("product_id", req.Msg.GetProductId())
+	id, err := rpc.ParseEntityUUID[ids.ProductID]("product_id", req.Msg.GetProductId())
 	if err != nil {
 		return nil, err
 	}
@@ -221,16 +220,16 @@ func batchIDs(values []string, field string) ([]ids.StoreID, error) {
 	return out, nil
 }
 
-func batchUUIDs(values []string, field string) ([]uuid.UUID, error) {
-	ids := make([]uuid.UUID, len(values))
+func batchUUIDs(values []string, field string) ([]ids.ProductID, error) {
+	productIDs := make([]ids.ProductID, len(values))
 	for i, value := range values {
-		id, err := rpc.ParseUUID(field, value)
+		id, err := rpc.ParseEntityUUID[ids.ProductID](field, value)
 		if err != nil {
 			return nil, err
 		}
-		ids[i] = id
+		productIDs[i] = id
 	}
-	return ids, nil
+	return productIDs, nil
 }
 
 func (h *App) BatchCheckFavorites(ctx context.Context, req *connect.Request[pb.BatchCheckFavoritesRequest]) (*connect.Response[pb.BatchCheckFavoritesResponse], error) {
@@ -238,16 +237,16 @@ func (h *App) BatchCheckFavorites(ctx context.Context, req *connect.Request[pb.B
 	if err != nil {
 		return nil, err
 	}
-	ids, err := batchUUIDs(req.Msg.GetProductIds(), "product_ids")
+	productIDs, err := batchUUIDs(req.Msg.GetProductIds(), "product_ids")
 	if err != nil {
 		return nil, err
 	}
-	checked, err := h.lists().BatchCheckFavorites(ctx, buyerID, ids)
+	checked, err := h.lists().BatchCheckFavorites(ctx, buyerID, productIDs)
 	if err != nil {
 		return nil, err
 	}
 	out := &pb.BatchCheckFavoritesResponse{}
-	for i, id := range ids {
+	for i, id := range productIDs {
 		if checked[id] {
 			out.FavoritedProductIds = append(out.FavoritedProductIds, req.Msg.ProductIds[i])
 		}
@@ -260,7 +259,7 @@ func (h *App) AddFavorite(ctx context.Context, req *connect.Request[pb.AddFavori
 	if err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseUUID("product_id", req.Msg.GetProductId())
+	id, err := rpc.ParseEntityUUID[ids.ProductID]("product_id", req.Msg.GetProductId())
 	if err != nil {
 		return nil, err
 	}
@@ -275,7 +274,7 @@ func (h *App) RemoveFavorite(ctx context.Context, req *connect.Request[pb.Remove
 	if err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseUUID("product_id", req.Msg.GetProductId())
+	id, err := rpc.ParseEntityUUID[ids.ProductID]("product_id", req.Msg.GetProductId())
 	if err != nil {
 		return nil, err
 	}
@@ -430,7 +429,7 @@ func (h *App) RecordVisit(ctx context.Context, req *connect.Request[pb.RecordVis
 	if err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseUUID("product_id", req.Msg.GetProductId())
+	id, err := rpc.ParseEntityUUID[ids.ProductID]("product_id", req.Msg.GetProductId())
 	if err != nil {
 		return nil, err
 	}
@@ -485,7 +484,7 @@ func (h *App) SubscribeRestock(ctx context.Context, req *connect.Request[pb.Subs
 	if err != nil {
 		return nil, err
 	}
-	productID, err := rpc.ParseUUID("product_id", req.Msg.GetProductId())
+	productID, err := rpc.ParseEntityUUID[ids.ProductID]("product_id", req.Msg.GetProductId())
 	if err != nil {
 		return nil, err
 	}

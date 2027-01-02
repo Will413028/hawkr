@@ -47,7 +47,7 @@ func TestProductCardsPublicAndIncludeInactive(t *testing.T) {
 	}
 	hidden := f.active(storeB, acctB, f.input("店家不可曝光"))
 	f.setExposable(storeB, false)
-	all := []uuid.UUID{active.ID, soldOut.ID, archived.ID, draft.ID, deleted.ID, hidden.ID, uuid.NewV7()}
+	all := []ids.ProductID{active.ID, soldOut.ID, archived.ID, draft.ID, deleted.ID, hidden.ID, ids.New[ids.ProductID](uuid.NewV7)}
 
 	pub, err := f.m.ProductCards(f.ct, f.clock(), all, false)
 	if err != nil {
@@ -80,8 +80,14 @@ func TestBatchReadsRejectBadInputAndTolerateEmpty(t *testing.T) {
 	t.Parallel()
 	f := newProductFixture(t)
 	for name, call := range map[string]func([]uuid.UUID) error{
-		"cards":  func(ids []uuid.UUID) error { _, err := f.m.ProductCards(f.ct, f.clock(), ids, true); return err },
-		"stores": func(ids []uuid.UUID) error { _, err := f.m.StoreIDsByProducts(f.ct, ids); return err },
+		"cards": func(raw []uuid.UUID) error {
+			_, err := f.m.ProductCards(f.ct, f.clock(), ids.FromSlice[ids.ProductID](raw), true)
+			return err
+		},
+		"stores": func(raw []uuid.UUID) error {
+			_, err := f.m.StoreIDsByProducts(f.ct, ids.FromSlice[ids.ProductID](raw))
+			return err
+		},
 		"checkout": func(raw []uuid.UUID) error {
 			_, err := f.m.CheckoutSnapshot(f.ct, ids.FromSlice[ids.SkuID](raw))
 			return err
@@ -123,11 +129,11 @@ func TestProductStoreIDsIncludeInactiveButNotDeleted(t *testing.T) {
 	if err := f.m.DeleteProduct(f.ct, storeA, deleted.ID, 0, nil); err != nil {
 		t.Fatal(err)
 	}
-	got, err := f.m.StoreIDsByProducts(f.ct, []uuid.UUID{active.ID, draft.ID, archived.ID, deleted.ID, uuid.NewV7()})
+	got, err := f.m.StoreIDsByProducts(f.ct, []ids.ProductID{active.ID, draft.ID, archived.ID, deleted.ID, ids.New[ids.ProductID](uuid.NewV7)})
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := map[uuid.UUID]ids.StoreID{active.ID: storeA, draft.ID: storeA, archived.ID: storeB}
+	want := map[ids.ProductID]ids.StoreID{active.ID: storeA, draft.ID: storeA, archived.ID: storeB}
 	if len(got) != len(want) {
 		t.Fatalf("store ids = %v, want %v", got, want)
 	}
@@ -265,7 +271,7 @@ func TestSkuSnapshotsSayWhetherTheProductPageIsReadable(t *testing.T) {
 	}
 	taken := f.active(storeID, acct, stocked(f.input("措施中"), 1))
 	if err := f.d.InTx(f.ct, func(ctx context.Context) error {
-		return f.m.product.ApplyTakedown(ctx, uuid.NewV7(), []uuid.UUID{taken.ID})
+		return f.m.product.ApplyTakedown(ctx, uuid.NewV7(), []ids.ProductID{taken.ID})
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -355,14 +361,14 @@ func TestFavoriteCountOnMissingAndDeletedProducts(t *testing.T) {
 		t.Fatalf("count = %d, want 0 after the Remove", favorites)
 	}
 	for name, err := range map[string]error{
-		"add unknown":    f.m.AddFavorite(f.ct, uuid.NewV7()),
-		"remove unknown": f.m.RemoveFavorite(f.ct, uuid.NewV7()),
+		"add unknown":    f.m.AddFavorite(f.ct, ids.New[ids.ProductID](uuid.NewV7)),
+		"remove unknown": f.m.RemoveFavorite(f.ct, ids.New[ids.ProductID](uuid.NewV7)),
 	} {
 		if !errors.Is(err, ErrProductNotFound) {
 			t.Errorf("%s = %v, want ErrProductNotFound", name, err)
 		}
 	}
-	for name, err := range map[string]error{"add nil": f.m.AddFavorite(f.ct, uuid.Nil()), "remove nil": f.m.RemoveFavorite(f.ct, uuid.Nil())} {
+	for name, err := range map[string]error{"add nil": f.m.AddFavorite(f.ct, ids.ProductID{}), "remove nil": f.m.RemoveFavorite(f.ct, ids.ProductID{})} {
 		if !errors.Is(err, ErrInvalidInput) {
 			t.Errorf("%s = %v, want ErrInvalidInput", name, err)
 		}
@@ -477,7 +483,7 @@ func TestVerifyLinkableTellsUnavailableFromAnotherStores(t *testing.T) {
 	if err := f.m.VerifyLinkable(f.ct, active.ID, storeA); err != nil {
 		t.Fatalf("VerifyLinkable(own listed product) = %v, want nil", err)
 	}
-	for name, id := range map[string]uuid.UUID{"draft": draft.ID, "missing": uuid.NewV7()} {
+	for name, id := range map[string]ids.ProductID{"draft": draft.ID, "missing": ids.New[ids.ProductID](uuid.NewV7)} {
 		if err := f.m.VerifyLinkable(f.ct, id, storeA); !errors.Is(err, ErrLinkProductUnavailable) {
 			t.Fatalf("VerifyLinkable(%s) = %v, want ErrLinkProductUnavailable", name, err)
 		}

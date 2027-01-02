@@ -18,11 +18,11 @@ import (
 func TestInvalidRestockInputsAreRejectedBeforeDatabaseAccess(t *testing.T) {
 	service := New(Deps{Logger: slog.New(slog.DiscardHandler), Preservation: &preservation.Module{}, DB: &db.DB{}, Now: time.Now})
 	ctx := context.Background()
-	valid, nilID := uuid.NewV7(), uuid.Nil()
+	valid, nilID := ids.New[ids.ProductID](uuid.NewV7), ids.ProductID{}
 	validSKU, nilSKU := ids.New[ids.SkuID](uuid.NewV7), ids.SkuID{}
-	tooMany := make([]uuid.UUID, model.MaxRestockBatch+1)
+	tooMany := make([]ids.ProductID, model.MaxRestockBatch+1)
 	for i := range tooMany {
-		tooMany[i] = uuid.NewV7()
+		tooMany[i] = ids.New[ids.ProductID](uuid.NewV7)
 	}
 	cases := map[string]func() error{
 		"subscribe product": func() error { return service.Subscribe(ctx, idfixture.Buyer(1), nilID, validSKU) },
@@ -32,7 +32,7 @@ func TestInvalidRestockInputsAreRejectedBeforeDatabaseAccess(t *testing.T) {
 		"unsubscribe buyer": func() error { return service.Unsubscribe(ctx, ids.BuyerID{}, validSKU) },
 		"batch buyer":       func() error { _, err := service.BatchCheck(ctx, ids.BuyerID{}, nil); return err },
 		"batch nil id": func() error {
-			_, err := service.BatchCheck(ctx, idfixture.Buyer(1), []uuid.UUID{valid, nilID})
+			_, err := service.BatchCheck(ctx, idfixture.Buyer(1), []ids.ProductID{valid, nilID})
 			return err
 		},
 		"batch too large": func() error { _, err := service.BatchCheck(ctx, idfixture.Buyer(1), tooMany); return err },

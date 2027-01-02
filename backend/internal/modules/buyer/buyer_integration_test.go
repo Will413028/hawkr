@@ -298,7 +298,7 @@ func TestDeletionLifecycle(t *testing.T) {
 	}
 	must(t, fixture.module.Follow(ctx, buyer.BuyerID, idfixture.Store(21)))
 	must(t, fixture.module.RecordVisit(ctx, buyer.BuyerID, pid(11)))
-	removed := map[uuid.UUID]bool{}
+	removed := map[ids.ProductID]bool{}
 	deleted := 0
 	events.Subscribe(fixture.bus, func(_ context.Context, event FavoriteRemoved) error {
 		removed[event.ProductID] = true
@@ -638,13 +638,13 @@ func TestVisitsRoundTripUUIDProductIDs(t *testing.T) {
 	fixture := setup(t)
 	ctx := context.Background()
 	buyer := profile(t, fixture, idfixture.Account(1))
-	products := []uuid.UUID{uuid.NewV7(), uuid.NewV7()}
-	for _, id := range []uuid.UUID{products[0], products[1], products[0]} {
+	products := []ids.ProductID{ids.New[ids.ProductID](uuid.NewV7), ids.New[ids.ProductID](uuid.NewV7)}
+	for _, id := range []ids.ProductID{products[0], products[1], products[0]} {
 		must(t, fixture.module.RecordVisit(ctx, buyer.BuyerID, id))
 	}
 	page, err := fixture.module.ListVisits(ctx, ProductListInput{BuyerID: buyer.BuyerID})
 	must(t, err)
-	seen := map[uuid.UUID]bool{}
+	seen := map[ids.ProductID]bool{}
 	for _, item := range page.Items {
 		seen[item.ID] = true
 	}
@@ -695,11 +695,11 @@ func TestKeysetPaginationAndVisits(t *testing.T) {
 	}
 }
 
-func pid(n int64) uuid.UUID {
+func pid(n int64) ids.ProductID {
 	var id uuid.UUID
 	binary.BigEndian.PutUint64(id[8:], uint64(n))
 	id[0] = 0x01
-	return id
+	return ids.From[ids.ProductID](id)
 }
 
 func stringsOf[T ~string](values []T) []string {

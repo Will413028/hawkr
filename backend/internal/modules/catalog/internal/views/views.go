@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/text"
@@ -40,8 +39,8 @@ func New(d Deps) *Service { return &Service{d: d} }
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
 
-func (s *Service) Record(ctx context.Context, productID uuid.UUID, v Visitor) error {
-	if productID == (uuid.UUID{}) {
+func (s *Service) Record(ctx context.Context, productID ids.ProductID, v Visitor) error {
+	if productID.IsZero() {
 		return apperr.DeveloperOnly(apperr.KindInvalidInput, "product ID is required")
 	}
 	if (v.AccountID.IsZero() && v.IP == "") || viewerkey.DeclaredBot(v.UserAgent) {

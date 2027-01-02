@@ -270,7 +270,7 @@ type AuthorityOrderTargetsRow struct {
 	Position                int16
 	AccountID               ids.AccountID
 	StoreID                 *ids.StoreID
-	ProductIds              []uuid.UUID
+	ProductIds              []ids.ProductID
 	Notice                  *string
 	NotifiedAt              *time.Time
 	NoticeNote              *string

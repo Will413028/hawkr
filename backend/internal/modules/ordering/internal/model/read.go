@@ -25,7 +25,7 @@ type ReviewOrder struct {
 
 type ReviewOrderItem struct {
 	OrderItemID uuid.UUID
-	ProductID   *uuid.UUID
+	ProductID   *ids.ProductID
 	SkuName     string
 	Price       int64
 }

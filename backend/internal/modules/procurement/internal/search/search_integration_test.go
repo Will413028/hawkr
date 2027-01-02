@@ -256,7 +256,7 @@ func (f *fixture) eventTypes(id uuid.UUID) []string {
 func hits(stores ...ids.StoreID) candidate.Page {
 	var h []candidate.Hit
 	for _, s := range stores {
-		h = append(h, candidate.Hit{ProductID: categoryID(int(idfixture.Number(s.UUID()) * 100)), StoreID: s})
+		h = append(h, candidate.Hit{ProductID: ids.From[ids.ProductID](categoryID(int(idfixture.Number(s.UUID()) * 100))), StoreID: s})
 	}
 	return candidate.Page{Hits: h}
 }

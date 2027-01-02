@@ -32,7 +32,7 @@ import (
 )
 
 type ProductVerifier interface {
-	VerifyProduct(ctx context.Context, productID uuid.UUID, storeID ids.StoreID) error
+	VerifyProduct(ctx context.Context, productID ids.ProductID, storeID ids.StoreID) error
 }
 
 var (
@@ -102,11 +102,11 @@ func requirePublishable(ctx context.Context, body string, hasImage bool) error {
 	return nil
 }
 
-func (s *Service) verifyProduct(ctx context.Context, productID *uuid.UUID, storeID ids.StoreID) error {
+func (s *Service) verifyProduct(ctx context.Context, productID *ids.ProductID, storeID ids.StoreID) error {
 	if productID == nil {
 		return nil
 	}
-	if *productID == uuid.Nil() {
+	if productID.IsZero() {
 		return apperr.ForUser(apperr.KindInvalidInput, text.PostProductInvalid(uitext.LocaleFrom(ctx))).On("ProductID")
 	}
 	err := s.d.Products.VerifyProduct(ctx, *productID, storeID)

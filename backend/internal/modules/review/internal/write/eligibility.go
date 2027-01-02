@@ -31,8 +31,8 @@ func windowRefusal(completedAt, now time.Time) error {
 	return nil
 }
 
-func productRefusal(productID uuid.UUID) error {
-	if productID == uuid.Nil() {
+func productRefusal(productID ids.ProductID) error {
+	if productID.IsZero() {
 		return model.WithReason(apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the order item has no product"), model.ReasonItemHasNoProduct)
 	}
 	return nil

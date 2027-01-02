@@ -100,7 +100,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	if _, err := d.Pool().Exec(ctx, `UPDATE ordering.orders SET order_no = 'LOCK-ORDER-REVIEW' WHERE id = $1`, reviewOrderID); err != nil {
 		t.Fatal(err)
 	}
-	if err := orderfixture.Item(ctx, d, reviewOrderID, reviewItemID, uuid.NewV7(), "測試商品", 100); err != nil {
+	if err := orderfixture.Item(ctx, d, reviewOrderID, reviewItemID, ids.New[ids.ProductID](uuid.NewV7), "測試商品", 100); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := reviewModule.Submit(ctx, review.SubmitInput{BuyerID: buyerProfile.BuyerID, OrderNo: "LOCK-ORDER-REVIEW", OrderItemID: reviewItemID, Rating: 5, Content: "測試評價"}); err != nil {
@@ -279,7 +279,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 			break
 		}
 	}
-	screenRepost := func(hash pdq.Hash) uuid.UUID {
+	screenRepost := func(hash pdq.Hash) ids.ProductID {
 		p, err := catalogModule.CreateProduct(ctx, store.StoreID, media.Uploader{AccountID: sellerAccount}, catalog.ProductInput{
 			Title: "鎖順序來源商品", CategoryID: leaf, Gallery: []catalog.Image{{Token: stagedImage(t, med, sellerAccount)}}, Skus: []catalog.SkuInput{{Currency: "TWD", Price: 100}},
 		}, nil)
@@ -290,13 +290,13 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 		if _, err := catalogModule.SetProductStatus(ctx, store.StoreID, p.ID, p.Version, catalog.StatusActive, nil); err != nil {
 			t.Fatal(err)
 		}
-		if err := repost.Screen(ctx, moderation.RepostArgs{ContentKind: contentkind.Product, ContentID: p.ID}); err != nil {
+		if err := repost.Screen(ctx, moderation.RepostArgs{ContentKind: contentkind.Product, ContentID: p.ID.UUID()}); err != nil {
 			t.Fatal(err)
 		}
 		return p.ID
 	}
 	autoProduct := screenRepost(productHash)
-	if active, err := sanctioning.ActiveTakedownOfContent(ctx, contentkind.ContentRef{Kind: contentkind.Product, ID: autoProduct}); err != nil || active == nil {
+	if active, err := sanctioning.ActiveTakedownOfContent(ctx, contentkind.ContentRef{Kind: contentkind.Product, ID: autoProduct.UUID()}); err != nil || active == nil {
 		t.Fatalf("catalog screen high confidence takedown = %v, %v", active, err)
 	}
 	lowHash := productHash

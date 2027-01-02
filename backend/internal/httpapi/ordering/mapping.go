@@ -22,7 +22,7 @@ import (
 )
 
 type ProductCards interface {
-	ProductCards(ctx context.Context, at time.Time, ids []uuid.UUID, includeInactive bool) (map[uuid.UUID]catalog.ProductCard, error)
+	ProductCards(ctx context.Context, at time.Time, idList []ids.ProductID, includeInactive bool) (map[ids.ProductID]catalog.ProductCard, error)
 }
 
 type views struct {
@@ -33,19 +33,19 @@ type views struct {
 	now      func() time.Time
 }
 
-func (v views) lineImages(ctx context.Context, orders []modordering.Order) (map[uuid.UUID]*commonpb.Image, error) {
-	var ids []uuid.UUID
-	seen := map[uuid.UUID]bool{}
+func (v views) lineImages(ctx context.Context, orders []modordering.Order) (map[ids.ProductID]*commonpb.Image, error) {
+	var productIDs []ids.ProductID
+	seen := map[ids.ProductID]bool{}
 	for _, o := range orders {
 		for _, line := range o.Items {
 			if line.ProductID != nil && !seen[*line.ProductID] {
 				seen[*line.ProductID] = true
-				ids = append(ids, *line.ProductID)
+				productIDs = append(productIDs, *line.ProductID)
 			}
 		}
 	}
-	out := make(map[uuid.UUID]*commonpb.Image, len(ids))
-	for batch := range slices.Chunk(ids, catalog.MaxBatchIDs) {
+	out := make(map[ids.ProductID]*commonpb.Image, len(productIDs))
+	for batch := range slices.Chunk(productIDs, catalog.MaxBatchIDs) {
 		cards, err := v.products.ProductCards(ctx, v.now(), batch, true)
 		if err != nil {
 			return nil, fmt.Errorf("httpapi/ordering: read product covers: %w", err)
@@ -97,7 +97,7 @@ var reviewStates = map[review.ItemState]pb.OrderLineReviewState{
 	review.ItemNotReviewable: pb.OrderLineReviewState_ORDER_LINE_REVIEW_STATE_NOT_REVIEWABLE,
 }
 
-func toLines(o modordering.Order, images map[uuid.UUID]*commonpb.Image, states map[uuid.UUID]review.ItemState) ([]*pb.OrderLine, error) {
+func toLines(o modordering.Order, images map[ids.ProductID]*commonpb.Image, states map[uuid.UUID]review.ItemState) ([]*pb.OrderLine, error) {
 	amounts := rpc.NewAmounts(o.Currency)
 	out := make([]*pb.OrderLine, len(o.Items))
 	for i, line := range o.Items {

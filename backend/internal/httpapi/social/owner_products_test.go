@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -56,8 +57,8 @@ func (p *productsOutsideIdempotency) Run(ctx context.Context, key idempotency.Ke
 }
 
 func TestOwnerWriteReadsTheProductAfterTheTransaction(t *testing.T) {
-	pid := uuid.UUID{15: 88}
-	products := &fakeProducts{cards: map[uuid.UUID]ProductInfo{pid: {ID: pid, Currency: "TWD", Name: "茶"}}}
+	pid := ids.From[ids.ProductID](uuid.UUID{15: 88})
+	products := &fakeProducts{cards: map[ids.ProductID]ProductInfo{pid: {ID: pid, Currency: "TWD", Name: "茶"}}}
 	idem := &productsOutsideIdempotency{products: products}
 
 	resp, err := ownerClient(t, idem, products).CreatePost(t.Context(), createReq(uuidV4()))

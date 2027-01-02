@@ -27,12 +27,12 @@ const socialApp = "social.v1.SocialAppService"
 
 type socialProducts struct{ catalog *catalog.Module }
 
-func (p socialProducts) Cards(ctx context.Context, ids []uuid.UUID, includeInactive bool) (map[uuid.UUID]httpsocial.ProductInfo, error) {
-	items, err := p.catalog.ProductCards(ctx, time.Now(), ids, includeInactive)
+func (p socialProducts) Cards(ctx context.Context, idList []ids.ProductID, includeInactive bool) (map[ids.ProductID]httpsocial.ProductInfo, error) {
+	items, err := p.catalog.ProductCards(ctx, time.Now(), idList, includeInactive)
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[uuid.UUID]httpsocial.ProductInfo, len(items))
+	out := make(map[ids.ProductID]httpsocial.ProductInfo, len(items))
 	for id, item := range items {
 		out[id] = httpsocial.ProductInfo{
 			ID: item.ID, StoreID: item.StoreID, Name: item.Title, ImageKey: item.CoverKey,

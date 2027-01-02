@@ -83,7 +83,7 @@ func (s *Service) page(ctx context.Context, list []store.ReviewReview, size int3
 	return out, nil
 }
 
-func (s *Service) ListProductReviews(ctx context.Context, productID uuid.UUID, viewerBuyerID ids.BuyerID, f model.Filter, after *model.Cursor, size int32) (model.Page, error) {
+func (s *Service) ListProductReviews(ctx context.Context, productID ids.ProductID, viewerBuyerID ids.BuyerID, f model.Filter, after *model.Cursor, size int32) (model.Page, error) {
 	rating, err := ratingArg(ctx, f)
 	if err != nil {
 		return model.Page{}, err
@@ -222,7 +222,7 @@ func (s *Service) ReviewStore(ctx context.Context, id uuid.UUID) (model.ReviewSt
 	return model.ReviewStore{StoreID: row.StoreID, Public: row.Public}, nil
 }
 
-func (s *Service) ProductStats(ctx context.Context, productID uuid.UUID) (model.ProductStats, error) {
+func (s *Service) ProductStats(ctx context.Context, productID ids.ProductID) (model.ProductStats, error) {
 	r, err := s.q(ctx).ProductStats(ctx, productID)
 	return model.ProductStats{
 		Count: r.TotalCount, Average: r.AvgRating, WithImagesCount: r.WithImagesCount,

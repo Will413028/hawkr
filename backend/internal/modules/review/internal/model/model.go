@@ -74,7 +74,7 @@ type OrderForReview struct {
 
 type OrderItem struct {
 	OrderItemID uuid.UUID
-	ProductID   uuid.UUID
+	ProductID   ids.ProductID
 	SkuName     string
 	Price       int64
 }
@@ -92,7 +92,7 @@ type StateCandidate struct {
 	OrderStatus   string
 	CompletedAt   time.Time
 	FullyRefunded bool
-	ProductID     uuid.UUID
+	ProductID     ids.ProductID
 }
 
 type Orders interface {
@@ -115,7 +115,7 @@ type Review struct {
 	OrderItemID uuid.UUID
 	BuyerID     ids.BuyerID
 	StoreID     ids.StoreID
-	ProductID   uuid.UUID
+	ProductID   ids.ProductID
 	Rating      int
 	Content     string
 	Images      []Image
@@ -130,7 +130,7 @@ type ReportedReview struct {
 	ID        uuid.UUID
 	BuyerID   ids.BuyerID
 	StoreID   ids.StoreID
-	ProductID uuid.UUID
+	ProductID ids.ProductID
 	Rating    int
 	Content   string
 
@@ -205,9 +205,9 @@ type ReviewCreated struct {
 	ReviewID   uuid.UUID
 	BuyerID    ids.BuyerID
 	StoreID    ids.StoreID
-	ProductID  uuid.UUID
+	ProductID  ids.ProductID
 }
 
 type Catalog interface {
-	SetRating(ctx context.Context, productID uuid.UUID, average float64, count int32) (storeID ids.StoreID, changed bool, err error)
+	SetRating(ctx context.Context, productID ids.ProductID, average float64, count int32) (storeID ids.StoreID, changed bool, err error)
 }

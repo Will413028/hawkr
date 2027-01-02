@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
-	"uuid"
 )
 
 const addProductSales = `-- name: AddProductSales :execrows
@@ -22,7 +21,7 @@ WHERE id = $3
 type AddProductSalesParams struct {
 	Quantity int64
 	Now      time.Time
-	ID       uuid.UUID
+	ID       ids.ProductID
 }
 
 func (q *Queries) AddProductSales(ctx context.Context, arg AddProductSalesParams) (int64, error) {
@@ -61,7 +60,7 @@ SELECT p.store_id, EXISTS (SELECT 1 FROM changed) AS changed FROM catalog.produc
 `
 
 type SetProductRatingParams struct {
-	ID            uuid.UUID
+	ID            ids.ProductID
 	RatingAverage float64
 	ReviewCount   int32
 	Now           time.Time

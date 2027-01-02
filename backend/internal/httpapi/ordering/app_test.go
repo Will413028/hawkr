@@ -257,7 +257,7 @@ func TestProtoIdempotencyLevels(t *testing.T) {
 func TestPreviewCheckoutMapsRequestAndResponseWithLiveCoverImage(t *testing.T) {
 	t.Parallel()
 	skuID := ids.New[ids.SkuID](uuid.NewV7)
-	prodID := uuid.NewV7()
+	prodID := ids.New[ids.ProductID](uuid.NewV7)
 	voucherID := uuid.NewV7()
 	storeName := "好店"
 	m := &fakeModule{

@@ -38,7 +38,7 @@ func (f *productFixture) buyer() restockBuyer {
 	return restockBuyer{account: account, id: id}
 }
 
-func (f *productFixture) subscribe(buyerID ids.BuyerID, product uuid.UUID, sku ids.SkuID) {
+func (f *productFixture) subscribe(buyerID ids.BuyerID, product ids.ProductID, sku ids.SkuID) {
 	f.t.Helper()
 	if err := f.m.SubscribeRestock(f.ct, buyerID, product, sku); err != nil {
 		f.t.Fatal(err)
@@ -59,9 +59,9 @@ func (f *productFixture) listed(buyerID ids.BuyerID) []Restock {
 	return page.Items
 }
 
-func (f *productFixture) subscribed(buyerID ids.BuyerID, product uuid.UUID) bool {
+func (f *productFixture) subscribed(buyerID ids.BuyerID, product ids.ProductID) bool {
 	f.t.Helper()
-	got, err := f.m.BatchCheckRestock(f.ct, buyerID, []uuid.UUID{product})
+	got, err := f.m.BatchCheckRestock(f.ct, buyerID, []ids.ProductID{product})
 	if err != nil {
 		f.t.Fatal(err)
 	}
@@ -246,7 +246,7 @@ func TestSubscribeRejectsSKUsThatCannotBeSubscribed(t *testing.T) {
 	}
 	b := f.buyer()
 	cases := map[string]struct {
-		product uuid.UUID
+		product ids.ProductID
 		sku     ids.SkuID
 	}{
 		"unknown SKU":   {p.ID, ids.New[ids.SkuID](uuid.NewV7)},

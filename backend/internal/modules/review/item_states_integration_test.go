@@ -8,6 +8,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func TestItemStatesFollowTheSubmitRulesAndCountHiddenReviewsAsReviewed(t *testing.T) {
@@ -31,7 +32,7 @@ func TestItemStatesFollowTheSubmitRulesAndCountHiddenReviewsAsReviewed(t *testin
 	shippedItem.OrderStatus = "SHIPPED"
 	expiredItem.CompletedAt = now.Add(-review.ReviewWindow - 1)
 	edgeItem.CompletedAt = now.Add(-review.ReviewWindow)
-	quoteItem.ProductID = uuid.Nil()
+	quoteItem.ProductID = ids.ProductID{}
 	refunded := uuid.NewV7()
 	refundedItem := candidate(refunded)
 	refundedItem.FullyRefunded = true

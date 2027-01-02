@@ -12,6 +12,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
@@ -101,8 +102,8 @@ func TestBuyerOrderKeywordMatchesProductsAndOrderNumbersOnly(t *testing.T) {
 	old := seed.order(orderSpec{buyer: idfixture.Buyer(1), store: idfixture.Store(10), payable: 100, status: StatusCompleted, placedAgo: 3 * time.Hour})
 	seed.order(orderSpec{buyer: idfixture.Buyer(1), store: idfixture.Store(10), payable: 100, status: StatusCompleted, placedAgo: time.Hour})
 	others := seed.order(orderSpec{buyer: idfixture.Buyer(2), store: idfixture.Store(10), payable: 100, status: StatusCompleted})
-	seed.item(old.id, uuid.NewV7())
-	seed.item(others.id, uuid.NewV7())
+	seed.item(old.id, ids.New[ids.ProductID](uuid.NewV7))
+	seed.item(others.id, ids.New[ids.ProductID](uuid.NewV7))
 	for keyword, want := range map[string][]string{"高麗": {old.no}, "一箱": {old.no}, old.no: {old.no}, "王小": {}, "%": {}} {
 		page, err := reads.ListOrders(ctx, idfixture.Buyer(1), OrderFilter{Keyword: keyword}, nil, 1)
 		if err != nil || !slices.Equal(orderNos(page), want) {
@@ -151,7 +152,7 @@ func TestSellerAndAdminFilters(t *testing.T) {
 	first := seed.order(orderSpec{buyer: idfixture.Buyer(1), store: idfixture.Store(10), payable: 100, status: StatusPaid, placedAgo: 3 * time.Hour})
 	second := seed.order(orderSpec{buyer: idfixture.Buyer(2), store: idfixture.Store(10), payable: 100, status: StatusShipped, placedAgo: time.Hour})
 	other := seed.order(orderSpec{buyer: idfixture.Buyer(1), store: idfixture.Store(20), payable: 100, status: StatusPaid})
-	seed.item(first.id, uuid.NewV7())
+	seed.item(first.id, ids.New[ids.ProductID](uuid.NewV7))
 
 	seller := func(f SellerOrderFilter) []string {
 		page, err := reads.ListSellerOrders(ctx, idfixture.Store(10), f, nil, 10)
@@ -201,7 +202,7 @@ func TestOrderViewsAreScopedToTheirOwner(t *testing.T) {
 	seed, reads := newReadSeed(t)
 	ctx := context.Background()
 	o := seed.order(orderSpec{buyer: idfixture.Buyer(1), store: idfixture.Store(10), payable: 100, status: StatusCancelled})
-	product := uuid.NewV7()
+	product := ids.New[ids.ProductID](uuid.NewV7)
 	seed.item(o.id, product)
 	seed.cancellation(o.id, "SELLER")
 	seed.returnRequest(o.id, "WITHDRAWN", nil)

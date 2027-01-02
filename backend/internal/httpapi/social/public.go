@@ -52,7 +52,7 @@ type Stores interface {
 }
 
 type ProductInfo struct {
-	ID       uuid.UUID
+	ID       ids.ProductID
 	StoreID  ids.StoreID
 	Name     string
 	ImageKey string
@@ -64,7 +64,7 @@ type ProductInfo struct {
 }
 
 type Products interface {
-	Cards(ctx context.Context, ids []uuid.UUID, includeInactive bool) (map[uuid.UUID]ProductInfo, error)
+	Cards(ctx context.Context, ids []ids.ProductID, includeInactive bool) (map[ids.ProductID]ProductInfo, error)
 }
 
 type presenter struct {
@@ -566,7 +566,7 @@ type postStores struct {
 	cards        map[ids.StoreID]seller.StoreCard
 	blocking     map[ids.StoreID]bool
 	liked        map[uuid.UUID]bool
-	products     map[uuid.UUID]ProductInfo
+	products     map[ids.ProductID]ProductInfo
 	buyerDisplay map[ids.BuyerID]buyer.Display
 }
 
@@ -601,7 +601,7 @@ func canComment(c social.Caller, storeID ids.StoreID, blocking map[ids.StoreID]b
 	return !c.BuyerID.IsZero() && !blocking[storeID]
 }
 
-type productLookup func(ctx context.Context, posts []social.Post) func() map[uuid.UUID]ProductInfo
+type productLookup func(ctx context.Context, posts []social.Post) func() map[ids.ProductID]ProductInfo
 
 func (h *presenter) toPosts(ctx context.Context, c social.Caller, posts []social.Post, lookup productLookup) ([]*pb.Post, error) {
 	storeIDs := make([]ids.StoreID, len(posts))
@@ -647,28 +647,28 @@ func postIsCommentable(c social.Caller, p social.Post, stores postStores) bool {
 	return !c.OwnsStore(p.StoreID) || p.Readable
 }
 
-func (h *presenter) productsAlongside(ctx context.Context, posts []social.Post) func() map[uuid.UUID]ProductInfo {
-	found := make(chan map[uuid.UUID]ProductInfo, 1)
+func (h *presenter) productsAlongside(ctx context.Context, posts []social.Post) func() map[ids.ProductID]ProductInfo {
+	found := make(chan map[ids.ProductID]ProductInfo, 1)
 	go func() { found <- h.postProducts(ctx, posts) }()
-	return func() map[uuid.UUID]ProductInfo { return <-found }
+	return func() map[ids.ProductID]ProductInfo { return <-found }
 }
 
-func productsAfterCommit(context.Context, []social.Post) func() map[uuid.UUID]ProductInfo {
-	return func() map[uuid.UUID]ProductInfo { return nil }
+func productsAfterCommit(context.Context, []social.Post) func() map[ids.ProductID]ProductInfo {
+	return func() map[ids.ProductID]ProductInfo { return nil }
 }
 
-func (h *presenter) postProducts(ctx context.Context, posts []social.Post) map[uuid.UUID]ProductInfo {
-	var ids []uuid.UUID
+func (h *presenter) postProducts(ctx context.Context, posts []social.Post) map[ids.ProductID]ProductInfo {
+	var productIDs []ids.ProductID
 	for _, p := range posts {
 		if p.ProductID != nil {
-			ids = append(ids, *p.ProductID)
+			productIDs = append(productIDs, *p.ProductID)
 		}
 	}
-	return h.productCards(ctx, uniqUUIDs(ids))
+	return h.productCards(ctx, uniqProductIDs(productIDs))
 }
 
-func (h *presenter) productCards(ctx context.Context, ids []uuid.UUID) map[uuid.UUID]ProductInfo {
-	if len(ids) == 0 {
+func (h *presenter) productCards(ctx context.Context, productIDs []ids.ProductID) map[ids.ProductID]ProductInfo {
+	if len(productIDs) == 0 {
 		return nil
 	}
 	budget := h.productTimeout
@@ -677,9 +677,9 @@ func (h *presenter) productCards(ctx context.Context, ids []uuid.UUID) map[uuid.
 	}
 	ctx, cancel := context.WithTimeout(ctx, budget)
 	defer cancel()
-	cards, err := h.products.Cards(ctx, ids, h.ownerView)
+	cards, err := h.products.Cards(ctx, productIDs, h.ownerView)
 	if err != nil {
-		h.log.WarnContext(ctx, "social.post_product_lookup_failed", "product_count", len(ids), "error", err)
+		h.log.WarnContext(ctx, "social.post_product_lookup_failed", "product_count", len(productIDs), "error", err)
 		return nil
 	}
 	return cards
@@ -689,12 +689,12 @@ func (h *presenter) attachProduct(ctx context.Context, post *pb.Post) {
 	if post == nil || post.ProductId == nil {
 		return
 	}
-	id, err := uuid.Parse(post.GetProductId())
+	id, err := ids.Parse[ids.ProductID](post.GetProductId())
 	if err != nil {
 		h.log.WarnContext(ctx, "social.post_product_id_invalid", "error", err)
 		return
 	}
-	info, ok := h.productCards(ctx, []uuid.UUID{id})[id]
+	info, ok := h.productCards(ctx, []ids.ProductID{id})[id]
 	if !ok {
 		return
 	}
@@ -874,8 +874,8 @@ func uniq[I interface {
 	return slices.Compact(out)
 }
 
-func uniqUUIDs(ids []uuid.UUID) []uuid.UUID {
-	out := slices.Clone(ids)
-	slices.SortFunc(out, uuid.UUID.Compare)
+func uniqProductIDs(productIDs []ids.ProductID) []ids.ProductID {
+	out := slices.Clone(productIDs)
+	slices.SortFunc(out, ids.ProductID.Compare)
 	return slices.Compact(out)
 }

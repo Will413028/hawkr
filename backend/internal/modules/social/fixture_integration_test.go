@@ -180,11 +180,11 @@ func (q *queue) kinds() []string {
 
 type products struct {
 	mu    sync.Mutex
-	owner map[uuid.UUID]ids.StoreID
+	owner map[ids.ProductID]ids.StoreID
 	err   error
 }
 
-func (p *products) VerifyProduct(_ context.Context, productID uuid.UUID, storeID ids.StoreID) error {
+func (p *products) VerifyProduct(_ context.Context, productID ids.ProductID, storeID ids.StoreID) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.err != nil {
@@ -331,7 +331,7 @@ func setup(t *testing.T) *fixture {
 	f := &fixture{
 		takedownEvidence: map[uuid.UUID]map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef{},
 		db:               database, bus: events.NewBus(), jobs: &queue{},
-		products: &products{owner: map[uuid.UUID]ids.StoreID{}}, deleg: &scheduleAuth{}, events: &eventLog{},
+		products: &products{owner: map[ids.ProductID]ids.StoreID{}}, deleg: &scheduleAuth{}, events: &eventLog{},
 		now: time.Date(2026, 10, 23, 12, 0, 0, 0, time.UTC),
 	}
 	logger := slog.New(slog.NewTextHandler(&f.logs, nil))

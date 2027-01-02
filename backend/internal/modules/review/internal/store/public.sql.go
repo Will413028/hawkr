@@ -96,7 +96,7 @@ LIMIT $6
 `
 
 type ListProductReviewsAnonymousParams struct {
-	ProductID      uuid.UUID
+	ProductID      ids.ProductID
 	Rating         int16
 	WithImages     bool
 	AfterCreatedAt *time.Time
@@ -166,7 +166,7 @@ LIMIT $7
 `
 
 type ListProductReviewsForViewerParams struct {
-	ProductID      uuid.UUID
+	ProductID      ids.ProductID
 	ViewerBuyerID  uuid.UUID
 	Rating         int16
 	WithImages     bool
@@ -380,7 +380,7 @@ type ProductStatsRow struct {
 	WithImagesCount int64
 }
 
-func (q *Queries) ProductStats(ctx context.Context, productID uuid.UUID) (ProductStatsRow, error) {
+func (q *Queries) ProductStats(ctx context.Context, productID ids.ProductID) (ProductStatsRow, error) {
 	row := q.db.QueryRow(ctx, productStats, productID)
 	var i ProductStatsRow
 	err := row.Scan(

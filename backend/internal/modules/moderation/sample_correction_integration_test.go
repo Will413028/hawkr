@@ -735,7 +735,7 @@ func TestRematchReopensContentThroughItsOwnDisabledSampleWhenTheHitPointsElsewhe
 	}
 }
 
-func (w *repostWorld) product(hashes ...pdq.Hash) uuid.UUID {
+func (w *repostWorld) product(hashes ...pdq.Hash) ids.ProductID {
 	t := w.tt
 	t.Helper()
 	account := mustV[seller.Store](t)(w.sellerRd.Store(context.Background(), w.storeID)).AccountID
@@ -748,12 +748,12 @@ func (w *repostWorld) product(hashes ...pdq.Hash) uuid.UUID {
 	return id
 }
 
-func (w *repostWorld) confirmedProduct(hashes ...pdq.Hash) uuid.UUID {
+func (w *repostWorld) confirmedProduct(hashes ...pdq.Hash) ids.ProductID {
 	t := w.tt
 	t.Helper()
 	ctx := context.Background()
 	id := w.product(hashes...)
-	hit, err := w.catalog.MatchContent(ctx, id, uuid.Nil())
+	hit, err := w.catalog.MatchContent(ctx, id.UUID(), uuid.Nil())
 	must(t, err)
 	if !hit.Found {
 		t.Fatal("商品沒有命中樣本")
@@ -762,12 +762,12 @@ func (w *repostWorld) confirmedProduct(hashes ...pdq.Hash) uuid.UUID {
 		if _, err := w.module.LockRepostParties(ctx, hit.StoreID, hit.Candidate); err != nil {
 			return err
 		}
-		evidence, current, err := w.catalog.FreezeMatched(ctx, id, hit.Identity)
+		evidence, current, err := w.catalog.FreezeMatched(ctx, id.UUID(), hit.Identity)
 		if err != nil || !current {
 			return fmt.Errorf("freeze product: %t %w", current, err)
 		}
 		_, err = w.module.AssessRepostInTx(ctx, AssessRepostInput{Identity: hit.Identity,
-			StoreID: hit.StoreID, Content: contentkind.ContentRef{Kind: contentkind.Product, ID: id}, EvidenceRef: &evidence,
+			StoreID: hit.StoreID, Content: contentkind.ContentRef{Kind: contentkind.Product, ID: id.UUID()}, EvidenceRef: &evidence,
 			Candidate: hit.Candidate, PDQDistance: hit.PDQDistance, TitleJaccard: hit.TitleJaccard, ContentAssetID: hit.ContentAssetID,
 		})
 		return err
@@ -776,7 +776,7 @@ func (w *repostWorld) confirmedProduct(hashes ...pdq.Hash) uuid.UUID {
 	var version int64
 	var snapshot *uuid.UUID
 	must(t, w.db.Conn(ctx).QueryRow(ctx, `SELECT id, version, evidence_snapshot_id FROM moderation.match_reviews WHERE content_id = $1 AND status = 'OPEN'`, id).Scan(&reviewID, &version, &snapshot))
-	choice, _ := w.allImages(contentkind.ContentRef{Kind: contentkind.Product, ID: id})
+	choice, _ := w.allImages(contentkind.ContentRef{Kind: contentkind.Product, ID: id.UUID()})
 	_, err = w.module.ResolveMatchReview(ctx, ResolveMatchReviewInput{
 		Actor: adminaudit.Actor{AdminID: idfixture.Admin(9), Action: "test"}, ReviewID: reviewID, ExpectedVersion: version, Decision: MatchReviewConfirm,
 		SeenSnapshotID: snapshot, Images: choice,

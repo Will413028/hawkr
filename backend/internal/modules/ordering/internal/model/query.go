@@ -56,7 +56,7 @@ type Recipient struct {
 type OrderLine struct {
 	ID           uuid.UUID
 	SkuID        *ids.SkuID
-	ProductID    *uuid.UUID
+	ProductID    *ids.ProductID
 	ProductTitle string
 	SkuName      string
 	Quantity     int32

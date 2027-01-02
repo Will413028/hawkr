@@ -182,7 +182,7 @@ type LockEvidenceSnapshotByHashRow struct {
 	CaptureID      uuid.UUID
 	ContentKind    string
 	ContentID      uuid.UUID
-	ProductID      uuid.UUID
+	ProductID      ids.ProductID
 	StoreID        ids.StoreID
 	CapturedAt     time.Time
 	ContentVersion int64

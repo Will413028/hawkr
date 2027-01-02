@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -107,7 +108,7 @@ func TestListPostsComposesPostsMeasureIDsAndOpenReportCounts(t *testing.T) {
 	published := created.Add(time.Hour)
 	taken, plain := uuid.New(), uuid.New()
 	measure := uuid.New()
-	productID := uuid.New()
+	productID := ids.New[ids.ProductID](uuid.New)
 	posts := &fakeAdminPosts{page: social.CreatedPostPage{
 		Posts: []social.Post{
 			{ID: taken, StoreID: idfixture.Store(7), Body: "下架的", ImageKey: "posts/a.jpg", ProductID: &productID, Status: social.PostStatus("PUBLISHED"), CreatedAt: created, UpdatedAt: created, PublishedAt: &published, TakedownMeasureID: &measure},

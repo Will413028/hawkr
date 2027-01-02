@@ -74,7 +74,7 @@ type fakeModule struct {
 
 func (f *fakeModule) rec(name string) { f.calls = append(f.calls, name) }
 
-func (f *fakeModule) PublicProduct(_ context.Context, _ uuid.UUID, at time.Time) (catalog.Product, error) {
+func (f *fakeModule) PublicProduct(_ context.Context, _ ids.ProductID, at time.Time) (catalog.Product, error) {
 	f.rec("PublicProduct")
 	f.at = append(f.at, at)
 	return f.product, f.err
@@ -138,7 +138,7 @@ func (f *fakeModule) CountSellerProducts(_ context.Context, storeID ids.StoreID,
 	return 0, f.err
 }
 
-func (f *fakeModule) Product(_ context.Context, storeID ids.StoreID, _ uuid.UUID) (catalog.Product, error) {
+func (f *fakeModule) Product(_ context.Context, storeID ids.StoreID, _ ids.ProductID) (catalog.Product, error) {
 	f.rec("Product")
 	f.stores = append(f.stores, storeID)
 	return f.product, f.err
@@ -159,19 +159,19 @@ func (f *fakeModule) CreateProduct(_ context.Context, storeID ids.StoreID, up me
 	return f.product, f.err
 }
 
-func (f *fakeModule) UpdateProduct(_ context.Context, storeID ids.StoreID, up media.Uploader, _ uuid.UUID, version int64, _ catalog.ProductInput, _ *delegatedactor.Actor) (catalog.Product, error) {
+func (f *fakeModule) UpdateProduct(_ context.Context, storeID ids.StoreID, up media.Uploader, _ ids.ProductID, version int64, _ catalog.ProductInput, _ *delegatedactor.Actor) (catalog.Product, error) {
 	f.rec("UpdateProduct")
 	f.stores, f.uploader, f.versions = append(f.stores, storeID), append(f.uploader, up.AccountID), append(f.versions, version)
 	return f.product, f.err
 }
 
-func (f *fakeModule) SetProductStatus(_ context.Context, storeID ids.StoreID, _ uuid.UUID, version int64, _ catalog.ProductStatus, _ *delegatedactor.Actor) (catalog.Product, error) {
+func (f *fakeModule) SetProductStatus(_ context.Context, storeID ids.StoreID, _ ids.ProductID, version int64, _ catalog.ProductStatus, _ *delegatedactor.Actor) (catalog.Product, error) {
 	f.rec("SetProductStatus")
 	f.stores, f.versions = append(f.stores, storeID), append(f.versions, version)
 	return f.product, f.err
 }
 
-func (f *fakeModule) DeleteProduct(_ context.Context, storeID ids.StoreID, _ uuid.UUID, version int64, _ *delegatedactor.Actor) error {
+func (f *fakeModule) DeleteProduct(_ context.Context, storeID ids.StoreID, _ ids.ProductID, version int64, _ *delegatedactor.Actor) error {
 	f.rec("DeleteProduct")
 	f.stores, f.versions = append(f.stores, storeID), append(f.versions, version)
 	return f.err
@@ -199,7 +199,7 @@ func (f *fakeModule) SetStock(_ context.Context, storeID ids.StoreID, _ ids.SkuI
 	return f.err
 }
 
-func (f *fakeModule) AdminProduct(context.Context, uuid.UUID) (catalog.Product, error) {
+func (f *fakeModule) AdminProduct(context.Context, ids.ProductID) (catalog.Product, error) {
 	f.rec("AdminProduct")
 	return f.product, f.err
 }
@@ -342,7 +342,7 @@ func (r catalogTestRequest) Spec() connect.Spec { return connect.Spec{Procedure:
 func (r catalogTestRequest) Any() any           { return r.message }
 
 func sampleProduct() catalog.Product {
-	return catalog.Product{ID: uuid.UUID{1}, StoreID: callerStore, CategoryID: uuid.UUID{2}, Title: "山藥", Status: catalog.StatusActive,
+	return catalog.Product{ID: ids.From[ids.ProductID](uuid.UUID{1}), StoreID: callerStore, CategoryID: uuid.UUID{2}, Title: "山藥", Status: catalog.StatusActive,
 		Currency: "TWD", Skus: []catalog.Sku{{ID: ids.From[ids.SkuID](uuid.UUID{3}), Price: 100, Currency: "TWD", StockQty: 4}}, Version: 3}
 }
 
@@ -614,7 +614,7 @@ func TestPublicListAndSearchInputRules(t *testing.T) {
 func TestPageTokenIsBoundToTheFilter(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
-	r.m.page = catalog.ProductPage{Items: []catalog.ProductSummary{{ID: uuid.UUID{1}, StoreID: idfixture.Store(7), Currency: "TWD"}}, Next: &catalog.ListCursor{Key: 5, ID: uuid.UUID{1}}}
+	r.m.page = catalog.ProductPage{Items: []catalog.ProductSummary{{ID: ids.From[ids.ProductID](uuid.UUID{1}), StoreID: idfixture.Store(7), Currency: "TWD"}}, Next: &catalog.ListCursor{Key: 5, ID: uuid.UUID{1}}}
 	ctx := context.Background()
 	first, err := r.pub.SearchProducts(ctx, connect.NewRequest(&pb.SearchProductsRequest{Filter: &pb.ProductFilter{StoreIds: []string{idfixture.Store(7).String()}}}))
 	if err != nil {
@@ -773,7 +773,7 @@ func TestAdminMethodsRequireAnAdmin(t *testing.T) {
 func TestAdminGetEvidenceSnapshotReturnsTypedSnapshot(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
-	snapshotID, productID, categoryID, originalID, secureID := uuid.UUID{1}, uuid.UUID{2}, uuid.UUID{3}, ids.From[ids.AssetID](uuid.UUID{4}), ids.From[ids.AssetID](uuid.UUID{5})
+	snapshotID, productID, categoryID, originalID, secureID := uuid.UUID{1}, ids.From[ids.ProductID](uuid.UUID{2}), uuid.UUID{3}, ids.From[ids.AssetID](uuid.UUID{4}), ids.From[ids.AssetID](uuid.UUID{5})
 	compareAt := int64(250)
 	r.m.evidence = catalog.EvidenceSnapshot{
 		ID: snapshotID, ProductID: productID, StoreID: callerStore, CapturedAt: fixedNow, ContentVersion: 9,
@@ -850,7 +850,7 @@ func TestAdminGetEvidenceSnapshotRejectsMalformedDescriptionBlock(t *testing.T) 
 			t.Parallel()
 			r := newRig(t)
 			r.m.evidence = catalog.EvidenceSnapshot{
-				ID: uuid.UUID{1}, ProductID: uuid.UUID{2},
+				ID: uuid.UUID{1}, ProductID: ids.From[ids.ProductID](uuid.UUID{2}),
 				Content: catalog.EvidenceSnapshotContent{Description: []catalog.EvidenceSnapshotBlock{tc.block}},
 			}
 			wrapped := rpc.NewInterceptor(slog.New(slog.DiscardHandler)).WrapUnary(func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {

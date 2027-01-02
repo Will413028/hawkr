@@ -78,7 +78,7 @@ func TestSaveTimeMatchingStaysWithinItsLatencyBudget(t *testing.T) {
 				for range descriptionImages {
 					in.Description = append(in.Description, catalog.Block{Kind: catalog.BlockImage, Image: &catalog.Image{Token: stagedImage(t, w.m.Media, accountID)}})
 				}
-				p, err := w.m.Catalog.UpdateProduct(ctx, storeID, media.Uploader{AccountID: accountID}, id, seeded.Version, in, nil)
+				p, err := w.m.Catalog.UpdateProduct(ctx, storeID, media.Uploader{AccountID: accountID}, ids.From[ids.ProductID](id), seeded.Version, in, nil)
 				w.must(err)
 				for i, image := range p.Gallery {
 					in.Gallery[i] = catalog.Image{AssetID: image.AssetID}
@@ -96,7 +96,7 @@ func TestSaveTimeMatchingStaysWithinItsLatencyBudget(t *testing.T) {
 				return func(seed int) time.Duration {
 					in.Title = text(kind, seed)
 					start := time.Now()
-					p, err := w.m.Catalog.UpdateProduct(ctx, storeID, media.Uploader{AccountID: accountID}, id, version, in, nil)
+					p, err := w.m.Catalog.UpdateProduct(ctx, storeID, media.Uploader{AccountID: accountID}, ids.From[ids.ProductID](id), version, in, nil)
 					elapsed := time.Since(start)
 					w.must(err)
 					version = p.Version

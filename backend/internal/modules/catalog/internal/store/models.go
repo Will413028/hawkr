@@ -43,7 +43,7 @@ type CatalogCategory struct {
 
 type CatalogContentTakedown struct {
 	MeasureID uuid.UUID
-	ProductID uuid.UUID
+	ProductID ids.ProductID
 }
 
 type CatalogEvidenceSnapshot struct {
@@ -51,7 +51,7 @@ type CatalogEvidenceSnapshot struct {
 	CaptureID      uuid.UUID
 	ContentKind    string
 	ContentID      uuid.UUID
-	ProductID      uuid.UUID
+	ProductID      ids.ProductID
 	StoreID        ids.StoreID
 	CapturedAt     time.Time
 	ContentVersion int64
@@ -61,12 +61,12 @@ type CatalogEvidenceSnapshot struct {
 }
 
 type CatalogMatchHold struct {
-	ProductID uuid.UUID
+	ProductID ids.ProductID
 	CreatedAt time.Time
 }
 
 type CatalogProduct struct {
-	ID                uuid.UUID
+	ID                ids.ProductID
 	StoreID           ids.StoreID
 	CategoryID        uuid.UUID
 	Title             string
@@ -109,19 +109,19 @@ type CatalogProductCollection struct {
 
 type CatalogProductCollectionItem struct {
 	CollectionID uuid.UUID
-	ProductID    uuid.UUID
+	ProductID    ids.ProductID
 	Position     int32
 }
 
 type CatalogProductHashtag struct {
-	ProductID   uuid.UUID
+	ProductID   ids.ProductID
 	Name        string
 	DisplayName string
 	Position    int32
 }
 
 type CatalogProductImage struct {
-	ProductID uuid.UUID
+	ProductID ids.ProductID
 	Kind      string
 	Position  int32
 	AssetID   ids.AssetID
@@ -130,13 +130,13 @@ type CatalogProductImage struct {
 }
 
 type CatalogProductOptionAx struct {
-	ProductID uuid.UUID
+	ProductID ids.ProductID
 	Position  int32
 	Name      string
 }
 
 type CatalogProductOptionValue struct {
-	ProductID    uuid.UUID
+	ProductID    ids.ProductID
 	AxisPosition int32
 	Position     int32
 	Value        string
@@ -144,7 +144,7 @@ type CatalogProductOptionValue struct {
 
 type CatalogProductSku struct {
 	ID             ids.SkuID
-	ProductID      uuid.UUID
+	ProductID      ids.ProductID
 	Option1Value   *string
 	Option2Value   *string
 	Price          int64
@@ -159,7 +159,7 @@ type CatalogProductSku struct {
 type CatalogProductView struct {
 	StoreID   ids.StoreID
 	ViewDay   time.Time
-	ProductID uuid.UUID
+	ProductID ids.ProductID
 	ViewerKey []byte
 }
 
@@ -176,7 +176,7 @@ type CatalogRestockQueue struct {
 type CatalogRestockSubscription struct {
 	BuyerID   ids.BuyerID
 	SkuID     ids.SkuID
-	ProductID uuid.UUID
+	ProductID ids.ProductID
 	CreatedAt time.Time
 }
 

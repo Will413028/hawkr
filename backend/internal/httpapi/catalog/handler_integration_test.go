@@ -175,7 +175,7 @@ func listedIDs(products []*pb.ProductSummary) []string {
 	return out
 }
 
-func contains(ids []string, id uuid.UUID) bool {
+func contains(ids []string, id ids.ProductID) bool {
 	for _, x := range ids {
 		if x == id.String() {
 			return true
@@ -390,7 +390,7 @@ func TestArchivedProductPageIsReadableButNotPurchasable(t *testing.T) {
 	ctx := context.Background()
 	store, acct := e.w.Store()
 	p := e.w.Active(store, acct, e.w.Input(acct, "香蕉", 4))
-	get := func(id uuid.UUID) (*pb.Product, error) {
+	get := func(id ids.ProductID) (*pb.Product, error) {
 		r, err := e.public.GetProduct(ctx, connect.NewRequest(&pb.GetProductRequest{ProductId: id.String()}))
 		if err != nil {
 			return nil, err
@@ -433,7 +433,7 @@ func TestPublicListPagesWithoutRepeatOrGap(t *testing.T) {
 	store, acct := e.w.Store()
 	var want []uuid.UUID
 	for i := range 5 {
-		want = append(want, e.w.Active(store, acct, e.w.Input(acct, "商品"+strconv.Itoa(i), 2)).ID)
+		want = append(want, e.w.Active(store, acct, e.w.Input(acct, "商品"+strconv.Itoa(i), 2)).ID.UUID())
 	}
 	seen := map[string]bool{}
 	token := ""

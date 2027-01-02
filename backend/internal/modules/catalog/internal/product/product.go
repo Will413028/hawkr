@@ -87,7 +87,7 @@ func (s *Service) Create(ctx context.Context, storeID ids.StoreID, uploader medi
 		if err := s.confirmImages(ctx, uploader, &p); err != nil {
 			return err
 		}
-		id, now := s.d.NewID(), s.d.Now()
+		id, now := ids.New[ids.ProductID](s.d.NewID), s.d.Now()
 		catName, err := s.leafCategoryText(ctx, q, p.categoryID)
 		if err != nil {
 			return err
@@ -128,7 +128,7 @@ func (s *Service) Create(ctx context.Context, storeID ids.StoreID, uploader medi
 	return out, err
 }
 
-func (s *Service) Update(ctx context.Context, storeID ids.StoreID, uploader media.Uploader, productID uuid.UUID, version int64, in model.ProductInput, actor *delegatedactor.Actor) (model.Product, error) {
+func (s *Service) Update(ctx context.Context, storeID ids.StoreID, uploader media.Uploader, productID ids.ProductID, version int64, in model.ProductInput, actor *delegatedactor.Actor) (model.Product, error) {
 	if version < 1 {
 		return model.Product{}, model.Invalid("Etag", model.ReasonRequired)
 	}
@@ -219,7 +219,7 @@ func (s *Service) Update(ctx context.Context, storeID ids.StoreID, uploader medi
 	return out, err
 }
 
-func (s *Service) SetStatus(ctx context.Context, storeID ids.StoreID, productID uuid.UUID, version int64, to model.ProductStatus, actor *delegatedactor.Actor) (model.Product, error) {
+func (s *Service) SetStatus(ctx context.Context, storeID ids.StoreID, productID ids.ProductID, version int64, to model.ProductStatus, actor *delegatedactor.Actor) (model.Product, error) {
 	if !to.Valid() {
 		return model.Product{}, model.Invalid("Status", model.ReasonUnknown)
 	}
@@ -235,15 +235,15 @@ func (s *Service) SetStatus(ctx context.Context, storeID ids.StoreID, productID 
 	return out, err
 }
 
-func (s *Service) LockForEvidence(ctx context.Context, productID uuid.UUID) (model.Product, error) {
+func (s *Service) LockForEvidence(ctx context.Context, productID ids.ProductID) (model.Product, error) {
 	return s.lockEvidence(ctx, productID, false)
 }
 
-func (s *Service) LockForReport(ctx context.Context, productID uuid.UUID) (model.Product, error) {
+func (s *Service) LockForReport(ctx context.Context, productID ids.ProductID) (model.Product, error) {
 	return s.lockEvidence(ctx, productID, true)
 }
 
-func (s *Service) lockEvidence(ctx context.Context, productID uuid.UUID, includeDeleted bool) (model.Product, error) {
+func (s *Service) lockEvidence(ctx context.Context, productID ids.ProductID, includeDeleted bool) (model.Product, error) {
 	if _, ok := db.TxFrom(ctx); !ok {
 		return model.Product{}, errors.New("catalog: evidence product lock requires a transaction")
 	}
@@ -256,7 +256,7 @@ func (s *Service) lockEvidence(ctx context.Context, productID uuid.UUID, include
 	return s.loadScoped(ctx, q, productID, scope{admin: true, includeDeleted: includeDeleted})
 }
 
-func (s *Service) setStatus(ctx context.Context, storeID ids.StoreID, productID uuid.UUID, version int64, to model.ProductStatus, actor *delegatedactor.Actor) (model.Product, error) {
+func (s *Service) setStatus(ctx context.Context, storeID ids.StoreID, productID ids.ProductID, version int64, to model.ProductStatus, actor *delegatedactor.Actor) (model.Product, error) {
 	q := s.q(ctx)
 	cur, err := s.lock(ctx, q, storeID, productID)
 	if err != nil {
@@ -347,9 +347,9 @@ func (s *Service) UnpublishMany(ctx context.Context, storeID ids.StoreID, items 
 	var out []model.UnpublishedItem
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
-		var conflicts, drafts []uuid.UUID
+		var conflicts, drafts []ids.ProductID
 		out = make([]model.UnpublishedItem, 0, len(sorted))
-		var toArchive []uuid.UUID
+		var toArchive []ids.ProductID
 		for _, it := range sorted {
 			cur, err := s.lock(ctx, q, storeID, it.ProductID)
 			if err != nil {
@@ -387,7 +387,7 @@ func (s *Service) UnpublishMany(ctx context.Context, storeID ids.StoreID, items 
 	return out, nil
 }
 
-func (s *Service) Delete(ctx context.Context, storeID ids.StoreID, productID uuid.UUID, version int64, actor *delegatedactor.Actor) error {
+func (s *Service) Delete(ctx context.Context, storeID ids.StoreID, productID ids.ProductID, version int64, actor *delegatedactor.Actor) error {
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
 		cur, err := s.lock(ctx, q, storeID, productID)
@@ -420,7 +420,7 @@ func (s *Service) Delete(ctx context.Context, storeID ids.StoreID, productID uui
 	})
 }
 
-func (s *Service) lock(ctx context.Context, q *store.Queries, storeID ids.StoreID, productID uuid.UUID) (store.LockOwnProductRow, error) {
+func (s *Service) lock(ctx context.Context, q *store.Queries, storeID ids.StoreID, productID ids.ProductID) (store.LockOwnProductRow, error) {
 	row, err := q.LockOwnProduct(ctx, store.LockOwnProductParams{ID: productID, StoreID: storeID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return row, model.ErrProductNotFound
@@ -463,7 +463,7 @@ func searchableText(p prepared, categoryName string) string {
 	return strings.Join(slices.DeleteFunc(parts, func(s string) bool { return s == "" }), " ")
 }
 
-func (s *Service) writeOptions(ctx context.Context, q *store.Queries, id uuid.UUID, axes []model.Axis) error {
+func (s *Service) writeOptions(ctx context.Context, q *store.Queries, id ids.ProductID, axes []model.Axis) error {
 	for i, a := range axes {
 		pos := int32(i + 1)
 		if err := q.InsertOptionAxis(ctx, store.InsertOptionAxisParams{ProductID: id, Position: pos, Name: a.Name}); err != nil {
@@ -492,7 +492,7 @@ func deref(s *string) string {
 	return *s
 }
 
-func (s *Service) writeSkus(ctx context.Context, q *store.Queries, id uuid.UUID, live []store.LockLiveSkusRow, in []model.SkuInput) error {
+func (s *Service) writeSkus(ctx context.Context, q *store.Queries, id ids.ProductID, live []store.LockLiveSkusRow, in []model.SkuInput) error {
 	now := s.d.Now()
 	byCombo := make(map[[2]string]store.LockLiveSkusRow, len(live))
 	for _, l := range live {
@@ -532,7 +532,7 @@ func (s *Service) writeSkus(ctx context.Context, q *store.Queries, id uuid.UUID,
 	return nil
 }
 
-func (s *Service) writeTags(ctx context.Context, q *store.Queries, id uuid.UUID, p prepared) error {
+func (s *Service) writeTags(ctx context.Context, q *store.Queries, id ids.ProductID, p prepared) error {
 	for i, t := range p.tags {
 		if err := q.InsertProductHashtag(ctx, store.InsertProductHashtagParams{ProductID: id, Name: t.Name, DisplayName: t.Display, Position: int32(i)}); err != nil {
 			return err
@@ -583,7 +583,7 @@ func (s *Service) confirmImages(ctx context.Context, uploader media.Uploader, p 
 	return nil
 }
 
-func (s *Service) writeImages(ctx context.Context, q *store.Queries, id uuid.UUID, existing []store.CatalogProductImage, p *prepared) error {
+func (s *Service) writeImages(ctx context.Context, q *store.Queries, id ids.ProductID, existing []store.CatalogProductImage, p *prepared) error {
 	slots := imageSlots(p)
 	byAsset := make(map[ids.AssetID]store.CatalogProductImage, len(existing))
 	var before []ids.AssetID
@@ -633,14 +633,14 @@ func assetsOf(images []store.CatalogProductImage) []ids.AssetID {
 	return out
 }
 
-func (s *Service) ContentChanged(ctx context.Context, productID uuid.UUID) error {
+func (s *Service) ContentChanged(ctx context.Context, productID ids.ProductID) error {
 	if err := s.holdIfMatched(ctx, productID); err != nil {
 		return err
 	}
 	return events.PublishRequired(ctx, s.d.Events, model.ProductContentChanged{ProductID: productID}, model.ContentSubscriber)
 }
 
-func (s *Service) StockWritten(ctx context.Context, storeID ids.StoreID, productID uuid.UUID, set bool, change model.StockChange, actor *delegatedactor.Actor) error {
+func (s *Service) StockWritten(ctx context.Context, storeID ids.StoreID, productID ids.ProductID, set bool, change model.StockChange, actor *delegatedactor.Actor) error {
 	out, err := s.load(ctx, s.q(ctx), productID, storeID, nil)
 	if err != nil {
 		return err

@@ -54,7 +54,7 @@ func TestSubmitRejectsOrderItemWithoutProductWithItsOwnReasonAndSentence(t *test
 	item := f.order(b, storeID, 1)
 	f.mu.Lock()
 	order := f.orders.byNo[item.orderNo]
-	order.Items[0].ProductID = uuid.Nil()
+	order.Items[0].ProductID = ids.ProductID{}
 	f.orders.byNo[item.orderNo] = order
 	f.mu.Unlock()
 	_, err := f.module.Submit(context.Background(), review.SubmitInput{BuyerID: b.BuyerID, OrderNo: item.orderNo, OrderItemID: item.itemID, Rating: 5, Content: "很好喝"})
@@ -158,7 +158,7 @@ func (o *orders) OrderForReview(_ context.Context, orderNo string) (review.Order
 }
 
 type ratingCall struct {
-	productID uuid.UUID
+	productID ids.ProductID
 	average   float64
 	count     int32
 }
@@ -166,28 +166,28 @@ type ratingCall struct {
 type ratingSink struct {
 	mu      sync.Mutex
 	calls   []ratingCall
-	current map[uuid.UUID]ratingCall
-	missing map[uuid.UUID]bool
+	current map[ids.ProductID]ratingCall
+	missing map[ids.ProductID]bool
 	err     error
 	onSet   func()
-	visited []uuid.UUID
-	stores  map[uuid.UUID]ids.StoreID
+	visited []ids.ProductID
+	stores  map[ids.ProductID]ids.StoreID
 	trace   *trace
 }
 
-func (s *ratingSink) visitOrder() []uuid.UUID {
+func (s *ratingSink) visitOrder() []ids.ProductID {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return slices.Clone(s.visited)
 }
 
-func (s *ratingSink) setStore(productID uuid.UUID, storeID ids.StoreID) {
+func (s *ratingSink) setStore(productID ids.ProductID, storeID ids.StoreID) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.stores[productID] = storeID
 }
 
-func (s *ratingSink) SetRating(ctx context.Context, productID uuid.UUID, average float64, count int32) (ids.StoreID, bool, error) {
+func (s *ratingSink) SetRating(ctx context.Context, productID ids.ProductID, average float64, count int32) (ids.StoreID, bool, error) {
 	if _, ok := db.TxFrom(ctx); !ok {
 		return ids.StoreID{}, false, errors.New("SetRating 必須在 transaction 內呼叫")
 	}
@@ -216,7 +216,7 @@ func (s *ratingSink) SetRating(ctx context.Context, productID uuid.UUID, average
 	return s.stores[productID], true, nil
 }
 
-func (s *ratingSink) setCurrent(productID uuid.UUID, average float64, count int32) {
+func (s *ratingSink) setCurrent(productID ids.ProductID, average float64, count int32) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.current[productID] = ratingCall{average: average, count: count}
@@ -308,7 +308,7 @@ func setup(t *testing.T) *fixture {
 	f.sellers = seller.NewReader(database, f.clock, slog.New(slog.DiscardHandler))
 	f.trace = &trace{}
 	f.jobs.trace = f.trace
-	f.ratings = &ratingSink{current: map[uuid.UUID]ratingCall{}, stores: map[uuid.UUID]ids.StoreID{}, missing: map[uuid.UUID]bool{}, trace: f.trace}
+	f.ratings = &ratingSink{current: map[ids.ProductID]ratingCall{}, stores: map[ids.ProductID]ids.StoreID{}, missing: map[ids.ProductID]bool{}, trace: f.trace}
 	f.hooked = &hookedBuyers{Module: f.buyers}
 	ports := review.PortsOf(review.Deps{Preservation: preservation.New(preservation.Deps{DB: database, Now: f.clock}), DB: database, Events: f.bus, Buyers: f.buyers, NewID: uuid.NewV7, Now: f.clock, Logger: logger})
 	ports.Buyers = f.hooked
@@ -472,4 +472,6 @@ func revalidations(q *queue) [][]string {
 	return out
 }
 
-func pid(n int) uuid.UUID { return uuid.UUID{14: byte(n >> 8), 15: byte(n)} }
+func pid(n int) ids.ProductID {
+	return ids.From[ids.ProductID](uuid.UUID{14: byte(n >> 8), 15: byte(n)})
+}

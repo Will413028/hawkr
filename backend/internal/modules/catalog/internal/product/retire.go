@@ -42,11 +42,11 @@ func (s *Service) PurgeRetiredStore(ctx context.Context, storeID ids.StoreID) (i
 		var n int
 		err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 			q := s.q(ctx)
-			ids, err := q.LockLiveStoreProductBatch(ctx, store.LockLiveStoreProductBatchParams{StoreID: storeID, MaxRows: retireBatch})
+			productIDs, err := q.LockLiveStoreProductBatch(ctx, store.LockLiveStoreProductBatchParams{StoreID: storeID, MaxRows: retireBatch})
 			if err != nil {
 				return fmt.Errorf("catalog：鎖定退場店家的商品：%w", err)
 			}
-			n = len(ids)
+			n = len(productIDs)
 			if n == 0 {
 				return nil
 			}
@@ -55,15 +55,15 @@ func (s *Service) PurgeRetiredStore(ctx context.Context, storeID ids.StoreID) (i
 				n = 0
 				return err
 			}
-			assets, err := q.ListImageAssetsOfProducts(ctx, ids)
+			assets, err := q.ListImageAssetsOfProducts(ctx, ids.UUIDs(productIDs))
 			if err != nil {
 				return err
 			}
 			now := s.d.Now()
-			if err := q.SoftDeleteLiveSkusOfProducts(ctx, store.SoftDeleteLiveSkusOfProductsParams{ProductIds: ids, Now: &now}); err != nil {
+			if err := q.SoftDeleteLiveSkusOfProducts(ctx, store.SoftDeleteLiveSkusOfProductsParams{ProductIds: ids.UUIDs(productIDs), Now: &now}); err != nil {
 				return err
 			}
-			if err := q.SoftDeleteProducts(ctx, store.SoftDeleteProductsParams{ProductIds: ids, Now: &now}); err != nil {
+			if err := q.SoftDeleteProducts(ctx, store.SoftDeleteProductsParams{ProductIds: ids.UUIDs(productIDs), Now: &now}); err != nil {
 				return err
 			}
 			if len(assets) == 0 {

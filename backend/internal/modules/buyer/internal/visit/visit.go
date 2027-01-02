@@ -3,7 +3,6 @@ package visit
 import (
 	"context"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/stint"
@@ -24,7 +23,7 @@ type Service struct {
 
 func New(deps Deps) *Service { return &Service{deps: deps} }
 
-func (service *Service) Add(ctx context.Context, buyerID ids.BuyerID, id uuid.UUID) error {
+func (service *Service) Add(ctx context.Context, buyerID ids.BuyerID, id ids.ProductID) error {
 	if err := model.Positive(buyerID); err != nil {
 		return err
 	}
@@ -66,7 +65,7 @@ func (service *Service) List(ctx context.Context, input model.ProductListInput) 
 		BuyerID:   input.BuyerID,
 		HasAfter:  input.After != nil,
 		AfterTime: cursor.Time,
-		AfterID:   cursor.ID,
+		AfterID:   cursor.ID.UUID(),
 		PageLimit: count + 1,
 	})
 	if err != nil {

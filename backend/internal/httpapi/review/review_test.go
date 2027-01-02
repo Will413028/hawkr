@@ -65,10 +65,12 @@ type fakeReads struct {
 	size    int32
 	gotID   uuid.UUID
 	hidden  bool
-	product uuid.UUID
+	product ids.ProductID
 }
 
-func pidU(n int) uuid.UUID { return uuid.UUID{14: byte(n >> 8), 15: byte(n)} }
+func pidU(n int) ids.ProductID {
+	return ids.From[ids.ProductID](uuid.UUID{14: byte(n >> 8), 15: byte(n)})
+}
 
 func pid(n int) string { return pidU(n).String() }
 
@@ -78,7 +80,7 @@ func (f *fakeReads) rec(op string, id uuid.UUID, viewer ids.BuyerID, filter revi
 	return f.page, f.err
 }
 
-func (f *fakeReads) ListProductReviews(_ context.Context, productID uuid.UUID, viewer ids.BuyerID, flt review.Filter, after *review.Cursor, size int32) (review.Page, error) {
+func (f *fakeReads) ListProductReviews(_ context.Context, productID ids.ProductID, viewer ids.BuyerID, flt review.Filter, after *review.Cursor, size int32) (review.Page, error) {
 	f.product = productID
 	return f.rec("ListProductReviews", uuid.Nil(), viewer, flt, after, size)
 }
@@ -117,7 +119,7 @@ func (f *fakeReads) StoreStats(_ context.Context, storeID ids.StoreID) (review.S
 	return f.stats, f.err
 }
 
-func (f *fakeReads) ProductStats(_ context.Context, productID uuid.UUID) (review.ProductStats, error) {
+func (f *fakeReads) ProductStats(_ context.Context, productID ids.ProductID) (review.ProductStats, error) {
 	f.calls = append(f.calls, "ProductStats")
 	f.product = productID
 	return f.pstats, f.err
@@ -163,18 +165,18 @@ func (f *fakeBuyers) BatchDisplay(_ context.Context, buyerIDs []ids.BuyerID) ([]
 }
 
 type fakeProducts struct {
-	covers   map[uuid.UUID]string
+	covers   map[ids.ProductID]string
 	err      error
-	batches  [][]uuid.UUID
+	batches  [][]ids.ProductID
 	inactive []bool
-	hidden   map[uuid.UUID]bool
+	hidden   map[ids.ProductID]bool
 }
 
-func (f *fakeProducts) ProductCards(_ context.Context, _ time.Time, ids []uuid.UUID, includeInactive bool) (map[uuid.UUID]catalog.ProductCard, error) {
-	f.batches = append(f.batches, slices.Clone(ids))
+func (f *fakeProducts) ProductCards(_ context.Context, _ time.Time, idList []ids.ProductID, includeInactive bool) (map[ids.ProductID]catalog.ProductCard, error) {
+	f.batches = append(f.batches, slices.Clone(idList))
 	f.inactive = append(f.inactive, includeInactive)
-	out := map[uuid.UUID]catalog.ProductCard{}
-	for _, id := range ids {
+	out := map[ids.ProductID]catalog.ProductCard{}
+	for _, id := range idList {
 		if cover, ok := f.covers[id]; ok {
 			out[id] = catalog.ProductCard{ProductSummary: catalog.ProductSummary{ID: id, CoverKey: cover}, Visible: !f.hidden[id]}
 		}
@@ -274,7 +276,7 @@ func testReasonOf(err error) review.Reason {
 
 func newEnv(t *testing.T, store *seller.Store) *env {
 	t.Helper()
-	e := &env{reads: &fakeReads{}, writes: &fakeWrites{}, buyers: &fakeBuyers{}, goods: &fakeProducts{covers: map[uuid.UUID]string{pidU(31): "items/sku.jpg"}}}
+	e := &env{reads: &fakeReads{}, writes: &fakeWrites{}, buyers: &fakeBuyers{}, goods: &fakeProducts{covers: map[ids.ProductID]string{pidU(31): "items/sku.jpg"}}}
 	var err error
 	if e.public, err = NewPublic(e.reads, rpc.NewCaller(e.buyers, nil), e.buyers, e.goods, images(t), slog.New(slog.DiscardHandler)); err != nil {
 		t.Fatal(err)
@@ -352,7 +354,7 @@ func TestReviewItemImagesAreTheCurrentCatalogCoversReadOncePerPage(t *testing.T)
 	e := newEnv(t, nil)
 	first, second, third, fourth := sampleReview(1), sampleReview(2), sampleReview(3), sampleReview(4)
 	second.ProductID, fourth.ProductID, third.ProductID = pidU(32), pidU(33), pidU(31)
-	e.goods.covers = map[uuid.UUID]string{pidU(31): "covers/now-31.jpg", pidU(32): "covers/now-32.jpg", pidU(33): ""}
+	e.goods.covers = map[ids.ProductID]string{pidU(31): "covers/now-31.jpg", pidU(32): "covers/now-32.jpg", pidU(33): ""}
 	e.reads.page = review.Page{Reviews: []review.Review{first, second, third, fourth}}
 	resp, err := e.public.ListStoreReviews(accessCtx("ListStoreReviews", context.Background()), connect.NewRequest(&pb.ListStoreReviewsRequest{StoreId: idfixture.Store(11).String()}))
 	if err != nil {
@@ -367,14 +369,14 @@ func TestReviewItemImagesAreTheCurrentCatalogCoversReadOncePerPage(t *testing.T)
 	if got[3].ItemImage != nil {
 		t.Errorf("商品沒有圖時不帶欄位：%v", got[3].ItemImage)
 	}
-	if len(e.goods.batches) != 1 || !slices.Equal(e.goods.batches[0], []uuid.UUID{pidU(31), pidU(32), pidU(33)}) || !e.goods.inactive[0] {
+	if len(e.goods.batches) != 1 || !slices.Equal(e.goods.batches[0], []ids.ProductID{pidU(31), pidU(32), pidU(33)}) || !e.goods.inactive[0] {
 		t.Errorf("同一頁一次查完、商品不重複、含已封存：%v %v", e.goods.batches, e.goods.inactive)
 	}
 }
 
 func TestReviewItemImageIsLeftOutWhenBuyersCannotSeeTheProduct(t *testing.T) {
 	e := newEnv(t, nil)
-	e.goods.hidden = map[uuid.UUID]bool{pidU(31): true}
+	e.goods.hidden = map[ids.ProductID]bool{pidU(31): true}
 	e.reads.page = review.Page{Reviews: []review.Review{sampleReview(1)}}
 	resp, err := e.public.ListStoreReviews(accessCtx("ListStoreReviews", context.Background()), connect.NewRequest(&pb.ListStoreReviewsRequest{StoreId: idfixture.Store(11).String()}))
 	if err != nil {

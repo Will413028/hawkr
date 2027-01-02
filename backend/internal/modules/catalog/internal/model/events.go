@@ -12,7 +12,7 @@ import (
 type ProductWritten struct {
 	EventID    uuid.UUID
 	OccurredAt time.Time
-	ProductID  uuid.UUID
+	ProductID  ids.ProductID
 	StoreID    ids.StoreID
 	Title      string
 	Version    int64
@@ -62,7 +62,7 @@ type ProductsUnpublished struct {
 }
 
 type UnpublishedItem struct {
-	ProductID     uuid.UUID
+	ProductID     ids.ProductID
 	Title         string
 	VersionBefore int64
 	VersionAfter  int64
@@ -70,28 +70,28 @@ type UnpublishedItem struct {
 }
 
 type VersionedProduct struct {
-	ProductID uuid.UUID
+	ProductID ids.ProductID
 	Version   int64
 }
 
-type BatchVersionConflictError struct{ ProductIDs []uuid.UUID }
+type BatchVersionConflictError struct{ ProductIDs []ids.ProductID }
 
 func (e *BatchVersionConflictError) Error() string { return "catalog: batch product version conflict" }
 
 func (e *BatchVersionConflictError) Is(target error) bool { return target == ErrVersionConflict }
 
-type BatchNotPublishedError struct{ ProductIDs []uuid.UUID }
+type BatchNotPublishedError struct{ ProductIDs []ids.ProductID }
 
 func (e *BatchNotPublishedError) Error() string { return "catalog: batch contains draft products" }
 
 func (e *BatchNotPublishedError) Is(target error) bool { return target == ErrNotPublished }
 
-func (e *BatchVersionConflictError) SortedIDs() []uuid.UUID {
+func (e *BatchVersionConflictError) SortedIDs() []ids.ProductID {
 	out := slices.Clone(e.ProductIDs)
-	slices.SortFunc(out, uuid.UUID.Compare)
+	slices.SortFunc(out, ids.ProductID.Compare)
 	return out
 }
 
-type ProductContentChanged struct{ ProductID uuid.UUID }
+type ProductContentChanged struct{ ProductID ids.ProductID }
 
 const ContentSubscriber = "moderation.product_content"

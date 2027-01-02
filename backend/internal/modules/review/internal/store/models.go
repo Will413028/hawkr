@@ -54,7 +54,7 @@ type ReviewEvidenceSnapshot struct {
 }
 
 type ReviewRatingRecomputeQueue struct {
-	ProductID    uuid.UUID
+	ProductID    ids.ProductID
 	Seq          int64
 	DueAt        time.Time
 	ClaimedUntil *time.Time
@@ -71,7 +71,7 @@ type ReviewReview struct {
 	OrderItemID  uuid.UUID
 	BuyerID      ids.BuyerID
 	StoreID      ids.StoreID
-	ProductID    uuid.UUID
+	ProductID    ids.ProductID
 	Rating       int16
 	Content      *string
 	SkuName      string

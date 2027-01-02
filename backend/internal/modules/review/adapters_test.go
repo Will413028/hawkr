@@ -10,6 +10,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/review/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -29,7 +30,7 @@ func (f reviewOrderReads) OrderForReview(context.Context, string) (ordering.Revi
 
 func TestReviewOrdersMapsTheOrderingOrder(t *testing.T) {
 	completed := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
-	item, quote, product := uuid.UUID{15: 5}, uuid.UUID{15: 6}, uuid.UUID{15: 7}
+	item, quote, product := uuid.UUID{15: 5}, uuid.UUID{15: 6}, ids.From[ids.ProductID](uuid.UUID{15: 7})
 	ok := ordering.ReviewOrder{
 		OrderNo: "N1", BuyerID: idfixture.Buyer(11), StoreID: idfixture.Store(22), Status: ordering.StatusCompleted, CompletedAt: completed,
 		Items: []ordering.ReviewOrderItem{

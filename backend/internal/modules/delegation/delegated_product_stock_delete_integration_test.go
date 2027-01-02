@@ -25,7 +25,7 @@ var (
 	methodProductStockSet    = DelegatedMethod{Capability: CapabilityProductsWrite, Action: AuditProductStockSet, Resource: ResourceProduct}
 )
 
-func (f *fixture) delegatedDo(c DelegatedCaller, op uuid.UUID, id uuid.UUID, do func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) error) error {
+func (f *fixture) delegatedDo(c DelegatedCaller, op uuid.UUID, id ids.ProductID, do func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) error) error {
 	w := DelegatedWrite{RequestID: op, ResourceID: id.String()}
 	err := runDelegatedWrite(f.m, context.Background(), c, w,
 		func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) error {

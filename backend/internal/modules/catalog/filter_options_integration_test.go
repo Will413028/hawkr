@@ -241,7 +241,7 @@ func TestCollectionTotalCountsVisibleProductsOfBothKinds(t *testing.T) {
 	invisible := f.inCategory(hidden, hiddenAccount, f.a, "hidden", discounted(1, 2))
 	f.setExposable(hidden, false)
 	visible := f.priced(f.store, f.account, "listed", price(100))
-	manual, err := f.m.AdminCreateCollection(f.ct, collectionActor, CollectionInput{Kind: CollectionManual, Name: "m", ProductIDs: []uuid.UUID{invisible.ID, visible.ID}})
+	manual, err := f.m.AdminCreateCollection(f.ct, collectionActor, CollectionInput{Kind: CollectionManual, Name: "m", ProductIDs: []ids.ProductID{invisible.ID, visible.ID}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -260,7 +260,7 @@ func TestCollectionTotalCountsVisibleProductsOfBothKinds(t *testing.T) {
 		if capped, _ := f.collectionTotal(tc.c, nil, 1); capped.Size != 1 || capped.LowerBound != (tc.want > 1) {
 			t.Errorf("%s capped = %+v", name, capped)
 		}
-		stale := &CollectionCursor{Version: tc.c.Version + 1, After: ListCursor{Key: 0, ID: visible.ID}}
+		stale := &CollectionCursor{Version: tc.c.Version + 1, After: ListCursor{Key: 0, ID: visible.ID.UUID()}}
 		if _, _, _, err := f.m.ListCollectionProductsWithTotal(f.ct, f.clock(), tc.c.ID, stale, 50, 1000); !errors.Is(err, ErrCollectionCursorStale) {
 			t.Errorf("%s: a token from another version is stale: %v", name, err)
 		}

@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/review/internal/rating"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/revalidate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
@@ -38,7 +39,7 @@ type queueRow struct {
 	token    uuid.UUID
 }
 
-func (f *fixture) queueRow(t *testing.T, productID uuid.UUID) (queueRow, bool) {
+func (f *fixture) queueRow(t *testing.T, productID ids.ProductID) (queueRow, bool) {
 	t.Helper()
 	var r queueRow
 	err := f.db.Conn(context.Background()).QueryRow(context.Background(),
@@ -214,7 +215,7 @@ func TestLiveRequestIsClaimedBeforeReconcileBacklogAndRunDrainsAllBatches(t *tes
 	f := setup(t)
 	f.submit(t, f.newBuyer(t), f.exposableStore(t), 700, 4, "好")
 	const backlog = 250
-	ids := make([]uuid.UUID, backlog)
+	ids := make([]ids.ProductID, backlog)
 	for i := range ids {
 		ids[i] = pid(2000 + i)
 	}

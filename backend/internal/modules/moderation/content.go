@@ -94,7 +94,8 @@ func (o contentOwners) SnapshotPrints(ctx context.Context, snapshot contentkind.
 func (o contentOwners) CurrentImages(ctx context.Context, ref contentkind.ContentRef) (contentaction.CurrentContent, bool, error) {
 	switch ref.Kind {
 	case contentkind.Product:
-		return o.catalog.CurrentImages(ctx, ref.ID)
+		productID, _ := ref.Product()
+		return o.catalog.CurrentImages(ctx, productID)
 	case contentkind.Post:
 		return o.social.CurrentImages(ctx, ref.ID)
 	case contentkind.Comment, contentkind.ForumEntry, contentkind.ChatMessage, contentkind.Review, contentkind.ReviewReply, contentkind.Buyer, contentkind.Store:
@@ -171,7 +172,7 @@ func (o orderEvidence) CaptureOrderEvidence(ctx context.Context, capture content
 	return o.catalog.CaptureOrderEvidence(ctx, capture)
 }
 
-func (o orderEvidence) ExtendOrderEvidence(ctx context.Context, hold contentaction.OrderHold) ([]uuid.UUID, error) {
+func (o orderEvidence) ExtendOrderEvidence(ctx context.Context, hold contentaction.OrderHold) ([]ids.ProductID, error) {
 	return o.catalog.ExtendOrderEvidence(ctx, hold)
 }
 

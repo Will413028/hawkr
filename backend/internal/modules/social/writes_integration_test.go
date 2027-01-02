@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func TestSD4ReplyTargetMustBeReadableAndOnTheSamePost(t *testing.T) {
@@ -222,16 +223,16 @@ func TestSD24ProductIsVerifiedOnWrite(t *testing.T) {
 	f := setup(t)
 	storeID, _ := f.exposableStore(t)
 	otherStore, _ := f.exposableStore(t)
-	p7, p8, pMissing := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	p7, p8, pMissing := ids.New[ids.ProductID](uuid.NewV7), ids.New[ids.ProductID](uuid.NewV7), ids.New[ids.ProductID](uuid.NewV7)
 	f.products.owner[p7] = storeID
 	f.products.owner[p8] = otherStore
 	st := f.store(t, storeID)
-	id := func(v uuid.UUID) *uuid.UUID { return &v }
+	id := func(v ids.ProductID) *ids.ProductID { return &v }
 	p := mustV[social.Post](t)(f.module.CreatePost(ctx, st, social.CreatePostInput{Body: "x", ProductID: id(p7)}, nil))
 	if p.ProductID == nil || *p.ProductID != p7 {
 		t.Fatalf("%+v", p)
 	}
-	for _, bad := range []uuid.UUID{pMissing, p8, uuid.Nil()} {
+	for _, bad := range []ids.ProductID{pMissing, p8, ids.ProductID{}} {
 		if _, err := f.module.CreatePost(ctx, st, social.CreatePostInput{Body: "x", ProductID: id(bad)}, nil); kindOf(err) != apperr.KindInvalidInput {
 			t.Fatalf("商品 %s：%v", bad, err)
 		}

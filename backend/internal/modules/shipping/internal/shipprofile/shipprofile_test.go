@@ -10,6 +10,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/shipping/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/shipping/internal/zone"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
@@ -170,9 +171,9 @@ func profileOf(id int, zones ...zone.Zone) model.ShippingProfile {
 func TestGroupLinesUsesTheDefaultProfileWhenAProductHasNone(t *testing.T) {
 	big := oid(7)
 	groups, err := groupLines(uitext.ZhTW, oid(3), map[uuid.UUID]bool{oid(3): true, oid(7): true}, []model.QuoteLine{
-		{ProductID: uuid.NewV7(), Quantity: 2, Subtotal: 200},
-		{ProductID: uuid.NewV7(), ShippingProfileID: &big, Quantity: 1, Subtotal: 900},
-		{ProductID: uuid.NewV7(), Quantity: 1, Subtotal: 50},
+		{ProductID: ids.New[ids.ProductID](uuid.NewV7), Quantity: 2, Subtotal: 200},
+		{ProductID: ids.New[ids.ProductID](uuid.NewV7), ShippingProfileID: &big, Quantity: 1, Subtotal: 900},
+		{ProductID: ids.New[ids.ProductID](uuid.NewV7), Quantity: 1, Subtotal: 50},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -188,8 +189,8 @@ func TestGroupLinesUsesTheDefaultProfileWhenAProductHasNone(t *testing.T) {
 func TestGroupLinesFallsBackToTheDefaultForAProfileThatNoLongerExists(t *testing.T) {
 	gone := oid(9)
 	groups, err := groupLines(uitext.ZhTW, oid(3), map[uuid.UUID]bool{oid(3): true}, []model.QuoteLine{
-		{ProductID: uuid.NewV7(), ShippingProfileID: &gone, Quantity: 2, Subtotal: 200},
-		{ProductID: uuid.NewV7(), Quantity: 1, Subtotal: 50},
+		{ProductID: ids.New[ids.ProductID](uuid.NewV7), ShippingProfileID: &gone, Quantity: 2, Subtotal: 200},
+		{ProductID: ids.New[ids.ProductID](uuid.NewV7), Quantity: 1, Subtotal: 50},
 	})
 	if err != nil {
 		t.Fatal(err)

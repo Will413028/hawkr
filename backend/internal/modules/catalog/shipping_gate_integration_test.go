@@ -5,7 +5,6 @@ package catalog
 import (
 	"errors"
 	"testing"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
@@ -28,7 +27,7 @@ func TestActivationRequiresStoreShippingFee(t *testing.T) {
 
 	for _, c := range []struct {
 		name  string
-		id    uuid.UUID
+		id    ids.ProductID
 		actor *delegatedactor.Actor
 	}{{"草稿上架", draft.ID, nil}, {"代行上架", draft.ID, testActor()}, {"已下架重新上架", archived.ID, nil}} {
 		before := f.mustProduct(storeID, c.id)

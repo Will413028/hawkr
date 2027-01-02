@@ -106,7 +106,7 @@ func (h *Admin) GetProduct(ctx context.Context, req *connect.Request[adminpb.Get
 	if _, err := rpc.RequireAdmin(ctx); err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseUUID("product_id", req.Msg.GetProductId())
+	id, err := rpc.ParseEntityUUID[ids.ProductID]("product_id", req.Msg.GetProductId())
 	if err != nil {
 		return nil, err
 	}

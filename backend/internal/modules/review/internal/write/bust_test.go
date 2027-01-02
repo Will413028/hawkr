@@ -30,7 +30,7 @@ type stores struct {
 
 func (s stores) Store(context.Context, ids.StoreID) (seller.Store, error) { return s.st, s.err }
 
-var product700 = uuid.UUID{15: 0xbc, 14: 2}
+var product700 = ids.From[ids.ProductID](uuid.UUID{15: 0xbc, 14: 2})
 
 func bustTags(t *testing.T, s stores) []string {
 	t.Helper()

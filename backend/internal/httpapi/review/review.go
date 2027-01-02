@@ -26,14 +26,14 @@ import (
 )
 
 type Reads interface {
-	ListProductReviews(ctx context.Context, productID uuid.UUID, viewerBuyerID ids.BuyerID, f review.Filter, after *review.Cursor, size int32) (review.Page, error)
+	ListProductReviews(ctx context.Context, productID ids.ProductID, viewerBuyerID ids.BuyerID, f review.Filter, after *review.Cursor, size int32) (review.Page, error)
 	ListStoreReviews(ctx context.Context, storeID ids.StoreID, viewerBuyerID ids.BuyerID, f review.Filter, after *review.Cursor, size int32) (review.Page, error)
 	ListOwnStoreReviews(ctx context.Context, storeID ids.StoreID, f review.Filter, after *review.Cursor, size int32) (review.Page, error)
 	ListMyReviews(ctx context.Context, buyerID ids.BuyerID, orderItemID *uuid.UUID, after *review.Cursor, size int32) (review.Page, error)
 	GetReview(ctx context.Context, id uuid.UUID, viewerBuyerID ids.BuyerID) (review.Review, error)
 	ReviewStore(ctx context.Context, id uuid.UUID) (review.ReviewStore, error)
 	StoreStats(ctx context.Context, storeID ids.StoreID) (review.StoreStats, error)
-	ProductStats(ctx context.Context, productID uuid.UUID) (review.ProductStats, error)
+	ProductStats(ctx context.Context, productID ids.ProductID) (review.ProductStats, error)
 }
 
 type Writes interface {
@@ -50,7 +50,7 @@ type Stores interface {
 }
 
 type Products interface {
-	ProductCards(ctx context.Context, at time.Time, ids []uuid.UUID, includeInactive bool) (map[uuid.UUID]catalog.ProductCard, error)
+	ProductCards(ctx context.Context, at time.Time, idList []ids.ProductID, includeInactive bool) (map[ids.ProductID]catalog.ProductCard, error)
 }
 
 type presenter struct {
@@ -184,7 +184,7 @@ func (p *presenter) toWrittenReview(ctx context.Context, r review.Review, viewer
 	return out[0], nil
 }
 
-func (p *presenter) present(ctx context.Context, in []review.Review, covers map[uuid.UUID]string, withOrder bool, viewer ids.BuyerID) ([]*pb.Review, error) {
+func (p *presenter) present(ctx context.Context, in []review.Review, covers map[ids.ProductID]string, withOrder bool, viewer ids.BuyerID) ([]*pb.Review, error) {
 	buyerIDs := make([]ids.BuyerID, 0, len(in))
 	seen := make(map[ids.BuyerID]bool, len(in))
 	for _, r := range in {
@@ -214,23 +214,23 @@ func (p *presenter) present(ctx context.Context, in []review.Review, covers map[
 	return out, nil
 }
 
-func (p *presenter) covers(ctx context.Context, in []review.Review) (map[uuid.UUID]string, error) {
+func (p *presenter) covers(ctx context.Context, in []review.Review) (map[ids.ProductID]string, error) {
 	if len(in) == 0 {
 		return nil, nil
 	}
-	ids := make([]uuid.UUID, 0, len(in))
-	seen := make(map[uuid.UUID]bool, len(in))
+	idList := make([]ids.ProductID, 0, len(in))
+	seen := make(map[ids.ProductID]bool, len(in))
 	for _, r := range in {
 		if !seen[r.ProductID] {
 			seen[r.ProductID] = true
-			ids = append(ids, r.ProductID)
+			idList = append(idList, r.ProductID)
 		}
 	}
-	cards, err := p.products.ProductCards(ctx, time.Now(), ids, true)
+	cards, err := p.products.ProductCards(ctx, time.Now(), idList, true)
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[uuid.UUID]string, len(cards))
+	out := make(map[ids.ProductID]string, len(cards))
 	for id, card := range cards {
 		if card.Visible {
 			out[id] = card.CoverKey

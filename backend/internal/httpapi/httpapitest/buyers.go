@@ -28,7 +28,7 @@ func SeedBuyer(t testing.TB, d *db.DB, accountID ids.AccountID, buyerID ids.Buye
 	}
 }
 
-func SeedSKU(t testing.TB, d *db.DB, productID uuid.UUID, skuID ids.SkuID) {
+func SeedSKU(t testing.TB, d *db.DB, productID ids.ProductID, skuID ids.SkuID) {
 	t.Helper()
 	ctx := context.Background()
 	at := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)

@@ -26,7 +26,7 @@ const deleteMatchHold = `-- name: DeleteMatchHold :exec
 DELETE FROM catalog.match_holds WHERE product_id = $1
 `
 
-func (q *Queries) DeleteMatchHold(ctx context.Context, productID uuid.UUID) error {
+func (q *Queries) DeleteMatchHold(ctx context.Context, productID ids.ProductID) error {
 	_, err := q.db.Exec(ctx, deleteMatchHold, productID)
 	return err
 }
@@ -46,7 +46,7 @@ const hasContentTakedown = `-- name: HasContentTakedown :one
 SELECT EXISTS (SELECT 1 FROM catalog.content_takedowns WHERE product_id = $1)
 `
 
-func (q *Queries) HasContentTakedown(ctx context.Context, productID uuid.UUID) (bool, error) {
+func (q *Queries) HasContentTakedown(ctx context.Context, productID ids.ProductID) (bool, error) {
 	row := q.db.QueryRow(ctx, hasContentTakedown, productID)
 	var exists bool
 	err := row.Scan(&exists)
@@ -77,7 +77,7 @@ ON CONFLICT (product_id) DO NOTHING
 `
 
 type InsertMatchHoldParams struct {
-	ProductID uuid.UUID
+	ProductID ids.ProductID
 	CreatedAt time.Time
 }
 
@@ -104,15 +104,15 @@ type ListScreenableProductsParams struct {
 	PageSize int32
 }
 
-func (q *Queries) ListScreenableProducts(ctx context.Context, arg ListScreenableProductsParams) ([]uuid.UUID, error) {
+func (q *Queries) ListScreenableProducts(ctx context.Context, arg ListScreenableProductsParams) ([]ids.ProductID, error) {
 	rows, err := q.db.Query(ctx, listScreenableProducts, arg.StoreIds, arg.AfterID, arg.PageSize)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.ProductID{}
 	for rows.Next() {
-		var id uuid.UUID
+		var id ids.ProductID
 		if err := rows.Scan(&id); err != nil {
 			return nil, err
 		}
@@ -131,15 +131,15 @@ ORDER BY p.id
 FOR NO KEY UPDATE
 `
 
-func (q *Queries) LockProductsForTakedown(ctx context.Context, argIds []uuid.UUID) ([]uuid.UUID, error) {
+func (q *Queries) LockProductsForTakedown(ctx context.Context, argIds []uuid.UUID) ([]ids.ProductID, error) {
 	rows, err := q.db.Query(ctx, lockProductsForTakedown, argIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.ProductID{}
 	for rows.Next() {
-		var id uuid.UUID
+		var id ids.ProductID
 		if err := rows.Scan(&id); err != nil {
 			return nil, err
 		}

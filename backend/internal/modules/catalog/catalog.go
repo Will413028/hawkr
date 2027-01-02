@@ -414,7 +414,7 @@ func newModule(d ports) *Module {
 	}
 }
 
-func (m *Module) SubscribeRestock(ctx context.Context, buyerID ids.BuyerID, productID uuid.UUID, skuID ids.SkuID) error {
+func (m *Module) SubscribeRestock(ctx context.Context, buyerID ids.BuyerID, productID ids.ProductID, skuID ids.SkuID) error {
 	return m.restock.Subscribe(ctx, buyerID, productID, skuID)
 }
 
@@ -426,7 +426,7 @@ func (m *Module) ListRestock(ctx context.Context, input RestockListInput) (Resto
 	return m.restock.List(ctx, input)
 }
 
-func (m *Module) BatchCheckRestock(ctx context.Context, buyerID ids.BuyerID, productIDs []uuid.UUID) (map[uuid.UUID]bool, error) {
+func (m *Module) BatchCheckRestock(ctx context.Context, buyerID ids.BuyerID, productIDs []ids.ProductID) (map[ids.ProductID]bool, error) {
 	return m.restock.BatchCheck(ctx, buyerID, productIDs)
 }
 
@@ -444,7 +444,7 @@ func (m *Module) SweepRestockBuyerPurge(ctx context.Context) (int, error) {
 
 type ProductViewer = views.Visitor
 
-func (m *Module) RecordProductView(ctx context.Context, productID uuid.UUID, v ProductViewer) error {
+func (m *Module) RecordProductView(ctx context.Context, productID ids.ProductID, v ProductViewer) error {
 	return m.views.Record(ctx, productID, v)
 }
 
@@ -489,39 +489,40 @@ func (m *Module) AddEvidenceWorkers(workers *river.Workers) { evidence.AddWorker
 
 func (m *Module) EvidencePeriodicJobs() []*river.PeriodicJob { return evidence.PeriodicJobs() }
 
-func (m *Module) MatchContent(ctx context.Context, productID, onlyMeasureID uuid.UUID, excluded ...uuid.UUID) (contentmatch.ContentHit, error) {
-	return m.product.MatchContent(ctx, productID, onlyMeasureID, excluded...)
+func (m *Module) MatchContent(ctx context.Context, contentID uuid.UUID, onlyMeasureID uuid.UUID, excluded ...uuid.UUID) (contentmatch.ContentHit, error) {
+	return m.product.MatchContent(ctx, productContent(contentID), onlyMeasureID, excluded...)
 }
 
-func (m *Module) CurrentImages(ctx context.Context, productID uuid.UUID) (contentaction.CurrentContent, bool, error) {
+func (m *Module) CurrentImages(ctx context.Context, productID ids.ProductID) (contentaction.CurrentContent, bool, error) {
 	return m.product.CurrentImages(ctx, productID)
 }
 
 func (m *Module) SnapshotPrints(ctx context.Context, ref contentkind.EvidenceSnapshotRef, contentID uuid.UUID, storeID ids.StoreID) ([]contentaction.ImagePrint, error) {
-	return m.evidence.SnapshotPrints(ctx, ref, contentID, storeID)
+	return m.evidence.SnapshotPrints(ctx, ref, productContent(contentID), storeID)
 }
 
 func (m *Module) RegisterViolatingImages(ctx context.Context, in contentaction.SampleRegistration) (int, error) {
 	return m.evidence.RegisterViolatingImages(ctx, in)
 }
 
-func (m *Module) ReleaseHold(ctx context.Context, productID uuid.UUID, identity string) error {
-	return m.product.ReleaseHold(ctx, productID, identity)
+func (m *Module) ReleaseHold(ctx context.Context, contentID uuid.UUID, identity string) error {
+	return m.product.ReleaseHold(ctx, productContent(contentID), identity)
 }
 
 func (m *Module) ListScreenable(ctx context.Context, accountIDs []ids.AccountID, after uuid.UUID, limit int32) ([]uuid.UUID, error) {
 	return m.product.ListScreenable(ctx, accountIDs, after, limit)
 }
 
-func (m *Module) FreezeMatched(ctx context.Context, productID uuid.UUID, identity string) (contentkind.EvidenceSnapshotRef, bool, error) {
-	return m.evidence.FreezeMatched(ctx, productID, identity)
+func (m *Module) FreezeMatched(ctx context.Context, contentID uuid.UUID, identity string) (contentkind.EvidenceSnapshotRef, bool, error) {
+	return m.evidence.FreezeMatched(ctx, productContent(contentID), identity)
 }
 
 func (m *Module) CloseMatchReview(ctx context.Context, closing contentaction.ReviewClosing) error {
-	if closing.Content.Kind != contentkind.Product || !closing.ContentAllowed {
+	productID, ok := closing.Content.Product()
+	if !ok || !closing.ContentAllowed {
 		return nil
 	}
-	return m.publishIfChanged(ctx, closing.Content.ID, closing.EvidenceRef)
+	return m.publishIfChanged(ctx, productID, closing.EvidenceRef)
 }
 
 func (m *Module) ReleaseTakedown(ctx context.Context, release contentaction.Release) error {
@@ -532,21 +533,22 @@ func (m *Module) ReleaseTakedown(ctx context.Context, release contentaction.Rele
 		return err
 	}
 	for _, ref := range release.Contents {
-		if ref.Kind != contentkind.Product {
+		productID, ok := ref.Product()
+		if !ok {
 			continue
 		}
 		var since *contentkind.EvidenceSnapshotRef
 		if snapshot, ok := release.EvidenceSnapshots[ref]; ok {
 			since = &snapshot
 		}
-		if err := m.publishIfChanged(ctx, ref.ID, since); err != nil {
+		if err := m.publishIfChanged(ctx, productID, since); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (m *Module) publishIfChanged(ctx context.Context, productID uuid.UUID, since *contentkind.EvidenceSnapshotRef) error {
+func (m *Module) publishIfChanged(ctx context.Context, productID ids.ProductID, since *contentkind.EvidenceSnapshotRef) error {
 	changed, err := m.evidence.ChangedSince(ctx, productID, since)
 	if err != nil || !changed {
 		return err
@@ -585,7 +587,7 @@ func (m *Module) CaptureOrderEvidence(ctx context.Context, capture contentaction
 	return m.evidence.OnAuthorityOrderTargetsRecorded(ctx, capture)
 }
 
-func (m *Module) ExtendOrderEvidence(ctx context.Context, hold contentaction.OrderHold) ([]uuid.UUID, error) {
+func (m *Module) ExtendOrderEvidence(ctx context.Context, hold contentaction.OrderHold) ([]ids.ProductID, error) {
 	return m.evidence.OnAuthorityOrderHoldExtended(ctx, hold)
 }
 
@@ -597,15 +599,20 @@ func hasProductMeasureContent(refs []contentkind.ContentRef) bool {
 	return len(productMeasureContentIDs(refs)) > 0
 }
 
-func productMeasureContentIDs(refs []contentkind.ContentRef) []uuid.UUID {
-	var ids []uuid.UUID
+func productMeasureContentIDs(refs []contentkind.ContentRef) []ids.ProductID {
+	var productIDs []ids.ProductID
 	for _, ref := range refs {
-		if ref.Kind == contentkind.Product {
-			ids = append(ids, ref.ID)
+		if productID, ok := ref.Product(); ok {
+			productIDs = append(productIDs, productID)
 		}
 	}
-	slices.SortFunc(ids, uuid.UUID.Compare)
-	return slices.Compact(ids)
+	slices.SortFunc(productIDs, ids.ProductID.Compare)
+	return slices.Compact(productIDs)
+}
+
+func productContent(contentID uuid.UUID) ids.ProductID {
+	productID, _ := contentkind.ContentRef{Kind: contentkind.Product, ID: contentID}.Product()
+	return productID
 }
 
 func (m *Module) LockReportEvidenceTarget(ctx context.Context, in ReportEvidenceInput) (EvidenceTarget, error) {
@@ -632,7 +639,7 @@ func (m *Module) RunEvidenceCleanup(ctx context.Context) (int64, error) {
 	return m.evidence.Cleanup(ctx)
 }
 
-func (m *Module) SetRating(ctx context.Context, productID uuid.UUID, average float64, count int32) (storeID ids.StoreID, changed bool, err error) {
+func (m *Module) SetRating(ctx context.Context, productID ids.ProductID, average float64, count int32) (storeID ids.StoreID, changed bool, err error) {
 	return m.counter.SetRating(ctx, productID, average, count)
 }
 
@@ -656,11 +663,11 @@ func (m *Module) SetStock(ctx context.Context, storeID ids.StoreID, skuID ids.Sk
 	return m.stock.SetQuantity(ctx, storeID, skuID, quantity, expected, actor)
 }
 
-func (m *Module) ProductCards(ctx context.Context, at time.Time, ids []uuid.UUID, includeInactive bool) (map[uuid.UUID]ProductCard, error) {
+func (m *Module) ProductCards(ctx context.Context, at time.Time, ids []ids.ProductID, includeInactive bool) (map[ids.ProductID]ProductCard, error) {
 	return m.product.Cards(ctx, at, ids, includeInactive)
 }
 
-func (m *Module) VerifyLinkable(ctx context.Context, productID uuid.UUID, storeID ids.StoreID) error {
+func (m *Module) VerifyLinkable(ctx context.Context, productID ids.ProductID, storeID ids.StoreID) error {
 	return m.product.VerifyLinkable(ctx, productID, storeID)
 }
 
@@ -672,7 +679,7 @@ func (m *Module) OnShippingProfileDeleted(ctx context.Context, e shipping.Shippi
 	return m.product.ReleaseProfile(ctx, e.StoreID, e.ProfileID)
 }
 
-func (m *Module) StoreIDsByProducts(ctx context.Context, productIDs []uuid.UUID) (map[uuid.UUID]ids.StoreID, error) {
+func (m *Module) StoreIDsByProducts(ctx context.Context, productIDs []ids.ProductID) (map[ids.ProductID]ids.StoreID, error) {
 	return m.product.StoreIDsByProducts(ctx, productIDs)
 }
 
@@ -707,11 +714,11 @@ func (m *Module) Purchasability(ctx context.Context, quantities map[ids.SkuID]in
 	return out, nil
 }
 
-func (m *Module) AddFavorite(ctx context.Context, productID uuid.UUID) error {
+func (m *Module) AddFavorite(ctx context.Context, productID ids.ProductID) error {
 	return m.product.AddFavorite(ctx, productID)
 }
 
-func (m *Module) RemoveFavorite(ctx context.Context, productID uuid.UUID) error {
+func (m *Module) RemoveFavorite(ctx context.Context, productID ids.ProductID) error {
 	return m.product.RemoveFavorite(ctx, productID)
 }
 
@@ -740,11 +747,11 @@ func (m *Module) CreateProduct(ctx context.Context, storeID ids.StoreID, uploade
 	return m.product.Create(ctx, storeID, uploader, in, actor)
 }
 
-func (m *Module) UpdateProduct(ctx context.Context, storeID ids.StoreID, uploader media.Uploader, productID uuid.UUID, version int64, in ProductInput, actor *delegatedactor.Actor) (Product, error) {
+func (m *Module) UpdateProduct(ctx context.Context, storeID ids.StoreID, uploader media.Uploader, productID ids.ProductID, version int64, in ProductInput, actor *delegatedactor.Actor) (Product, error) {
 	return m.product.Update(ctx, storeID, uploader, productID, version, in, actor)
 }
 
-func (m *Module) SetProductStatus(ctx context.Context, storeID ids.StoreID, productID uuid.UUID, version int64, to ProductStatus, actor *delegatedactor.Actor) (Product, error) {
+func (m *Module) SetProductStatus(ctx context.Context, storeID ids.StoreID, productID ids.ProductID, version int64, to ProductStatus, actor *delegatedactor.Actor) (Product, error) {
 	return m.product.SetStatus(ctx, storeID, productID, version, to, actor)
 }
 
@@ -752,11 +759,11 @@ func (m *Module) UnpublishProducts(ctx context.Context, storeID ids.StoreID, ite
 	return m.product.UnpublishMany(ctx, storeID, items, actor)
 }
 
-func (m *Module) DeleteProduct(ctx context.Context, storeID ids.StoreID, productID uuid.UUID, version int64, actor *delegatedactor.Actor) error {
+func (m *Module) DeleteProduct(ctx context.Context, storeID ids.StoreID, productID ids.ProductID, version int64, actor *delegatedactor.Actor) error {
 	return m.product.Delete(ctx, storeID, productID, version, actor)
 }
 
-func (m *Module) Product(ctx context.Context, storeID ids.StoreID, productID uuid.UUID) (Product, error) {
+func (m *Module) Product(ctx context.Context, storeID ids.StoreID, productID ids.ProductID) (Product, error) {
 	return m.product.Get(ctx, storeID, productID)
 }
 
@@ -764,11 +771,11 @@ func (m *Module) OwnSku(ctx context.Context, storeID ids.StoreID, skuID ids.SkuI
 	return m.product.OwnSku(ctx, storeID, skuID)
 }
 
-func (m *Module) PublicProduct(ctx context.Context, productID uuid.UUID, at time.Time) (Product, error) {
+func (m *Module) PublicProduct(ctx context.Context, productID ids.ProductID, at time.Time) (Product, error) {
 	return m.product.GetPublic(ctx, productID, at)
 }
 
-func (m *Module) AdminProduct(ctx context.Context, productID uuid.UUID) (Product, error) {
+func (m *Module) AdminProduct(ctx context.Context, productID ids.ProductID) (Product, error) {
 	return m.product.GetAdmin(ctx, productID)
 }
 

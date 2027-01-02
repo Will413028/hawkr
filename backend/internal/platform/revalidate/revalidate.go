@@ -26,7 +26,7 @@ func PostTag(postID uuid.UUID) string {
 	return "post:" + postID.String()
 }
 
-func ProductTag(productID uuid.UUID) string {
+func ProductTag(productID ids.ProductID) string {
 	return "product:" + productID.String()
 }
 

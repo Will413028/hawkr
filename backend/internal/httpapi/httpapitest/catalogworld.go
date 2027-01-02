@@ -112,7 +112,7 @@ func (w *CatalogWorld) Create(storeID ids.StoreID, accountID ids.AccountID, in c
 	return p
 }
 
-func (w *CatalogWorld) SetStatus(storeID ids.StoreID, id uuid.UUID, to catalog.ProductStatus) {
+func (w *CatalogWorld) SetStatus(storeID ids.StoreID, id ids.ProductID, to catalog.ProductStatus) {
 	w.T.Helper()
 	cur, err := w.Module.Product(context.Background(), storeID, id)
 	if err != nil {

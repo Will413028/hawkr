@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/content/internal/images"
 	"github.com/Will413028/hawkr/backend/internal/modules/content/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/content/internal/validation"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"github.com/jackc/pgx/v5"
@@ -40,7 +41,7 @@ type Social interface {
 var _ Social = (*social.Module)(nil)
 
 type Products interface {
-	PublicProduct(ctx context.Context, productID uuid.UUID, at time.Time) (catalog.Product, error)
+	PublicProduct(ctx context.Context, productID ids.ProductID, at time.Time) (catalog.Product, error)
 }
 
 var _ Products = (*catalog.Module)(nil)
@@ -94,7 +95,7 @@ func hasEntityTarget(a model.BannerAction) bool {
 
 func canonicalEntityTarget(a model.BannerAction) (model.BannerAction, uuid.UUID, error) {
 	if !hasEntityTarget(a) {
-		return a, uuid.UUID{}, nil
+		return a, uuid.Nil(), nil
 	}
 	id, err := uuid.Parse(strings.TrimSpace(a.Target))
 	if err != nil {
@@ -102,7 +103,7 @@ func canonicalEntityTarget(a model.BannerAction) (model.BannerAction, uuid.UUID,
 		if a.Type == model.BannerActionPost {
 			invalid = text.BannerPostIdFormat()
 		}
-		return a, uuid.UUID{}, apperr.ForUser(apperr.KindInvalidInput, invalid).On("Action.Target")
+		return a, uuid.Nil(), apperr.ForUser(apperr.KindInvalidInput, invalid).On("Action.Target")
 	}
 	a.Target = id.String()
 	return a, id, nil
@@ -110,12 +111,13 @@ func canonicalEntityTarget(a model.BannerAction) (model.BannerAction, uuid.UUID,
 
 func (m *Service) checkEntityTarget(ctx context.Context, a model.BannerAction, id uuid.UUID) error {
 	if a.Type == model.BannerActionProduct {
-		return m.checkProductTarget(ctx, id)
+		productID, _ := contentkind.ContentRef{Kind: contentkind.Product, ID: id}.Product()
+		return m.checkProductTarget(ctx, productID)
 	}
 	return m.checkPostTarget(ctx, id)
 }
 
-func (m *Service) checkProductTarget(ctx context.Context, id uuid.UUID) error {
+func (m *Service) checkProductTarget(ctx context.Context, id ids.ProductID) error {
 	if _, err := m.d.Products.PublicProduct(ctx, id, m.d.Now()); err != nil {
 		if errors.Is(err, catalog.ErrProductNotFound) {
 			return apperr.ForUser(apperr.KindInvalidInput, text.BannerProductNotPublic()).On("Action.Target")

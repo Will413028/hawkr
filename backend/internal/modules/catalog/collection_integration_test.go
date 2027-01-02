@@ -30,9 +30,9 @@ func (f *productFixture) priced(storeID ids.StoreID, acct ids.AccountID, title s
 	return f.active(storeID, acct, in)
 }
 
-func (f *productFixture) collectionIDs(id uuid.UUID, size int32) []uuid.UUID {
+func (f *productFixture) collectionIDs(id uuid.UUID, size int32) []ids.ProductID {
 	f.t.Helper()
-	var out []uuid.UUID
+	var out []ids.ProductID
 	var after *CollectionCursor
 	for {
 		page, version, err := f.m.ListCollectionProducts(f.ct, f.clock(), id, after, size)
@@ -97,7 +97,7 @@ func TestRuleCollectionListsOnlyMatchingVisibleProducts(t *testing.T) {
 	if c.Name != "特價" || c.Version != 1 || c.Sort != SortPriceAsc {
 		t.Fatalf("created collection: %+v", c)
 	}
-	if got := f.collectionIDs(c.ID, 1); !slices.Equal(got, []uuid.UUID{cheap.ID, dear.ID}) {
+	if got := f.collectionIDs(c.ID, 1); !slices.Equal(got, []ids.ProductID{cheap.ID, dear.ID}) {
 		t.Fatalf("matching visible products in the rule's order, page by page: %v (hidden %v)", got, hidden.ID)
 	}
 	var audits int
@@ -115,22 +115,22 @@ func TestManualCollectionKeepsTheGivenOrderAndSkipsInvisibleProducts(t *testing.
 	p2 := f.priced(s, acct, "two", price(100))
 	p3 := f.priced(s, acct, "three", price(100))
 	draft := f.create(s, acct, f.input("draft"))
-	c, err := f.m.AdminCreateCollection(f.ct, collectionActor, CollectionInput{Kind: CollectionManual, Name: "編輯推薦", ProductIDs: []uuid.UUID{p3.ID, draft.ID, p1.ID, p2.ID}})
+	c, err := f.m.AdminCreateCollection(f.ct, collectionActor, CollectionInput{Kind: CollectionManual, Name: "編輯推薦", ProductIDs: []ids.ProductID{p3.ID, draft.ID, p1.ID, p2.ID}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := f.collectionIDs(c.ID, 1); !slices.Equal(got, []uuid.UUID{p3.ID, p1.ID, p2.ID}) {
+	if got := f.collectionIDs(c.ID, 1); !slices.Equal(got, []ids.ProductID{p3.ID, p1.ID, p2.ID}) {
 		t.Fatalf("the given order, the draft skipped, paged without gap: %v", got)
 	}
 	got, err := f.m.AdminGetCollection(f.ct, c.ID)
-	if err != nil || !slices.Equal(got.ProductIDs, []uuid.UUID{p3.ID, draft.ID, p1.ID, p2.ID}) {
+	if err != nil || !slices.Equal(got.ProductIDs, []ids.ProductID{p3.ID, draft.ID, p1.ID, p2.ID}) {
 		t.Fatalf("the admin reads every stored product in order: %v %v", got.ProductIDs, err)
 	}
-	updated, err := f.m.AdminUpdateCollection(f.ct, collectionActor, c.ID, c.Version, CollectionInput{Kind: CollectionManual, Name: "編輯推薦", ProductIDs: []uuid.UUID{p2.ID, p1.ID}})
+	updated, err := f.m.AdminUpdateCollection(f.ct, collectionActor, c.ID, c.Version, CollectionInput{Kind: CollectionManual, Name: "編輯推薦", ProductIDs: []ids.ProductID{p2.ID, p1.ID}})
 	if err != nil || updated.Version != 2 {
 		t.Fatalf("update: %+v %v", updated, err)
 	}
-	if got := f.collectionIDs(c.ID, 10); !slices.Equal(got, []uuid.UUID{p2.ID, p1.ID}) {
+	if got := f.collectionIDs(c.ID, 10); !slices.Equal(got, []ids.ProductID{p2.ID, p1.ID}) {
 		t.Fatalf("an update replaces the list: %v", got)
 	}
 	empty, err := f.m.AdminCreateCollection(f.ct, collectionActor, CollectionInput{Kind: CollectionManual, Name: "空"})
@@ -147,7 +147,7 @@ func TestCollectionWritesCheckVersionKindAndInput(t *testing.T) {
 	f := newProductFixture(t)
 	s, acct := f.store()
 	p := f.priced(s, acct, "p", price(100))
-	c, err := f.m.AdminCreateCollection(f.ct, collectionActor, CollectionInput{Kind: CollectionManual, Name: "m", ProductIDs: []uuid.UUID{p.ID}})
+	c, err := f.m.AdminCreateCollection(f.ct, collectionActor, CollectionInput{Kind: CollectionManual, Name: "m", ProductIDs: []ids.ProductID{p.ID}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,9 +162,9 @@ func TestCollectionWritesCheckVersionKindAndInput(t *testing.T) {
 	invalid("blank name", "Name", CollectionInput{Kind: CollectionManual, Name: "  "})
 	invalid("unknown kind", "Kind", CollectionInput{Kind: "SMART", Name: "x"})
 	invalid("manual with a rule", "Rule", CollectionInput{Kind: CollectionManual, Name: "x", Filter: PublicFilter{OnSale: true}})
-	invalid("rule with products", "ProductIDs", CollectionInput{Kind: CollectionRule, Name: "x", ProductIDs: []uuid.UUID{p.ID}})
-	invalid("duplicate products", "ProductIDs", CollectionInput{Kind: CollectionManual, Name: "x", ProductIDs: []uuid.UUID{p.ID, p.ID}})
-	invalid("unknown product", "ProductIDs", CollectionInput{Kind: CollectionManual, Name: "x", ProductIDs: []uuid.UUID{uuid.NewV7()}})
+	invalid("rule with products", "ProductIDs", CollectionInput{Kind: CollectionRule, Name: "x", ProductIDs: []ids.ProductID{p.ID}})
+	invalid("duplicate products", "ProductIDs", CollectionInput{Kind: CollectionManual, Name: "x", ProductIDs: []ids.ProductID{p.ID, p.ID}})
+	invalid("unknown product", "ProductIDs", CollectionInput{Kind: CollectionManual, Name: "x", ProductIDs: []ids.ProductID{ids.New[ids.ProductID](uuid.NewV7)}})
 	invalid("unknown category", "CategoryIDs", CollectionInput{Kind: CollectionRule, Name: "x", Filter: PublicFilter{CategoryIDs: []uuid.UUID{uuid.NewV7()}}})
 	invalid("relevance", "Sort", CollectionInput{Kind: CollectionRule, Name: "x", Sort: SortRelevance})
 	lo, hi := int64(500), int64(100)
@@ -176,11 +176,11 @@ func TestCollectionWritesCheckVersionKindAndInput(t *testing.T) {
 	if _, err := f.m.AdminUpdateCollection(f.ct, collectionActor, c.ID, c.Version, CollectionInput{Kind: CollectionRule, Name: "m"}); err == nil {
 		t.Fatal("the kind cannot change")
 	}
-	updated, err := f.m.AdminUpdateCollection(f.ct, collectionActor, c.ID, c.Version, CollectionInput{Kind: CollectionManual, Name: "m2", ProductIDs: []uuid.UUID{p.ID}})
+	updated, err := f.m.AdminUpdateCollection(f.ct, collectionActor, c.ID, c.Version, CollectionInput{Kind: CollectionManual, Name: "m2", ProductIDs: []ids.ProductID{p.ID}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := f.m.ListCollectionProducts(f.ct, f.clock(), c.ID, &CollectionCursor{Version: c.Version, After: ListCursor{Key: 0, ID: p.ID}}, 10); !errors.Is(err, ErrCollectionCursorStale) {
+	if _, _, err := f.m.ListCollectionProducts(f.ct, f.clock(), c.ID, &CollectionCursor{Version: c.Version, After: ListCursor{Key: 0, ID: p.ID.UUID()}}, 10); !errors.Is(err, ErrCollectionCursorStale) {
 		t.Fatalf("a token from before the update is stale: %v", err)
 	}
 	if err := f.m.AdminDeleteCollection(f.ct, collectionActor, c.ID, c.Version); !errors.Is(err, ErrCollectionVersionConflict) {
@@ -240,13 +240,13 @@ func TestDeletedProductsDropOutOfAManualCollectionAndItsDeleteAudit(t *testing.T
 	s, acct := f.store()
 	keep := f.priced(s, acct, "keep", price(100))
 	gone := f.priced(s, acct, "gone", price(100))
-	c, err := f.m.AdminCreateCollection(f.ct, collectionActor, CollectionInput{Kind: CollectionManual, Name: "m", ProductIDs: []uuid.UUID{gone.ID, keep.ID}})
+	c, err := f.m.AdminCreateCollection(f.ct, collectionActor, CollectionInput{Kind: CollectionManual, Name: "m", ProductIDs: []ids.ProductID{gone.ID, keep.ID}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	f.must(f.m.DeleteProduct(f.ct, s, gone.ID, 0, nil))
 	got, err := f.m.AdminGetCollection(f.ct, c.ID)
-	if err != nil || !slices.Equal(got.ProductIDs, []uuid.UUID{keep.ID}) {
+	if err != nil || !slices.Equal(got.ProductIDs, []ids.ProductID{keep.ID}) {
 		t.Fatalf("a deleted product drops out of the admin read: %v %v", got.ProductIDs, err)
 	}
 	updated, err := f.m.AdminUpdateCollection(f.ct, collectionActor, c.ID, c.Version, CollectionInput{Kind: CollectionManual, Name: "renamed", ProductIDs: got.ProductIDs})

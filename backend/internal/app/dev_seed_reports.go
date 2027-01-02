@@ -62,7 +62,7 @@ func seedDevReports(ctx context.Context, c *sellerCommand, out io.Writer) error 
 	if err != nil {
 		return fmt.Errorf("寫入種子商品：%w", err)
 	}
-	if err := seedDevReport(ctx, shared, serve.Moderation, devSeedBuyerAccountA, moderation.Target{Kind: moderation.TargetProduct, ContentID: productID}, policy.MisleadingInfo, "商品標示與實物不符。", nil); err != nil {
+	if err := seedDevReport(ctx, shared, serve.Moderation, devSeedBuyerAccountA, moderation.Target{Kind: moderation.TargetProduct, ContentID: productID.UUID()}, policy.MisleadingInfo, "商品標示與實物不符。", nil); err != nil {
 		return fmt.Errorf("寫入種子商品檢舉：%w", err)
 	}
 	var caseID uuid.UUID
@@ -133,10 +133,10 @@ func seedDevStoreLogos(ctx context.Context, shared *assembly.Modules) error {
 	return nil
 }
 
-func seedDevProduct(ctx context.Context, shared *assembly.Modules) (uuid.UUID, error) {
+func seedDevProduct(ctx context.Context, shared *assembly.Modules) (ids.ProductID, error) {
 	found, err := shared.Catalog.ListSellerProducts(ctx, devSeedStoreA, catalog.SellerFilter{Query: devSeedProductTitle}, nil, 20)
 	if err != nil {
-		return uuid.Nil(), err
+		return ids.ProductID{}, err
 	}
 	for _, p := range found.Items {
 		if p.Title == devSeedProductTitle && p.Status == catalog.StatusActive {
@@ -146,21 +146,21 @@ func seedDevProduct(ctx context.Context, shared *assembly.Modules) (uuid.UUID, e
 	owner := devSeedStores()[0].AccountID
 	body, err := devSeedImage()
 	if err != nil {
-		return uuid.Nil(), err
+		return ids.ProductID{}, err
 	}
 	staged, err := shared.Media.PutPublic(ctx, media.Uploader{AccountID: owner}, bytes.NewReader(body))
 	if err != nil {
-		return uuid.Nil(), err
+		return ids.ProductID{}, err
 	}
 	product, err := shared.Catalog.CreateProduct(ctx, devSeedStoreA, media.Uploader{AccountID: owner}, catalog.ProductInput{
 		Title: devSeedProductTitle, CategoryID: devSeedCategoryID,
 		Skus: []catalog.SkuInput{{Currency: "TWD", Price: 100}}, Gallery: []catalog.Image{{Token: staged.Token}},
 	}, nil)
 	if err != nil {
-		return uuid.Nil(), err
+		return ids.ProductID{}, err
 	}
 	if _, err := shared.Catalog.SetProductStatus(ctx, devSeedStoreA, product.ID, product.Version, catalog.StatusActive, nil); err != nil {
-		return uuid.Nil(), err
+		return ids.ProductID{}, err
 	}
 	return product.ID, nil
 }

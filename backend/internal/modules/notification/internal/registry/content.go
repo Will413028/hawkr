@@ -85,12 +85,12 @@ type StoreFollowedParams struct {
 }
 
 type ReviewCreatedParams struct {
-	EventID    uuid.UUID   `json:"event_id"`
-	OccurredAt time.Time   `json:"occurred_at"`
-	ReviewID   uuid.UUID   `json:"review_id"`
-	BuyerID    ids.BuyerID `json:"buyer_id"`
-	StoreID    ids.StoreID `json:"store_id"`
-	ProductID  uuid.UUID   `json:"product_id"`
+	EventID    uuid.UUID     `json:"event_id"`
+	OccurredAt time.Time     `json:"occurred_at"`
+	ReviewID   uuid.UUID     `json:"review_id"`
+	BuyerID    ids.BuyerID   `json:"buyer_id"`
+	StoreID    ids.StoreID   `json:"store_id"`
+	ProductID  ids.ProductID `json:"product_id"`
 }
 
 type PostPublishedParams struct {
@@ -107,12 +107,12 @@ type PostPublishedItemParams struct {
 }
 
 type ProductRestockedParams struct {
-	EventID     uuid.UUID   `json:"event_id"`
-	OccurredAt  time.Time   `json:"occurred_at"`
-	BuyerID     ids.BuyerID `json:"buyer_id"`
-	ProductID   uuid.UUID   `json:"product_id"`
-	ProductName string      `json:"product_name"`
-	ImageKey    string      `json:"image_key"`
+	EventID     uuid.UUID     `json:"event_id"`
+	OccurredAt  time.Time     `json:"occurred_at"`
+	BuyerID     ids.BuyerID   `json:"buyer_id"`
+	ProductID   ids.ProductID `json:"product_id"`
+	ProductName string        `json:"product_name"`
+	ImageKey    string        `json:"image_key"`
 }
 
 type ChatMessageParams struct {
@@ -124,12 +124,13 @@ type ChatMessageParams struct {
 }
 
 var (
-	exampleEventID = uuid.MustParse("0190a000-0000-7000-8000-0000000000c1")
-	exampleObject  = uuid.MustParse("0190a000-0000-7000-8000-0000000000c2")
-	examplePostID  = uuid.MustParse("0190a000-0000-7000-8000-0000000000c3")
-	exampleStore   = Loaded{StoreCode: 20260001}
-	exampleStoreID = ids.MustParse[ids.StoreID]("0190a000-0000-7000-8000-0000000000d7")
-	exampleBuyerID = ids.MustParse[ids.BuyerID]("0190a000-0000-7000-8000-0000000000d9")
+	exampleEventID   = uuid.MustParse("0190a000-0000-7000-8000-0000000000c1")
+	exampleObject    = uuid.MustParse("0190a000-0000-7000-8000-0000000000c2")
+	examplePostID    = uuid.MustParse("0190a000-0000-7000-8000-0000000000c3")
+	exampleStore     = Loaded{StoreCode: 20260001}
+	exampleProductID = ids.MustParse[ids.ProductID]("0190a000-0000-7000-8000-0000000000c2")
+	exampleStoreID   = ids.MustParse[ids.StoreID]("0190a000-0000-7000-8000-0000000000d7")
+	exampleBuyerID   = ids.MustParse[ids.BuyerID]("0190a000-0000-7000-8000-0000000000d9")
 )
 
 var (
@@ -343,7 +344,7 @@ var reviewCreated = Define(Definition[ReviewCreatedParams]{
 	Text: func(l uitext.Locale, _ ReviewCreatedParams) (Content, error) {
 		return Content{Title: text.ReviewCreatedTitle(l), Body: text.ReviewCreatedBody(l)}, nil
 	},
-	Example: ReviewCreatedParams{EventID: exampleEventID, OccurredAt: exampleAt, ReviewID: exampleObject, BuyerID: exampleBuyerID, StoreID: exampleStoreID, ProductID: exampleObject},
+	Example: ReviewCreatedParams{EventID: exampleEventID, OccurredAt: exampleAt, ReviewID: exampleObject, BuyerID: exampleBuyerID, StoreID: exampleStoreID, ProductID: exampleProductID},
 })
 
 var postPublished = Define(Definition[PostPublishedParams]{
@@ -448,7 +449,7 @@ var productRestocked = Define(Definition[ProductRestockedParams]{
 	DeepLink: func(p ProductRestockedParams) string { return "/products/" + p.ProductID.String() },
 	ImageKey: func(p ProductRestockedParams) string { return p.ImageKey },
 	Example: ProductRestockedParams{
-		EventID: exampleEventID, OccurredAt: exampleAt, BuyerID: exampleBuyerID, ProductID: exampleObject, ProductName: "Apple", ImageKey: "public/apple",
+		EventID: exampleEventID, OccurredAt: exampleAt, BuyerID: exampleBuyerID, ProductID: exampleProductID, ProductName: "Apple", ImageKey: "public/apple",
 	},
 })
 

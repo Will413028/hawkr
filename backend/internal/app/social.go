@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io"
 	"time"
-	"uuid"
 
 	httpsocial "github.com/Will413028/hawkr/backend/internal/httpapi/social"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
@@ -14,17 +13,18 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/config"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
 type socialCards struct{ catalog *catalog.Module }
 
-func (a socialCards) Cards(ctx context.Context, ids []uuid.UUID, includeInactive bool) (map[uuid.UUID]httpsocial.ProductInfo, error) {
-	items, err := a.catalog.ProductCards(ctx, time.Now(), ids, includeInactive)
+func (a socialCards) Cards(ctx context.Context, idList []ids.ProductID, includeInactive bool) (map[ids.ProductID]httpsocial.ProductInfo, error) {
+	items, err := a.catalog.ProductCards(ctx, time.Now(), idList, includeInactive)
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[uuid.UUID]httpsocial.ProductInfo, len(items))
+	out := make(map[ids.ProductID]httpsocial.ProductInfo, len(items))
 	for id, item := range items {
 		out[id] = socialProductInfo(item)
 	}

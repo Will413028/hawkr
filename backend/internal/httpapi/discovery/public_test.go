@@ -325,7 +325,7 @@ func TestNewPublicRejectsANilStatsSource(t *testing.T) {
 func TestListHomeBlocksLocalizesTextAndRequestsTwentyProducts(t *testing.T) {
 	collectionID := uuid.MustParse("01a21100-0000-7000-8000-000000000905")
 	module := &fakeCatalogModule{pages: map[uuid.UUID]modcatalog.ProductPage{collectionID: {Items: []modcatalog.ProductSummary{{
-		ID: uuid.MustParse("01a21100-0000-7000-8000-000000000902"), StoreID: idfixture.Store(5),
+		ID: ids.MustParse[ids.ProductID]("01a21100-0000-7000-8000-000000000902"), StoreID: idfixture.Store(5),
 		CategoryID: uuid.MustParse("01a21100-0000-7000-8000-000000000903"), Title: "商品", Status: modcatalog.StatusActive,
 		CreatedAt: fixedNow, CoverKey: "products/cover", MinPrice: 100, MaxPrice: 100, Currency: "TWD",
 	}}}}}
@@ -427,7 +427,7 @@ func homeProductSummaries(start, count int) []modcatalog.ProductSummary {
 	out := make([]modcatalog.ProductSummary, count)
 	categoryID := uuid.MustParse("01a21100-0000-7000-8000-000000000903")
 	for i := range count {
-		id := uuid.MustParse(fmt.Sprintf("01a21100-0000-7000-8000-%012x", start+i))
+		id := ids.MustParse[ids.ProductID](fmt.Sprintf("01a21100-0000-7000-8000-%012x", start+i))
 		out[i] = modcatalog.ProductSummary{ID: id, StoreID: idfixture.Store(int64(start + i)), CategoryID: categoryID,
 			Title: "商品", Status: modcatalog.StatusActive, CreatedAt: fixedNow, CoverKey: "products/cover", MinPrice: 100, MaxPrice: 100, Currency: "TWD"}
 	}

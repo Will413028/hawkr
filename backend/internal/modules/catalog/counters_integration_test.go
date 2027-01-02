@@ -8,9 +8,11 @@ import (
 	"testing"
 	"time"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
-func (f *productFixture) counters(id uuid.UUID) Product {
+func (f *productFixture) counters(id ids.ProductID) Product {
 	f.t.Helper()
 	p, err := f.m.AdminProduct(f.ct, id)
 	if err != nil {
@@ -19,7 +21,7 @@ func (f *productFixture) counters(id uuid.UUID) Product {
 	return p
 }
 
-func setRating(f *productFixture, id uuid.UUID, average float64, count int32) error {
+func setRating(f *productFixture, id ids.ProductID, average float64, count int32) error {
 	_, _, err := f.m.SetRating(f.ct, id, average, count)
 	return err
 }
@@ -95,11 +97,11 @@ func TestSetRatingRejectsInvalidInputAndMissingProducts(t *testing.T) {
 	}
 	for _, c := range []struct {
 		name    string
-		id      uuid.UUID
+		id      ids.ProductID
 		average float64
 		count   int32
 	}{
-		{"nil product", uuid.Nil(), 4, 1},
+		{"nil product", ids.ProductID{}, 4, 1},
 		{"above 5", p.ID, 5.01, 1},
 		{"negative average", p.ID, -0.1, 1},
 		{"NaN", p.ID, math.NaN(), 1},
@@ -114,7 +116,7 @@ func TestSetRatingRejectsInvalidInputAndMissingProducts(t *testing.T) {
 	if got := f.counters(p.ID); got.RatingAverage != 4 || got.ReviewCount != 2 {
 		t.Fatalf("rejected input must not write: %v / %d", got.RatingAverage, got.ReviewCount)
 	}
-	if err := setRating(f, uuid.NewV7(), 4, 1); !errors.Is(err, ErrProductNotFound) {
+	if err := setRating(f, ids.New[ids.ProductID](uuid.NewV7), 4, 1); !errors.Is(err, ErrProductNotFound) {
 		t.Fatalf("unknown product = %v, want ErrProductNotFound", err)
 	}
 }
@@ -176,7 +178,7 @@ func TestRecordSalesRejectsBadInputAndRollsBackOnAMissingProduct(t *testing.T) {
 		}
 	}
 
-	if err := f.m.RecordSales(f.ct, "ORD-MISSING", append([]SalesItem{{ProductID: uuid.NewV7(), Quantity: 1}}, ok...)); !errors.Is(err, ErrProductNotFound) {
+	if err := f.m.RecordSales(f.ct, "ORD-MISSING", append([]SalesItem{{ProductID: ids.New[ids.ProductID](uuid.NewV7), Quantity: 1}}, ok...)); !errors.Is(err, ErrProductNotFound) {
 		t.Fatalf("missing product = %v, want ErrProductNotFound", err)
 	}
 	if got := f.counters(a.ID).SalesCount; got != 0 {

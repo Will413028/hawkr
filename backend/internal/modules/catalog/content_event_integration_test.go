@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func keepImages(p Product, title string, f *productFixture) ProductInput {
@@ -63,17 +64,17 @@ func TestHighConfidenceMatchHoldsTheProductFromPublicReads(t *testing.T) {
 	if readable() {
 		t.Fatal("高信心命中的商品讀得到")
 	}
-	hit, err := m.MatchContent(f.ct, draft.ID, uuid.Nil())
+	hit, err := m.MatchContent(f.ct, draft.ID.UUID(), uuid.Nil())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := m.ReleaseHold(f.ct, draft.ID, "another identity"); err != nil {
+	if err := m.ReleaseHold(f.ct, draft.ID.UUID(), "another identity"); err != nil {
 		t.Fatal(err)
 	}
 	if readable() {
 		t.Fatal("識別值不同的解除放行了扣住的商品")
 	}
-	if err := m.ReleaseHold(f.ct, draft.ID, hit.Identity); err != nil {
+	if err := m.ReleaseHold(f.ct, draft.ID.UUID(), hit.Identity); err != nil {
 		t.Fatal(err)
 	}
 	if !readable() {
@@ -109,7 +110,7 @@ func TestActivationAndContentEditsPublishContentChanged(t *testing.T) {
 	}
 
 	f.activate(storeID, draft.ID)
-	if got := f.content.changed(); !slices.Equal(got, []uuid.UUID{draft.ID}) {
+	if got := f.content.changed(); !slices.Equal(got, []ids.ProductID{draft.ID}) {
 		t.Fatalf("上架後內容事件 = %v，預期只有 %s", got, draft.ID)
 	}
 
@@ -166,7 +167,7 @@ func TestActivationAndContentEditsPublishContentChanged(t *testing.T) {
 
 type contentLog struct {
 	mu       sync.Mutex
-	products []uuid.UUID
+	products []ids.ProductID
 }
 
 func (r *contentLog) contentChanged(ctx context.Context, e ProductContentChanged) error {
@@ -179,10 +180,10 @@ func (r *contentLog) contentChanged(ctx context.Context, e ProductContentChanged
 	return nil
 }
 
-func (r *contentLog) changed() []uuid.UUID {
+func (r *contentLog) changed() []ids.ProductID {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return append([]uuid.UUID(nil), r.products...)
+	return append([]ids.ProductID(nil), r.products...)
 }
 
 func TestContentWritesFailWithoutTheNamedSubscriber(t *testing.T) {
@@ -209,7 +210,7 @@ func TestClosingAReviewWithoutAReadableSnapshotTreatsTheProductAsChanged(t *test
 		before := len(f.content.changed())
 		if err := f.d.InTx(f.ct, func(ctx context.Context) error {
 			return f.m.CloseMatchReview(ctx, contentaction.ReviewClosing{
-				ReviewID: uuid.NewV7(), StoreID: storeID, Content: contentkind.ContentRef{Kind: contentkind.Product, ID: p.ID}, EvidenceRef: ref, ContentAllowed: allowed,
+				ReviewID: uuid.NewV7(), StoreID: storeID, Content: contentkind.ContentRef{Kind: contentkind.Product, ID: p.ID.UUID()}, EvidenceRef: ref, ContentAllowed: allowed,
 			})
 		}); err != nil {
 			t.Fatal(err)

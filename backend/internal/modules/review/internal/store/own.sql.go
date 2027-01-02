@@ -39,7 +39,7 @@ type GetReviewForDiagnosisRow struct {
 	OrderItemID    uuid.UUID
 	BuyerID        ids.BuyerID
 	StoreID        ids.StoreID
-	ProductID      uuid.UUID
+	ProductID      ids.ProductID
 	Rating         int16
 	Content        *string
 	SkuName        string
@@ -111,7 +111,7 @@ type InsertReviewParams struct {
 	OrderItemID uuid.UUID
 	BuyerID     ids.BuyerID
 	StoreID     ids.StoreID
-	ProductID   uuid.UUID
+	ProductID   ids.ProductID
 	Rating      int16
 	Content     *string
 	SkuName     string

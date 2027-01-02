@@ -42,7 +42,7 @@ func (s *stubSearch) Page(context.Context, candidate.Query, candidate.Cursor) (c
 	if s.onGet != nil {
 		s.onGet()
 	}
-	return candidate.Page{Hits: []candidate.Hit{{ProductID: categoryID(1), StoreID: idfixture.Store(7)}}}, s.err
+	return candidate.Page{Hits: []candidate.Hit{{ProductID: ids.From[ids.ProductID](categoryID(1)), StoreID: idfixture.Store(7)}}}, s.err
 }
 
 type allOpen struct{}

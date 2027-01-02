@@ -10,6 +10,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/content/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -147,17 +148,17 @@ func TestPublicReadHidesBannersWhosePostIsNoLongerReadable(t *testing.T) {
 }
 
 var (
-	productPublic = uuid.UUID{0x01, 0x8f, 0, 0, 0, 0, 0x70, 0, 0x80, 0, 0, 0, 0, 0, 0, 0xa1}
+	productPublic = ids.From[ids.ProductID](uuid.UUID{0x01, 0x8f, 0, 0, 0, 0, 0x70, 0, 0x80, 0, 0, 0, 0, 0, 0, 0xa1})
 	productGone   = uuid.UUID{0x01, 0x8f, 0, 0, 0, 0, 0x70, 0, 0x80, 0, 0, 0, 0, 0, 0, 0xa2}
 )
 
 type fakeProducts struct {
-	public map[uuid.UUID]bool
+	public map[ids.ProductID]bool
 	err    error
 	calls  int
 }
 
-func (f *fakeProducts) PublicProduct(_ context.Context, id uuid.UUID, _ time.Time) (catalog.Product, error) {
+func (f *fakeProducts) PublicProduct(_ context.Context, id ids.ProductID, _ time.Time) (catalog.Product, error) {
 	f.calls++
 	if f.err != nil {
 		return catalog.Product{}, f.err
@@ -174,7 +175,7 @@ func productInput(target string) model.BannerInput {
 }
 
 func TestCreateBannerRejectsAProductTargetThatIsNotPubliclyVisible(t *testing.T) {
-	products := &fakeProducts{public: map[uuid.UUID]bool{productPublic: true}}
+	products := &fakeProducts{public: map[ids.ProductID]bool{productPublic: true}}
 	svc := New(Deps{Products: products, Now: time.Now})
 	for name, c := range map[string]struct {
 		target string

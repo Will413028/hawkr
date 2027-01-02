@@ -76,7 +76,7 @@ type ShippingOptionInput struct {
 }
 
 type QuoteLine struct {
-	ProductID         uuid.UUID
+	ProductID         ids.ProductID
 	ShippingProfileID *uuid.UUID
 	Quantity          int32
 	Subtotal          int64

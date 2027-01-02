@@ -156,7 +156,7 @@ func (orderRecorder) CaptureOrderEvidence(context.Context, contentaction.OrderCa
 	return nil
 }
 
-func (orderRecorder) ExtendOrderEvidence(context.Context, contentaction.OrderHold) ([]uuid.UUID, error) {
+func (orderRecorder) ExtendOrderEvidence(context.Context, contentaction.OrderHold) ([]ids.ProductID, error) {
 	return nil, nil
 }
 

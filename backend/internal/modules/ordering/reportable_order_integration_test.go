@@ -15,10 +15,10 @@ import (
 
 func TestReportableOrderIsTheReportersOwnOrderOfThatStoreHoldingTheProduct(t *testing.T) {
 	seed, reads := newReadSeed(t)
-	product, other := uuid.NewV7(), uuid.NewV7()
+	product, other := ids.New[ids.ProductID](uuid.NewV7), ids.New[ids.ProductID](uuid.NewV7)
 	mine := seed.order(orderSpec{buyer: idfixture.Buyer(1), store: idfixture.Store(10), payable: 120, status: StatusCompleted})
 	seed.item(mine.id, product)
-	check := func(buyer ids.BuyerID, store ids.StoreID, productID *uuid.UUID, no string) error {
+	check := func(buyer ids.BuyerID, store ids.StoreID, productID *ids.ProductID, no string) error {
 		return seed.d.InTx(context.Background(), func(ctx context.Context) error {
 			return reads.ReportableOrder(ctx, buyer, store, productID, no)
 		})

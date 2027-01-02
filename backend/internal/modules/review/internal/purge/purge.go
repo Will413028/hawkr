@@ -126,7 +126,7 @@ func (s *Service) purgeReviews(ctx context.Context, batch []authoredReview) erro
 	}
 	q := s.q(ctx)
 	idList := make([]uuid.UUID, len(batch))
-	stores, products := make([]ids.StoreID, 0, len(batch)), make([]uuid.UUID, 0, len(batch))
+	stores, products := make([]ids.StoreID, 0, len(batch)), make([]ids.ProductID, 0, len(batch))
 	for i, r := range batch {
 		idList[i] = r.row.ID
 		stores, products = append(stores, r.row.StoreID), append(products, r.row.ProductID)
@@ -154,15 +154,15 @@ func (s *Service) purgeReviews(ctx context.Context, batch []authoredReview) erro
 	return s.bust(ctx, stores, products)
 }
 
-func distinctProductIDs(productIDs []uuid.UUID) []uuid.UUID {
+func distinctProductIDs(productIDs []ids.ProductID) []ids.ProductID {
 	out := slices.Clone(productIDs)
-	slices.SortFunc(out, uuid.UUID.Compare)
+	slices.SortFunc(out, ids.ProductID.Compare)
 	return slices.Compact(out)
 }
 
-func (s *Service) bust(ctx context.Context, storeIDs []ids.StoreID, productIDs []uuid.UUID) error {
+func (s *Service) bust(ctx context.Context, storeIDs []ids.StoreID, productIDs []ids.ProductID) error {
 	slices.SortFunc(storeIDs, ids.StoreID.Compare)
-	slices.SortFunc(productIDs, uuid.UUID.Compare)
+	slices.SortFunc(productIDs, ids.ProductID.Compare)
 	var tags []string
 	for _, id := range slices.Compact(productIDs) {
 		tags = append(tags, revalidate.ProductTag(id))

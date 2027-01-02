@@ -19,11 +19,11 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-func (f *productFixture) reportTarget(productID uuid.UUID) ReportEvidenceInput {
+func (f *productFixture) reportTarget(productID ids.ProductID) ReportEvidenceInput {
 	return ReportEvidenceInput{ProductID: productID, AccountID: idfixture.Account(9001), CapturedAt: f.clock()}
 }
 
-func (f *productFixture) freezeReport(productID, caseID uuid.UUID) (EvidenceSnapshot, error) {
+func (f *productFixture) freezeReport(productID ids.ProductID, caseID uuid.UUID) (EvidenceSnapshot, error) {
 	var snapshot EvidenceSnapshot
 	err := f.d.InTx(f.ct, func(ctx context.Context) error {
 		target, err := f.m.LockReportEvidenceTarget(ctx, f.reportTarget(productID))
@@ -185,7 +185,7 @@ func TestReportEvidenceCoversAProductTheSellerDeleted(t *testing.T) {
 	}
 
 	err = f.d.InTx(f.ct, func(ctx context.Context) error {
-		return f.m.CaptureOrderEvidence(ctx, contentaction.OrderCapture{OrderID: uuid.New(), ProductIDs: []uuid.UUID{p.ID}, StoreID: &storeID, AccountID: acct, HoldUntil: f.clock().Add(time.Hour)})
+		return f.m.CaptureOrderEvidence(ctx, contentaction.OrderCapture{OrderID: uuid.New(), ProductIDs: []ids.ProductID{p.ID}, StoreID: &storeID, AccountID: acct, HoldUntil: f.clock().Add(time.Hour)})
 	})
 	var takedown *TakedownContentError
 	if !errors.As(err, &takedown) {
@@ -206,7 +206,7 @@ func TestReportEvidenceOfAPurgedRetiredStoreProductHasNoImages(t *testing.T) {
 	}
 	_, err := f.freezeReport(p.ID, uuid.New())
 	var image *EvidenceImageUnavailableError
-	if !errors.As(err, &image) || image.ContentID != p.ID {
+	if !errors.As(err, &image) || image.ContentID != p.ID.UUID() {
 		t.Fatalf("err = %v, want the evidence image to be unavailable", err)
 	}
 }
@@ -248,7 +248,7 @@ func TestReportEvidenceDoesNotFindProductsThatWereNeverPublicOrDoNotExist(t *tes
 	deleted := f.create(storeID, acct, f.input("未上架就刪除"))
 	f.must(f.m.DeleteProduct(f.ct, storeID, deleted.ID, deleted.Version, nil))
 
-	for name, id := range map[string]uuid.UUID{"draft": draft.ID, "archived before publishing": shelved.ID, "deleted before publishing": deleted.ID, "unknown": uuid.New()} {
+	for name, id := range map[string]ids.ProductID{"draft": draft.ID, "archived before publishing": shelved.ID, "deleted before publishing": deleted.ID, "unknown": ids.New[ids.ProductID](uuid.New)} {
 		_, err := f.freezeReport(id, uuid.New())
 		if !errors.Is(err, ErrProductNotFound) || apperr.KindOf(err) != apperr.KindNotFound {
 			t.Errorf("%s: err = %v (kind %v), want product not found", name, err, apperr.KindOf(err))

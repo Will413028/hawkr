@@ -287,7 +287,7 @@ func TestPurgeRequestsProductRatingRecomputePerProduct(t *testing.T) {
 	if f.ratings.callCount() != 0 {
 		t.Fatalf("清除的 transaction 不碰 catalog：%+v", f.ratings.snapshot())
 	}
-	for _, p := range []uuid.UUID{pid(700), pid(701)} {
+	for _, p := range []ids.ProductID{pid(700), pid(701)} {
 		row, ok := f.queueRow(t, p)
 		if !ok || row.seq != 2 {
 			t.Fatalf("2 批各登記一次、合併成每商品一列（seq 2）：%v %+v ok=%v", p, row, ok)
@@ -296,7 +296,7 @@ func TestPurgeRequestsProductRatingRecomputePerProduct(t *testing.T) {
 
 	f.runRatings(t)
 	got := f.ratings.snapshot()
-	count := map[uuid.UUID]int{}
+	count := map[ids.ProductID]int{}
 	for _, c := range got {
 		count[c.productID]++
 		if c.average != 0 || c.count != 0 {

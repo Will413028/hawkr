@@ -72,7 +72,7 @@ func (s *readSeed) order(o orderSpec) seededOrder {
 	return seededOrder{id: id, no: no}
 }
 
-func (s *readSeed) item(orderID uuid.UUID, productID uuid.UUID) uuid.UUID {
+func (s *readSeed) item(orderID uuid.UUID, productID ids.ProductID) uuid.UUID {
 	s.t.Helper()
 	id := uuid.NewV7()
 	s.exec(`INSERT INTO ordering.order_items (id, order_id, sku_id, product_id, product_title, sku_name, unit_price, quantity, line_total)
@@ -404,7 +404,7 @@ func TestOrderReviewAndBuyerReads(t *testing.T) {
 	seed, reads := newReadSeed(t)
 	ctx := context.Background()
 	done := seed.order(orderSpec{buyer: idfixture.Buyer(1), store: idfixture.Store(10), payable: 120, status: StatusCompleted})
-	product := uuid.NewV7()
+	product := ids.New[ids.ProductID](uuid.NewV7)
 	itemID := seed.item(done.id, product)
 	review, err := reads.OrderForReview(ctx, done.no)
 	if err != nil || review.BuyerID != idfixture.Buyer(1) || review.Status != StatusCompleted || review.CompletedAt.IsZero() || len(review.Items) != 1 {

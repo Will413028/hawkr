@@ -90,7 +90,7 @@ func (f *dispositionFixture) post(accountID ids.AccountID, storeID ids.StoreID) 
 
 func (f *dispositionFixture) product(accountID ids.AccountID, storeID ids.StoreID) contentkind.ContentRef {
 	f.t.Helper()
-	return contentkind.ContentRef{Kind: contentkind.Product, ID: f.seed.product(storeID, accountID, catalog.StatusDraft, 1).ID}
+	return contentkind.ContentRef{Kind: contentkind.Product, ID: f.seed.product(storeID, accountID, catalog.StatusDraft, 1).ID.UUID()}
 }
 
 func (f *dispositionFixture) takedown(storeID ids.StoreID, ref contentkind.ContentRef) moderation.Measure {

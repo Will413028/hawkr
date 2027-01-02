@@ -26,7 +26,7 @@ func stocked(in ProductInput, qty int32) ProductInput {
 	return in
 }
 
-func (f *productFixture) mustProduct(storeID ids.StoreID, id uuid.UUID) Product {
+func (f *productFixture) mustProduct(storeID ids.StoreID, id ids.ProductID) Product {
 	f.t.Helper()
 	p, err := f.m.Product(f.ct, storeID, id)
 	if err != nil {
@@ -125,7 +125,7 @@ func TestDeletingAnAlreadyDeletedProductIsNotFoundForTheOwnerToo(t *testing.T) {
 	if err := f.m.DeleteProduct(f.ct, other, p.ID, 0, nil); !errors.Is(err, ErrProductNotFound) {
 		t.Fatalf("another store must not learn that it exists: %v", err)
 	}
-	if err := f.m.DeleteProduct(f.ct, storeID, uuid.NewV7(), 0, nil); !errors.Is(err, ErrProductNotFound) {
+	if err := f.m.DeleteProduct(f.ct, storeID, ids.New[ids.ProductID](uuid.NewV7), 0, nil); !errors.Is(err, ErrProductNotFound) {
 		t.Fatalf("an unknown product is not found: %v", err)
 	}
 }
@@ -263,9 +263,9 @@ func TestLowStockCountIsPerSkuActiveOnlyWithPerProductThreshold(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := f.ids(page)
-	slices.SortFunc(got, func(a, b uuid.UUID) int { return slices.Compare(a[:], b[:]) })
-	want := []uuid.UUID{low.ID, atDefault.ID, custom.ID, multiP.ID}
-	slices.SortFunc(want, func(a, b uuid.UUID) int { return slices.Compare(a[:], b[:]) })
+	slices.SortFunc(got, ids.ProductID.Compare)
+	want := []ids.ProductID{low.ID, atDefault.ID, custom.ID, multiP.ID}
+	slices.SortFunc(want, ids.ProductID.Compare)
 	if !slices.Equal(got, want) {
 		t.Fatalf("list and count agree on which products are low: %v want %v (enough %v, sold out %v)", got, want, enough.ID, soldOut.ID)
 	}
@@ -291,7 +291,7 @@ func TestSellerQueryHitsAcrossPagesAndMatchesSkuOptions(t *testing.T) {
 	f := newProductFixture(t)
 	storeID, acct := f.store()
 	other, otherAcct := f.store()
-	var want []uuid.UUID
+	var want []ids.ProductID
 	for i := range 5 {
 		want = append(want, f.create(storeID, acct, f.input(fmt.Sprintf("蘋果醬 %d", i))).ID)
 		f.advance(1_000_000_000)
@@ -304,7 +304,7 @@ func TestSellerQueryHitsAcrossPagesAndMatchesSkuOptions(t *testing.T) {
 	optionHit := f.create(storeID, acct, byOption)
 	f.create(other, otherAcct, f.input("別家蘋果醬"))
 
-	var got []uuid.UUID
+	var got []ids.ProductID
 	var after *ListCursor
 	pages := 0
 	for {
@@ -319,14 +319,14 @@ func TestSellerQueryHitsAcrossPagesAndMatchesSkuOptions(t *testing.T) {
 		}
 		after = page.Next
 	}
-	slices.SortFunc(got, func(a, b uuid.UUID) int { return slices.Compare(a[:], b[:]) })
-	slices.SortFunc(want, func(a, b uuid.UUID) int { return slices.Compare(a[:], b[:]) })
+	slices.SortFunc(got, ids.ProductID.Compare)
+	slices.SortFunc(want, ids.ProductID.Compare)
 	if !slices.Equal(got, want) || pages != 3 {
 		t.Fatalf("the query must find all 5 of the store's matches over %d pages (no repeat, no gap): %v want %v", pages, got, want)
 	}
 	page, _ := f.m.ListSellerProducts(f.ct, storeID, SellerFilter{Query: "珊瑚"}, nil, 10)
-	if ids := f.ids(page); len(ids) != 1 || ids[0] != optionHit.ID {
-		t.Fatalf("a SKU option value is searchable: %v", ids)
+	if productIDs := f.ids(page); len(productIDs) != 1 || productIDs[0] != optionHit.ID {
+		t.Fatalf("a SKU option value is searchable: %v", productIDs)
 	}
 	if n, _ := f.m.CountSellerProducts(f.ct, storeID, SellerFilter{Query: "蘋果"}); n != 5 {
 		t.Fatalf("count follows the query: %d", n)
@@ -341,7 +341,7 @@ func TestPublicSearchFindsAndPagesWithoutRepeatOrGap(t *testing.T) {
 	f := newProductFixture(t)
 	storeID, acct := f.store()
 	hidden, hiddenAcct := f.store()
-	var want []uuid.UUID
+	var want []ids.ProductID
 	for i := range 7 {
 		in := f.input(fmt.Sprintf("有機蘋果 %d", i))
 		in.Skus = []SkuInput{{Currency: "TWD", Price: int64(100 + i%3*50), StockQty: 1}}
@@ -353,10 +353,10 @@ func TestPublicSearchFindsAndPagesWithoutRepeatOrGap(t *testing.T) {
 	f.setExposable(hidden, false)
 	f.active(storeID, acct, f.input("100%純汁"))
 	f.active(storeID, acct, f.input("100X純汁"))
-	slices.SortFunc(want, func(a, b uuid.UUID) int { return slices.Compare(a[:], b[:]) })
+	slices.SortFunc(want, ids.ProductID.Compare)
 
-	walk := func(filter PublicFilter, sort ProductSort, size int32) []uuid.UUID {
-		var out []uuid.UUID
+	walk := func(filter PublicFilter, sort ProductSort, size int32) []ids.ProductID {
+		var out []ids.ProductID
 		var after *ListCursor
 		for range 20 {
 			page, err := f.m.ListPublicProducts(f.ct, f.clock(), filter, sort, after, size)
@@ -375,7 +375,7 @@ func TestPublicSearchFindsAndPagesWithoutRepeatOrGap(t *testing.T) {
 	for _, sort := range []ProductSort{SortRelevance, SortLatest, SortPriceAsc, SortPriceDesc, SortSales, SortRating} {
 		got := walk(PublicFilter{Query: "蘋果"}, sort, 3)
 		sorted := slices.Clone(got)
-		slices.SortFunc(sorted, func(a, b uuid.UUID) int { return slices.Compare(a[:], b[:]) })
+		slices.SortFunc(sorted, ids.ProductID.Compare)
 		if !slices.Equal(sorted, want) {
 			t.Errorf("sort %s: search must hit exactly the visible matches once each over several pages: %v want %v", sort, sorted, want)
 		}
@@ -426,23 +426,23 @@ func TestPublicFiltersAndStoreScopedList(t *testing.T) {
 	pb := f.active(b, bAcct, withTags("B", 500, "#x"))
 	pc := f.active(c, cAcct, withTags("C", 900))
 
-	list := func(flt PublicFilter) []uuid.UUID {
+	list := func(flt PublicFilter) []ids.ProductID {
 		page, err := f.m.ListPublicProducts(f.ct, f.clock(), flt, "", nil, 50)
 		if err != nil {
 			t.Fatal(err)
 		}
 		got := f.ids(page)
-		slices.SortFunc(got, func(x, y uuid.UUID) int { return slices.Compare(x[:], y[:]) })
+		slices.SortFunc(got, ids.ProductID.Compare)
 		return got
 	}
-	same := func(name string, got []uuid.UUID, want ...Product) {
-		var ids []uuid.UUID
+	same := func(name string, got []ids.ProductID, want ...Product) {
+		var idList []ids.ProductID
 		for _, p := range want {
-			ids = append(ids, p.ID)
+			idList = append(idList, p.ID)
 		}
-		slices.SortFunc(ids, func(x, y uuid.UUID) int { return slices.Compare(x[:], y[:]) })
-		if !slices.Equal(got, ids) {
-			t.Errorf("%s: %v, want %v", name, got, ids)
+		slices.SortFunc(idList, ids.ProductID.Compare)
+		if !slices.Equal(got, idList) {
+			t.Errorf("%s: %v, want %v", name, got, idList)
 		}
 	}
 	same("a top-level category covers its leaves", list(PublicFilter{CategoryIDs: []uuid.UUID{parent}}), pa, pb, pc)
@@ -498,7 +498,7 @@ func TestAdminListHasTotalSizeAndPagesWithoutRepeatOrGap(t *testing.T) {
 	f := newProductFixture(t)
 	a, aAcct := f.store()
 	b, bAcct := f.store()
-	var all []uuid.UUID
+	var all []ids.ProductID
 	for i := range 3 {
 		all = append(all, f.create(a, aAcct, f.input(fmt.Sprintf("甲%d", i))).ID)
 		f.advance(1_000_000_000)
@@ -510,14 +510,14 @@ func TestAdminListHasTotalSizeAndPagesWithoutRepeatOrGap(t *testing.T) {
 	gone := f.create(a, aAcct, f.input("已刪"))
 	f.must(f.m.DeleteProduct(f.ct, a, gone.ID, 0, nil))
 
-	walk := func(flt AdminFilter, size int32) (ids []uuid.UUID, totals []int32) {
+	walk := func(flt AdminFilter, size int32) (idList []ids.ProductID, totals []int32) {
 		var after *ListCursor
 		for range 10 {
 			page, total, err := f.m.ListAdminProducts(f.ct, flt, after, size)
 			if err != nil {
 				t.Fatal(err)
 			}
-			ids = append(ids, f.ids(page)...)
+			idList = append(idList, f.ids(page)...)
 			totals = append(totals, total)
 			if page.Next == nil {
 				return
@@ -527,27 +527,27 @@ func TestAdminListHasTotalSizeAndPagesWithoutRepeatOrGap(t *testing.T) {
 		t.Fatal("pagination did not end")
 		return
 	}
-	ids, totals := walk(AdminFilter{}, 2)
-	if len(ids) != 5 || len(totals) != 3 {
-		t.Fatalf("5 products over 3 pages: %d ids, %d pages", len(ids), len(totals))
+	idList, totals := walk(AdminFilter{}, 2)
+	if len(idList) != 5 || len(totals) != 3 {
+		t.Fatalf("5 products over 3 pages: %d ids, %d pages", len(idList), len(totals))
 	}
 	for _, tot := range totals {
 		if tot != 5 {
 			t.Fatalf("total_size is the full count on every page (deleted excluded): %v", totals)
 		}
 	}
-	got := slices.Clone(ids)
-	slices.SortFunc(got, func(x, y uuid.UUID) int { return slices.Compare(x[:], y[:]) })
-	slices.SortFunc(all, func(x, y uuid.UUID) int { return slices.Compare(x[:], y[:]) })
+	got := slices.Clone(idList)
+	slices.SortFunc(got, ids.ProductID.Compare)
+	slices.SortFunc(all, ids.ProductID.Compare)
 	if !slices.Equal(got, all) {
 		t.Fatalf("no repeat, no gap: %v want %v", got, all)
 	}
-	ids, totals = walk(AdminFilter{StoreID: &b}, 1)
-	if len(ids) != 2 || totals[0] != 2 {
-		t.Fatalf("store filter: %v %v", ids, totals)
+	idList, totals = walk(AdminFilter{StoreID: &b}, 1)
+	if len(idList) != 2 || totals[0] != 2 {
+		t.Fatalf("store filter: %v %v", idList, totals)
 	}
-	if ids, totals = walk(AdminFilter{Query: "甲"}, 10); len(ids) != 3 || totals[0] != 3 {
-		t.Fatalf("query filter: %v %v", ids, totals)
+	if idList, totals = walk(AdminFilter{Query: "甲"}, 10); len(idList) != 3 || totals[0] != 3 {
+		t.Fatalf("query filter: %v %v", idList, totals)
 	}
 
 	draft := f.create(a, aAcct, f.input("後台看得到草稿"))
@@ -656,35 +656,35 @@ func TestAdminListFiltersByStatusAndStatsCountEachStatus(t *testing.T) {
 	gone := f.create(a, aAcct, f.input("已刪"))
 	f.must(f.m.DeleteProduct(f.ct, a, gone.ID, 0, nil))
 
-	list := func(flt AdminFilter, size int32) ([]uuid.UUID, int32) {
-		var ids []uuid.UUID
+	list := func(flt AdminFilter, size int32) ([]ids.ProductID, int32) {
+		var idList []ids.ProductID
 		var total int32
 		var after *ListCursor
 		for range 10 {
 			page, tot, err := f.m.ListAdminProducts(f.ct, flt, after, size)
 			f.must(err)
-			ids, total = append(ids, f.ids(page)...), tot
+			idList, total = append(idList, f.ids(page)...), tot
 			if page.Next == nil {
-				return ids, total
+				return idList, total
 			}
 			after = page.Next
 		}
 		t.Fatal("pagination did not end")
 		return nil, 0
 	}
-	ids, total := list(AdminFilter{Status: StatusActive}, 1)
-	if total != 3 || len(ids) != 3 || slices.Contains(ids, draftA.ID) || slices.Contains(ids, archivedB.ID) {
-		t.Fatalf("active filter: total=%d ids=%v", total, ids)
+	idList, total := list(AdminFilter{Status: StatusActive}, 1)
+	if total != 3 || len(idList) != 3 || slices.Contains(idList, draftA.ID) || slices.Contains(idList, archivedB.ID) {
+		t.Fatalf("active filter: total=%d ids=%v", total, idList)
 	}
-	want := []uuid.UUID{activeB2.ID, activeB1.ID, activeA.ID}
-	if !slices.Equal(ids, want) {
-		t.Fatalf("active filter newest first: %v want %v", ids, want)
+	want := []ids.ProductID{activeB2.ID, activeB1.ID, activeA.ID}
+	if !slices.Equal(idList, want) {
+		t.Fatalf("active filter newest first: %v want %v", idList, want)
 	}
-	if ids, total = list(AdminFilter{Status: StatusDraft}, 10); total != 1 || len(ids) != 1 || ids[0] != draftA.ID {
-		t.Fatalf("draft filter: total=%d ids=%v", total, ids)
+	if idList, total = list(AdminFilter{Status: StatusDraft}, 10); total != 1 || len(idList) != 1 || idList[0] != draftA.ID {
+		t.Fatalf("draft filter: total=%d ids=%v", total, idList)
 	}
-	if ids, total = list(AdminFilter{Status: StatusArchived, StoreID: &b}, 10); total != 1 || len(ids) != 1 || ids[0] != archivedB.ID {
-		t.Fatalf("archived + store filter: total=%d ids=%v", total, ids)
+	if idList, total = list(AdminFilter{Status: StatusArchived, StoreID: &b}, 10); total != 1 || len(idList) != 1 || idList[0] != archivedB.ID {
+		t.Fatalf("archived + store filter: total=%d ids=%v", total, idList)
 	}
 	if _, _, err := f.m.ListAdminProducts(f.ct, AdminFilter{Status: "BOGUS"}, nil, 10); err == nil {
 		t.Fatal("an unknown status is rejected")

@@ -2,7 +2,6 @@ package restock
 
 import (
 	"context"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/store"
@@ -31,7 +30,7 @@ func nonNil[I comparable](values ...I) error {
 	return nil
 }
 
-func (s *Service) Subscribe(ctx context.Context, buyerID ids.BuyerID, productID uuid.UUID, skuID ids.SkuID) error {
+func (s *Service) Subscribe(ctx context.Context, buyerID ids.BuyerID, productID ids.ProductID, skuID ids.SkuID) error {
 	if err := positive(buyerID); err != nil {
 		return err
 	}
@@ -67,22 +66,22 @@ func (s *Service) Unsubscribe(ctx context.Context, buyerID ids.BuyerID, skuID id
 	return s.q(ctx).UnsubscribeRestock(ctx, store.UnsubscribeRestockParams{BuyerID: buyerID, SkuID: skuID})
 }
 
-func (s *Service) BatchCheck(ctx context.Context, buyerID ids.BuyerID, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
+func (s *Service) BatchCheck(ctx context.Context, buyerID ids.BuyerID, productIDs []ids.ProductID) (map[ids.ProductID]bool, error) {
 	if err := positive(buyerID); err != nil {
 		return nil, err
 	}
-	if len(ids) > model.MaxRestockBatch {
+	if len(productIDs) > model.MaxRestockBatch {
 		return nil, apperr.DeveloperOnly(apperr.KindInvalidInput, "a batch accepts at most 100 ids")
 	}
-	if err := nonNil(ids...); err != nil {
+	if err := nonNil(productIDs...); err != nil {
 		return nil, err
 	}
-	rows, err := s.q(ctx).ListRestockSubscribedProducts(ctx, store.ListRestockSubscribedProductsParams{BuyerID: buyerID, ProductIds: ids})
+	rows, err := s.q(ctx).ListRestockSubscribedProducts(ctx, store.ListRestockSubscribedProductsParams{BuyerID: buyerID, ProductIds: ids.UUIDs(productIDs)})
 	if err != nil {
 		return nil, err
 	}
-	result := map[uuid.UUID]bool{}
-	for _, id := range ids {
+	result := map[ids.ProductID]bool{}
+	for _, id := range productIDs {
 		result[id] = false
 	}
 	for _, id := range rows {

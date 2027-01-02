@@ -4,6 +4,8 @@ import (
 	"errors"
 	"time"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type CollectionKind string
@@ -34,7 +36,7 @@ type CollectionInput struct {
 	Name       string
 	Filter     PublicFilter
 	Sort       ProductSort
-	ProductIDs []uuid.UUID
+	ProductIDs []ids.ProductID
 }
 
 type Collection struct {
@@ -43,7 +45,7 @@ type Collection struct {
 	Name       string
 	Filter     PublicFilter
 	Sort       ProductSort
-	ProductIDs []uuid.UUID
+	ProductIDs []ids.ProductID
 	Version    int64
 	CreatedAt  time.Time
 	UpdatedAt  time.Time

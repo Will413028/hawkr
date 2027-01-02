@@ -126,7 +126,7 @@ var (
 	skuA    = ids.From[ids.SkuID](uuid.UUID{15: 1})
 	skuB    = ids.From[ids.SkuID](uuid.UUID{15: 2})
 	skuGone = ids.From[ids.SkuID](uuid.UUID{15: 3})
-	product = uuid.UUID{15: 9}
+	product = ids.From[ids.ProductID](uuid.UUID{15: 9})
 )
 
 func sampleCart() cart.Cart {

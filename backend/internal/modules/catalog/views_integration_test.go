@@ -15,7 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-func (f *productFixture) view(productID uuid.UUID, v ProductViewer) {
+func (f *productFixture) view(productID ids.ProductID, v ProductViewer) {
 	f.t.Helper()
 	if err := f.m.RecordProductView(f.ct, productID, v); err != nil {
 		f.t.Fatal(err)
@@ -99,7 +99,7 @@ func TestRecordProductViewSkipsTheOwnerBotsAndProductsThatAreNotPublic(t *testin
 	f.view(p.ID, ProductViewer{AccountID: accountID, IP: browser.IP, OwnStoreID: storeID})
 	f.view(p.ID, ProductViewer{IP: browser.IP, UserAgent: "Mozilla/5.0 (compatible; Googlebot/2.1)"})
 	f.view(p.ID, ProductViewer{UserAgent: browser.UserAgent})
-	for _, id := range []uuid.UUID{draft.ID, archived.ID, deleted.ID, uuid.NewV7()} {
+	for _, id := range []ids.ProductID{draft.ID, archived.ID, deleted.ID, ids.New[ids.ProductID](uuid.NewV7)} {
 		f.view(id, browser)
 	}
 	f.setExposable(storeID, false)
@@ -113,7 +113,7 @@ func TestRecordProductViewSkipsTheOwnerBotsAndProductsThatAreNotPublic(t *testin
 	if got := f.views(storeID); got != 1 {
 		t.Fatalf("another store's owner is an ordinary viewer: rows=%d, want 1", got)
 	}
-	if err := f.m.RecordProductView(f.ct, uuid.UUID{}, browser); apperr.KindOf(err) != apperr.KindInvalidInput {
+	if err := f.m.RecordProductView(f.ct, ids.ProductID{}, browser); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("nil product ID: %v", err)
 	}
 }

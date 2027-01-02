@@ -171,15 +171,15 @@ JOIN catalog.products AS p ON p.id = ci.product_id AND p.deleted_at IS NULL
 WHERE ci.collection_id = $1 ORDER BY ci.position
 `
 
-func (q *Queries) ListCollectionItemIDs(ctx context.Context, collectionID uuid.UUID) ([]uuid.UUID, error) {
+func (q *Queries) ListCollectionItemIDs(ctx context.Context, collectionID uuid.UUID) ([]ids.ProductID, error) {
 	rows, err := q.db.Query(ctx, listCollectionItemIDs, collectionID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.ProductID{}
 	for rows.Next() {
-		var product_id uuid.UUID
+		var product_id ids.ProductID
 		if err := rows.Scan(&product_id); err != nil {
 			return nil, err
 		}
@@ -270,7 +270,7 @@ type ListPublicCollectionProductsParams struct {
 }
 
 type ListPublicCollectionProductsRow struct {
-	ID                uuid.UUID
+	ID                ids.ProductID
 	StoreID           ids.StoreID
 	CategoryID        uuid.UUID
 	Title             string

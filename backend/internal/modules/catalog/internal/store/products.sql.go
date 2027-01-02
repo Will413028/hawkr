@@ -163,7 +163,7 @@ const deleteOptionAxes = `-- name: DeleteOptionAxes :exec
 DELETE FROM catalog.product_option_axes WHERE product_id = $1
 `
 
-func (q *Queries) DeleteOptionAxes(ctx context.Context, productID uuid.UUID) error {
+func (q *Queries) DeleteOptionAxes(ctx context.Context, productID ids.ProductID) error {
 	_, err := q.db.Exec(ctx, deleteOptionAxes, productID)
 	return err
 }
@@ -172,7 +172,7 @@ const deleteOptionValues = `-- name: DeleteOptionValues :exec
 DELETE FROM catalog.product_option_values WHERE product_id = $1
 `
 
-func (q *Queries) DeleteOptionValues(ctx context.Context, productID uuid.UUID) error {
+func (q *Queries) DeleteOptionValues(ctx context.Context, productID ids.ProductID) error {
 	_, err := q.db.Exec(ctx, deleteOptionValues, productID)
 	return err
 }
@@ -181,7 +181,7 @@ const deleteProductHashtags = `-- name: DeleteProductHashtags :exec
 DELETE FROM catalog.product_hashtags WHERE product_id = $1
 `
 
-func (q *Queries) DeleteProductHashtags(ctx context.Context, productID uuid.UUID) error {
+func (q *Queries) DeleteProductHashtags(ctx context.Context, productID ids.ProductID) error {
 	_, err := q.db.Exec(ctx, deleteProductHashtags, productID)
 	return err
 }
@@ -190,7 +190,7 @@ const deleteProductImages = `-- name: DeleteProductImages :exec
 DELETE FROM catalog.product_images WHERE product_id = $1
 `
 
-func (q *Queries) DeleteProductImages(ctx context.Context, productID uuid.UUID) error {
+func (q *Queries) DeleteProductImages(ctx context.Context, productID ids.ProductID) error {
 	_, err := q.db.Exec(ctx, deleteProductImages, productID)
 	return err
 }
@@ -211,12 +211,12 @@ FROM catalog.products p WHERE p.id = $1 AND (p.deleted_at IS NULL OR $2::boolean
 `
 
 type GetAdminProductParams struct {
-	ID             uuid.UUID
+	ID             ids.ProductID
 	IncludeDeleted bool
 }
 
 type GetAdminProductRow struct {
-	ID                uuid.UUID
+	ID                ids.ProductID
 	StoreID           ids.StoreID
 	CategoryID        uuid.UUID
 	Title             string
@@ -288,12 +288,12 @@ FROM catalog.products p WHERE p.id = $1 AND p.store_id = $2 AND p.deleted_at IS 
 `
 
 type GetOwnProductParams struct {
-	ID      uuid.UUID
+	ID      ids.ProductID
 	StoreID ids.StoreID
 }
 
 type GetOwnProductRow struct {
-	ID                uuid.UUID
+	ID                ids.ProductID
 	StoreID           ids.StoreID
 	CategoryID        uuid.UUID
 	Title             string
@@ -373,7 +373,7 @@ type GetPublicProductParams struct {
 }
 
 type GetPublicProductRow struct {
-	ID                uuid.UUID
+	ID                ids.ProductID
 	StoreID           ids.StoreID
 	CategoryID        uuid.UUID
 	Title             string
@@ -434,7 +434,7 @@ INSERT INTO catalog.product_option_axes (product_id, position, name) VALUES ($1,
 `
 
 type InsertOptionAxisParams struct {
-	ProductID uuid.UUID
+	ProductID ids.ProductID
 	Position  int32
 	Name      string
 }
@@ -449,7 +449,7 @@ INSERT INTO catalog.product_option_values (product_id, axis_position, position, 
 `
 
 type InsertOptionValueParams struct {
-	ProductID    uuid.UUID
+	ProductID    ids.ProductID
 	AxisPosition int32
 	Position     int32
 	Value        string
@@ -472,7 +472,7 @@ VALUES ($1, $2, $3, $4, $5, $6, $7,
 `
 
 type InsertProductParams struct {
-	ID                uuid.UUID
+	ID                ids.ProductID
 	StoreID           ids.StoreID
 	CategoryID        uuid.UUID
 	Title             string
@@ -513,7 +513,7 @@ INSERT INTO catalog.product_hashtags (product_id, name, display_name, position) 
 `
 
 type InsertProductHashtagParams struct {
-	ProductID   uuid.UUID
+	ProductID   ids.ProductID
 	Name        string
 	DisplayName string
 	Position    int32
@@ -535,7 +535,7 @@ VALUES ($1, $2, $3, $4, $5, $6)
 `
 
 type InsertProductImageParams struct {
-	ProductID uuid.UUID
+	ProductID ids.ProductID
 	Kind      string
 	Position  int32
 	AssetID   ids.AssetID
@@ -562,7 +562,7 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)
 
 type InsertSkuParams struct {
 	ID             ids.SkuID
-	ProductID      uuid.UUID
+	ProductID      ids.ProductID
 	Option1Value   *string
 	Option2Value   *string
 	Price          int64
@@ -623,7 +623,7 @@ type ListAdminProductsParams struct {
 }
 
 type ListAdminProductsRow struct {
-	ID                uuid.UUID
+	ID                ids.ProductID
 	StoreID           ids.StoreID
 	CategoryID        uuid.UUID
 	Title             string
@@ -725,7 +725,7 @@ const listProductImages = `-- name: ListProductImages :many
 SELECT product_id, kind, position, asset_id, object_key, alt FROM catalog.product_images WHERE product_id = $1 ORDER BY kind, position
 `
 
-func (q *Queries) ListProductImages(ctx context.Context, productID uuid.UUID) ([]CatalogProductImage, error) {
+func (q *Queries) ListProductImages(ctx context.Context, productID ids.ProductID) ([]CatalogProductImage, error) {
 	rows, err := q.db.Query(ctx, listProductImages, productID)
 	if err != nil {
 		return nil, err
@@ -894,7 +894,7 @@ type ListPublicProductsLatestParams struct {
 }
 
 type ListPublicProductsLatestRow struct {
-	ID                uuid.UUID
+	ID                ids.ProductID
 	StoreID           ids.StoreID
 	CategoryID        uuid.UUID
 	Title             string
@@ -1023,7 +1023,7 @@ type ListPublicProductsPriceAscParams struct {
 }
 
 type ListPublicProductsPriceAscRow struct {
-	ID                uuid.UUID
+	ID                ids.ProductID
 	StoreID           ids.StoreID
 	CategoryID        uuid.UUID
 	Title             string
@@ -1152,7 +1152,7 @@ type ListPublicProductsPriceDescParams struct {
 }
 
 type ListPublicProductsPriceDescRow struct {
-	ID                uuid.UUID
+	ID                ids.ProductID
 	StoreID           ids.StoreID
 	CategoryID        uuid.UUID
 	Title             string
@@ -1281,7 +1281,7 @@ type ListPublicProductsRatingParams struct {
 }
 
 type ListPublicProductsRatingRow struct {
-	ID                uuid.UUID
+	ID                ids.ProductID
 	StoreID           ids.StoreID
 	CategoryID        uuid.UUID
 	Title             string
@@ -1414,7 +1414,7 @@ type ListPublicProductsRelevanceParams struct {
 }
 
 type ListPublicProductsRelevanceRow struct {
-	ID                uuid.UUID
+	ID                ids.ProductID
 	StoreID           ids.StoreID
 	CategoryID        uuid.UUID
 	Title             string
@@ -1544,7 +1544,7 @@ type ListPublicProductsSalesParams struct {
 }
 
 type ListPublicProductsSalesRow struct {
-	ID                uuid.UUID
+	ID                ids.ProductID
 	StoreID           ids.StoreID
 	CategoryID        uuid.UUID
 	Title             string
@@ -1703,7 +1703,7 @@ type ListSellerProductsParams struct {
 }
 
 type ListSellerProductsRow struct {
-	ID                uuid.UUID
+	ID                ids.ProductID
 	StoreID           ids.StoreID
 	CategoryID        uuid.UUID
 	Title             string
@@ -1788,7 +1788,7 @@ FOR UPDATE
 
 type LockLiveSkusRow struct {
 	ID             ids.SkuID
-	ProductID      uuid.UUID
+	ProductID      ids.ProductID
 	Option1Value   *string
 	Option2Value   *string
 	Price          int64
@@ -1796,7 +1796,7 @@ type LockLiveSkusRow struct {
 	StockQty       int32
 }
 
-func (q *Queries) LockLiveSkus(ctx context.Context, productID uuid.UUID) ([]LockLiveSkusRow, error) {
+func (q *Queries) LockLiveSkus(ctx context.Context, productID ids.ProductID) ([]LockLiveSkusRow, error) {
 	rows, err := q.db.Query(ctx, lockLiveSkus, productID)
 	if err != nil {
 		return nil, err
@@ -1837,15 +1837,15 @@ type LockLiveStoreProductBatchParams struct {
 	MaxRows int32
 }
 
-func (q *Queries) LockLiveStoreProductBatch(ctx context.Context, arg LockLiveStoreProductBatchParams) ([]uuid.UUID, error) {
+func (q *Queries) LockLiveStoreProductBatch(ctx context.Context, arg LockLiveStoreProductBatchParams) ([]ids.ProductID, error) {
 	rows, err := q.db.Query(ctx, lockLiveStoreProductBatch, arg.StoreID, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.ProductID{}
 	for rows.Next() {
-		var id uuid.UUID
+		var id ids.ProductID
 		if err := rows.Scan(&id); err != nil {
 			return nil, err
 		}
@@ -1864,12 +1864,12 @@ FOR UPDATE
 `
 
 type LockOwnProductParams struct {
-	ID      uuid.UUID
+	ID      ids.ProductID
 	StoreID ids.StoreID
 }
 
 type LockOwnProductRow struct {
-	ID                uuid.UUID
+	ID                ids.ProductID
 	Title             string
 	Status            string
 	FirstPublishedAt  *time.Time
@@ -1898,12 +1898,12 @@ FOR NO KEY UPDATE
 `
 
 type LockProductForEvidenceParams struct {
-	ID             uuid.UUID
+	ID             ids.ProductID
 	IncludeDeleted bool
 }
 
 type LockProductForEvidenceRow struct {
-	ID      uuid.UUID
+	ID      ids.ProductID
 	StoreID ids.StoreID
 }
 
@@ -1923,7 +1923,7 @@ WHERE p.id = $2 AND r.lo IS NOT NULL
 
 type RecomputePriceRangeParams struct {
 	Now time.Time
-	ID  uuid.UUID
+	ID  ids.ProductID
 }
 
 func (q *Queries) RecomputePriceRange(ctx context.Context, arg RecomputePriceRangeParams) (int64, error) {
@@ -1961,7 +1961,7 @@ WHERE id = $3
 type SetProductStatusParams struct {
 	Status string
 	Now    time.Time
-	ID     uuid.UUID
+	ID     ids.ProductID
 }
 
 func (q *Queries) SetProductStatus(ctx context.Context, arg SetProductStatusParams) error {
@@ -2007,7 +2007,7 @@ UPDATE catalog.product_skus SET deleted_at = $1, updated_at = $1 WHERE product_i
 
 type SoftDeleteLiveSkusParams struct {
 	Now       *time.Time
-	ProductID uuid.UUID
+	ProductID ids.ProductID
 }
 
 func (q *Queries) SoftDeleteLiveSkus(ctx context.Context, arg SoftDeleteLiveSkusParams) error {
@@ -2035,7 +2035,7 @@ UPDATE catalog.products SET deleted_at = $1, updated_at = $1 WHERE id = $2
 
 type SoftDeleteProductParams struct {
 	Now *time.Time
-	ID  uuid.UUID
+	ID  ids.ProductID
 }
 
 func (q *Queries) SoftDeleteProduct(ctx context.Context, arg SoftDeleteProductParams) error {
@@ -2217,7 +2217,7 @@ type UpdateProductContentParams struct {
 	ShippingProfileID *uuid.UUID
 	VersionBump       int64
 	Now               time.Time
-	ID                uuid.UUID
+	ID                ids.ProductID
 }
 
 func (q *Queries) UpdateProductContent(ctx context.Context, arg UpdateProductContentParams) error {

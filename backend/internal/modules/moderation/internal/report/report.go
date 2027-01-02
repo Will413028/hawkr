@@ -64,7 +64,7 @@ type Catalog interface {
 }
 
 type Orders interface {
-	ReportableOrder(ctx context.Context, buyerID ids.BuyerID, storeID ids.StoreID, productID *uuid.UUID, orderNo string) error
+	ReportableOrder(ctx context.Context, buyerID ids.BuyerID, storeID ids.StoreID, productID *ids.ProductID, orderNo string) error
 }
 
 type Deps struct {
@@ -504,9 +504,9 @@ func (s *Service) checkOrder(ctx context.Context, in model.SubmitInput, storeID 
 	if storeID == nil {
 		return fmt.Errorf("moderation：%s 的案件沒有被檢舉的店家", in.Target.Kind)
 	}
-	var productID *uuid.UUID
-	if in.Target.Kind == model.TargetProduct {
-		productID = &in.Target.ContentID
+	var productID *ids.ProductID
+	if id, ok := (contentkind.ContentRef{Kind: contentkind.Kind(in.Target.Kind), ID: in.Target.ContentID}).Product(); ok {
+		productID = &id
 	}
 	return s.d.Orders.ReportableOrder(ctx, in.ReporterBuyerID, *storeID, productID, in.OrderNo)
 }
@@ -884,7 +884,8 @@ func (s *Service) freezeEvidence(ctx context.Context, in model.SubmitInput, now 
 		}
 		return model.EvidenceSeller, snap.ID, subjectNames{store: &snap.Content.StoreName}, nil
 	case model.TargetProduct:
-		target, err := s.d.Catalog.LockReportEvidenceTarget(ctx, catalog.ReportEvidenceInput{ProductID: in.Target.ContentID, AccountID: accountID, CapturedAt: now})
+		productID, _ := contentkind.ContentRef{Kind: contentkind.Product, ID: in.Target.ContentID}.Product()
+		target, err := s.d.Catalog.LockReportEvidenceTarget(ctx, catalog.ReportEvidenceInput{ProductID: productID, AccountID: accountID, CapturedAt: now})
 		if err != nil {
 			return "", uuid.Nil(), subjectNames{}, reportEvidenceError(ctx, err)
 		}

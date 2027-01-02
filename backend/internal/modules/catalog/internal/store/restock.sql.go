@@ -186,7 +186,7 @@ SELECT EXISTS (
 
 type IsSubscribableSkuParams struct {
 	SkuID     ids.SkuID
-	ProductID uuid.UUID
+	ProductID ids.ProductID
 }
 
 func (q *Queries) IsSubscribableSku(ctx context.Context, arg IsSubscribableSkuParams) (bool, error) {
@@ -240,15 +240,15 @@ type ListRestockSubscribedProductsParams struct {
 	ProductIds []uuid.UUID
 }
 
-func (q *Queries) ListRestockSubscribedProducts(ctx context.Context, arg ListRestockSubscribedProductsParams) ([]uuid.UUID, error) {
+func (q *Queries) ListRestockSubscribedProducts(ctx context.Context, arg ListRestockSubscribedProductsParams) ([]ids.ProductID, error) {
 	rows, err := q.db.Query(ctx, listRestockSubscribedProducts, arg.BuyerID, arg.ProductIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.ProductID{}
 	for rows.Next() {
-		var product_id uuid.UUID
+		var product_id ids.ProductID
 		if err := rows.Scan(&product_id); err != nil {
 			return nil, err
 		}
@@ -326,7 +326,7 @@ type ListSkuRestockStatesParams struct {
 
 type ListSkuRestockStatesRow struct {
 	SkuID       ids.SkuID
-	ProductID   uuid.UUID
+	ProductID   ids.ProductID
 	StoreID     ids.StoreID
 	Title       string
 	StockQty    int32
@@ -514,7 +514,7 @@ ON CONFLICT (buyer_id, sku_id) DO NOTHING
 type SubscribeRestockParams struct {
 	BuyerID   ids.BuyerID
 	SkuID     ids.SkuID
-	ProductID uuid.UUID
+	ProductID ids.ProductID
 	CreatedAt time.Time
 }
 

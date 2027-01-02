@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/reflect/protoreflect"
@@ -43,7 +42,7 @@ type fakePublic struct {
 	byCode   int64
 	cards    []model.StoreCard
 	cardIDs  []ids.StoreID
-	viewed   []uuid.UUID
+	viewed   []ids.ProductID
 	viewers  []modcatalog.ProductViewer
 	viewErr  error
 	current  ids.StoreID
@@ -79,7 +78,7 @@ func (f *fakePublic) CurrentStore(context.Context, ids.AccountID) (model.Store, 
 	return model.Store{StoreID: f.current}, nil
 }
 
-func (f *fakePublic) RecordProductView(_ context.Context, id uuid.UUID, v modcatalog.ProductViewer) error {
+func (f *fakePublic) RecordProductView(_ context.Context, id ids.ProductID, v modcatalog.ProductViewer) error {
 	f.viewed = append(f.viewed, id)
 	f.viewers = append(f.viewers, v)
 	return f.viewErr
@@ -307,7 +306,7 @@ func TestRecordProductViewPassesTheViewerAndSkipsBackOfficeIdentities(t *testing
 			if _, err := h.RecordProductView(declaredView(c.ctx), req); err != nil {
 				t.Fatal(err)
 			}
-			if !slices.Equal(m.viewers, c.want) || (len(c.want) == 1 && m.viewed[0] != uuid.MustParse(product)) {
+			if !slices.Equal(m.viewers, c.want) || (len(c.want) == 1 && m.viewed[0] != ids.MustParse[ids.ProductID](product)) {
 				t.Fatalf("viewers=%+v viewed=%v, want %+v", m.viewers, m.viewed, c.want)
 			}
 		})

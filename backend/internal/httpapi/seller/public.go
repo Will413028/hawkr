@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"strconv"
-	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -26,7 +25,7 @@ type PublicModule interface {
 }
 
 type ViewRecorder interface {
-	RecordProductView(ctx context.Context, productID uuid.UUID, v modcatalog.ProductViewer) error
+	RecordProductView(ctx context.Context, productID ids.ProductID, v modcatalog.ProductViewer) error
 }
 
 type FollowerCounts interface {
@@ -179,7 +178,7 @@ func (h *Public) BatchGetStores(ctx context.Context, req *connect.Request[pb.Bat
 }
 
 func (h *Public) RecordProductView(ctx context.Context, req *connect.Request[pb.RecordProductViewRequest]) (*connect.Response[pb.RecordProductViewResponse], error) {
-	productID, err := rpc.ParseUUID("product_id", req.Msg.GetProductId())
+	productID, err := rpc.ParseEntityUUID[ids.ProductID]("product_id", req.Msg.GetProductId())
 	if err != nil {
 		return nil, err
 	}

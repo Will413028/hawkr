@@ -34,7 +34,7 @@ func (f *fixture) reviewBy(t *testing.T, b buyer.Profile, storeID ids.StoreID, r
 	orderID, err := orderfixture.Insert(ctx, f.db, orderfixture.Order{StoreID: storeID, BuyerID: b.BuyerID, Payable: 120, CompletedAt: completedAt})
 	must(t, err)
 	itemID := uuid.NewV7()
-	must(t, orderfixture.Item(ctx, f.db, orderID, itemID, uuid.UUID{15: 77}, "紅茶 100g", 120))
+	must(t, orderfixture.Item(ctx, f.db, orderID, itemID, ids.From[ids.ProductID](uuid.UUID{15: 77}), "紅茶 100g", 120))
 	no := "O" + orderID.String()
 	r, err := f.review.Submit(context.Background(), review.SubmitInput{BuyerID: b.BuyerID, OrderNo: no, OrderItemID: itemID, Rating: rating, Content: content, StagedTokens: tokens})
 	if err != nil {

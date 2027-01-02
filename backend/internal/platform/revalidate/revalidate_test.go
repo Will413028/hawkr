@@ -16,6 +16,8 @@ import (
 
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func job(tags ...string) *river.Job[Args] {
@@ -146,7 +148,7 @@ func TestPostTagIsAnEntityTagWebsiteAccepts(t *testing.T) {
 }
 
 func TestProductTagUsesTheCatalogUUID(t *testing.T) {
-	id := uuid.MustParse("0192f3a4-7b1c-7d2e-8f3a-000000000700")
+	id := ids.MustParse[ids.ProductID]("0192f3a4-7b1c-7d2e-8f3a-000000000700")
 	if got, want := ProductTag(id), "product:0192f3a4-7b1c-7d2e-8f3a-000000000700"; got != want {
 		t.Errorf("ProductTag(%v) = %q，預期 %q", id, got, want)
 	}

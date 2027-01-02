@@ -4,7 +4,6 @@ import (
 	"context"
 	"strings"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/store"
@@ -24,15 +23,15 @@ func checkBatch[I comparable](idList []I) error {
 	return nil
 }
 
-func (s *Service) Cards(ctx context.Context, at time.Time, idList []uuid.UUID, includeInactive bool) (map[uuid.UUID]model.ProductCard, error) {
-	if err := checkBatch(idList); err != nil {
+func (s *Service) Cards(ctx context.Context, at time.Time, productIDs []ids.ProductID, includeInactive bool) (map[ids.ProductID]model.ProductCard, error) {
+	if err := checkBatch(productIDs); err != nil {
 		return nil, err
 	}
-	out := make(map[uuid.UUID]model.ProductCard, len(idList))
-	if len(idList) == 0 {
+	out := make(map[ids.ProductID]model.ProductCard, len(productIDs))
+	if len(productIDs) == 0 {
 		return out, nil
 	}
-	rows, err := s.q(ctx).GetProductCards(ctx, store.GetProductCardsParams{Ids: idList, IncludeInactive: includeInactive, At: at})
+	rows, err := s.q(ctx).GetProductCards(ctx, store.GetProductCardsParams{Ids: ids.UUIDs(productIDs), IncludeInactive: includeInactive, At: at})
 	if err != nil {
 		return nil, err
 	}
@@ -42,8 +41,8 @@ func (s *Service) Cards(ctx context.Context, at time.Time, idList []uuid.UUID, i
 	return out, nil
 }
 
-func (s *Service) VerifyLinkable(ctx context.Context, productID uuid.UUID, storeID ids.StoreID) error {
-	cards, err := s.Cards(ctx, s.d.Now(), []uuid.UUID{productID}, false)
+func (s *Service) VerifyLinkable(ctx context.Context, productID ids.ProductID, storeID ids.StoreID) error {
+	cards, err := s.Cards(ctx, s.d.Now(), []ids.ProductID{productID}, false)
 	if err != nil {
 		return err
 	}
@@ -57,15 +56,15 @@ func (s *Service) VerifyLinkable(ctx context.Context, productID uuid.UUID, store
 	return nil
 }
 
-func (s *Service) StoreIDsByProducts(ctx context.Context, idList []uuid.UUID) (map[uuid.UUID]ids.StoreID, error) {
-	if err := checkBatch(idList); err != nil {
+func (s *Service) StoreIDsByProducts(ctx context.Context, productIDs []ids.ProductID) (map[ids.ProductID]ids.StoreID, error) {
+	if err := checkBatch(productIDs); err != nil {
 		return nil, err
 	}
-	out := make(map[uuid.UUID]ids.StoreID, len(idList))
-	if len(idList) == 0 {
+	out := make(map[ids.ProductID]ids.StoreID, len(productIDs))
+	if len(productIDs) == 0 {
 		return out, nil
 	}
-	rows, err := s.q(ctx).GetProductStoreIDs(ctx, idList)
+	rows, err := s.q(ctx).GetProductStoreIDs(ctx, ids.UUIDs(productIDs))
 	if err != nil {
 		return nil, err
 	}
@@ -129,16 +128,16 @@ func skuName(o1, o2 *string) string {
 	return strings.Join(parts, " / ")
 }
 
-func (s *Service) AddFavorite(ctx context.Context, productID uuid.UUID) error {
+func (s *Service) AddFavorite(ctx context.Context, productID ids.ProductID) error {
 	return s.favorite(ctx, productID, true)
 }
 
-func (s *Service) RemoveFavorite(ctx context.Context, productID uuid.UUID) error {
+func (s *Service) RemoveFavorite(ctx context.Context, productID ids.ProductID) error {
 	return s.favorite(ctx, productID, false)
 }
 
-func (s *Service) favorite(ctx context.Context, productID uuid.UUID, add bool) error {
-	if productID == uuid.Nil() {
+func (s *Service) favorite(ctx context.Context, productID ids.ProductID, add bool) error {
+	if productID.IsZero() {
 		return model.Invalid("ProductID", model.ReasonRequired)
 	}
 	var n int64

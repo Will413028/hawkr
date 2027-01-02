@@ -68,7 +68,7 @@ type ModerationAuthorityOrderHoldExtension struct {
 
 type ModerationAuthorityOrderMissingEvidence struct {
 	OrderID   uuid.UUID
-	ProductID uuid.UUID
+	ProductID ids.ProductID
 }
 
 type ModerationAuthorityOrderPrepurgedAccount struct {
@@ -86,7 +86,7 @@ type ModerationAuthorityOrderTarget struct {
 	Position                int16
 	AccountID               ids.AccountID
 	StoreID                 *ids.StoreID
-	ProductIds              []uuid.UUID
+	ProductIds              []ids.ProductID
 	Notice                  *string
 	NotifiedAt              *time.Time
 	NoticeNote              *string

@@ -113,10 +113,10 @@ func (c Cursor) Valid() bool { return c.ID != uuid.Nil() && !c.Time.IsZero() }
 
 type ProductCursor struct {
 	Time time.Time
-	ID   uuid.UUID
+	ID   ids.ProductID
 }
 
-func (c ProductCursor) Valid() bool { return c.ID != (uuid.UUID{}) && !c.Time.IsZero() }
+func (c ProductCursor) Valid() bool { return !c.ID.IsZero() && !c.Time.IsZero() }
 
 type AddressCursor struct {
 	Default bool
@@ -158,7 +158,7 @@ type ProductListInput struct {
 }
 
 type ProductItem struct {
-	ID   uuid.UUID
+	ID   ids.ProductID
 	Time time.Time
 }
 
@@ -194,14 +194,14 @@ type FavoriteAdded struct {
 	OccurredAt time.Time
 	EventID    uuid.UUID
 	BuyerID    ids.BuyerID
-	ProductID  uuid.UUID
+	ProductID  ids.ProductID
 }
 
 type FavoriteRemoved struct {
 	OccurredAt time.Time
 	EventID    uuid.UUID
 	BuyerID    ids.BuyerID
-	ProductID  uuid.UUID
+	ProductID  ids.ProductID
 }
 
 type SellerFollowed struct {
@@ -303,11 +303,11 @@ const MaxBatchSize = 100
 
 const MaxAddresses = 20
 
-func BatchUUIDs(ids []uuid.UUID) error {
-	if len(ids) > MaxBatchSize {
+func BatchUUIDs(productIDs []ids.ProductID) error {
+	if len(productIDs) > MaxBatchSize {
 		return apperr.DeveloperOnly(apperr.KindInvalidInput, fmt.Sprintf("a batch accepts at most %d ids", MaxBatchSize))
 	}
-	return NonNil(ids...)
+	return NonNil(productIDs...)
 }
 
 func BatchIDs[I comparable](ids []I) error {

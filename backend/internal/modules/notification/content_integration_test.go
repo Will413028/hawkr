@@ -176,8 +176,8 @@ func TestEachContentEventReachesItsRecipient(t *testing.T) {
 		{"comment_liked_store", w.ownerAccount, social.CommentLiked{EventID: uuid.NewV7(), OccurredAt: now, CommentID: comment, PostID: post, StoreID: w.storeID, Author: storeSide(w.storeID), Actor: buyerSide(w.buyerB.UUID())}},
 		{"post_liked", w.ownerAccount, social.PostLiked{EventID: uuid.NewV7(), OccurredAt: now, PostID: post, StoreID: w.storeID, BuyerID: w.buyerB}},
 		{"store_followed", w.ownerAccount, buyer.SellerFollowed{EventID: uuid.NewV7(), OccurredAt: now, StoreID: w.storeID, BuyerID: w.buyerB}},
-		{"review_created", w.ownerAccount, review.ReviewCreated{EventID: uuid.NewV7(), OccurredAt: now, ReviewID: uuid.NewV7(), BuyerID: w.buyerB, StoreID: w.storeID, ProductID: uuid.UUID{15: 11}}},
-		{"product_restocked", w.buyerAAccount, catalog.RestockTargeted{EventID: uuid.NewV7(), OccurredAt: now, BuyerID: w.buyerA, ProductID: uuid.UUID{15: 11}, SKUID: ids.From[ids.SkuID](uuid.UUID{15: 21}), ProductName: "Apple", ImageKey: "public/apple"}},
+		{"review_created", w.ownerAccount, review.ReviewCreated{EventID: uuid.NewV7(), OccurredAt: now, ReviewID: uuid.NewV7(), BuyerID: w.buyerB, StoreID: w.storeID, ProductID: ids.From[ids.ProductID](uuid.UUID{15: 11})}},
+		{"product_restocked", w.buyerAAccount, catalog.RestockTargeted{EventID: uuid.NewV7(), OccurredAt: now, BuyerID: w.buyerA, ProductID: ids.From[ids.ProductID](uuid.UUID{15: 11}), SKUID: ids.From[ids.SkuID](uuid.UUID{15: 21}), ProductName: "Apple", ImageKey: "public/apple"}},
 		{"post_published_item", followerAccount, social.PostVisible{EventID: uuid.NewV7(), OccurredAt: now.Add(time.Hour), PostID: post, StoreID: w.storeID}},
 	}
 	for _, c := range cases {
@@ -338,7 +338,7 @@ func TestReviewCreatedSkipsABuyerTheStoreBlocked(t *testing.T) {
 	w := newContentWorld(t, f)
 	publishReview := func(buyerID ids.BuyerID) {
 		f.publishEvent(t, func(ctx context.Context) error {
-			return events.Publish(ctx, f.bus, review.ReviewCreated{EventID: uuid.NewV7(), OccurredAt: contentBase, ReviewID: uuid.NewV7(), BuyerID: buyerID, StoreID: w.storeID, ProductID: uuid.UUID{15: 11}})
+			return events.Publish(ctx, f.bus, review.ReviewCreated{EventID: uuid.NewV7(), OccurredAt: contentBase, ReviewID: uuid.NewV7(), BuyerID: buyerID, StoreID: w.storeID, ProductID: ids.From[ids.ProductID](uuid.UUID{15: 11})})
 		})
 	}
 	publishReview(w.buyerB)
@@ -356,7 +356,7 @@ func TestProductRestockedStoresTheNameSnapshotAndLinksToTheProduct(t *testing.T)
 	f := setupContent(t, nil)
 	w := newContentWorld(t, f)
 	f.publishEvent(t, func(ctx context.Context) error {
-		return events.Publish(ctx, f.bus, catalog.RestockTargeted{EventID: uuid.NewV7(), OccurredAt: contentBase, BuyerID: w.buyerA, ProductID: uuid.UUID{15: 11}, SKUID: ids.From[ids.SkuID](uuid.UUID{15: 21}), ProductName: "Apple", ImageKey: "public/apple"})
+		return events.Publish(ctx, f.bus, catalog.RestockTargeted{EventID: uuid.NewV7(), OccurredAt: contentBase, BuyerID: w.buyerA, ProductID: ids.From[ids.ProductID](uuid.UUID{15: 11}), SKUID: ids.From[ids.SkuID](uuid.UUID{15: 21}), ProductName: "Apple", ImageKey: "public/apple"})
 	})
 	if n := f.count(t, `SELECT count(*) FROM notification.inbox_items WHERE account_id = $1 AND type = 'product_restocked' AND params->>'product_name' = 'Apple' AND params->>'image_key' = 'public/apple'`, w.buyerAAccount); n != 1 {
 		t.Fatalf("補貨收件匣 %d 列，預期 1", n)

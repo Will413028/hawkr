@@ -31,7 +31,7 @@ type Deps struct {
 	NewID func() uuid.UUID
 	Now   func() time.Time
 
-	Written func(ctx context.Context, storeID ids.StoreID, productID uuid.UUID, set bool, change model.StockChange, actor *delegatedactor.Actor) error
+	Written func(ctx context.Context, storeID ids.StoreID, productID ids.ProductID, set bool, change model.StockChange, actor *delegatedactor.Actor) error
 }
 
 type Service struct{ d Deps }

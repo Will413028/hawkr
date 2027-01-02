@@ -92,7 +92,7 @@ func (w *world) order(t *testing.T, buyer, seller actor, status string) placed {
 		w.exec(t, "UPDATE ordering.orders SET shipped_at = $2, completion_due_at = $3 WHERE id = $1", id, at, time.Now().Add(20*24*time.Hour))
 		w.exec(t, "INSERT INTO ordering.shipments (id, order_id, carrier_code, tracking_no, shipped_at) VALUES ($1, $2, 'BLACK_CAT', $3, $4)", newUUID(), id, "TRK-"+nonce(), at)
 	}
-	if err := orderfixture.Item(context.Background(), w.d, id, uuid.NewV7(), uuid.NewV7(), "帆布袋"+nonce(), 460); err != nil {
+	if err := orderfixture.Item(context.Background(), w.d, id, uuid.NewV7(), ids.New[ids.ProductID](uuid.NewV7), "帆布袋"+nonce(), 460); err != nil {
 		t.Fatal(err)
 	}
 	return placed{id: id.String(), orderNo: w.text(t, "SELECT order_no FROM ordering.orders WHERE id = $1", id), receiver: receiver}
@@ -591,7 +591,7 @@ func (w *world) product(t *testing.T, seller actor) catalog.Product {
 	return p
 }
 
-func (w *world) activate(t *testing.T, seller actor, id uuid.UUID) {
+func (w *world) activate(t *testing.T, seller actor, id ids.ProductID) {
 	t.Helper()
 	ctx := context.Background()
 	current, err := w.stack.Catalog.Product(ctx, seller.store, id)

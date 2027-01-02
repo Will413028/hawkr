@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"time"
-	"uuid"
 
 	httpbuyer "github.com/Will413028/hawkr/backend/internal/httpapi/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
@@ -13,12 +12,12 @@ import (
 
 type buyerProducts struct{ catalog *catalog.Module }
 
-func (a buyerProducts) Cards(ctx context.Context, ids []uuid.UUID, includeInactive bool) (map[uuid.UUID]httpbuyer.ProductInfo, error) {
-	cards, err := a.catalog.ProductCards(ctx, time.Now(), ids, includeInactive)
+func (a buyerProducts) Cards(ctx context.Context, idList []ids.ProductID, includeInactive bool) (map[ids.ProductID]httpbuyer.ProductInfo, error) {
+	cards, err := a.catalog.ProductCards(ctx, time.Now(), idList, includeInactive)
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[uuid.UUID]httpbuyer.ProductInfo, len(cards))
+	out := make(map[ids.ProductID]httpbuyer.ProductInfo, len(cards))
 	for id, card := range cards {
 		out[id] = productInfo(card)
 	}
@@ -50,7 +49,7 @@ func (a buyerSkus) RestockSku(ctx context.Context, skuID ids.SkuID) (httpbuyer.R
 	if !ok || snapshot.Deleted {
 		return httpbuyer.RestockSku{}, false, nil
 	}
-	cards, err := a.catalog.ProductCards(ctx, time.Now(), []uuid.UUID{snapshot.ProductID}, true)
+	cards, err := a.catalog.ProductCards(ctx, time.Now(), []ids.ProductID{snapshot.ProductID}, true)
 	if err != nil {
 		return httpbuyer.RestockSku{}, false, err
 	}

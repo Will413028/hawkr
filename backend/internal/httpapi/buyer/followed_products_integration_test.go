@@ -70,7 +70,7 @@ func TestListFollowedStoreProductsReturnsOnlyFollowedStoresProducts(t *testing.T
 	followed, followedAcct := w.Store()
 	suspended, suspendedAcct := w.Store()
 	other, otherAcct := w.Store()
-	mine := []uuid.UUID{
+	mine := []ids.ProductID{
 		w.Active(followed, followedAcct, w.Input(followedAcct, "追蹤店 1", 2)).ID,
 		w.Active(followed, followedAcct, w.Input(followedAcct, "追蹤店 2", 2)).ID,
 		w.Active(followed, followedAcct, w.Input(followedAcct, "追蹤店 3", 2)).ID,
@@ -138,7 +138,7 @@ func TestListFollowedStoreProductsReturnsOnlyFollowedStoresProducts(t *testing.T
 			t.Fatalf("漏掉追蹤店的商品 %s：%v", id, got)
 		}
 	}
-	for _, id := range []uuid.UUID{notFollowed.ID, hiddenProduct.ID, archived.ID} {
+	for _, id := range []ids.ProductID{notFollowed.ID, hiddenProduct.ID, archived.ID} {
 		if seen[id.String()] {
 			t.Fatalf("不該出現的商品 %s：%v", id, got)
 		}

@@ -316,15 +316,15 @@ func (module *Module) DeleteAddress(ctx context.Context, buyerID ids.BuyerID, ad
 	return module.address.Delete(ctx, buyerID, addressID, expectedVersion)
 }
 
-func (module *Module) AddFavorite(ctx context.Context, buyerID ids.BuyerID, id uuid.UUID) error {
+func (module *Module) AddFavorite(ctx context.Context, buyerID ids.BuyerID, id ids.ProductID) error {
 	return module.favorite.Add(ctx, buyerID, id)
 }
 
-func (module *Module) RemoveFavorite(ctx context.Context, buyerID ids.BuyerID, id uuid.UUID) error {
+func (module *Module) RemoveFavorite(ctx context.Context, buyerID ids.BuyerID, id ids.ProductID) error {
 	return module.favorite.Remove(ctx, buyerID, id)
 }
 
-func (module *Module) CheckFavorite(ctx context.Context, buyerID ids.BuyerID, id uuid.UUID) (bool, error) {
+func (module *Module) CheckFavorite(ctx context.Context, buyerID ids.BuyerID, id ids.ProductID) (bool, error) {
 	return module.favorite.Check(ctx, buyerID, id)
 }
 
@@ -340,7 +340,7 @@ func (module *Module) CheckFollow(ctx context.Context, buyerID ids.BuyerID, id i
 	return module.follow.Check(ctx, buyerID, id)
 }
 
-func (module *Module) RecordVisit(ctx context.Context, buyerID ids.BuyerID, id uuid.UUID) error {
+func (module *Module) RecordVisit(ctx context.Context, buyerID ids.BuyerID, id ids.ProductID) error {
 	return module.visit.Add(ctx, buyerID, id)
 }
 
@@ -364,7 +364,7 @@ func (module *Module) FollowCount(ctx context.Context, buyerID ids.BuyerID) (int
 	return module.follow.Count(ctx, buyerID)
 }
 
-func (module *Module) FavoritedProductIDs(ctx context.Context, buyerID ids.BuyerID) ([]uuid.UUID, error) {
+func (module *Module) FavoritedProductIDs(ctx context.Context, buyerID ids.BuyerID) ([]ids.ProductID, error) {
 	return module.favorite.IDs(ctx, buyerID)
 }
 
@@ -376,7 +376,7 @@ func (module *Module) ClearVisits(ctx context.Context, buyerID ids.BuyerID) erro
 	return module.visit.Clear(ctx, buyerID)
 }
 
-func (module *Module) BatchCheckFavorites(ctx context.Context, buyerID ids.BuyerID, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
+func (module *Module) BatchCheckFavorites(ctx context.Context, buyerID ids.BuyerID, ids []ids.ProductID) (map[ids.ProductID]bool, error) {
 	return module.favorite.BatchCheck(ctx, buyerID, ids)
 }
 

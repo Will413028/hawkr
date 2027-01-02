@@ -3,7 +3,6 @@ package product
 import (
 	"context"
 	"errors"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
@@ -11,7 +10,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/pdq"
 )
 
-func (s *Service) CurrentImages(ctx context.Context, productID uuid.UUID) (contentaction.CurrentContent, bool, error) {
+func (s *Service) CurrentImages(ctx context.Context, productID ids.ProductID) (contentaction.CurrentContent, bool, error) {
 	p, err := s.GetAdmin(ctx, productID)
 	if errors.Is(err, model.ErrProductNotFound) {
 		return contentaction.CurrentContent{}, false, nil

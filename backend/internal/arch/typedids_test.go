@@ -12,6 +12,7 @@ import (
 )
 
 var typedIDExceptions = map[string]string{
+	"internal/platform/contentkind/ref.go ids.From":                         "ContentRef.Product() 的定義：Kind 是商品才轉（ADR D2）",
 	"internal/modules/catalog/internal/product/read.go SingleSkuID":         "summaryRow 照抄 sqlc 的列；來源是 ::uuid 運算式，sqlc 不套 override，在 summary() 轉成 ids.SkuID",
 	"internal/modules/notification/internal/registry/content.go ids.From":   "跨受眾共用的分頁游標（PageRequest.After）只在買家追蹤者分支入口轉一次；游標是 job 參數，維持 uuid.UUID（ADR D2）",
 	"internal/modules/notification/internal/registry/principal.go ids.From": "Principal.Buyer() 的定義：Side 是買家才轉（ADR D2）",

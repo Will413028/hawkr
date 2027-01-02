@@ -114,7 +114,7 @@ func (f *visibilityFixture) deleted(assetID ids.AssetID) bool {
 	return state == media.AssetDeleting || state == media.AssetDeleted
 }
 
-func (f *visibilityFixture) authorityOrder(storeID ids.StoreID, accountID ids.AccountID, products []uuid.UUID, kind moderation.AuthorityOrderKind) moderation.AdminAuthorityOrder {
+func (f *visibilityFixture) authorityOrder(storeID ids.StoreID, accountID ids.AccountID, products []ids.ProductID, kind moderation.AuthorityOrderKind) moderation.AdminAuthorityOrder {
 	f.t.Helper()
 	ids := make([]string, len(products))
 	for i, id := range products {
@@ -135,7 +135,7 @@ func TestAuthorityOrderTargetsFreezeSnapshotAndCopies(t *testing.T) {
 	f := newVisibilityFixture(t)
 	storeID, accountID := f.store()
 	p := f.product(storeID, accountID, catalog.StatusActive, 5)
-	order := f.authorityOrder(storeID, accountID, []uuid.UUID{p.ID}, moderation.AuthorityRestrictProduct)
+	order := f.authorityOrder(storeID, accountID, []ids.ProductID{p.ID}, moderation.AuthorityRestrictProduct)
 	var snapshotID uuid.UUID
 	var captureID uuid.UUID
 	if err := f.d.Pool().QueryRow(context.Background(), "SELECT id, capture_id FROM catalog.evidence_snapshots WHERE capture_id = $1 AND product_id = $2", order.ID, p.ID).Scan(&snapshotID, &captureID); err != nil {
@@ -249,7 +249,7 @@ func TestExtendingAnOrderReportsOnlyTheSweptSnapshot(t *testing.T) {
 	ctx := context.Background()
 	storeID, accountID := f.store()
 	kept, swept := f.productWithoutImages(storeID, accountID), f.productWithoutImages(storeID, accountID)
-	order := f.authorityOrder(storeID, accountID, []uuid.UUID{kept.ID, swept.ID}, moderation.AuthorityRestrictProduct)
+	order := f.authorityOrder(storeID, accountID, []ids.ProductID{kept.ID, swept.ID}, moderation.AuthorityRestrictProduct)
 	if _, err := f.d.Pool().Exec(ctx, "DELETE FROM catalog.evidence_snapshots WHERE capture_id = $1 AND product_id = $2", order.ID, swept.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -264,7 +264,7 @@ func TestExtendingAnOrderWaitsForTheSweepHoldingTheSnapshot(t *testing.T) {
 	ctx := context.Background()
 	storeID, accountID := f.store()
 	p := f.productWithoutImages(storeID, accountID)
-	order := f.authorityOrder(storeID, accountID, []uuid.UUID{p.ID}, moderation.AuthorityRestrictProduct)
+	order := f.authorityOrder(storeID, accountID, []ids.ProductID{p.ID}, moderation.AuthorityRestrictProduct)
 	sweep, err := f.d.Pool().Begin(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -311,7 +311,7 @@ func TestHoldExtendsWithAuthorityHoldUntil(t *testing.T) {
 	f := newVisibilityFixture(t)
 	storeID, accountID := f.store()
 	p := f.productWithoutImages(storeID, accountID)
-	order := f.authorityOrder(storeID, accountID, []uuid.UUID{p.ID}, moderation.AuthorityRestrictProduct)
+	order := f.authorityOrder(storeID, accountID, []ids.ProductID{p.ID}, moderation.AuthorityRestrictProduct)
 	until := f.now.Add(5000 * time.Hour)
 	updated, err := f.moderation.ExtendAuthorityOrderHold(context.Background(), moderation.ExtendAuthorityOrderHoldInput{
 		ID: order.ID, AdminID: idfixture.Admin(7), Action: "/test/ExtendAuthorityOrderHold", ExpectedVersion: order.Version, HoldUntil: until, Reason: "訴訟尚未結束",
@@ -330,7 +330,7 @@ func TestCompletingProviderOrderExtendsHold(t *testing.T) {
 	f := newVisibilityFixture(t)
 	storeID, accountID := f.store()
 	p := f.productWithoutImages(storeID, accountID)
-	order := f.authorityOrder(storeID, accountID, []uuid.UUID{p.ID}, moderation.AuthorityDataRequest)
+	order := f.authorityOrder(storeID, accountID, []ids.ProductID{p.ID}, moderation.AuthorityDataRequest)
 	f.now = f.now.Add(time.Hour)
 	notifiedAt := f.now
 	updated, err := f.moderation.CompleteAuthorityOrder(context.Background(), moderation.CompleteAuthorityOrderInput{
@@ -351,7 +351,7 @@ func TestRevokedAuthorityOrderReleasesHold(t *testing.T) {
 	f := newVisibilityFixture(t)
 	storeID, accountID := f.store()
 	p := f.productWithoutImages(storeID, accountID)
-	order := f.authorityOrder(storeID, accountID, []uuid.UUID{p.ID}, moderation.AuthorityRestrictProduct)
+	order := f.authorityOrder(storeID, accountID, []ids.ProductID{p.ID}, moderation.AuthorityRestrictProduct)
 	if _, err := f.moderation.RevokeAuthorityOrder(context.Background(), moderation.RevokeAuthorityOrderInput{
 		ID: order.ID, AdminID: idfixture.Admin(7), Action: "/test/RevokeAuthorityOrder", ExpectedVersion: order.Version, Reason: "登記錯誤",
 	}); err != nil {
@@ -367,7 +367,7 @@ func TestUnknownProductInTargetsFailsRegistration(t *testing.T) {
 	t.Parallel()
 	f := newVisibilityFixture(t)
 	storeID, accountID := f.store()
-	id := uuid.NewV7()
+	id := ids.New[ids.ProductID](uuid.NewV7)
 	documentNo := uuid.NewV7().String()
 	_, err := f.moderation.CreateAuthorityOrder(context.Background(), moderation.CreateAuthorityOrderInput{
 		AdminID: idfixture.Admin(7), Action: "/test/CreateAuthorityOrder", Agency: "臺北市政府", DocumentNo: documentNo, ReceivedAt: f.now, Kind: moderation.AuthorityRestrictProduct, Summary: "商品調取",
@@ -398,11 +398,11 @@ func TestAccountAuthorityTargetRejectsProductFromDifferentAccount(t *testing.T) 
 	}
 }
 
-func requireAuthorityTargetProductError(t *testing.T, err error, productID uuid.UUID) {
+func requireAuthorityTargetProductError(t *testing.T, err error, productID ids.ProductID) {
 	t.Helper()
 	var targetErr *moderation.AuthorityOrderTargetEventError
 	var contentErr *catalog.TakedownContentError
-	if !errors.As(err, &targetErr) || targetErr.TargetPosition != 0 || !errors.As(err, &contentErr) || contentErr.Kind != contentkind.Product || contentErr.ID != productID {
+	if !errors.As(err, &targetErr) || targetErr.TargetPosition != 0 || !errors.As(err, &contentErr) || contentErr.Kind != contentkind.Product || contentErr.ID != productID.UUID() {
 		t.Fatalf("error=%v, target=%+v content=%+v, want target[0].product_ids rejection for %s", err, targetErr, contentErr, productID)
 	}
 }
@@ -498,13 +498,13 @@ func (f *visibilityFixture) suspend(storeID ids.StoreID) moderation.Measure {
 	return r.Measure
 }
 
-func (f *visibilityFixture) takedown(storeID ids.StoreID, productID uuid.UUID) moderation.Measure {
+func (f *visibilityFixture) takedown(storeID ids.StoreID, productID ids.ProductID) moderation.Measure {
 	f.t.Helper()
 	r, err := f.moderation.CreateMeasure(context.Background(), moderation.CreateMeasureInput{Action: "test",
 		AdminID: idfixture.Admin(7), StoreID: storeID, Kind: moderation.MeasureContentTakedown, Statement: "商品下架", Note: "內部紀錄",
 		Violation: &moderation.ViolationBasis{Finding: &moderation.NewFinding{Category: policy.Counterfeit, Severity: moderation.SeverityLow}},
 		Takedown: &moderation.ContentTakedown{Contents: withImages(f.moderation, []moderation.TakedownContent{{
-			ContentRef: contentkind.ContentRef{Kind: contentkind.Product, ID: productID},
+			ContentRef: contentkind.ContentRef{Kind: contentkind.Product, ID: productID.UUID()},
 		}})},
 	})
 	if err != nil {
@@ -590,14 +590,14 @@ func (f *visibilityFixture) expectBuyerVisibility(p catalog.Product, visible boo
 	if hasStore != visible {
 		t.Errorf("%s：有公開商品的店家含有=%v，預期 %v", label, hasStore, visible)
 	}
-	public, err := f.catalog.ProductCards(ctx, f.now, []uuid.UUID{p.ID}, false)
+	public, err := f.catalog.ProductCards(ctx, f.now, []ids.ProductID{p.ID}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := public[p.ID]; ok != visible {
 		t.Errorf("%s：公開卡片存在=%v，預期 %v", label, ok, visible)
 	}
-	all, err := f.catalog.ProductCards(ctx, f.now, []uuid.UUID{p.ID}, true)
+	all, err := f.catalog.ProductCards(ctx, f.now, []ids.ProductID{p.ID}, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -698,7 +698,7 @@ func TestArchivedProductPageStaysViewableButNotVisible(t *testing.T) {
 	if err != nil || len(page.Items) != 0 {
 		t.Fatalf("已下架商品不在公開列表：%+v err=%v", page.Items, err)
 	}
-	cards, err := f.catalog.ProductCards(ctx, f.now, []uuid.UUID{p.ID}, true)
+	cards, err := f.catalog.ProductCards(ctx, f.now, []ids.ProductID{p.ID}, true)
 	if err != nil || !cards[p.ID].Visible {
 		t.Fatalf("已下架商品的卡片仍可瀏覽（visible）：%+v err=%v", cards[p.ID], err)
 	}
@@ -712,7 +712,7 @@ func TestArchivedProductPageStaysViewableButNotVisible(t *testing.T) {
 	if _, err := f.catalog.PublicProduct(ctx, p.ID, f.now); !errors.Is(err, catalog.ErrProductNotFound) {
 		t.Fatalf("被措施下架的商品連單筆頁也看不到：%v", err)
 	}
-	if cards, err := f.catalog.ProductCards(ctx, f.now, []uuid.UUID{p.ID}, true); err != nil || cards[p.ID].Visible {
+	if cards, err := f.catalog.ProductCards(ctx, f.now, []ids.ProductID{p.ID}, true); err != nil || cards[p.ID].Visible {
 		t.Fatalf("被措施下架的卡片 visible 必須是 false：%+v err=%v", cards[p.ID], err)
 	}
 }
@@ -766,7 +766,7 @@ FROM contentmatch.bank_entries WHERE measure_id = $1`, measure.ID).Scan(&kind, &
 	if err != nil {
 		t.Fatal(err)
 	}
-	if kind != "PRODUCT" || contentID != p.ID || rootMeasureID != measure.ID || !slices.Equal(applicableKinds, []string{"PRODUCT"}) || ownerID != accountID || len(linked) != 0 || !slices.Equal(storedHash, hash[:]) || quality != 80 || title != p.Title || endsAt != nil {
+	if kind != "PRODUCT" || contentID != p.ID.UUID() || rootMeasureID != measure.ID || !slices.Equal(applicableKinds, []string{"PRODUCT"}) || ownerID != accountID || len(linked) != 0 || !slices.Equal(storedHash, hash[:]) || quality != 80 || title != p.Title || endsAt != nil {
 		t.Fatalf("registered bank row = %s %s root:%s applicable:%v %s %v %x %d %q %v", kind, contentID, rootMeasureID, applicableKinds, ownerID, linked, storedHash, quality, title, endsAt)
 	}
 	f.revoke(measure)
@@ -802,7 +802,7 @@ VALUES ($1, 'GALLERY', 1, $2, 'low-quality.jpg')`, p.ID, lowQualityAsset)
 	if err := f.d.Conn(context.Background()).QueryRow(context.Background(), `SELECT count(*) FROM contentmatch.bank_entries WHERE measure_id = $1`, measure.ID).Scan(&count); err != nil {
 		t.Fatal(err)
 	}
-	if count != 1 || contentID != p.ID || quality != 50 || !slices.Equal(hash, eligibleHash[:]) {
+	if count != 1 || contentID != p.ID.UUID() || quality != 50 || !slices.Equal(hash, eligibleHash[:]) {
 		t.Fatalf("quality 49 must be skipped and quality 50 registered once: count=%d content=%s quality=%d hash=%x", count, contentID, quality, hash)
 	}
 }
@@ -839,13 +839,13 @@ func TestMeasureForProductOfOtherStoreRollsBackWhole(t *testing.T) {
 	_, err := f.moderation.CreateMeasure(context.Background(), moderation.CreateMeasureInput{Action: "test",
 		AdminID: idfixture.Admin(7), StoreID: storeA, Kind: moderation.MeasureContentTakedown, Statement: "商品下架", Note: "內部紀錄",
 		Violation: &moderation.ViolationBasis{Finding: &moderation.NewFinding{Category: policy.Counterfeit, Severity: moderation.SeverityLow}},
-		Takedown:  &moderation.ContentTakedown{Contents: withImages(f.moderation, []moderation.TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Product, ID: p.ID}}})},
+		Takedown:  &moderation.ContentTakedown{Contents: withImages(f.moderation, []moderation.TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Product, ID: p.ID.UUID()}}})},
 	})
 	var mismatch *catalog.TakedownContentError
-	if !errors.As(err, &mismatch) || mismatch.Kind != contentkind.Product || mismatch.ID != p.ID {
+	if !errors.As(err, &mismatch) || mismatch.Kind != contentkind.Product || mismatch.ID != p.ID.UUID() {
 		t.Fatalf("跨店措施應在 catalog ownership check 失敗：%v", err)
 	}
-	content := contentkind.ContentRef{Kind: contentkind.Product, ID: p.ID}
+	content := contentkind.ContentRef{Kind: contentkind.Product, ID: p.ID.UUID()}
 	err = f.d.InTx(context.Background(), func(ctx context.Context) error {
 		_, err := f.catalog.ApplyTakedown(ctx, contentaction.Takedown{
 			MeasureID: uuid.NewV7(), StoreID: storeA, AccountID: accountB, PrimaryCategory: policy.Counterfeit, OccurredAt: f.now,
@@ -854,7 +854,7 @@ func TestMeasureForProductOfOtherStoreRollsBackWhole(t *testing.T) {
 		return err
 	})
 	mismatch = nil
-	if !errors.As(err, &mismatch) || mismatch.ID != p.ID {
+	if !errors.As(err, &mismatch) || mismatch.ID != p.ID.UUID() {
 		t.Fatalf("catalog 套用下架時要自己擋下別家店的商品：%v", err)
 	}
 	var count int64

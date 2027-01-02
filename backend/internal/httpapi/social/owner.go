@@ -22,6 +22,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -86,11 +87,11 @@ func (p *presenter) ownPost(ctx context.Context, st seller.Store, post social.Po
 	return posts[0], nil
 }
 
-func optionalProductID(path string, raw *string) (*uuid.UUID, error) {
+func optionalProductID(path string, raw *string) (*ids.ProductID, error) {
 	if raw == nil {
 		return nil, nil
 	}
-	id, err := rpc.ParseUUID(path, *raw)
+	id, err := rpc.ParseEntityUUID[ids.ProductID](path, *raw)
 	if err != nil {
 		return nil, err
 	}
@@ -123,7 +124,7 @@ func updatePostInput(msg *pb.Post, mask *fieldmaskpb.FieldMask, id uuid.UUID, ve
 		return social.UpdatePostInput{}, rpc.DeveloperFieldError("update_mask", "update_mask must list at least one changeable field (body, image_staged_token, product_id, hashtag_inputs)")
 	}
 	has := func(p string) bool { return slices.Contains(paths, p) }
-	var productID *uuid.UUID
+	var productID *ids.ProductID
 	if has("product_id") {
 		if productID, err = optionalProductID("post.product_id", msg.ProductId); err != nil {
 			return social.UpdatePostInput{}, err

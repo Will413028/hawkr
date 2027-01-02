@@ -74,13 +74,13 @@ var pg *testdb.Server
 func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
 var (
-	product9  = uuid.MustParse("0190a000-0000-7000-8000-000000000009")
-	product10 = uuid.MustParse("0190a000-0000-7000-8000-000000000010")
+	product9  = ids.MustParse[ids.ProductID]("0190a000-0000-7000-8000-000000000009")
+	product10 = ids.MustParse[ids.ProductID]("0190a000-0000-7000-8000-000000000010")
 	product11 = uuid.MustParse("0190a000-0000-7000-8000-000000000011")
 )
 
 type source struct {
-	products  map[uuid.UUID]httpbuyer.ProductInfo
+	products  map[ids.ProductID]httpbuyer.ProductInfo
 	skus      map[ids.SkuID]httpbuyer.RestockSku
 	stores    map[ids.StoreID]seller.StoreCard
 	owners    map[ids.StoreID]ids.AccountID
@@ -88,7 +88,7 @@ type source struct {
 	storesErr error
 }
 
-func (s *source) Cards(_ context.Context, _ []uuid.UUID, _ bool) (map[uuid.UUID]httpbuyer.ProductInfo, error) {
+func (s *source) Cards(_ context.Context, _ []ids.ProductID, _ bool) (map[ids.ProductID]httpbuyer.ProductInfo, error) {
 	return s.products, nil
 }
 
@@ -216,7 +216,7 @@ func setup(t *testing.T) *fixture {
 		t.Fatal(err)
 	}
 	stores := &switchStores{}
-	s := &source{products: map[uuid.UUID]httpbuyer.ProductInfo{}, skus: map[ids.SkuID]httpbuyer.RestockSku{}, stores: map[ids.StoreID]seller.StoreCard{}, owners: map[ids.StoreID]ids.AccountID{}}
+	s := &source{products: map[ids.ProductID]httpbuyer.ProductInfo{}, skus: map[ids.SkuID]httpbuyer.RestockSku{}, stores: map[ids.StoreID]seller.StoreCard{}, owners: map[ids.StoreID]ids.AccountID{}}
 	images, err := rpc.NewImages("https://media.example.test")
 	if err != nil {
 		t.Fatal(err)
@@ -626,7 +626,7 @@ func TestConnectRestockSubscriptionIsPerSKUAndRejectedWhenInStock(t *testing.T) 
 	f.source.skus[discontinued] = httpbuyer.RestockSku{ProductID: product9, Availability: catalogmod.AvailabilityDiscontinued}
 	f.source.skus[otherProduct] = httpbuyer.RestockSku{ProductID: product10}
 	httpapitest.SeedSKU(t, f.db, product9, soldOut)
-	subscribe := func(productID uuid.UUID, skuID ids.SkuID) error {
+	subscribe := func(productID ids.ProductID, skuID ids.SkuID) error {
 		_, err := f.app.SubscribeRestock(ctx, connect.NewRequest(&pb.SubscribeRestockRequest{ProductId: productID.String(), SkuId: skuID.String()}))
 		return err
 	}

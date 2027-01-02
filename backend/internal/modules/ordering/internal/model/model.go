@@ -77,7 +77,7 @@ type PreviewCheckoutInput struct {
 
 type CheckoutItemPreview struct {
 	SkuID        ids.SkuID
-	ProductID    uuid.UUID
+	ProductID    ids.ProductID
 	ProductTitle string
 	SkuName      string
 	CoverKey     string

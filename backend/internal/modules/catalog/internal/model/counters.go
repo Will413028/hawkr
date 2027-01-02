@@ -7,7 +7,7 @@ import (
 )
 
 type SalesItem struct {
-	ProductID uuid.UUID
+	ProductID ids.ProductID
 	Quantity  int32
 }
 
@@ -17,7 +17,7 @@ const MaxBatchIDs = 200
 
 type SkuSnapshot struct {
 	SkuID        ids.SkuID
-	ProductID    uuid.UUID
+	ProductID    ids.ProductID
 	StoreID      ids.StoreID
 	ProductTitle string
 

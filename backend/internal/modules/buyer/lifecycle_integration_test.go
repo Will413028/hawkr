@@ -142,7 +142,7 @@ func TestReadErrorsReturnNilCollections(t *testing.T) {
 	assertNil(principals, err)
 	addresses, err := fixture.module.ListAddresses(ctx, buyer.BuyerID)
 	assertNil(addresses, err)
-	favorites, err := fixture.module.BatchCheckFavorites(ctx, buyer.BuyerID, []uuid.UUID{pid(10)})
+	favorites, err := fixture.module.BatchCheckFavorites(ctx, buyer.BuyerID, []ids.ProductID{pid(10)})
 	assertNil(favorites, err)
 	counts, err := fixture.module.SubscriberCounts(ctx, []ids.StoreID{idfixture.Store(20)})
 	assertNil(counts, err)

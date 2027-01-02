@@ -11,7 +11,7 @@ import (
 )
 
 type ProductInfo struct {
-	ID           uuid.UUID
+	ID           ids.ProductID
 	StoreID      ids.StoreID
 	Name         string
 	ImageKey     string
@@ -48,19 +48,19 @@ type SpendingPage struct {
 }
 
 type Products interface {
-	Cards(context.Context, []uuid.UUID, bool) (map[uuid.UUID]ProductInfo, error)
+	Cards(context.Context, []ids.ProductID, bool) (map[ids.ProductID]ProductInfo, error)
 }
 
 type RestockSku struct {
-	ProductID    uuid.UUID
+	ProductID    ids.ProductID
 	Availability catalog.Availability
 }
 
 type Restocks interface {
 	ListRestock(context.Context, catalog.RestockListInput) (catalog.RestockPage, error)
-	SubscribeRestock(context.Context, ids.BuyerID, uuid.UUID, ids.SkuID) error
+	SubscribeRestock(context.Context, ids.BuyerID, ids.ProductID, ids.SkuID) error
 	UnsubscribeRestock(context.Context, ids.BuyerID, ids.SkuID) error
-	BatchCheckRestock(context.Context, ids.BuyerID, []uuid.UUID) (map[uuid.UUID]bool, error)
+	BatchCheckRestock(context.Context, ids.BuyerID, []ids.ProductID) (map[ids.ProductID]bool, error)
 }
 
 type Skus interface {

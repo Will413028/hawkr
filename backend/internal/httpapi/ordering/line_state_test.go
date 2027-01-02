@@ -46,7 +46,7 @@ func TestBuyerListAsksReviewOnceForEveryLineAndShowsEachState(t *testing.T) {
 		t.Fatalf("review asked %d times for %v", len(f.reviews.asked), f.reviews.buyers)
 	}
 	first, withoutProduct := f.reviews.asked[0][0], f.reviews.asked[0][2]
-	if first.OrderStatus != "COMPLETED" || !first.CompletedAt.Equal(completed) || first.ProductID != product || withoutProduct.ProductID != uuid.Nil() {
+	if first.OrderStatus != "COMPLETED" || !first.CompletedAt.Equal(completed) || first.ProductID != product || !withoutProduct.ProductID.IsZero() {
 		t.Fatalf("candidates = %+v", f.reviews.asked[0])
 	}
 }

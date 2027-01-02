@@ -33,7 +33,7 @@ func TestSecondProductTakedownIsRejectedAndTheFirstStillHides(t *testing.T) {
 	err := f.d.InTx(ctx, func(ctx context.Context) error {
 		_, err := f.catalog.ApplyTakedown(ctx, contentaction.Takedown{
 			MeasureID: uuid.NewV7(), StoreID: storeID, AccountID: accountID, OccurredAt: f.now,
-			Contents: []contentkind.ContentRef{{Kind: contentkind.Product, ID: p.ID}}, EvidenceSnapshots: make(map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef),
+			Contents: []contentkind.ContentRef{{Kind: contentkind.Product, ID: p.ID.UUID()}}, EvidenceSnapshots: make(map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef),
 		})
 		return err
 	})

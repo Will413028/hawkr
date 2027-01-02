@@ -7,10 +7,11 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/review/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/review/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
-func RequestRatingRecompute(ctx context.Context, q *store.Queries, now time.Time, productIDs ...uuid.UUID) error {
-	return q.RequestRatingRecompute(ctx, store.RequestRatingRecomputeParams{ProductIds: productIDs, Now: now})
+func RequestRatingRecompute(ctx context.Context, q *store.Queries, now time.Time, productIDs ...ids.ProductID) error {
+	return q.RequestRatingRecompute(ctx, store.RequestRatingRecomputeParams{ProductIds: ids.UUIDs(productIDs), Now: now})
 }
 
 func Review(r store.ReviewReview, images []model.Image) model.Review {

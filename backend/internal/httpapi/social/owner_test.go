@@ -133,7 +133,7 @@ func ownPost(storeID ids.StoreID, status social.PostStatus) social.Post {
 	at := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
 	p := post(storeID)
 	p.Status, p.Version, p.CreatedAt, p.UpdatedAt, p.PublishedAt = status, 4, at, at.Add(time.Hour), nil
-	pid := uuid.UUID{15: 88}
+	pid := ids.From[ids.ProductID](uuid.UUID{15: 88})
 	p.ProductID = &pid
 	p.Hashtags = []social.Hashtag{{Name: "tea", Display: "Tea"}}
 	return p
@@ -156,7 +156,7 @@ func TestOwnerSuccessPaths(t *testing.T) {
 	if err != nil {
 		t.Fatal("CreatePost", err)
 	}
-	if in := f.create; in.Body != "新品" || in.ImageToken != "tok" || in.ProductID == nil || *in.ProductID != (uuid.UUID{15: 88}) || len(in.Hashtags) != 2 || !in.Publish {
+	if in := f.create; in.Body != "新品" || in.ImageToken != "tok" || in.ProductID == nil || *in.ProductID != ids.From[ids.ProductID](uuid.UUID{15: 88}) || len(in.Hashtags) != 2 || !in.Publish {
 		t.Errorf("CreatePost 的輸入 = %+v", in)
 	}
 	if len(e.idem.keys) != 1 || e.idem.keys[0].StoreID != idfixture.Store(5) || e.idem.keys[0].Method != socialv1connect.SocialAppServiceCreatePostProcedure || e.idem.keys[0].RequestID.String() != rid {

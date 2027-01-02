@@ -1,14 +1,12 @@
 package counter
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"math"
 	"slices"
 	"time"
 	"unicode/utf8"
-	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
@@ -32,9 +30,9 @@ func New(d Deps) *Service { return &Service{d: d} }
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
 
-func (s *Service) SetRating(ctx context.Context, productID uuid.UUID, average float64, count int32) (ids.StoreID, bool, error) {
+func (s *Service) SetRating(ctx context.Context, productID ids.ProductID, average float64, count int32) (ids.StoreID, bool, error) {
 	switch {
-	case productID == uuid.Nil():
+	case productID.IsZero():
 		return ids.StoreID{}, false, model.Invalid("ProductID", model.ReasonRequired)
 	case math.IsNaN(average) || average < 0 || average > 5:
 		return ids.StoreID{}, false, model.Invalid("Average", model.ReasonOutOfRange)
@@ -60,18 +58,18 @@ func (s *Service) RecordSales(ctx context.Context, orderNo string, items []model
 	if len(items) == 0 || len(items) > model.MaxSalesItems {
 		return model.Invalid("Items", model.ReasonOutOfRange)
 	}
-	byProduct := make(map[uuid.UUID]int64, len(items))
+	byProduct := make(map[ids.ProductID]int64, len(items))
 	for _, it := range items {
-		if it.ProductID == uuid.Nil() || it.Quantity <= 0 {
+		if it.ProductID.IsZero() || it.Quantity <= 0 {
 			return model.Invalid("Items", model.ReasonInvalid)
 		}
 		byProduct[it.ProductID] += int64(it.Quantity)
 	}
-	ids := make([]uuid.UUID, 0, len(byProduct))
+	productIDs := make([]ids.ProductID, 0, len(byProduct))
 	for id := range byProduct {
-		ids = append(ids, id)
+		productIDs = append(productIDs, id)
 	}
-	slices.SortFunc(ids, func(a, b uuid.UUID) int { return bytes.Compare(a[:], b[:]) })
+	slices.SortFunc(productIDs, ids.ProductID.Compare)
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
 		now := s.d.Now()
@@ -82,7 +80,7 @@ func (s *Service) RecordSales(ctx context.Context, orderNo string, items []model
 		if fresh == 0 {
 			return nil
 		}
-		for _, id := range ids {
+		for _, id := range productIDs {
 			n, err := q.AddProductSales(ctx, store.AddProductSalesParams{ID: id, Quantity: byProduct[id], Now: now})
 			if err != nil {
 				return err

@@ -17,7 +17,7 @@ var validUUID = uuid.MustParse("0190a000-0000-7000-8000-000000000001")
 func TestNilUUIDsRejectedBeforeDatabaseAccess(t *testing.T) {
 	module := unbackedModule()
 	ctx := context.Background()
-	nilID := uuid.UUID{}
+	nilID := ids.ProductID{}
 	for name, check := range map[string]func() error{
 		"add favorite":    func() error { return module.AddFavorite(ctx, idfixture.Buyer(1), nilID) },
 		"remove favorite": func() error { return module.RemoveFavorite(ctx, idfixture.Buyer(1), nilID) },
@@ -50,12 +50,18 @@ func TestInvalidIDsRejectedBeforeDatabaseAccess(t *testing.T) {
 				_, err := module.GetAddress(ctx, ids.From[ids.BuyerID](invalidID), validUUID)
 				return err
 			},
-			"address ID":            func() error { _, err := module.GetAddress(ctx, idfixture.Buyer(1), uuid.Nil()); return err },
-			"remove favorite buyer": func() error { return module.RemoveFavorite(ctx, ids.From[ids.BuyerID](invalidID), validUUID) },
-			"add favorite buyer":    func() error { return module.AddFavorite(ctx, ids.From[ids.BuyerID](invalidID), validUUID) },
-			"record visit buyer":    func() error { return module.RecordVisit(ctx, ids.From[ids.BuyerID](invalidID), validUUID) },
+			"address ID": func() error { _, err := module.GetAddress(ctx, idfixture.Buyer(1), uuid.Nil()); return err },
+			"remove favorite buyer": func() error {
+				return module.RemoveFavorite(ctx, ids.From[ids.BuyerID](invalidID), ids.From[ids.ProductID](validUUID))
+			},
+			"add favorite buyer": func() error {
+				return module.AddFavorite(ctx, ids.From[ids.BuyerID](invalidID), ids.From[ids.ProductID](validUUID))
+			},
+			"record visit buyer": func() error {
+				return module.RecordVisit(ctx, ids.From[ids.BuyerID](invalidID), ids.From[ids.ProductID](validUUID))
+			},
 			"check favorite buyer": func() error {
-				_, err := module.CheckFavorite(ctx, ids.From[ids.BuyerID](invalidID), validUUID)
+				_, err := module.CheckFavorite(ctx, ids.From[ids.BuyerID](invalidID), ids.From[ids.ProductID](validUUID))
 				return err
 			},
 			"unfollow buyer": func() error { return module.Unfollow(ctx, ids.From[ids.BuyerID](invalidID), idfixture.Store(1)) },
@@ -140,11 +146,11 @@ func TestBatchBoundariesRejectedBeforeDatabaseAccess(t *testing.T) {
 func TestUUIDBatchBoundariesRejectedBeforeDatabaseAccess(t *testing.T) {
 	module := unbackedModule()
 	ctx := context.Background()
-	oversized := make([]uuid.UUID, MaxBatchSize+1)
+	oversized := make([]ids.ProductID, MaxBatchSize+1)
 	for index := range oversized {
-		oversized[index] = uuid.NewV7()
+		oversized[index] = ids.New[ids.ProductID](uuid.NewV7)
 	}
-	for _, ids := range [][]uuid.UUID{{validUUID, {}}, oversized} {
+	for _, ids := range [][]ids.ProductID{{ids.From[ids.ProductID](validUUID), {}}, oversized} {
 		for name, check := range map[string]func() error{
 			"favorites": func() error { _, err := module.BatchCheckFavorites(ctx, idfixture.Buyer(1), ids); return err },
 		} {

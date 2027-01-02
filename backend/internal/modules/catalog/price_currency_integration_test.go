@@ -5,12 +5,11 @@ package catalog
 import (
 	"slices"
 	"testing"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
-func (f *productFixture) flipToUSD(id uuid.UUID) {
+func (f *productFixture) flipToUSD(id ids.ProductID) {
 	f.t.Helper()
 	f.exec(`ALTER TABLE catalog.product_skus DROP CONSTRAINT skus_product_currency_fkey`)
 	f.exec(`ALTER TABLE catalog.products DROP CONSTRAINT products_currency_check`)
@@ -27,8 +26,8 @@ func TestPriceFilterComparesOnlyProductsInTheFilterCurrency(t *testing.T) {
 	lo := int64(50)
 	for name, fl := range map[string]struct {
 		currency string
-		want     uuid.UUID
-		other    uuid.UUID
+		want     ids.ProductID
+		other    ids.ProductID
 	}{
 		"TWD": {"TWD", twd.ID, usd.ID},
 		"USD": {"USD", usd.ID, twd.ID},
@@ -38,7 +37,7 @@ func TestPriceFilterComparesOnlyProductsInTheFilterCurrency(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := f.ids(page); !slices.Equal(got, []uuid.UUID{fl.want}) {
+		if got := f.ids(page); !slices.Equal(got, []ids.ProductID{fl.want}) {
 			t.Errorf("%s list = %v, want only %v (not %v)", name, got, fl.want, fl.other)
 		}
 		n, err := f.m.CountPublicProducts(f.ct, f.clock(), filter, 100)
@@ -64,7 +63,7 @@ func TestRuleCollectionComparesPricesInTheCollectionsOwnCurrency(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := f.collectionIDs(c.ID, 50); !slices.Equal(got, []uuid.UUID{twd.ID}) {
+	if got := f.collectionIDs(c.ID, 50); !slices.Equal(got, []ids.ProductID{twd.ID}) {
 		t.Fatalf("collection products = %v, want only %v (not the %v priced in another currency)", got, twd.ID, usd.ID)
 	}
 	read, err := f.m.AdminGetCollection(f.ct, c.ID)

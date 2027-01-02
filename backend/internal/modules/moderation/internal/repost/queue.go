@@ -19,7 +19,7 @@ type Queue struct{ jobs jobs.Enqueuer }
 func NewQueue(j jobs.Enqueuer) *Queue { return &Queue{jobs: j} }
 
 func (q *Queue) OnProductContentChanged(ctx context.Context, e catalog.ProductContentChanged) error {
-	return q.enqueue(ctx, Args{ContentKind: contentkind.Product, ContentID: e.ProductID})
+	return q.enqueue(ctx, Args{ContentKind: contentkind.Product, ContentID: e.ProductID.UUID()})
 }
 
 func (q *Queue) OnPostContentChanged(ctx context.Context, e social.PostContentChanged) error {

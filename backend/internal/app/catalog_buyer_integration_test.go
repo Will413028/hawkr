@@ -206,7 +206,7 @@ func axisValues(n int) []string {
 	return out
 }
 
-func (f *catalogBuyerFixture) favoriteCount(ctx context.Context, product uuid.UUID) int32 {
+func (f *catalogBuyerFixture) favoriteCount(ctx context.Context, product ids.ProductID) int32 {
 	f.t.Helper()
 	var n int32
 	if err := f.d.Pool().QueryRow(ctx, `SELECT favorite_count FROM catalog.products WHERE id = $1`, product).Scan(&n); err != nil {
@@ -266,7 +266,7 @@ func TestFavoritingAnUnknownProductIsRejected(t *testing.T) {
 	ctx := context.Background()
 	f := newCatalogBuyerFixture(t)
 	buyerID := f.newBuyer(ctx)
-	unknown := uuid.NewV7()
+	unknown := ids.New[ids.ProductID](uuid.NewV7)
 	if err := f.buyers.AddFavorite(ctx, buyerID, unknown); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("favoriting a product that does not exist: %v, want not found", err)
 	}
@@ -384,14 +384,14 @@ func TestSocialCardsAreNotAvailableWhenTheProductIsNotBuyerVisible(t *testing.T)
 	f := newCatalogBuyerFixture(t)
 	product := f.product(ctx, 3)
 	cards := socialCards{catalog: f.catalog}
-	got, err := cards.Cards(ctx, []uuid.UUID{product.ID}, true)
+	got, err := cards.Cards(ctx, []ids.ProductID{product.ID}, true)
 	if err != nil || !got[product.ID].Available {
 		t.Fatalf("exposable store: card=%+v err=%v, want available", got[product.ID], err)
 	}
 	if err := sellerfixture.SetPayoutCapability(ctx, f.d, f.storeID, catalogBuyerNow(), false); err != nil {
 		t.Fatal(err)
 	}
-	got, err = cards.Cards(ctx, []uuid.UUID{product.ID}, true)
+	got, err = cards.Cards(ctx, []ids.ProductID{product.ID}, true)
 	if err != nil || len(got) != 1 || got[product.ID].Available {
 		t.Fatalf("unexposable store: cards=%+v err=%v, want the card present and not available", got, err)
 	}

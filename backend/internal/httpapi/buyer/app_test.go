@@ -151,18 +151,18 @@ func TestCallerResolvesBuyerIDOnlyForAccounts(t *testing.T) {
 
 type fakeRestocks struct {
 	Restocks
-	subscribed map[uuid.UUID]bool
+	subscribed map[ids.ProductID]bool
 }
 
-func (f fakeRestocks) BatchCheckRestock(context.Context, ids.BuyerID, []uuid.UUID) (map[uuid.UUID]bool, error) {
+func (f fakeRestocks) BatchCheckRestock(context.Context, ids.BuyerID, []ids.ProductID) (map[ids.ProductID]bool, error) {
 	return f.subscribed, nil
 }
 
 type fakeProducts struct {
-	cards map[uuid.UUID]ProductInfo
+	cards map[ids.ProductID]ProductInfo
 }
 
-func (f fakeProducts) Cards(context.Context, []uuid.UUID, bool) (map[uuid.UUID]ProductInfo, error) {
+func (f fakeProducts) Cards(context.Context, []ids.ProductID, bool) (map[ids.ProductID]ProductInfo, error) {
 	return f.cards, nil
 }
 
@@ -199,8 +199,8 @@ func TestProductCardsRestockSubscribed(t *testing.T) {
 		t.Fatal(err)
 	}
 	h := mustApp(t, fakeModule{}, images, Ports{
-		Restocks: fakeRestocks{subscribed: map[uuid.UUID]bool{product9: true}},
-		Products: fakeProducts{cards: map[uuid.UUID]ProductInfo{product9: {ID: product9, Name: "蘋果", StoreID: idfixture.Store(3), MinPrice: 20, MaxPrice: 30, Currency: "USD", Availability: catalog.AvailabilityInStock, Visible: true, ImageKey: "products/apple"}}},
+		Restocks: fakeRestocks{subscribed: map[ids.ProductID]bool{product9: true}},
+		Products: fakeProducts{cards: map[ids.ProductID]ProductInfo{product9: {ID: product9, Name: "蘋果", StoreID: idfixture.Store(3), MinPrice: 20, MaxPrice: 30, Currency: "USD", Availability: catalog.AvailabilityInStock, Visible: true, ImageKey: "products/apple"}}},
 		Stores:   fakeStores{cards: []seller.StoreCard{openStoreCard(idfixture.Store(3), "店家", "stores/logo")}},
 	}, testStats(&countedRatings{}))
 	cards, err := h.productCards(context.Background(), idfixture.Buyer(1), []model.ProductItem{{ID: product9, Time: time.Now()}}, true)
@@ -221,8 +221,8 @@ func TestProductCardsOfAProductTheBuyerCannotViewCarryOnlyTheIDAndVisible(t *tes
 		t.Fatal(err)
 	}
 	h := mustApp(t, fakeModule{}, images, Ports{
-		Restocks: fakeRestocks{subscribed: map[uuid.UUID]bool{product9: true}},
-		Products: fakeProducts{cards: map[uuid.UUID]ProductInfo{product9: {ID: product9, Name: "被下架的商品", StoreID: idfixture.Store(3), MinPrice: 20, MaxPrice: 30, Currency: "USD", Availability: catalog.AvailabilityInStock, ImageKey: "products/apple"}}},
+		Restocks: fakeRestocks{subscribed: map[ids.ProductID]bool{product9: true}},
+		Products: fakeProducts{cards: map[ids.ProductID]ProductInfo{product9: {ID: product9, Name: "被下架的商品", StoreID: idfixture.Store(3), MinPrice: 20, MaxPrice: 30, Currency: "USD", Availability: catalog.AvailabilityInStock, ImageKey: "products/apple"}}},
 		Stores:   fakeStores{cards: []seller.StoreCard{openStoreCard(idfixture.Store(3), "店家", "stores/logo")}},
 	}, testStats(&countedRatings{}))
 	cards, err := h.productCards(context.Background(), idfixture.Buyer(1), []model.ProductItem{{ID: product9, Time: time.Now()}}, true)
@@ -408,11 +408,11 @@ func TestUpdateProfileGender(t *testing.T) {
 	})
 }
 
-var product9 = uuid.MustParse("0190a000-0000-7000-8000-000000000009")
+var product9 = ids.MustParse[ids.ProductID]("0190a000-0000-7000-8000-000000000009")
 
 type visitCall struct {
 	buyerID   ids.BuyerID
-	productID uuid.UUID
+	productID ids.ProductID
 }
 
 type visitModule struct {
@@ -424,14 +424,14 @@ type visitModule struct {
 func (m visitModule) CurrentBuyerID(context.Context, ids.AccountID) (ids.BuyerID, error) {
 	return ids.From[ids.BuyerID](m.visitID), nil
 }
-func (m visitModule) RecordVisit(_ context.Context, buyerID ids.BuyerID, productID uuid.UUID) error {
+func (m visitModule) RecordVisit(_ context.Context, buyerID ids.BuyerID, productID ids.ProductID) error {
 	*m.calls = append(*m.calls, visitCall{buyerID, productID})
 	return nil
 }
 
 type forbiddenProducts struct{ t *testing.T }
 
-func (f forbiddenProducts) Cards(context.Context, []uuid.UUID, bool) (map[uuid.UUID]ProductInfo, error) {
+func (f forbiddenProducts) Cards(context.Context, []ids.ProductID, bool) (map[ids.ProductID]ProductInfo, error) {
 	f.t.Error("RecordVisit must not call the product port")
 	return nil, errors.New("product service down")
 }

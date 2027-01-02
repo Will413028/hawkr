@@ -181,7 +181,7 @@ func createP(m *Module, ct context.Context, storeID ids.StoreID, up media.Upload
 	return m.CreateProduct(ct, storeID, up, in, nil)
 }
 
-func updateP(m *Module, ct context.Context, storeID ids.StoreID, up media.Uploader, id uuid.UUID, in ProductInput) (Product, error) {
+func updateP(m *Module, ct context.Context, storeID ids.StoreID, up media.Uploader, id ids.ProductID, in ProductInput) (Product, error) {
 	for range 50 {
 		cur, err := m.Product(ct, storeID, id)
 		if err != nil {
@@ -195,7 +195,7 @@ func updateP(m *Module, ct context.Context, storeID ids.StoreID, up media.Upload
 	return Product{}, ErrVersionConflict
 }
 
-func setStatusP(m *Module, ct context.Context, storeID ids.StoreID, id uuid.UUID, to ProductStatus) error {
+func setStatusP(m *Module, ct context.Context, storeID ids.StoreID, id ids.ProductID, to ProductStatus) error {
 	for range 50 {
 		cur, err := m.Product(ct, storeID, id)
 		if err != nil {
@@ -209,15 +209,15 @@ func setStatusP(m *Module, ct context.Context, storeID ids.StoreID, id uuid.UUID
 	return ErrVersionConflict
 }
 
-func (f *productFixture) activate(storeID ids.StoreID, id uuid.UUID) {
+func (f *productFixture) activate(storeID ids.StoreID, id ids.ProductID) {
 	f.t.Helper()
 	if err := setStatusP(f.m, f.ct, storeID, id, StatusActive); err != nil {
 		f.t.Fatal(err)
 	}
 }
 
-func (f *productFixture) ids(page ProductPage) []uuid.UUID {
-	var out []uuid.UUID
+func (f *productFixture) ids(page ProductPage) []ids.ProductID {
+	var out []ids.ProductID
 	for _, it := range page.Items {
 		out = append(out, it.ID)
 	}
@@ -604,7 +604,7 @@ func TestPublicListOnlyActiveProductsOfExposableStores(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := f.ids(page); !slices.Equal(got, []uuid.UUID{visible.ID}) {
+	if got := f.ids(page); !slices.Equal(got, []ids.ProductID{visible.ID}) {
 		t.Fatalf("public list must hold only ACTIVE products of exposable stores, got %v (visible %v)", got, visible.ID)
 	}
 	if _, err := f.m.PublicProduct(f.ct, suspended.ID, f.clock()); !errors.Is(err, ErrProductNotFound) {
@@ -670,15 +670,15 @@ func TestListPaginationWalksEveryProductOnce(t *testing.T) {
 	t.Parallel()
 	f := newProductFixture(t)
 	storeID, acct := f.store()
-	var all []uuid.UUID
+	var all []ids.ProductID
 	for i := range 5 {
 		p := f.create(storeID, acct, f.input("p"+string(rune('a'+i))))
 		f.activate(storeID, p.ID)
 		all = append(all, p.ID)
 		f.advance(time.Minute)
 	}
-	walk := func(list func(after *ListCursor) (ProductPage, error)) []uuid.UUID {
-		var seen []uuid.UUID
+	walk := func(list func(after *ListCursor) (ProductPage, error)) []ids.ProductID {
+		var seen []ids.ProductID
 		var after *ListCursor
 		for range 10 {
 			page, err := list(after)
@@ -700,7 +700,7 @@ func TestListPaginationWalksEveryProductOnce(t *testing.T) {
 	own := walk(func(after *ListCursor) (ProductPage, error) {
 		return f.m.ListSellerProducts(f.ct, storeID, SellerFilter{}, after, 2)
 	})
-	for name, seen := range map[string][]uuid.UUID{"public": pub, "seller": own} {
+	for name, seen := range map[string][]ids.ProductID{"public": pub, "seller": own} {
 		if len(seen) != len(all) {
 			t.Fatalf("%s: %d of %d", name, len(seen), len(all))
 		}
@@ -967,7 +967,7 @@ func TestDeleteProductMakesItsSkusUndeductibleButRestorable(t *testing.T) {
 type confirmProbe struct {
 	*mediatest.Fake
 	f         *productFixture
-	productID uuid.UUID
+	productID ids.ProductID
 	calls     int
 	lockedAt  int
 }
@@ -1024,9 +1024,9 @@ func TestPublicSummaryCarriesTheSkuOnlyForSingleSkuProducts(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.activate(storeID, shrink.ID)
-	want := map[uuid.UUID]*ids.SkuID{single.ID: &single.Skus[0].ID, multi.ID: nil, shrink.ID: &kept.ID}
+	want := map[ids.ProductID]*ids.SkuID{single.ID: &single.Skus[0].ID, multi.ID: nil, shrink.ID: &kept.ID}
 
-	check := func(source string, got map[uuid.UUID]*ids.SkuID) {
+	check := func(source string, got map[ids.ProductID]*ids.SkuID) {
 		t.Helper()
 		for id, w := range want {
 			g, ok := got[id]
@@ -1042,16 +1042,16 @@ func TestPublicSummaryCarriesTheSkuOnlyForSingleSkuProducts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	listed := map[uuid.UUID]*ids.SkuID{}
+	listed := map[ids.ProductID]*ids.SkuID{}
 	for _, s := range page.Items {
 		listed[s.ID] = s.SingleSkuID
 	}
 	check("ListPublicProducts", listed)
-	cards, err := f.m.ProductCards(f.ct, f.clock(), []uuid.UUID{single.ID, multi.ID, shrink.ID}, false)
+	cards, err := f.m.ProductCards(f.ct, f.clock(), []ids.ProductID{single.ID, multi.ID, shrink.ID}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	carded := map[uuid.UUID]*ids.SkuID{}
+	carded := map[ids.ProductID]*ids.SkuID{}
 	for id, c := range cards {
 		carded[id] = c.SingleSkuID
 	}

@@ -39,27 +39,71 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "BuyerID"
+          - column: "catalog.content_takedowns.product_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ProductID"
+          - column: "catalog.evidence_snapshots.product_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ProductID"
           - column: "catalog.evidence_snapshots.store_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "StoreID"
+          - column: "catalog.match_holds.product_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ProductID"
+          - column: "catalog.product_collection_items.product_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ProductID"
           - column: "catalog.product_collections.store_ids"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "StoreID"
               slice: true
+          - column: "catalog.product_hashtags.product_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ProductID"
           - column: "catalog.product_images.asset_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AssetID"
+          - column: "catalog.product_images.product_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ProductID"
+          - column: "catalog.product_option_axes.product_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ProductID"
+          - column: "catalog.product_option_values.product_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ProductID"
           - column: "catalog.product_skus.id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "SkuID"
+          - column: "catalog.product_skus.product_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ProductID"
+          - column: "catalog.product_views.product_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ProductID"
           - column: "catalog.product_views.store_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "StoreID"
+          - column: "catalog.products.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ProductID"
           - column: "catalog.products.store_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -72,6 +116,10 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "BuyerID"
+          - column: "catalog.restock_subscriptions.product_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ProductID"
           - column: "catalog.restock_subscriptions.sku_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"

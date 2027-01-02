@@ -21,7 +21,7 @@ ON CONFLICT (buyer_id, product_id) DO NOTHING
 
 type AddFavoriteParams struct {
 	BuyerID   ids.BuyerID
-	ProductID uuid.UUID
+	ProductID ids.ProductID
 	CreatedAt time.Time
 }
 
@@ -44,15 +44,15 @@ type BatchFavoriteParams struct {
 	Column2 []uuid.UUID
 }
 
-func (q *Queries) BatchFavorite(ctx context.Context, arg BatchFavoriteParams) ([]uuid.UUID, error) {
+func (q *Queries) BatchFavorite(ctx context.Context, arg BatchFavoriteParams) ([]ids.ProductID, error) {
 	rows, err := q.db.Query(ctx, batchFavorite, arg.BuyerID, arg.Column2)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.ProductID{}
 	for rows.Next() {
-		var product_id uuid.UUID
+		var product_id ids.ProductID
 		if err := rows.Scan(&product_id); err != nil {
 			return nil, err
 		}
@@ -72,7 +72,7 @@ WHERE buyer_id = $1 AND product_id = $2)
 
 type CheckFavoriteParams struct {
 	BuyerID   ids.BuyerID
-	ProductID uuid.UUID
+	ProductID ids.ProductID
 }
 
 func (q *Queries) CheckFavorite(ctx context.Context, arg CheckFavoriteParams) (bool, error) {
@@ -89,15 +89,15 @@ WHERE buyer_id = $1
 RETURNING product_id
 `
 
-func (q *Queries) ClearFavorite(ctx context.Context, buyerID ids.BuyerID) ([]uuid.UUID, error) {
+func (q *Queries) ClearFavorite(ctx context.Context, buyerID ids.BuyerID) ([]ids.ProductID, error) {
 	rows, err := q.db.Query(ctx, clearFavorite, buyerID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.ProductID{}
 	for rows.Next() {
-		var product_id uuid.UUID
+		var product_id ids.ProductID
 		if err := rows.Scan(&product_id); err != nil {
 			return nil, err
 		}
@@ -129,15 +129,15 @@ WHERE buyer_id = $1
 ORDER BY product_id
 `
 
-func (q *Queries) FavoriteIDs(ctx context.Context, buyerID ids.BuyerID) ([]uuid.UUID, error) {
+func (q *Queries) FavoriteIDs(ctx context.Context, buyerID ids.BuyerID) ([]ids.ProductID, error) {
 	rows, err := q.db.Query(ctx, favoriteIDs, buyerID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.ProductID{}
 	for rows.Next() {
-		var product_id uuid.UUID
+		var product_id ids.ProductID
 		if err := rows.Scan(&product_id); err != nil {
 			return nil, err
 		}
@@ -199,7 +199,7 @@ WHERE buyer_id = $1 AND product_id = $2
 
 type RemoveFavoriteParams struct {
 	BuyerID   ids.BuyerID
-	ProductID uuid.UUID
+	ProductID ids.ProductID
 }
 
 func (q *Queries) RemoveFavorite(ctx context.Context, arg RemoveFavoriteParams) (int64, error) {

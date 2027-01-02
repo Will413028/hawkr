@@ -485,7 +485,7 @@ func (s *Service) caseEvidence(ctx context.Context, q *store.Queries, c model.Ca
 		if err != nil {
 			return nil, err
 		}
-		e.kind, e.contentID, e.storeID = model.TargetProduct, row.ProductID, row.StoreID
+		e.kind, e.contentID, e.storeID = model.TargetProduct, row.ProductID.UUID(), row.StoreID
 		e.author = social.StoreActor(row.StoreID)
 	case model.EvidenceSeller:
 		rows, err := s.d.Seller.EvidenceSnapshotsByIDs(ctx, []uuid.UUID{e.snapshotID})

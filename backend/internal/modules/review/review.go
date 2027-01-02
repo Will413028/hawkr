@@ -205,7 +205,7 @@ func (m *Module) ContentPreviews(ctx context.Context, reviewIDs []uuid.UUID) ([]
 	return m.read.ContentPreviews(ctx, reviewIDs)
 }
 
-func (m *Module) ListProductReviews(ctx context.Context, productID uuid.UUID, viewerBuyerID ids.BuyerID, f Filter, after *Cursor, size int32) (Page, error) {
+func (m *Module) ListProductReviews(ctx context.Context, productID ids.ProductID, viewerBuyerID ids.BuyerID, f Filter, after *Cursor, size int32) (Page, error) {
 	return m.read.ListProductReviews(ctx, productID, viewerBuyerID, f, after, size)
 }
 
@@ -229,7 +229,7 @@ func (m *Module) ReviewForReport(ctx context.Context, id uuid.UUID, viewerBuyerI
 	return m.read.ReviewForReport(ctx, id, viewerBuyerID)
 }
 
-func (m *Module) ProductStats(ctx context.Context, productID uuid.UUID) (ProductStats, error) {
+func (m *Module) ProductStats(ctx context.Context, productID ids.ProductID) (ProductStats, error) {
 	return m.read.ProductStats(ctx, productID)
 }
 

@@ -131,7 +131,7 @@ type OrderingOrderItem struct {
 	ID           uuid.UUID
 	OrderID      uuid.UUID
 	SkuID        *ids.SkuID
-	ProductID    *uuid.UUID
+	ProductID    *ids.ProductID
 	ProductTitle string
 	SkuName      string
 	UnitPrice    *int64

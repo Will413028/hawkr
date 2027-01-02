@@ -51,14 +51,14 @@ type OrderCapture struct {
 	OrderID    uuid.UUID
 	AccountID  ids.AccountID
 	StoreID    *ids.StoreID
-	ProductIDs []uuid.UUID
+	ProductIDs []ids.ProductID
 	HoldUntil  time.Time
 }
 
 type OrderHold struct {
 	OrderID    uuid.UUID
 	HoldUntil  time.Time
-	ProductIDs []uuid.UUID
+	ProductIDs []ids.ProductID
 }
 
 var (

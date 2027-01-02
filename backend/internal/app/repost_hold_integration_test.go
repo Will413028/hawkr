@@ -81,7 +81,7 @@ func (w *holdWorld) exec(sql string, args ...any) {
 
 func (w *holdWorld) product(id uuid.UUID) catalog.Product {
 	w.t.Helper()
-	p, err := w.m.Catalog.Product(context.Background(), w.storeID, id)
+	p, err := w.m.Catalog.Product(context.Background(), w.storeID, ids.From[ids.ProductID](id))
 	w.must(err)
 	return p
 }
@@ -100,7 +100,7 @@ func (w *holdWorld) draft() uuid.UUID {
 	w.t.Helper()
 	ctx := context.Background()
 	if w.kind == contentkind.Product {
-		return w.seed.product(w.storeID, w.accountID, catalog.StatusDraft, 1).ID
+		return w.seed.product(w.storeID, w.accountID, catalog.StatusDraft, 1).ID.UUID()
 	}
 	st, err := w.m.Seller.Store(ctx, w.storeID)
 	w.must(err)
@@ -133,7 +133,7 @@ func (w *holdWorld) retitle(id uuid.UUID, title string) {
 		for _, g := range cur.Gallery {
 			in.Gallery = append(in.Gallery, catalog.Image{AssetID: g.AssetID, Alt: g.Alt})
 		}
-		_, err := w.m.Catalog.UpdateProduct(ctx, w.storeID, media.Uploader{AccountID: w.accountID}, id, cur.Version, in, nil)
+		_, err := w.m.Catalog.UpdateProduct(ctx, w.storeID, media.Uploader{AccountID: w.accountID}, ids.From[ids.ProductID](id), cur.Version, in, nil)
 		w.must(err)
 		return
 	}
@@ -153,7 +153,7 @@ func (w *holdWorld) replaceImage(id uuid.UUID) {
 			Title: cur.Title, CategoryID: cur.CategoryID, Skus: []catalog.SkuInput{{Currency: "TWD", Price: 120, StockQty: 5}},
 			Gallery: []catalog.Image{{Token: token}},
 		}
-		_, err := w.m.Catalog.UpdateProduct(ctx, w.storeID, media.Uploader{AccountID: w.accountID}, id, cur.Version, in, nil)
+		_, err := w.m.Catalog.UpdateProduct(ctx, w.storeID, media.Uploader{AccountID: w.accountID}, ids.From[ids.ProductID](id), cur.Version, in, nil)
 		w.must(err)
 		return
 	}
@@ -167,7 +167,7 @@ func (w *holdWorld) publish(id uuid.UUID) {
 	w.t.Helper()
 	ctx := context.Background()
 	if w.kind == contentkind.Product {
-		_, err := w.m.Catalog.SetProductStatus(ctx, w.storeID, id, w.product(id).Version, catalog.StatusActive, nil)
+		_, err := w.m.Catalog.SetProductStatus(ctx, w.storeID, ids.From[ids.ProductID](id), w.product(id).Version, catalog.StatusActive, nil)
 		w.must(err)
 		return
 	}
@@ -181,7 +181,7 @@ func (w *holdWorld) withdraw(id uuid.UUID) {
 	w.t.Helper()
 	ctx := context.Background()
 	if w.kind == contentkind.Product {
-		_, err := w.m.Catalog.SetProductStatus(ctx, w.storeID, id, w.product(id).Version, catalog.StatusArchived, nil)
+		_, err := w.m.Catalog.SetProductStatus(ctx, w.storeID, ids.From[ids.ProductID](id), w.product(id).Version, catalog.StatusArchived, nil)
 		w.must(err)
 		return
 	}
@@ -214,7 +214,7 @@ func (w *holdWorld) visible(id uuid.UUID) bool {
 	w.t.Helper()
 	ctx := context.Background()
 	if w.kind == contentkind.Product {
-		_, err := w.m.Catalog.PublicProduct(ctx, id, w.now)
+		_, err := w.m.Catalog.PublicProduct(ctx, ids.From[ids.ProductID](id), w.now)
 		if err != nil && !errors.Is(err, catalog.ErrProductNotFound) {
 			w.t.Fatal(err)
 		}

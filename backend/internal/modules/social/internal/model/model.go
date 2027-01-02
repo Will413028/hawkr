@@ -81,7 +81,7 @@ type Post struct {
 	Body     string
 	ImageKey string
 
-	ProductID *uuid.UUID
+	ProductID *ids.ProductID
 	Status    PostStatus
 
 	PublishedAt *time.Time
@@ -151,7 +151,7 @@ type CreatedPostPage struct {
 type CreatePostInput struct {
 	Body       string
 	ImageToken string
-	ProductID  *uuid.UUID
+	ProductID  *ids.ProductID
 	Hashtags   []string
 	Publish    bool
 	Schedule   *ScheduleRequest
@@ -164,7 +164,7 @@ type UpdatePostInput struct {
 	ImageToken string
 	ClearImage bool
 	SetProduct bool
-	ProductID  *uuid.UUID
+	ProductID  *ids.ProductID
 	Hashtags   *[]string
 }
 

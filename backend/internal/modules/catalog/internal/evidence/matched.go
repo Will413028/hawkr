@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
@@ -15,7 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
-func (s *Service) FreezeMatched(ctx context.Context, productID uuid.UUID, identity string) (contentkind.EvidenceSnapshotRef, bool, error) {
+func (s *Service) FreezeMatched(ctx context.Context, productID ids.ProductID, identity string) (contentkind.EvidenceSnapshotRef, bool, error) {
 	var none contentkind.EvidenceSnapshotRef
 	if _, ok := db.TxFrom(ctx); !ok {
 		return none, false, errors.New("catalog: matched evidence must be frozen in a transaction")
@@ -45,7 +44,7 @@ func (s *Service) FreezeMatched(ctx context.Context, productID uuid.UUID, identi
 	return ref, true, nil
 }
 
-func (s *Service) ChangedSince(ctx context.Context, productID uuid.UUID, ref *contentkind.EvidenceSnapshotRef) (bool, error) {
+func (s *Service) ChangedSince(ctx context.Context, productID ids.ProductID, ref *contentkind.EvidenceSnapshotRef) (bool, error) {
 	p, err := s.products.LockForEvidence(ctx, productID)
 	if errors.Is(err, model.ErrProductNotFound) {
 		return false, nil

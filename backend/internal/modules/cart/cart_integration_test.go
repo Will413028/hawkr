@@ -226,7 +226,7 @@ func (f *fixture) sku(storeID ids.StoreID, price int64, stock int32) ids.SkuID {
 	id := ids.New[ids.SkuID](uuid.New)
 	f.catalog.mu.Lock()
 	defer f.catalog.mu.Unlock()
-	f.catalog.skus[id] = catalog.SkuSnapshot{SkuID: id, ProductID: uuid.New(), StoreID: storeID, ProductTitle: "p-" + strconv.Itoa(len(f.catalog.skus)), Price: price, StockQty: stock, Status: catalog.StatusActive, Active: true, Public: true}
+	f.catalog.skus[id] = catalog.SkuSnapshot{SkuID: id, ProductID: ids.New[ids.ProductID](uuid.New), StoreID: storeID, ProductTitle: "p-" + strconv.Itoa(len(f.catalog.skus)), Price: price, StockQty: stock, Status: catalog.StatusActive, Active: true, Public: true}
 	return id
 }
 

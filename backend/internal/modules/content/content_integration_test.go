@@ -101,19 +101,19 @@ func (s *fakeSocial) PubliclyReadablePosts(_ context.Context, ids []uuid.UUID) (
 
 type fakeProducts struct {
 	mu     sync.Mutex
-	public map[uuid.UUID]bool
+	public map[ids.ProductID]bool
 	err    error
 	calls  int
 	at     []time.Time
 }
 
-func (p *fakeProducts) set(id uuid.UUID, ok bool) {
+func (p *fakeProducts) set(id ids.ProductID, ok bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.public[id] = ok
 }
 
-func (p *fakeProducts) PublicProduct(_ context.Context, id uuid.UUID, at time.Time) (catalog.Product, error) {
+func (p *fakeProducts) PublicProduct(_ context.Context, id ids.ProductID, at time.Time) (catalog.Product, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.calls++
@@ -127,7 +127,7 @@ func (p *fakeProducts) PublicProduct(_ context.Context, id uuid.UUID, at time.Ti
 	return catalog.Product{ID: id}, nil
 }
 
-var publicProduct = uuid.MustParse("018f0000-0000-7000-8000-0000000000a1")
+var publicProduct = ids.MustParse[ids.ProductID]("018f0000-0000-7000-8000-0000000000a1")
 
 type fixture struct {
 	m        *content.Module
@@ -146,7 +146,7 @@ const activeBannerLimit = 20
 func setup(t *testing.T) *fixture {
 	t.Helper()
 	d := pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "content", Dir: content.Migrations()}))
-	f := &fixture{social: &fakeSocial{readable: map[uuid.UUID]bool{}}, products: &fakeProducts{public: map[uuid.UUID]bool{publicProduct: true}}, db: d, media: &fakeMedia{}, now: time.Date(2026, 9, 25, 12, 0, 0, 0, time.UTC), newID: uuid.NewV7}
+	f := &fixture{social: &fakeSocial{readable: map[uuid.UUID]bool{}}, products: &fakeProducts{public: map[ids.ProductID]bool{publicProduct: true}}, db: d, media: &fakeMedia{}, now: time.Date(2026, 9, 25, 12, 0, 0, 0, time.UTC), newID: uuid.NewV7}
 	f.m = content.NewForTest(content.Ports{
 		DB:       d,
 		Social:   f.social,
@@ -776,7 +776,7 @@ func TestCreateBannerRequiresTheProductToBePubliclyVisible(t *testing.T) {
 		t.Errorf("被拒的建立留下 %d 則 banner", len(page.Banners))
 	}
 
-	exists := uuid.New()
+	exists := ids.New[ids.ProductID](uuid.New)
 	f.products.set(exists, true)
 	b, err := f.m.CreateBanner(ctx, adminID, productBannerInput(exists.String()))
 	if err != nil {

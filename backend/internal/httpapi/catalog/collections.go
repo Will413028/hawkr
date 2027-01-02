@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -151,7 +152,7 @@ func collectionInput(ctx context.Context, in *adminpb.CollectionInput) (catalog.
 		out.Filter = f
 	}
 	for _, raw := range in.GetProductIds() {
-		id, err := rpc.ParseUUID("collection.product_ids", raw)
+		id, err := rpc.ParseEntityUUID[ids.ProductID]("collection.product_ids", raw)
 		if err != nil {
 			return catalog.CollectionInput{}, err
 		}
@@ -163,7 +164,7 @@ func collectionInput(ctx context.Context, in *adminpb.CollectionInput) (catalog.
 func collectionProto(c catalog.Collection) (*adminpb.Collection, error) {
 	out := &adminpb.Collection{
 		Id: c.ID.String(), Kind: rpc.EnumToProto[adminpb.CollectionKind](c.Kind), Name: c.Name, Etag: catalog.Etag(c.Version),
-		CreateTime: timestamppb.New(c.CreatedAt), UpdateTime: timestamppb.New(c.UpdatedAt), ProductIds: uuidStrings(c.ProductIDs),
+		CreateTime: timestamppb.New(c.CreatedAt), UpdateTime: timestamppb.New(c.UpdatedAt), ProductIds: uuidStrings(ids.UUIDs(c.ProductIDs)),
 	}
 	if c.Kind == catalog.CollectionRule {
 		f := c.Filter

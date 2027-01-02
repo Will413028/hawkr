@@ -58,7 +58,7 @@ type BuyerEvidenceSnapshot struct {
 
 type BuyerFavorite struct {
 	BuyerID   ids.BuyerID
-	ProductID uuid.UUID
+	ProductID ids.ProductID
 	CreatedAt time.Time
 }
 
@@ -95,6 +95,6 @@ type BuyerShippingAddress struct {
 
 type BuyerVisitHistory struct {
 	BuyerID   ids.BuyerID
-	ProductID uuid.UUID
+	ProductID ids.ProductID
 	VisitedAt time.Time
 }

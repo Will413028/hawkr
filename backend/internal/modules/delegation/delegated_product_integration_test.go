@@ -94,14 +94,14 @@ func (f *fixture) mustCreateProduct(t *testing.T, o operator, title string) cata
 	return r.Product
 }
 
-func (f *fixture) updateProduct(c DelegatedCaller, op uuid.UUID, id uuid.UUID, version int64, in catalog.ProductInput) (wroteProduct, error) {
+func (f *fixture) updateProduct(c DelegatedCaller, op uuid.UUID, id ids.ProductID, version int64, in catalog.ProductInput) (wroteProduct, error) {
 	return f.writeProduct(c, DelegatedWrite{RequestID: op, ResourceID: id.String(), Version: &version},
 		func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (catalog.Product, error) {
 			return f.catalog.UpdateProduct(ctx, st.StoreID, f.uploader(st.StoreID), id, version, in, actor)
 		})
 }
 
-func (f *fixture) setProductStatus(c DelegatedCaller, op uuid.UUID, id uuid.UUID, version int64, to catalog.ProductStatus) (wroteProduct, error) {
+func (f *fixture) setProductStatus(c DelegatedCaller, op uuid.UUID, id ids.ProductID, version int64, to catalog.ProductStatus) (wroteProduct, error) {
 	return f.writeProduct(c, DelegatedWrite{RequestID: op, ResourceID: id.String(), Version: &version},
 		func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (catalog.Product, error) {
 			return f.catalog.SetProductStatus(ctx, st.StoreID, id, version, to, actor)
@@ -125,7 +125,7 @@ func (f *fixture) batchUnpublish(c DelegatedCaller, op uuid.UUID, items []catalo
 	return auditID, err
 }
 
-func (f *fixture) productStatus(t *testing.T, storeID ids.StoreID, id uuid.UUID) (catalog.ProductStatus, int64) {
+func (f *fixture) productStatus(t *testing.T, storeID ids.StoreID, id ids.ProductID) (catalog.ProductStatus, int64) {
 	t.Helper()
 	p, err := f.catalog.Product(context.Background(), storeID, id)
 	if err != nil {
@@ -330,14 +330,14 @@ func TestBatchUnpublishWritesOneAuditRowWithItsItems(t *testing.T) {
 		t.Fatalf("批次列 resource_id=%v name=%q", resourceID, name)
 	}
 	rows := f.batchItemRows(t, auditID)
-	ids := []uuid.UUID{a.ID, b.ID, already.ID}
-	slices.SortFunc(ids, uuid.UUID.Compare)
+	productIDs := []ids.ProductID{a.ID, b.ID, already.ID}
+	slices.SortFunc(productIDs, ids.ProductID.Compare)
 	if len(rows) != 3 {
 		t.Fatalf("商品清單 %d 項，預期 3", len(rows))
 	}
 	for i, r := range rows {
-		if r.id != ids[i].String() || r.before == nil || r.after == nil {
-			t.Fatalf("清單第 %d 項 = %+v，預期 %s 且帶版本", i, r, ids[i])
+		if r.id != productIDs[i].String() || r.before == nil || r.after == nil {
+			t.Fatalf("清單第 %d 項 = %+v，預期 %s 且帶版本", i, r, productIDs[i])
 		}
 		if r.id == already.ID.String() {
 			if *r.before != already.Version || *r.after != already.Version {

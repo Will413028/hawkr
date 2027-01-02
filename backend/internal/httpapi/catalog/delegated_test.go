@@ -165,7 +165,7 @@ type fakeDelegatedModule struct {
 	actors    []*delegatedactor.Actor
 	statuses  []catalog.ProductStatus
 	batch     []catalog.VersionedProduct
-	products  map[uuid.UUID]catalog.Product
+	products  map[ids.ProductID]catalog.Product
 	product   catalog.Product
 	page      catalog.ProductPage
 	err       error
@@ -184,7 +184,7 @@ func (f *fakeDelegatedModule) ListSellerProducts(_ context.Context, storeID ids.
 	return f.page, f.err
 }
 
-func (f *fakeDelegatedModule) Product(_ context.Context, storeID ids.StoreID, id uuid.UUID) (catalog.Product, error) {
+func (f *fakeDelegatedModule) Product(_ context.Context, storeID ids.StoreID, id ids.ProductID) (catalog.Product, error) {
 	f.rec("Product", storeID, nil)
 	if p, ok := f.products[id]; ok {
 		return p, f.err
@@ -198,13 +198,13 @@ func (f *fakeDelegatedModule) CreateProduct(_ context.Context, storeID ids.Store
 	return f.product, f.err
 }
 
-func (f *fakeDelegatedModule) UpdateProduct(_ context.Context, storeID ids.StoreID, up media.Uploader, _ uuid.UUID, version int64, in catalog.ProductInput, a *delegatedactor.Actor) (catalog.Product, error) {
+func (f *fakeDelegatedModule) UpdateProduct(_ context.Context, storeID ids.StoreID, up media.Uploader, _ ids.ProductID, version int64, in catalog.ProductInput, a *delegatedactor.Actor) (catalog.Product, error) {
 	f.rec("Update", storeID, a)
 	f.uploaders, f.versions, f.inputs = append(f.uploaders, up), append(f.versions, version), append(f.inputs, in)
 	return f.product, f.err
 }
 
-func (f *fakeDelegatedModule) SetProductStatus(_ context.Context, storeID ids.StoreID, _ uuid.UUID, version int64, to catalog.ProductStatus, a *delegatedactor.Actor) (catalog.Product, error) {
+func (f *fakeDelegatedModule) SetProductStatus(_ context.Context, storeID ids.StoreID, _ ids.ProductID, version int64, to catalog.ProductStatus, a *delegatedactor.Actor) (catalog.Product, error) {
 	f.rec("SetStatus", storeID, a)
 	f.versions, f.statuses = append(f.versions, version), append(f.statuses, to)
 	return f.product, f.err
@@ -230,7 +230,7 @@ func (f *fakeDelegatedModule) OwnSku(_ context.Context, storeID ids.StoreID, id 
 	return catalog.SkuState{Sku: catalog.Sku{ID: id, Currency: "TWD"}}, f.err
 }
 
-func (f *fakeDelegatedModule) DeleteProduct(_ context.Context, storeID ids.StoreID, _ uuid.UUID, version int64, a *delegatedactor.Actor) error {
+func (f *fakeDelegatedModule) DeleteProduct(_ context.Context, storeID ids.StoreID, _ ids.ProductID, version int64, a *delegatedactor.Actor) error {
 	f.rec("Delete", storeID, a)
 	f.versions = append(f.versions, version)
 	return f.err
@@ -772,11 +772,11 @@ func TestBatchUnpublishValidatesItems(t *testing.T) {
 func TestBatchUnpublishIsOneComponentCallOneModuleCallAndOrderIndependentItems(t *testing.T) {
 	t.Parallel()
 	r := newDelegatedRig(t, allProductCaps...)
-	a, b := uuid.UUID{2}, uuid.UUID{1}
+	a, b := ids.From[ids.ProductID](uuid.UUID{2}), ids.From[ids.ProductID](uuid.UUID{1})
 	pa, pb2 := sampleProduct(), sampleProduct()
 	pa.ID, pa.Version, pa.Status = a, 5, catalog.StatusArchived
 	pb2.ID, pb2.Version, pb2.Status = b, 8, catalog.StatusArchived
-	r.m.products = map[uuid.UUID]catalog.Product{a: pa, b: pb2}
+	r.m.products = map[ids.ProductID]catalog.Product{a: pa, b: pb2}
 	res, err := r.client.BatchArchiveProducts(t.Context(), asSession(batchRequest(item(2, catalog.Etag(4)), item(1, catalog.Etag(7)))))
 	if err != nil {
 		t.Fatal(err)
@@ -802,7 +802,7 @@ func TestBatchUnpublishIsOneComponentCallOneModuleCallAndOrderIndependentItems(t
 func TestBatchConflictIsAbortedWithTheConflictingIDsInTheErrorDetails(t *testing.T) {
 	t.Parallel()
 	r := newDelegatedRig(t, allProductCaps...)
-	r.m.err = &catalog.BatchVersionConflictError{ProductIDs: []uuid.UUID{{9}, {3}}}
+	r.m.err = &catalog.BatchVersionConflictError{ProductIDs: []ids.ProductID{ids.From[ids.ProductID](uuid.UUID{9}), ids.From[ids.ProductID](uuid.UUID{3})}}
 	_, err := r.client.BatchArchiveProducts(t.Context(), asSession(batchRequest(item(3, "3"), item(9, "3"), item(5, "3"))))
 	if connect.CodeOf(err) != connect.CodeAborted {
 		t.Fatalf("code = %v，預期 aborted：%v", connect.CodeOf(err), err)
@@ -878,7 +878,7 @@ func TestPublishAndUnpublishAnswerFromTheWrittenProductWithoutReReading(t *testi
 	t.Parallel()
 	r := newDelegatedRig(t, allProductCaps...)
 	p := sampleProduct()
-	p.ID, p.Version = uuid.UUID{1}, 8
+	p.ID, p.Version = ids.From[ids.ProductID](uuid.UUID{1}), 8
 	r.m.product = p
 	res, err := r.client.SetProductStatus(t.Context(), asSession(&pb.SetProductStatusRequest{RequestId: operation(), ProductId: p.ID.String(), Etag: catalog.Etag(7), Status: pb.ProductStatus_PRODUCT_STATUS_ACTIVE}))
 	if err != nil {
@@ -903,7 +903,7 @@ func TestDelegatedUnpublishOfDraftsIsFailedPreconditionWithTheDraftIDs(t *testin
 	if info := errorInfoOf(t, err); info == nil || info.GetReason() != "PRODUCT_NOT_PUBLISHED" || info.GetMetadata()["notPublishedProductIds"] != (uuid.UUID{1}).String() {
 		t.Fatalf("單一 ErrorInfo = %v，預期 PRODUCT_NOT_PUBLISHED 與該商品 ID", info)
 	}
-	r.m.err = &catalog.BatchNotPublishedError{ProductIDs: []uuid.UUID{{3}, {9}}}
+	r.m.err = &catalog.BatchNotPublishedError{ProductIDs: []ids.ProductID{ids.From[ids.ProductID](uuid.UUID{3}), ids.From[ids.ProductID](uuid.UUID{9})}}
 	_, err = r.client.BatchArchiveProducts(t.Context(), asSession(batchRequest(item(3, "3"), item(9, "3"), item(5, "3"))))
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("批次含草稿 code = %v，預期 failed_precondition：%v", connect.CodeOf(err), err)
