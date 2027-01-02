@@ -4,14 +4,14 @@ import (
 	"slices"
 	"testing"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-type deliveryParams struct{ ID uuid.UUID }
+type deliveryParams struct{ ID ids.AccountID }
 
 func deliveryType(name string, a model.Audience, c model.PrefCategory, channels ...model.Channel) Entry {
 	return Define(Definition[deliveryParams]{

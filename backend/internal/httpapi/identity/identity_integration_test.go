@@ -17,6 +17,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 
 	"connectrpc.com/connect"
@@ -72,7 +73,7 @@ type fixture struct {
 	buyers *buyer.Module
 
 	mu       sync.Mutex
-	accounts map[string]uuid.UUID
+	accounts map[string]ids.AccountID
 }
 
 type options struct {
@@ -131,7 +132,7 @@ func (f *fixture) customerToken(t *testing.T, user string) string {
 			t.Fatal(err)
 		}
 		if f.accounts == nil {
-			f.accounts = map[string]uuid.UUID{}
+			f.accounts = map[string]ids.AccountID{}
 		}
 		f.accounts[user] = id
 	}
@@ -184,7 +185,7 @@ func TestGetSessionCreatesTheAccountAsABuyer(t *testing.T) {
 		if a.GetId() == "" || len(a.GetRoles()) != 0 {
 			t.Fatalf("%s：GetSession = %v", tc.user, s)
 		}
-		accountID, err := uuid.Parse(a.GetId())
+		accountID, err := ids.Parse[ids.AccountID](a.GetId())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -208,7 +209,7 @@ func TestGetSessionCreatesTheAccountAsABuyer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sellerID := uuid.MustParse(s.Msg.GetAccount().GetId())
+	sellerID := ids.From[ids.AccountID](uuid.MustParse(s.Msg.GetAccount().GetId()))
 	if err := f.m.GrantRole(ctx, identity.GrantRoleInput{AccountID: sellerID, Role: identity.RoleSeller}); err != nil {
 		t.Fatal(err)
 	}
@@ -440,7 +441,7 @@ func TestAdminGetAccountFindsALiveAccountAndHidesTheDeadOnes(t *testing.T) {
 	}
 	_, err = admin.GetAccount(ctx, connect.NewRequest(&adminpb.GetAccountRequest{AccountId: idfixture.Account(999999999).String()}))
 	wantCode(t, err, connect.CodeNotFound)
-	id := uuid.MustParse(aID)
+	id := ids.From[ids.AccountID](uuid.MustParse(aID))
 	if err := f.m.DeleteAccount(ctx, id); err != nil {
 		t.Fatal(err)
 	}

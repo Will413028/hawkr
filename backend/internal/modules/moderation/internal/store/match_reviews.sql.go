@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -202,12 +203,12 @@ type ConfirmedMatchReviewsToReopenByEventsParams struct {
 
 type ConfirmedMatchReviewsToReopenByEventsRow struct {
 	ID               uuid.UUID
-	AccountID        uuid.UUID
+	AccountID        ids.AccountID
 	StoreID          uuid.UUID
 	MeasureID        *uuid.UUID
 	SourceMeasureID  uuid.UUID
-	MeasureAccountID uuid.UUID
-	SourceAccountID  uuid.UUID
+	MeasureAccountID ids.AccountID
+	SourceAccountID  ids.AccountID
 }
 
 func (q *Queries) ConfirmedMatchReviewsToReopenByEvents(ctx context.Context, arg ConfirmedMatchReviewsToReopenByEventsParams) ([]ConfirmedMatchReviewsToReopenByEventsRow, error) {
@@ -255,7 +256,7 @@ type InsertMatchReviewParams struct {
 	ID                 uuid.UUID
 	MatchEventID       uuid.UUID
 	StoreID            uuid.UUID
-	AccountID          uuid.UUID
+	AccountID          ids.AccountID
 	SourceMeasureID    uuid.UUID
 	ContentKind        string
 	ContentID          uuid.UUID
@@ -372,8 +373,8 @@ ORDER BY id
 FOR UPDATE
 `
 
-func (q *Queries) LockMatchReviewsForReopen(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, lockMatchReviewsForReopen, ids)
+func (q *Queries) LockMatchReviewsForReopen(ctx context.Context, argIds []uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, lockMatchReviewsForReopen, argIds)
 	if err != nil {
 		return nil, err
 	}
@@ -464,8 +465,8 @@ WHERE id = ANY($1::uuid[])
 ORDER BY id
 `
 
-func (q *Queries) MatchReviewsByIDs(ctx context.Context, ids []uuid.UUID) ([]ModerationMatchReview, error) {
-	rows, err := q.db.Query(ctx, matchReviewsByIDs, ids)
+func (q *Queries) MatchReviewsByIDs(ctx context.Context, argIds []uuid.UUID) ([]ModerationMatchReview, error) {
+	rows, err := q.db.Query(ctx, matchReviewsByIDs, argIds)
 	if err != nil {
 		return nil, err
 	}

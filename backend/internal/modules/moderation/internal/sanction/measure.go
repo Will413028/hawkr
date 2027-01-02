@@ -363,7 +363,7 @@ type SeverityChange struct{ From, To Severity }
 
 type Measure struct {
 	ID                          uuid.UUID
-	AccountID                   uuid.UUID
+	AccountID                   ids.AccountID
 	StoreID                     uuid.UUID
 	BuyerID                     ids.BuyerID
 	Kind                        MeasureKind
@@ -408,7 +408,7 @@ func LinkedIdentityValues() []seller.LinkedIdentity {
 }
 
 type LinkedAccount struct {
-	AccountID                  uuid.UUID
+	AccountID                  ids.AccountID
 	StoreID                    uuid.UUID
 	StoreCode                  int64
 	Matched                    seller.LinkedIdentity
@@ -424,7 +424,7 @@ type LinkedAccount struct {
 type MarkLinkedAccountReviewedInput struct {
 	Action    string
 	MeasureID uuid.UUID
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	AdminID   uuid.UUID
 }
 
@@ -452,10 +452,10 @@ type LinkedSource struct {
 	Status    MeasureStatus
 	Kind      MeasureKind
 	Ground    *seller.TerminationGround
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 }
 
-func LinkedSourceOf(status, kind string, ground *string, accountID uuid.UUID) LinkedSource {
+func LinkedSourceOf(status, kind string, ground *string, accountID ids.AccountID) LinkedSource {
 	src := LinkedSource{Status: MeasureStatus(status), Kind: MeasureKind(kind), AccountID: accountID}
 	if ground != nil {
 		g := seller.TerminationGround(*ground)
@@ -464,7 +464,7 @@ func LinkedSourceOf(status, kind string, ground *string, accountID uuid.UUID) Li
 	return src
 }
 
-func (s LinkedSource) BlockFor(targetAccountID uuid.UUID) LinkedSourceBlock {
+func (s LinkedSource) BlockFor(targetAccountID ids.AccountID) LinkedSourceBlock {
 	switch {
 	case s.Status != MeasureStatusEnforced:
 		return LinkedSourceRevoked
@@ -476,7 +476,7 @@ func (s LinkedSource) BlockFor(targetAccountID uuid.UUID) LinkedSourceBlock {
 	return ""
 }
 
-func CanCreateLinkedTermination(source LinkedSource, targetAccountID uuid.UUID, groundHit, alreadyLinked bool, target seller.TerminationTarget) bool {
+func CanCreateLinkedTermination(source LinkedSource, targetAccountID ids.AccountID, groundHit, alreadyLinked bool, target seller.TerminationTarget) bool {
 	return groundHit && source.BlockFor(targetAccountID) == "" && !alreadyLinked && target.BlockFor(seller.GroundLinkedAccount) == ""
 }
 
@@ -985,7 +985,7 @@ type MatchReview struct {
 	Status           MatchReviewStatus
 	StoreID          uuid.UUID
 	StoreName        string
-	AccountID        uuid.UUID
+	AccountID        ids.AccountID
 	SourceMeasureID  uuid.UUID
 	EntryMeasureID   uuid.UUID
 	EntryContentKind contentkind.Kind
@@ -1150,7 +1150,7 @@ type ScheduleReviewInput struct {
 }
 
 type SubmitAppealInput struct {
-	AccountID       uuid.UUID
+	AccountID       ids.AccountID
 	MeasureID       uuid.UUID
 	ExpectedVersion int64
 	Reason          string
@@ -1169,7 +1169,7 @@ type DecideAppealInput struct {
 }
 
 type RequestRemediationInput struct {
-	AccountID       uuid.UUID
+	AccountID       ids.AccountID
 	MeasureID       uuid.UUID
 	ExpectedVersion int64
 	Reason          string
@@ -1241,7 +1241,7 @@ func SubjectKindValues() []SubjectKind { return []SubjectKind{SubjectStore, Subj
 
 type AdminMeasureListInput struct {
 	StoreID      uuid.UUID
-	AccountID    uuid.UUID
+	AccountID    ids.AccountID
 	BuyerID      ids.BuyerID
 	SubjectKind  *SubjectKind
 	State        *MeasureState
@@ -1256,7 +1256,7 @@ type AdminMeasureListInput struct {
 }
 
 type AccountMeasureListInput struct {
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	State     *MeasureState
 	PageSize  int32
 	After     *MeasureCursor
@@ -1273,7 +1273,7 @@ type MeasureCreated struct {
 	MeasureID            uuid.UUID
 	DerivedFromMeasureID *uuid.UUID
 	StoreID              uuid.UUID
-	AccountID            uuid.UUID
+	AccountID            ids.AccountID
 	Kind                 MeasureKind
 	Basis                seller.MeasureBasis
 	PrimaryCategory      policy.Category
@@ -1292,7 +1292,7 @@ type MeasureRevised struct {
 	EventID    uuid.UUID
 	MeasureID  uuid.UUID
 	StoreID    uuid.UUID
-	AccountID  uuid.UUID
+	AccountID  ids.AccountID
 	Revision   int32
 	EndsAt     *time.Time
 }
@@ -1310,7 +1310,7 @@ type TerminationTookEffect struct {
 	EventID        uuid.UUID
 	MeasureID      uuid.UUID
 	StoreID        uuid.UUID
-	AccountID      uuid.UUID
+	AccountID      ids.AccountID
 	AppealDeadline *time.Time
 }
 
@@ -1319,7 +1319,7 @@ type MeasureEnded struct {
 	EventID    uuid.UUID
 	MeasureID  uuid.UUID
 	StoreID    uuid.UUID
-	AccountID  uuid.UUID
+	AccountID  ids.AccountID
 
 	RequestID  uuid.UUID
 	Suspension SuspensionAfter
@@ -1330,7 +1330,7 @@ type MeasureRevoked struct {
 	EventID    uuid.UUID
 	MeasureID  uuid.UUID
 	StoreID    uuid.UUID
-	AccountID  uuid.UUID
+	AccountID  ids.AccountID
 	Reason     RevokeReason
 
 	ReplacedByMeasureID uuid.UUID
@@ -1347,7 +1347,7 @@ type MeasureRequestSubmitted struct {
 	RequestID  uuid.UUID
 	Kind       RequestKind
 	StoreID    uuid.UUID
-	AccountID  uuid.UUID
+	AccountID  ids.AccountID
 }
 
 type MeasureRequestDecided struct {
@@ -1357,7 +1357,7 @@ type MeasureRequestDecided struct {
 	RequestID  uuid.UUID
 	Kind       RequestKind
 	StoreID    uuid.UUID
-	AccountID  uuid.UUID
+	AccountID  ids.AccountID
 	Outcome    RequestState
 	Suspension SuspensionAfter
 }
@@ -1370,7 +1370,7 @@ type MeasureRequestClosed struct {
 	Kind       RequestKind
 	Cause      RequestCloseCause
 	StoreID    uuid.UUID
-	AccountID  uuid.UUID
+	AccountID  ids.AccountID
 }
 
 type StoreMeasures struct {

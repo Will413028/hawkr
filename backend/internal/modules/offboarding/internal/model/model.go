@@ -3,6 +3,8 @@ package model
 import (
 	"time"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type Requester string
@@ -20,7 +22,7 @@ const (
 )
 
 type RequestInput struct {
-	AccountID       uuid.UUID
+	AccountID       ids.AccountID
 	Requester       Requester
 	OperatorAdminID *uuid.UUID
 	Reason          string
@@ -29,6 +31,6 @@ type RequestInput struct {
 type StoreDeletionPending struct {
 	EventID    uuid.UUID
 	OccurredAt time.Time
-	AccountID  uuid.UUID
+	AccountID  ids.AccountID
 	StoreID    uuid.UUID
 }

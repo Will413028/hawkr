@@ -69,7 +69,7 @@ func checkEvidenceTokens(l uitext.Locale, tokens []string) error {
 	return nil
 }
 
-func (s *Service) confirmEvidence(ctx context.Context, accountID uuid.UUID, tokens []string) ([]media.ConfirmedAsset, error) {
+func (s *Service) confirmEvidence(ctx context.Context, accountID ids.AccountID, tokens []string) ([]media.ConfirmedAsset, error) {
 	items := make([]media.ConfirmItem, len(tokens))
 	for i, token := range tokens {
 		items[i] = media.ConfirmItem{Field: apperr.IndexedField("evidence_staged_tokens", i), Token: token}

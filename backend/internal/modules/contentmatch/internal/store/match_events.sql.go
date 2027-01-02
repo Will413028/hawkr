@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -79,7 +80,7 @@ type InsertMatchEventParams struct {
 	ContentKind      string
 	ContentID        uuid.UUID
 	ContentIdentity  string
-	OwnerAccountID   uuid.UUID
+	OwnerAccountID   ids.AccountID
 	BankEntryID      uuid.UUID
 	EntryMeasureID   uuid.UUID
 	RootMeasureID    uuid.UUID

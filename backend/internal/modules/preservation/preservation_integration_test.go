@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/evidence"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
@@ -102,7 +103,7 @@ func TestHeldPartiesKeepsStoreAndAccountHoldsApart(t *testing.T) {
 	registry := preservation.New(preservation.Deps{DB: database, Now: func() time.Time { return now }})
 	holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}
 	var stores map[uuid.UUID]bool
-	var accounts map[uuid.UUID]bool
+	var accounts map[ids.AccountID]bool
 	if err := database.InTx(context.Background(), func(ctx context.Context) error {
 		for subject, deadline := range map[preservation.Subject]preservation.Deadline{
 			preservation.Store(idfixture.Store(1)):     preservation.Indefinite(),
@@ -115,12 +116,12 @@ func TestHeldPartiesKeepsStoreAndAccountHoldsApart(t *testing.T) {
 			}
 		}
 		var err error
-		stores, accounts, err = registry.HeldPartiesForClearing(ctx, []uuid.UUID{idfixture.Store(1), idfixture.Store(2), idfixture.Store(3), idfixture.Store(4)}, []uuid.UUID{idfixture.Account(1), idfixture.Account(2), idfixture.Account(3), idfixture.Account(4)})
+		stores, accounts, err = registry.HeldPartiesForClearing(ctx, []uuid.UUID{idfixture.Store(1), idfixture.Store(2), idfixture.Store(3), idfixture.Store(4)}, []ids.AccountID{idfixture.Account(1), idfixture.Account(2), idfixture.Account(3), idfixture.Account(4)})
 		return err
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if !maps.Equal(stores, map[uuid.UUID]bool{idfixture.Store(1): true}) || !maps.Equal(accounts, map[uuid.UUID]bool{idfixture.Account(2): true, idfixture.Account(4): true}) {
+	if !maps.Equal(stores, map[uuid.UUID]bool{idfixture.Store(1): true}) || !maps.Equal(accounts, map[ids.AccountID]bool{idfixture.Account(2): true, idfixture.Account(4): true}) {
 		t.Fatalf("stores=%v accounts=%v", stores, accounts)
 	}
 	if _, _, err := registry.HeldPartiesForClearing(context.Background(), nil, nil); err == nil {

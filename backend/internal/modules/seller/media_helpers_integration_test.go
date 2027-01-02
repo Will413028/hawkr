@@ -9,6 +9,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
@@ -24,7 +25,7 @@ func (f *fixture) stagePublic(t *testing.T, uploader media.Uploader) (string, uu
 	return f.media.StagePublic(t, f.db, uploader)
 }
 
-func (f *fixture) logoToken(t *testing.T, accountID uuid.UUID) string {
+func (f *fixture) logoToken(t *testing.T, accountID ids.AccountID) string {
 	t.Helper()
 	token, _ := f.stagePublic(t, media.Uploader{AccountID: accountID})
 	return token
@@ -68,7 +69,7 @@ func (f *fixture) storeAssets(t *testing.T, storeID uuid.UUID) storeAssetIDs {
 
 func (f *fixture) readSecureCalls() int { return f.media.Reads() }
 
-func (f *fixture) stageDocs(t *testing.T, accountID uuid.UUID, n int) ([]string, []uuid.UUID) {
+func (f *fixture) stageDocs(t *testing.T, accountID ids.AccountID, n int) ([]string, []uuid.UUID) {
 	t.Helper()
 	tokens, assets := make([]string, n), make([]uuid.UUID, n)
 	for i := range n {

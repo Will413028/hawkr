@@ -77,7 +77,7 @@ type Deps struct {
 	Logger         *slog.Logger
 	Jobs           jobs.Enqueuer
 	Events         *events.Bus
-	BuyerAccounts  func(context.Context, []ids.BuyerID) (map[ids.BuyerID]uuid.UUID, error)
+	BuyerAccounts  func(context.Context, []ids.BuyerID) (map[ids.BuyerID]ids.AccountID, error)
 	BuyerNotClosed func(context.Context, ids.BuyerID) error
 	Preservation   *preservation.Module
 }

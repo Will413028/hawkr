@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"slices"
 	"strings"
@@ -87,11 +88,11 @@ func setup(t *testing.T) *fixture {
 	}
 }
 
-func (f *fixture) register(t *testing.T, measureID uuid.UUID, owner uuid.UUID, linked []uuid.UUID, endsAt *time.Time, seed byte) uuid.UUID {
+func (f *fixture) register(t *testing.T, measureID uuid.UUID, owner ids.AccountID, linked []ids.AccountID, endsAt *time.Time, seed byte) uuid.UUID {
 	return f.registerWith(t, measureID, measureID, []contentkind.Kind{contentkind.Product}, contentkind.Product, owner, linked, endsAt, seed)
 }
 
-func (f *fixture) registerWith(t *testing.T, measureID, rootMeasureID uuid.UUID, applicableKinds []contentkind.Kind, entryKind contentkind.Kind, owner uuid.UUID, linked []uuid.UUID, endsAt *time.Time, seed byte) uuid.UUID {
+func (f *fixture) registerWith(t *testing.T, measureID, rootMeasureID uuid.UUID, applicableKinds []contentkind.Kind, entryKind contentkind.Kind, owner ids.AccountID, linked []ids.AccountID, endsAt *time.Time, seed byte) uuid.UUID {
 	t.Helper()
 	id := uuid.NewV7()
 	contentID := uuid.NewV7()
@@ -121,10 +122,10 @@ func TestCandidatesApplyMeasureAndRetentionTimeWithoutCleanup(t *testing.T) {
 	future := at.Add(24 * time.Hour)
 	ended := at.Add(-24 * time.Hour)
 	expired := at.Add(-181 * 24 * time.Hour)
-	f.register(t, uuid.NewV7(), idfixture.Account(101), []uuid.UUID{idfixture.Account(202)}, nil, 1)
-	f.register(t, uuid.NewV7(), idfixture.Account(101), []uuid.UUID{idfixture.Account(202)}, &future, 2)
-	f.register(t, uuid.NewV7(), idfixture.Account(101), []uuid.UUID{idfixture.Account(202)}, &ended, 3)
-	f.register(t, uuid.NewV7(), idfixture.Account(101), []uuid.UUID{idfixture.Account(202)}, &expired, 4)
+	f.register(t, uuid.NewV7(), idfixture.Account(101), []ids.AccountID{idfixture.Account(202)}, nil, 1)
+	f.register(t, uuid.NewV7(), idfixture.Account(101), []ids.AccountID{idfixture.Account(202)}, &future, 2)
+	f.register(t, uuid.NewV7(), idfixture.Account(101), []ids.AccountID{idfixture.Account(202)}, &ended, 3)
+	f.register(t, uuid.NewV7(), idfixture.Account(101), []ids.AccountID{idfixture.Account(202)}, &expired, 4)
 
 	linked, err := f.module.Candidates(t.Context(), at, idfixture.Account(202), contentkind.Product)
 	if err != nil {
@@ -158,7 +159,7 @@ func TestCandidatesFilterLinkedAccountByApplicableContentKind(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	measureID := uuid.NewV7()
-	f.registerWith(t, measureID, measureID, nil, contentkind.Product, idfixture.Account(101), []uuid.UUID{idfixture.Account(202)}, nil, 5)
+	f.registerWith(t, measureID, measureID, nil, contentkind.Product, idfixture.Account(101), []ids.AccountID{idfixture.Account(202)}, nil, 5)
 
 	product, err := f.module.Candidates(t.Context(), f.now, idfixture.Account(202), contentkind.Product)
 	if err != nil {
@@ -196,7 +197,7 @@ FROM generate_series(1, 40000) g`); err != nil {
 		t.Fatal(err)
 	}
 	recorder := &queryRecorder{DBTX: f.database.Conn(ctx)}
-	candidates, err := store.New(recorder).CandidateBankEntries(ctx, store.CandidateBankEntriesParams{AccountID: idfixture.Account(424242), Kind: string(contentkind.Product), At: f.now})
+	candidates, err := store.New(recorder).CandidateBankEntries(ctx, store.CandidateBankEntriesParams{AccountID: idfixture.Account(424242).UUID(), Kind: string(contentkind.Product), At: f.now})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -284,13 +285,13 @@ func TestCleanupClearsExpiredLinkedAccountsAndDeletesExpiredEntries(t *testing.T
 	f := setup(t)
 	ended := f.now.Add(-24 * time.Hour)
 	expired := f.now.Add(-181 * 24 * time.Hour)
-	retainedID := f.register(t, uuid.NewV7(), idfixture.Account(301), []uuid.UUID{idfixture.Account(302), idfixture.Account(303)}, &ended, 5)
-	expiredID := f.register(t, uuid.NewV7(), idfixture.Account(301), []uuid.UUID{idfixture.Account(302)}, &expired, 6)
+	retainedID := f.register(t, uuid.NewV7(), idfixture.Account(301), []ids.AccountID{idfixture.Account(302), idfixture.Account(303)}, &ended, 5)
+	expiredID := f.register(t, uuid.NewV7(), idfixture.Account(301), []ids.AccountID{idfixture.Account(302)}, &expired, 6)
 
 	if changed, err := f.module.CleanupExpired(t.Context()); err != nil || changed != 2 {
 		t.Fatalf("cleanup changed=%d err=%v", changed, err)
 	}
-	var linked []uuid.UUID
+	var linked []ids.AccountID
 	if err := f.database.Conn(t.Context()).QueryRow(t.Context(), `SELECT linked_account_ids FROM contentmatch.bank_entries WHERE id = $1`, retainedID).Scan(&linked); err != nil {
 		t.Fatal(err)
 	}
@@ -314,7 +315,7 @@ func TestMeasureEventsUpdateAndRevokeBankEntries(t *testing.T) {
 	f := setup(t)
 	measureID := uuid.NewV7()
 	future := f.now.Add(30 * 24 * time.Hour)
-	entryID := f.register(t, measureID, idfixture.Account(351), []uuid.UUID{idfixture.Account(352)}, &future, 11)
+	entryID := f.register(t, measureID, idfixture.Account(351), []ids.AccountID{idfixture.Account(352)}, &future, 11)
 	revised := f.now.Add(20 * 24 * time.Hour)
 	if err := f.database.InTx(t.Context(), func(ctx context.Context) error {
 		_, err := f.module.UpdateMeasureEndsAt(ctx, measureID, 2, &revised)

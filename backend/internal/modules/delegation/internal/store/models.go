@@ -7,6 +7,7 @@ package store
 import (
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -16,7 +17,7 @@ type DelegationAdminOperationAuditLog struct {
 	ActorAdminID          uuid.UUID
 	ActorDisplayName      string
 	TargetStoreID         uuid.UUID
-	TargetSellerAccountID uuid.UUID
+	TargetSellerAccountID ids.AccountID
 	TargetStoreName       string
 	Origin                string
 	Capability            string
@@ -50,7 +51,7 @@ type DelegationDelegatedOperationSession struct {
 	ActorAdminID          uuid.UUID
 	ActorDisplayName      string
 	TargetStoreID         uuid.UUID
-	TargetSellerAccountID uuid.UUID
+	TargetSellerAccountID ids.AccountID
 	TargetStoreName       string
 	ReasonCode            string
 	CaseReference         string

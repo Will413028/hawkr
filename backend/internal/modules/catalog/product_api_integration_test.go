@@ -14,7 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
-func (f *productFixture) active(storeID uuid.UUID, acct uuid.UUID, in ProductInput) Product {
+func (f *productFixture) active(storeID uuid.UUID, acct ids.AccountID, in ProductInput) Product {
 	f.t.Helper()
 	p := f.create(storeID, acct, in)
 	f.activate(storeID, p.ID)

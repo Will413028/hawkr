@@ -7,6 +7,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -141,7 +142,7 @@ type AuthorityTargetStore struct {
 
 type AuthorityOrderTarget struct {
 	Position        int
-	AccountID       uuid.UUID
+	AccountID       ids.AccountID
 	StoreID         *uuid.UUID
 	ProductIDs      []string
 	Stores          []AuthorityTargetStore
@@ -150,7 +151,7 @@ type AuthorityOrderTarget struct {
 	Notice          *AuthorityNotice
 }
 
-func (t AuthorityOrderTarget) Names(accountID uuid.UUID, storeID uuid.UUID) bool {
+func (t AuthorityOrderTarget) Names(accountID ids.AccountID, storeID uuid.UUID) bool {
 	return t.AccountID == accountID && (t.StoreID == nil || *t.StoreID == storeID)
 }
 
@@ -297,7 +298,7 @@ type AdminAuthorityOrder struct {
 }
 
 type AuthorityTargetInput struct {
-	AccountID  uuid.UUID
+	AccountID  ids.AccountID
 	StoreID    *uuid.UUID
 	ProductIDs []string
 }
@@ -393,7 +394,7 @@ func (c AuthorityCursor) Valid() bool { return c.ID != uuid.Nil() && !c.At.IsZer
 
 type AuthorityOrderListInput struct {
 	State     *AuthorityOrderState
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	PageSize  int32
 	After     *AuthorityCursor
 }

@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -458,7 +459,7 @@ type InsertDelegationSessionParams struct {
 	ActorAdminID          uuid.UUID
 	ActorDisplayName      string
 	TargetStoreID         uuid.UUID
-	TargetSellerAccountID uuid.UUID
+	TargetSellerAccountID ids.AccountID
 	TargetStoreName       string
 	ReasonCode            string
 	CaseReference         string

@@ -17,7 +17,7 @@ import (
 )
 
 type BuyerAccounts interface {
-	AccountIDByBuyerID(ctx context.Context, buyerID ids.BuyerID) (uuid.UUID, error)
+	AccountIDByBuyerID(ctx context.Context, buyerID ids.BuyerID) (ids.AccountID, error)
 }
 
 type StoreReader interface {

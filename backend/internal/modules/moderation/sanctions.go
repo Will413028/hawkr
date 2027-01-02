@@ -8,6 +8,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/retention"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
@@ -167,7 +168,7 @@ func (s *Sanctions) OnAccountDeleted(ctx context.Context, e identity.AccountDele
 	return s.buyers.EnqueueCloseDeletedAccount(ctx, e.AccountID)
 }
 
-func (s *Sanctions) CloseDeletedAccount(ctx context.Context, accountID uuid.UUID) error {
+func (s *Sanctions) CloseDeletedAccount(ctx context.Context, accountID ids.AccountID) error {
 	return s.buyers.CloseDeletedAccount(ctx, accountID)
 }
 

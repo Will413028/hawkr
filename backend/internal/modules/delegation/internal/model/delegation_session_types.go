@@ -4,12 +4,13 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type DelegationTarget struct {
 	StoreID         uuid.UUID
-	SellerAccountID uuid.UUID
+	SellerAccountID ids.AccountID
 	StoreName       string
 }
 
@@ -132,7 +133,7 @@ type SessionEnded struct {
 
 	SessionID       uuid.UUID
 	StoreID         uuid.UUID
-	SellerAccountID uuid.UUID
+	SellerAccountID ids.AccountID
 	Reason          DelegationReason
 	EndReason       EndReason
 

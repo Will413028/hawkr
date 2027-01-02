@@ -218,7 +218,7 @@ func TestRequireChecksTakeNoLockAndRequireActiveRefusesLikeLockActive(t *testing
 	ids := map[string]ids.BuyerID{"missing": idfixture.Buyer(999999)}
 	account := idfixture.Account(7100)
 	for name, move := range states {
-		account = idfixture.Offset(account, 1)
+		account = idfixture.OffsetAccount(account, 1)
 		ids[name] = profile(t, f, account).BuyerID
 		move(ids[name])
 	}

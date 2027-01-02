@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/httpapitest"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"uuid"
 
@@ -66,7 +67,7 @@ func newClient(t *testing.T, l *llm.Fake) procurementv1connect.BuyerProcurementA
 	input.CategoryID = catID(18)
 	world.Active(storeID, seller, input)
 	httpapitest.SeedBuyer(t, d, accountID, buyerID)
-	httpapitest.SeedBuyer(t, d, idfixture.Offset(accountID, 1), idfixture.OffsetBuyer(buyerID, 1))
+	httpapitest.SeedBuyer(t, d, idfixture.OffsetAccount(accountID, 1), idfixture.OffsetBuyer(buyerID, 1))
 	serve := stack.Procurement
 	worker := procurement.NewWorker(procurement.WorkerDeps{
 		Preservation: preservation.New(preservation.Deps{DB: d, Now: time.Now}),
@@ -91,7 +92,7 @@ func newClient(t *testing.T, l *llm.Fake) procurementv1connect.BuyerProcurementA
 	return setup(t, serve)
 }
 
-func watch(t *testing.T, c procurementv1connect.BuyerProcurementAppServiceClient, runID string, account uuid.UUID) []*pb.WatchRunResponse {
+func watch(t *testing.T, c procurementv1connect.BuyerProcurementAppServiceClient, runID string, account ids.AccountID) []*pb.WatchRunResponse {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
 	defer cancel()
@@ -199,7 +200,7 @@ func TestSubmitTurnThenWatchRunFinishesAndTheSnapshotReflectsIt(t *testing.T) {
 		snap.GetRuns()[0].GetLastCursor() != evs[len(evs)-1].GetCursor() || len(snap.GetMessages()) < 2 {
 		t.Fatalf("快照 = %v", snap)
 	}
-	if _, err := c.GetRuntimeSnapshot(t.Context(), as(connect.NewRequest(&pb.GetRuntimeSnapshotRequest{ConversationId: sub.GetConversationId()}), idfixture.Offset(accountID, 1))); connect.CodeOf(err) != connect.CodeNotFound {
+	if _, err := c.GetRuntimeSnapshot(t.Context(), as(connect.NewRequest(&pb.GetRuntimeSnapshotRequest{ConversationId: sub.GetConversationId()}), idfixture.OffsetAccount(accountID, 1))); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Errorf("別的買家讀快照 = %v", err)
 	}
 
@@ -214,7 +215,7 @@ func TestSubmitTurnThenWatchRunFinishesAndTheSnapshotReflectsIt(t *testing.T) {
 	if snap := snapshot(t, c, sub.GetConversationId()); snap.GetStatus() != pb.RequestStatus_REQUEST_STATUS_MATCHING || snap.GetRuns()[0].GetRunType() != pb.RunType_RUN_TYPE_CANDIDATE_SEARCH {
 		t.Fatalf("搜尋之後的快照 = %v", snap)
 	}
-	if _, err := watchErr(t, c, sub.GetRunId(), idfixture.Offset(accountID, 1)); connect.CodeOf(err) != connect.CodeNotFound {
+	if _, err := watchErr(t, c, sub.GetRunId(), idfixture.OffsetAccount(accountID, 1)); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Errorf("別的買家訂閱 = %v", err)
 	}
 }
@@ -235,7 +236,7 @@ func watchFrom(t *testing.T, c procurementv1connect.BuyerProcurementAppServiceCl
 	return out
 }
 
-func watchErr(t *testing.T, c procurementv1connect.BuyerProcurementAppServiceClient, runID string, account uuid.UUID) ([]*pb.WatchRunResponse, error) {
+func watchErr(t *testing.T, c procurementv1connect.BuyerProcurementAppServiceClient, runID string, account ids.AccountID) ([]*pb.WatchRunResponse, error) {
 	t.Helper()
 	st, err := c.WatchRun(t.Context(), as(connect.NewRequest(&pb.WatchRunRequest{RunId: runID}), account))
 	if err != nil {
@@ -248,7 +249,7 @@ func watchErr(t *testing.T, c procurementv1connect.BuyerProcurementAppServiceCli
 	return out, st.Err()
 }
 
-func watchUntilTurnResult(t *testing.T, c procurementv1connect.BuyerProcurementAppServiceClient, runID string, account uuid.UUID) *pb.TurnResult {
+func watchUntilTurnResult(t *testing.T, c procurementv1connect.BuyerProcurementAppServiceClient, runID string, account ids.AccountID) *pb.TurnResult {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
 	defer cancel()
@@ -295,7 +296,7 @@ func TestResumeRunAnswersTheClarificationThenWatchRunFinishes(t *testing.T) {
 		t.Fatalf("兩個都給的欄位路徑 = %v", got)
 	}
 	_, err = c.ResumeRun(t.Context(), as(connect.NewRequest(&pb.ResumeRunRequest{InterruptId: oc.GetInterruptId(), ClientRequestId: cid2,
-		Response: &pb.ResumeRunRequest_Clarification{Clarification: &pb.ClarificationResponse{OptionId: oc.GetQuestion().GetOptions()[0].GetOptionId()}}}), idfixture.Offset(accountID, 1)))
+		Response: &pb.ResumeRunRequest_Clarification{Clarification: &pb.ClarificationResponse{OptionId: oc.GetQuestion().GetOptions()[0].GetOptionId()}}}), idfixture.OffsetAccount(accountID, 1)))
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("別的買家回答 = %v", err)
 	}
@@ -340,7 +341,7 @@ func TestCancelRunEndsTheStreamWithCancelled(t *testing.T) {
 	if err != nil || again.Msg.GetCancelDisposition() != pb.CancelDisposition_CANCEL_DISPOSITION_ALREADY_CANCELLED || again.Msg.GetRunStatus() != pb.RunStatus_RUN_STATUS_CANCELLED {
 		t.Fatalf("再取消 = %v, %v", again, err)
 	}
-	if _, err := c.CancelRun(t.Context(), as(connect.NewRequest(&pb.CancelRunRequest{RunId: sub.GetRunId()}), idfixture.Offset(accountID, 1))); connect.CodeOf(err) != connect.CodeNotFound {
+	if _, err := c.CancelRun(t.Context(), as(connect.NewRequest(&pb.CancelRunRequest{RunId: sub.GetRunId()}), idfixture.OffsetAccount(accountID, 1))); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Errorf("別的買家取消 = %v", err)
 	}
 }
@@ -366,7 +367,7 @@ func TestSubmitTurnRejectsMessagesAndUnknownRequestsBeforeAnyRun(t *testing.T) {
 		t.Errorf("不存在的需求 = %v", err)
 	}
 	sub := submit(t, c, "", cid3)
-	_, err = c.SubmitTurn(t.Context(), as(connect.NewRequest(&pb.SubmitTurnRequest{RequestId: sub.GetRequestId(), Message: "x", ClientRequestId: cid2}), idfixture.Offset(accountID, 1)))
+	_, err = c.SubmitTurn(t.Context(), as(connect.NewRequest(&pb.SubmitTurnRequest{RequestId: sub.GetRequestId(), Message: "x", ClientRequestId: cid2}), idfixture.OffsetAccount(accountID, 1)))
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Errorf("別人的需求 = %v", err)
 	}

@@ -7,6 +7,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/text"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -21,7 +22,7 @@ const (
 )
 
 type BuyerMeasureIssuedParams struct {
-	AccountID      uuid.UUID       `json:"account_id"`
+	AccountID      ids.AccountID   `json:"account_id"`
 	MeasureID      uuid.UUID       `json:"measure_id"`
 	Kind           string          `json:"kind"`
 	Category       policy.Category `json:"category"`
@@ -32,33 +33,33 @@ type BuyerMeasureIssuedParams struct {
 }
 
 type BuyerMeasureRevisedParams struct {
-	AccountID      uuid.UUID  `json:"account_id"`
-	MeasureID      uuid.UUID  `json:"measure_id"`
-	Kind           string     `json:"kind"`
-	Revision       int32      `json:"revision"`
-	EndsAt         *time.Time `json:"ends_at"`
-	OtherActive    bool       `json:"other_active"`
-	OccurredAt     time.Time  `json:"occurred_at"`
-	AppealDeadline *time.Time `json:"appeal_deadline"`
+	AccountID      ids.AccountID `json:"account_id"`
+	MeasureID      uuid.UUID     `json:"measure_id"`
+	Kind           string        `json:"kind"`
+	Revision       int32         `json:"revision"`
+	EndsAt         *time.Time    `json:"ends_at"`
+	OtherActive    bool          `json:"other_active"`
+	OccurredAt     time.Time     `json:"occurred_at"`
+	AppealDeadline *time.Time    `json:"appeal_deadline"`
 }
 
 type BuyerMeasureEndedParams struct {
-	AccountID      uuid.UUID  `json:"account_id"`
-	MeasureID      uuid.UUID  `json:"measure_id"`
-	Kind           string     `json:"kind"`
-	Cause          string     `json:"cause"`
-	OtherActive    bool       `json:"other_active"`
-	OccurredAt     time.Time  `json:"occurred_at"`
-	AppealDeadline *time.Time `json:"appeal_deadline"`
+	AccountID      ids.AccountID `json:"account_id"`
+	MeasureID      uuid.UUID     `json:"measure_id"`
+	Kind           string        `json:"kind"`
+	Cause          string        `json:"cause"`
+	OtherActive    bool          `json:"other_active"`
+	OccurredAt     time.Time     `json:"occurred_at"`
+	AppealDeadline *time.Time    `json:"appeal_deadline"`
 }
 
 type EnforcementAppealDecidedParams struct {
-	AccountID     uuid.UUID `json:"account_id"`
-	RequestID     uuid.UUID `json:"request_id"`
-	EnforcementID uuid.UUID `json:"enforcement_id"`
-	Outcome       string    `json:"outcome"`
-	OtherActive   bool      `json:"other_active"`
-	OccurredAt    time.Time `json:"occurred_at"`
+	AccountID     ids.AccountID `json:"account_id"`
+	RequestID     uuid.UUID     `json:"request_id"`
+	EnforcementID uuid.UUID     `json:"enforcement_id"`
+	Outcome       string        `json:"outcome"`
+	OtherActive   bool          `json:"other_active"`
+	OccurredAt    time.Time     `json:"occurred_at"`
 }
 
 const (
@@ -68,7 +69,7 @@ const (
 
 var (
 	exampleBuyerMeasureID = uuid.MustParse("0190a000-0000-7000-8000-000000000001")
-	exampleAccountID      = uuid.MustParse("0190a000-0000-7000-8000-000000000008")
+	exampleAccountID      = ids.New[ids.AccountID](func() uuid.UUID { return uuid.MustParse("0190a000-0000-7000-8000-000000000008") })
 	exampleAt             = time.Date(2026, 11, 23, 4, 30, 0, 0, time.UTC)
 )
 
@@ -85,7 +86,7 @@ func withAppealDeadline(l uitext.Locale, c Content, deadline *time.Time) Content
 	return c
 }
 
-func buyerMeasureDefinition[P any](d Definition[P], accountID func(P) uuid.UUID) Definition[P] {
+func buyerMeasureDefinition[P any](d Definition[P], accountID func(P) ids.AccountID) Definition[P] {
 	d.Audiences = []model.Audience{model.AudienceBuyer}
 	d.Category = model.CategoryAccount
 	d.Presentation = model.PresentationAccount
@@ -138,7 +139,7 @@ var buyerMeasureIssued = Define(buyerMeasureDefinition(Definition[BuyerMeasureIs
 	},
 	DeepLink: func(p BuyerMeasureIssuedParams) string { return enforcementPath(p.MeasureID) },
 	Example:  BuyerMeasureIssuedParams{AccountID: exampleAccountID, MeasureID: exampleBuyerMeasureID, Kind: BuyerMeasureWarning, Category: policy.Spam, OccurredAt: exampleAt},
-}, func(p BuyerMeasureIssuedParams) uuid.UUID { return p.AccountID }))
+}, func(p BuyerMeasureIssuedParams) ids.AccountID { return p.AccountID }))
 
 var buyerMeasureRevised = Define(buyerMeasureDefinition(Definition[BuyerMeasureRevisedParams]{
 	Name:              "buyer_measure_revised",
@@ -170,7 +171,7 @@ var buyerMeasureRevised = Define(buyerMeasureDefinition(Definition[BuyerMeasureR
 	},
 	DeepLink: func(p BuyerMeasureRevisedParams) string { return enforcementPath(p.MeasureID) },
 	Example:  BuyerMeasureRevisedParams{AccountID: exampleAccountID, MeasureID: exampleBuyerMeasureID, Kind: BuyerMeasureRestriction, Revision: 2, OccurredAt: exampleAt},
-}, func(p BuyerMeasureRevisedParams) uuid.UUID { return p.AccountID }))
+}, func(p BuyerMeasureRevisedParams) ids.AccountID { return p.AccountID }))
 
 var buyerMeasureEnded = Define(buyerMeasureDefinition(Definition[BuyerMeasureEndedParams]{
 	Name:              "buyer_measure_ended",
@@ -203,7 +204,7 @@ var buyerMeasureEnded = Define(buyerMeasureDefinition(Definition[BuyerMeasureEnd
 	},
 	DeepLink: func(p BuyerMeasureEndedParams) string { return enforcementPath(p.MeasureID) },
 	Example:  BuyerMeasureEndedParams{AccountID: exampleAccountID, MeasureID: exampleBuyerMeasureID, Kind: BuyerMeasureRestriction, Cause: BuyerMeasureEndRevoked, OccurredAt: exampleAt},
-}, func(p BuyerMeasureEndedParams) uuid.UUID { return p.AccountID }))
+}, func(p BuyerMeasureEndedParams) ids.AccountID { return p.AccountID }))
 
 var enforcementAppealDecided = Define(buyerMeasureDefinition(Definition[EnforcementAppealDecidedParams]{
 	Name:              "enforcement_appeal_decided",
@@ -225,4 +226,4 @@ var enforcementAppealDecided = Define(buyerMeasureDefinition(Definition[Enforcem
 	},
 	DeepLink: func(p EnforcementAppealDecidedParams) string { return enforcementPath(p.EnforcementID) },
 	Example:  EnforcementAppealDecidedParams{AccountID: exampleAccountID, RequestID: exampleBuyerMeasureID, EnforcementID: exampleBuyerMeasureID, Outcome: EnforcementAppealAccepted, OccurredAt: exampleAt},
-}, func(p EnforcementAppealDecidedParams) uuid.UUID { return p.AccountID }))
+}, func(p EnforcementAppealDecidedParams) ids.AccountID { return p.AccountID }))

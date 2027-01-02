@@ -51,7 +51,7 @@ func (s *Service) Hide(ctx context.Context, buyerID ids.BuyerID) error {
 	}
 }
 
-func (s *Service) hideBatch(ctx context.Context, buyerID ids.BuyerID, accountID uuid.UUID, after uuid.UUID) (uuid.UUID, int, error) {
+func (s *Service) hideBatch(ctx context.Context, buyerID ids.BuyerID, accountID ids.AccountID, after uuid.UUID) (uuid.UUID, int, error) {
 	var next uuid.UUID
 	n := 0
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
@@ -82,7 +82,7 @@ func (s *Service) hideBatch(ctx context.Context, buyerID ids.BuyerID, accountID 
 	return next, n, err
 }
 
-func (s *Service) withdrawImages(ctx context.Context, q *store.Queries, accountID uuid.UUID, reviewIDs []uuid.UUID) error {
+func (s *Service) withdrawImages(ctx context.Context, q *store.Queries, accountID ids.AccountID, reviewIDs []uuid.UUID) error {
 	imageRows, err := q.ListReviewImages(ctx, reviewIDs)
 	if err != nil {
 		return fmt.Errorf("review：列出附圖：%w", err)

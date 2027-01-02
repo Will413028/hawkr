@@ -134,7 +134,7 @@ type fakeBuyers struct {
 	swapped  atomic.Pointer[ids.BuyerID]
 }
 
-func (f *fakeBuyers) CurrentBuyerID(_ context.Context, accountID uuid.UUID) (ids.BuyerID, error) {
+func (f *fakeBuyers) CurrentBuyerID(_ context.Context, accountID ids.AccountID) (ids.BuyerID, error) {
 	if id := f.swapped.Load(); id != nil {
 		return *id, nil
 	}
@@ -155,14 +155,14 @@ type fakeStores struct {
 	asked [][]uuid.UUID
 }
 
-func (f *fakeStores) CurrentStore(context.Context, uuid.UUID) (seller.Store, error) {
+func (f *fakeStores) CurrentStore(context.Context, ids.AccountID) (seller.Store, error) {
 	if f.own == nil {
 		return seller.Store{}, apperr.DeveloperOnly(apperr.KindNotFound, "no store")
 	}
 	return *f.own, nil
 }
 
-func (*fakeStores) ActingStore(context.Context, uuid.UUID, seller.Capability) (seller.Store, error) {
+func (*fakeStores) ActingStore(context.Context, ids.AccountID, seller.Capability) (seller.Store, error) {
 	return seller.Store{}, errors.New("this package resolves the current store, not an acting one")
 }
 
@@ -878,7 +878,7 @@ func TestConversationPageTokenRoundTripsAndIsBoundToProcedureAndIdentity(t *test
 
 type otherBuyerStub struct{}
 
-func (otherBuyerStub) CurrentBuyerID(context.Context, uuid.UUID) (ids.BuyerID, error) {
+func (otherBuyerStub) CurrentBuyerID(context.Context, ids.AccountID) (ids.BuyerID, error) {
 	return ids.From[ids.BuyerID](idfixture.Store(71)), nil
 }
 

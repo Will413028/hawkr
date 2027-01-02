@@ -63,6 +63,11 @@ func mustUUID(t *testing.T, s string) uuid.UUID {
 	return id
 }
 
+func mustAccount(t *testing.T, s string) ids.AccountID {
+	t.Helper()
+	return ids.From[ids.AccountID](mustUUID(t, s))
+}
+
 func mustInt(t *testing.T, s string) int64 {
 	t.Helper()
 	n, err := strconv.ParseInt(s, 10, 64)
@@ -74,22 +79,22 @@ func mustInt(t *testing.T, s string) int64 {
 
 func TestDevSeedAccountIDsMatchTheAccountSeed(t *testing.T) {
 	rows := seedTable(t, accountSeedSQL(t), "seed_accounts (id, email, seller_store_id)")
-	var got []uuid.UUID
-	roleStore := map[uuid.UUID]uuid.UUID{}
+	var got []ids.AccountID
+	roleStore := map[ids.AccountID]uuid.UUID{}
 	for _, r := range rows {
-		id := mustUUID(t, r[0])
+		id := mustAccount(t, r[0])
 		got = append(got, id)
 		if r[2] != "NULL" {
 			roleStore[id] = mustUUID(t, r[2])
 		}
 	}
 	want := slices.Clone(devSeedAccountIDs)
-	slices.SortFunc(got, uuid.UUID.Compare)
-	slices.SortFunc(want, uuid.UUID.Compare)
+	slices.SortFunc(got, ids.AccountID.Compare)
+	slices.SortFunc(want, ids.AccountID.Compare)
 	if !slices.Equal(got, want) {
 		t.Errorf("01-account.sql 的種子帳號 %v 與 devSeedAccountIDs %v 不一致", got, want)
 	}
-	stores := map[uuid.UUID]uuid.UUID{}
+	stores := map[ids.AccountID]uuid.UUID{}
 	for _, st := range devSeedStores() {
 		stores[st.AccountID] = st.StoreID
 	}
@@ -105,13 +110,13 @@ func TestDevSeedAccountIDsMatchTheAccountSeed(t *testing.T) {
 
 func TestEverySeedAccountHasExactlyOneBuyer(t *testing.T) {
 	sql := accountSeedSQL(t)
-	unclaimed := map[uuid.UUID]bool{}
+	unclaimed := map[ids.AccountID]bool{}
 	for _, r := range seedTable(t, sql, "seed_accounts (id, email, seller_store_id)") {
-		unclaimed[mustUUID(t, r[0])] = true
+		unclaimed[mustAccount(t, r[0])] = true
 	}
 	buyers := map[ids.BuyerID]bool{}
 	for _, r := range seedTable(t, sql, "seed_buyers (buyer_id, account_id, display_name, phone, gender, city)") {
-		buyerID, accountID := ids.From[ids.BuyerID](mustUUID(t, r[0])), mustUUID(t, r[1])
+		buyerID, accountID := ids.From[ids.BuyerID](mustUUID(t, r[0])), mustAccount(t, r[1])
 		if buyers[buyerID] || !unclaimed[accountID] {
 			t.Errorf("買家 %s 重複，或帳號 %s 不在種子帳號內、已經有買家", buyerID, accountID)
 		}

@@ -100,7 +100,7 @@ func (s *Service) Require(ctx context.Context, buyerID ids.BuyerID) error {
 	return nil
 }
 
-func (s *Service) RequireAccount(ctx context.Context, accountID uuid.UUID) error {
+func (s *Service) RequireAccount(ctx context.Context, accountID ids.AccountID) error {
 	restricted, err := s.AccountRestricted(ctx, accountID)
 	if err != nil {
 		return err
@@ -111,7 +111,7 @@ func (s *Service) RequireAccount(ctx context.Context, accountID uuid.UUID) error
 	return nil
 }
 
-func (s *Service) AccountRestricted(ctx context.Context, accountID uuid.UUID) (bool, error) {
+func (s *Service) AccountRestricted(ctx context.Context, accountID ids.AccountID) (bool, error) {
 	restricted, err := s.q(ctx).IsRestrictedByAccount(ctx, store.IsRestrictedByAccountParams{AccountID: accountID, Now: s.deps.Now()})
 	if err != nil {
 		return false, fmt.Errorf("buyer：讀取帳號 %s 的買家是否受限：%w", accountID, err)
@@ -119,7 +119,7 @@ func (s *Service) AccountRestricted(ctx context.Context, accountID uuid.UUID) (b
 	return restricted, nil
 }
 
-func (s *Service) Current(ctx context.Context, accountID uuid.UUID) (model.CurrentRestriction, bool, error) {
+func (s *Service) Current(ctx context.Context, accountID ids.AccountID) (model.CurrentRestriction, bool, error) {
 	row, err := s.q(ctx).CurrentRestriction(ctx, store.CurrentRestrictionParams{AccountID: accountID, Now: s.deps.Now()})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return model.CurrentRestriction{}, false, nil

@@ -3,13 +3,13 @@ package app
 import (
 	"context"
 	"fmt"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/registry"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -59,7 +59,7 @@ func effective(a model.Audience, c model.PrefCategory, ch model.Channel, overrid
 	return p
 }
 
-func (s *Service) requireAccount(ctx context.Context, accountID uuid.UUID) error {
+func (s *Service) requireAccount(ctx context.Context, accountID ids.AccountID) error {
 	account, err := s.d.Accounts.Account(ctx, accountID)
 	if err != nil {
 		return fmt.Errorf("讀取帳號：%w", err)

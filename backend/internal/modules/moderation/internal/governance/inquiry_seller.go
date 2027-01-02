@@ -14,14 +14,15 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-func ownsInquiry(storeAccountID, accountID uuid.UUID) bool {
-	return accountID != uuid.Nil() && storeAccountID == accountID
+func ownsInquiry(storeAccountID, accountID ids.AccountID) bool {
+	return !accountID.IsZero() && storeAccountID == accountID
 }
 
-func (s *Service) ownedInquiry(ctx context.Context, q *store.Queries, accountID uuid.UUID, id uuid.UUID) (store.ModerationCaseInquiry, error) {
+func (s *Service) ownedInquiry(ctx context.Context, q *store.Queries, accountID ids.AccountID, id uuid.UUID) (store.ModerationCaseInquiry, error) {
 	row, err := q.CaseInquiryByID(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return row, errInquiryNotFound(ctx)
@@ -80,7 +81,7 @@ func (s *Service) AccountInquiries(ctx context.Context, in sanction.AccountInqui
 	if err != nil {
 		return sanction.SellerInquiryPage{}, err
 	}
-	params := store.AccountCaseInquiriesParams{AccountID: in.AccountID, PageSize: size + 1}
+	params := store.AccountCaseInquiriesParams{AccountID: in.AccountID.UUID(), PageSize: size + 1}
 	if in.State != nil {
 		if *in.State != sanction.InquiryStateOpen && *in.State != sanction.InquiryStateReplied && *in.State != sanction.InquiryStateWithdrawn {
 			return sanction.SellerInquiryPage{}, apperr.ForUser(apperr.KindInvalidInput, text.InquirySellerListStateInvalid(uitext.LocaleFrom(ctx))).On("State")
@@ -109,13 +110,13 @@ func (s *Service) AccountInquiries(ctx context.Context, in sanction.AccountInqui
 			last := page.Items[size-1]
 			page.Next = &sanction.InquiryCursor{CreatedAt: last.CreatedAt, ID: last.ID}
 		}
-		page.PendingReplyCount, err = q.CountAccountOpenCaseInquiries(ctx, in.AccountID)
+		page.PendingReplyCount, err = q.CountAccountOpenCaseInquiries(ctx, in.AccountID.UUID())
 		return err
 	})
 	return page, err
 }
 
-func (s *Service) AccountInquiry(ctx context.Context, accountID uuid.UUID, id uuid.UUID) (sanction.SellerInquiry, error) {
+func (s *Service) AccountInquiry(ctx context.Context, accountID ids.AccountID, id uuid.UUID) (sanction.SellerInquiry, error) {
 	if err := sanction.NonNil(accountID); err != nil {
 		return sanction.SellerInquiry{}, err
 	}
@@ -167,7 +168,7 @@ func (s *Service) ReplyToInquiry(ctx context.Context, in sanction.ReplyToInquiry
 			return err
 		}
 		now := s.now()
-		if _, err := q.ReplyCaseInquiryBySeller(ctx, store.ReplyCaseInquiryBySellerParams{Body: body, Now: now, AccountID: in.AccountID, ID: inquiry.ID}); err != nil {
+		if _, err := q.ReplyCaseInquiryBySeller(ctx, store.ReplyCaseInquiryBySellerParams{Body: body, Now: now, AccountID: in.AccountID.UUID(), ID: inquiry.ID}); err != nil {
 			return err
 		}
 		evidence, err := sanction.ConfirmEvidence(ctx, s.d.Media, media.Uploader{AccountID: in.AccountID}, in.EvidenceTokens)

@@ -19,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
@@ -37,7 +38,7 @@ const inquiryAction = "/test/Inquiry"
 type storeSubjectCase struct {
 	Case
 	storeID uuid.UUID
-	account uuid.UUID
+	account ids.AccountID
 }
 
 func (f *fixture) caseNow(t *testing.T, id uuid.UUID) Case {
@@ -47,7 +48,7 @@ func (f *fixture) caseNow(t *testing.T, id uuid.UUID) Case {
 	return d.Case
 }
 
-func (f *fixture) storeSubject(t *testing.T) (storeID uuid.UUID, accountID uuid.UUID) {
+func (f *fixture) storeSubject(t *testing.T) (storeID uuid.UUID, accountID ids.AccountID) {
 	t.Helper()
 	storeID, accountID = f.exposableStore(t)
 	f.everExposed(t, storeID)

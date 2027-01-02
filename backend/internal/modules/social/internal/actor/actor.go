@@ -17,7 +17,7 @@ import (
 type Buyers interface {
 	LockActive(ctx context.Context, buyerID ids.BuyerID) error
 	RequireUnrestricted(ctx context.Context, buyerID ids.BuyerID) error
-	AccountIDByBuyerID(ctx context.Context, buyerID ids.BuyerID) (uuid.UUID, error)
+	AccountIDByBuyerID(ctx context.Context, buyerID ids.BuyerID) (ids.AccountID, error)
 }
 
 type StoreBlocks interface {

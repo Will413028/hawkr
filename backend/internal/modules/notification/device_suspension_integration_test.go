@@ -5,6 +5,7 @@ package notification
 import (
 	"context"
 	"errors"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"slices"
 	"testing"
@@ -17,16 +18,17 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-func (f *fixture) suspendAccount(ctx context.Context, account uuid.UUID) error {
+func (f *fixture) suspendAccount(ctx context.Context, account ids.AccountID) error {
 	return f.identity.SuspendAccount(ctx, identity.SuspendInput{MeasureID: suspensionOf(account), AccountID: account, At: time.Now()})
 }
 
-func suspensionOf(account uuid.UUID) uuid.UUID {
-	account[0] ^= 0xff
-	return account
+func suspensionOf(account ids.AccountID) uuid.UUID {
+	measure := account.UUID()
+	measure[0] ^= 0xff
+	return measure
 }
 
-func (f *fixture) suspensionPurge(t *testing.T, account uuid.UUID) purge.SuspendedTokensArgs {
+func (f *fixture) suspensionPurge(t *testing.T, account ids.AccountID) purge.SuspendedTokensArgs {
 	t.Helper()
 	if err := f.suspendAccount(context.Background(), account); err != nil {
 		t.Fatal(err)
@@ -38,7 +40,7 @@ func (f *fixture) suspensionPurge(t *testing.T, account uuid.UUID) purge.Suspend
 	return got[0]
 }
 
-func (f *fixture) tokenRegisteredAt(t *testing.T, account uuid.UUID, token string, at time.Time) {
+func (f *fixture) tokenRegisteredAt(t *testing.T, account ids.AccountID, token string, at time.Time) {
 	t.Helper()
 	f.mustExec(t, `INSERT INTO notification.device_tokens (token, account_id, app, last_registered_at) VALUES ($1, $2, 'BUYER', $3)`, token, account, at)
 }
@@ -100,7 +102,7 @@ func TestSuspensionPurgeIsDoneWhenTheAccountIsGone(t *testing.T) {
 	if err := f.identity.DeleteAccount(ctx, acct); err != nil {
 		t.Fatal(err)
 	}
-	for _, account := range []uuid.UUID{acct, idfixture.Offset(acct, 1000)} {
+	for _, account := range []ids.AccountID{acct, idfixture.OffsetAccount(acct, 1000)} {
 		a.AccountID = account
 		if err := f.module.purge.SuspendedTokens(ctx, a); err != nil {
 			t.Fatalf("帳號 %s：%v", account, err)

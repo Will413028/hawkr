@@ -8,6 +8,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/encoding/protojson"
@@ -140,6 +141,6 @@ func TestContactRevealReasonsMatchTheContract(t *testing.T) {
 	}
 }
 
-func accountCtx(id uuid.UUID) context.Context {
+func accountCtx(id ids.AccountID) context.Context {
 	return rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: id})
 }

@@ -11,6 +11,10 @@ sql:
         emit_empty_slices: true
         emit_pointers_for_null_types: true
         overrides:
+          - column: "payment.accounts.owner_account_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AccountID"
           - column: "payment.payments.buyer_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"

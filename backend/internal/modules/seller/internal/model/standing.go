@@ -3,11 +3,13 @@ package model
 import (
 	"time"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type StoreStanding struct {
 	StoreID             uuid.UUID
-	AccountID           uuid.UUID
+	AccountID           ids.AccountID
 	StoreCode           int64
 	Name                string
 	Closed              bool
@@ -17,7 +19,7 @@ type StoreStanding struct {
 func (s StoreStanding) Retired() bool { return s.RetiredAt != nil }
 
 type Restriction struct {
-	AccountID         uuid.UUID
+	AccountID         ids.AccountID
 	Kind              RestrictionKind
 	SourceKind        RestrictionSource
 	SourceID          string

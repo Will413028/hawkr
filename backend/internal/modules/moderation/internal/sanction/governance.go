@@ -4,6 +4,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
@@ -95,7 +96,7 @@ type ReadSnapshotImageInput struct {
 type Violation struct {
 	ID                          uuid.UUID
 	StoreID                     uuid.UUID
-	AccountID                   uuid.UUID
+	AccountID                   ids.AccountID
 	CaseID                      *uuid.UUID
 	Category                    policy.Category
 	Severity                    Severity
@@ -138,7 +139,7 @@ func (c ViolationCursor) Valid() bool { return c.ID != uuid.Nil() && !c.CreatedA
 
 type ViolationListInput struct {
 	StoreID   uuid.UUID
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	Status    *ViolationStatus
 	PageSize  int32
 	After     *ViolationCursor

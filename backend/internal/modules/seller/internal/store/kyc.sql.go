@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -19,15 +20,15 @@ JOIN seller.restrictions r ON r.id = mi.restriction_id
 ORDER BY r.account_id
 `
 
-func (q *Queries) AccountsWithMeasureSnapshots(ctx context.Context) ([]uuid.UUID, error) {
+func (q *Queries) AccountsWithMeasureSnapshots(ctx context.Context) ([]ids.AccountID, error) {
 	rows, err := q.db.Query(ctx, accountsWithMeasureSnapshots)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.AccountID{}
 	for rows.Next() {
-		var account_id uuid.UUID
+		var account_id ids.AccountID
 		if err := rows.Scan(&account_id); err != nil {
 			return nil, err
 		}
@@ -69,7 +70,7 @@ type AdminKYCApplicationsParams struct {
 
 type AdminKYCApplicationsRow struct {
 	SellerKycApplication SellerKycApplication
-	AccountID            uuid.UUID
+	AccountID            ids.AccountID
 	StoreName            *string
 }
 
@@ -155,7 +156,7 @@ type AdminKYCApplicationsOldestFirstParams struct {
 
 type AdminKYCApplicationsOldestFirstRow struct {
 	SellerKycApplication SellerKycApplication
-	AccountID            uuid.UUID
+	AccountID            ids.AccountID
 	StoreName            *string
 }
 
@@ -289,7 +290,7 @@ WHERE r.id = mi.restriction_id AND r.account_id = $1
 `
 
 type DeleteIneffectiveIdentitiesParams struct {
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	Now       time.Time
 }
 
@@ -1095,7 +1096,7 @@ ON CONFLICT DO NOTHING
 
 type SnapshotMeasureIdentitiesParams struct {
 	MeasureID uuid.UUID
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 }
 
 func (q *Queries) SnapshotMeasureIdentities(ctx context.Context, arg SnapshotMeasureIdentitiesParams) error {

@@ -7,12 +7,13 @@ package store
 import (
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
 type OffboardingDeletionRequest struct {
 	ID          uuid.UUID
-	AccountID   uuid.UUID
+	AccountID   ids.AccountID
 	Status      string
 	RequestedAt time.Time
 	CompletedAt *time.Time

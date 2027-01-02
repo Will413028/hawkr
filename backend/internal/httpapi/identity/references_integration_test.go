@@ -21,12 +21,12 @@ func TestBatchReferencesReadLiveAndDeletedAccounts(t *testing.T) {
 	t.Parallel()
 	f := setup(t, options{})
 	ctx := context.Background()
-	account := func(user, name string) (uuid.UUID, ids.BuyerID) {
+	account := func(user, name string) (ids.AccountID, ids.BuyerID) {
 		s, err := f.app(headers("Authorization", "Bearer "+f.customerToken(t, user))).GetSession(ctx, connect.NewRequest(&pb.GetSessionRequest{}))
 		if err != nil {
 			t.Fatal(err)
 		}
-		accountID := uuid.MustParse(s.Msg.GetAccount().GetId())
+		accountID := ids.From[ids.AccountID](uuid.MustParse(s.Msg.GetAccount().GetId()))
 		var buyerID ids.BuyerID
 		if err := f.db.Pool().QueryRow(ctx, `UPDATE buyer.buyers SET display_name = $2 WHERE account_id = $1 RETURNING buyer_id`, accountID, name).Scan(&buyerID); err != nil {
 			t.Fatal(err)

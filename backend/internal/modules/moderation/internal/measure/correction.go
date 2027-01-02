@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func correctionNotAllowed() error {
@@ -51,7 +52,7 @@ type rematchHit struct {
 	ref     contentkind.ContentRef
 	hit     contentmatch.ContentHit
 	sources []store.ModerationMeasure
-	account uuid.UUID
+	account ids.AccountID
 }
 
 type liftPlan struct {
@@ -62,7 +63,7 @@ type liftPlan struct {
 	measureID    *uuid.UUID
 	reviewID     *uuid.UUID
 	seen         []uuid.UUID
-	fallback     []uuid.UUID
+	fallback     []ids.AccountID
 	same         contentmatch.SameImageSamples
 	replacement  *replacement
 	reviewOnly   bool
@@ -211,20 +212,20 @@ func (s *Service) completeLift(ctx context.Context, q *store.Queries, plan *lift
 	return err
 }
 
-func hitFallbackAccounts(ctx context.Context, q *store.Queries, event contentmatch.MatchEvent) ([]uuid.UUID, error) {
+func hitFallbackAccounts(ctx context.Context, q *store.Queries, event contentmatch.MatchEvent) ([]ids.AccountID, error) {
 	source, err := q.MeasureByID(ctx, event.EntryMeasureID)
 	if err != nil {
 		return nil, measureReadError(ctx, err)
 	}
-	return []uuid.UUID{source.AccountID, event.OwnerAccountID}, nil
+	return []ids.AccountID{source.AccountID, event.OwnerAccountID}, nil
 }
 
 func sampleIDs(samples []contentmatch.Sample) []uuid.UUID {
-	ids := make([]uuid.UUID, len(samples))
+	idList := make([]uuid.UUID, len(samples))
 	for i, sample := range samples {
-		ids[i] = sample.ID
+		idList[i] = sample.ID
 	}
-	return sortedUniqueUUIDs(ids)
+	return sortedUniqueUUIDs(idList)
 }
 
 func (s *Service) excludedSamples(ctx context.Context, disabled, affectedMeasures []uuid.UUID) ([]uuid.UUID, error) {
@@ -257,7 +258,7 @@ func (s *Service) rematch(ctx context.Context, q *store.Queries, ref contentkind
 	return &rematchHit{ref: ref, hit: hit, sources: []store.ModerationMeasure{root, entry}, account: standing.AccountID}, nil
 }
 
-func (s *Service) verifyRematch(ctx context.Context, q *store.Queries, r *rematchHit, lockedAccounts []uuid.UUID) error {
+func (s *Service) verifyRematch(ctx context.Context, q *store.Queries, r *rematchHit, lockedAccounts []ids.AccountID) error {
 	if r == nil {
 		return nil
 	}
@@ -269,7 +270,7 @@ func (s *Service) verifyRematch(ctx context.Context, q *store.Queries, r *rematc
 	if err != nil {
 		return err
 	}
-	if standing.Retired() || !found || !repostSourceEnforced(root, entry) || !containsAccounts(lockedAccounts, []uuid.UUID{r.account, root.AccountID, entry.AccountID}) {
+	if standing.Retired() || !found || !repostSourceEnforced(root, entry) || !containsAccounts(lockedAccounts, []ids.AccountID{r.account, root.AccountID, entry.AccountID}) {
 		return errScopeChanged
 	}
 	active, err := s.d.ContentMatch.SampleActive(ctx, r.hit.Candidate.ID)
@@ -315,7 +316,7 @@ func (s *Service) placeReplacement(ctx context.Context, r *replacement) error {
 	return nil
 }
 
-func (s *Service) applyLift(ctx context.Context, q *store.Queries, p *liftPlan, lockedAccounts []uuid.UUID) error {
+func (s *Service) applyLift(ctx context.Context, q *store.Queries, p *liftPlan, lockedAccounts []ids.AccountID) error {
 	if p == nil {
 		return nil
 	}
@@ -329,15 +330,15 @@ func (s *Service) applyLift(ctx context.Context, q *store.Queries, p *liftPlan, 
 	if !containsAccounts(lockedAccounts, same.AccountIDs) {
 		return errScopeChanged
 	}
-	ids := sampleIDs(same.Samples)
-	if !slices.Equal(ids, p.seen) {
+	idList := sampleIDs(same.Samples)
+	if !slices.Equal(idList, p.seen) {
 		return samplesChanged()
 	}
 	if err := s.verifyRematch(ctx, q, p.replacement.match(), lockedAccounts); err != nil {
 		return err
 	}
 	p.correctionID = uuid.NewV7()
-	if _, err := s.d.ContentMatch.DisableSamples(ctx, ids, p.correctionID); err != nil {
+	if _, err := s.d.ContentMatch.DisableSamples(ctx, idList, p.correctionID); err != nil {
 		return err
 	}
 	clearance := uuid.NewV7()
@@ -379,8 +380,8 @@ type disabledSamples struct {
 
 func (d disabledSamples) ids() []uuid.UUID { return sampleIDs(d.samples) }
 
-func (d disabledSamples) accounts() []uuid.UUID {
-	accounts := make([]uuid.UUID, len(d.samples))
+func (d disabledSamples) accounts() []ids.AccountID {
+	accounts := make([]ids.AccountID, len(d.samples))
 	for i, sample := range d.samples {
 		accounts[i] = sample.OwnerAccountID
 	}

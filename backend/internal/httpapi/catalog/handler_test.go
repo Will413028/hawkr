@@ -50,7 +50,7 @@ type fakeModule struct {
 	currencies   []string
 	collection   catalog.Collection
 	stores       []uuid.UUID
-	uploader     []uuid.UUID
+	uploader     []ids.AccountID
 	at           []time.Time
 	filters      []catalog.PublicFilter
 	adminFilters []catalog.AdminFilter
@@ -226,7 +226,7 @@ type fakeActing struct {
 	err   error
 }
 
-func (a *fakeActing) ActingStore(_ context.Context, accountID uuid.UUID, c seller.Capability) (seller.Store, error) {
+func (a *fakeActing) ActingStore(_ context.Context, accountID ids.AccountID, c seller.Capability) (seller.Store, error) {
 	a.asked = append(a.asked, c)
 	if a.err != nil {
 		return seller.Store{}, a.err
@@ -280,7 +280,7 @@ func newRig(t *testing.T) *rig {
 	return &rig{m: m, acting: acting, app: app, pub: pub, adm: adm}
 }
 
-func (a *fakeActing) CurrentStore(context.Context, uuid.UUID) (seller.Store, error) {
+func (a *fakeActing) CurrentStore(context.Context, ids.AccountID) (seller.Store, error) {
 	return seller.Store{}, errors.New("賣家方法要以能力取店家")
 }
 

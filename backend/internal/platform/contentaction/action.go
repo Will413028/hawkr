@@ -17,7 +17,7 @@ type Takedown struct {
 	DerivedFromMeasureID *uuid.UUID
 	StoreID              uuid.UUID
 	BuyerID              ids.BuyerID
-	AccountID            uuid.UUID
+	AccountID            ids.AccountID
 	PrimaryCategory      policy.Category
 	OccurredAt           time.Time
 	EndsAt               *time.Time
@@ -49,7 +49,7 @@ type ReviewClosing struct {
 
 type OrderCapture struct {
 	OrderID    uuid.UUID
-	AccountID  uuid.UUID
+	AccountID  ids.AccountID
 	StoreID    *uuid.UUID
 	ProductIDs []uuid.UUID
 	HoldUntil  time.Time
@@ -131,7 +131,7 @@ type SampleRegistration struct {
 	MeasureID            uuid.UUID
 	DerivedFromMeasureID *uuid.UUID
 	StoreID              uuid.UUID
-	AccountID            uuid.UUID
+	AccountID            ids.AccountID
 	PrimaryCategory      policy.Category
 	OccurredAt           time.Time
 	EndsAt               *time.Time

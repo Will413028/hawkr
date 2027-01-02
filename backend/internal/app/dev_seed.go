@@ -4,20 +4,21 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 )
 
 var (
 	devSeedStoreA         = uuid.MustParse("019a0000-0000-7000-8000-000000001009")
 	devSeedStoreB         = uuid.MustParse("019a0000-0000-7000-8000-000000001004")
-	devSeedSellerAccountA = uuid.MustParse("019a0000-0000-7000-8000-000000000009")
-	devSeedSellerAccountB = uuid.MustParse("019a0000-0000-7000-8000-000000000004")
-	devSeedBuyerAccountA  = uuid.MustParse("019a0000-0000-7000-8000-000000002001")
-	devSeedBuyerAccountB  = uuid.MustParse("019a0000-0000-7000-8000-000000002002")
-	devSeedBothAccount    = uuid.MustParse("019a0000-0000-7000-8000-000000003001")
+	devSeedSellerAccountA = ids.New[ids.AccountID](func() uuid.UUID { return uuid.MustParse("019a0000-0000-7000-8000-000000000009") })
+	devSeedSellerAccountB = ids.New[ids.AccountID](func() uuid.UUID { return uuid.MustParse("019a0000-0000-7000-8000-000000000004") })
+	devSeedBuyerAccountA  = ids.New[ids.AccountID](func() uuid.UUID { return uuid.MustParse("019a0000-0000-7000-8000-000000002001") })
+	devSeedBuyerAccountB  = ids.New[ids.AccountID](func() uuid.UUID { return uuid.MustParse("019a0000-0000-7000-8000-000000002002") })
+	devSeedBothAccount    = ids.New[ids.AccountID](func() uuid.UUID { return uuid.MustParse("019a0000-0000-7000-8000-000000003001") })
 )
 
-var devSeedAccountIDs = []uuid.UUID{devSeedSellerAccountB, devSeedSellerAccountA, devSeedBuyerAccountA, devSeedBuyerAccountB, devSeedBothAccount}
+var devSeedAccountIDs = []ids.AccountID{devSeedSellerAccountB, devSeedSellerAccountA, devSeedBuyerAccountA, devSeedBuyerAccountB, devSeedBothAccount}
 
 func devSeedStores() []seller.DevSeedStore {
 	individual := seller.KYCIndividual

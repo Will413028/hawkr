@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -36,7 +37,7 @@ func (m *onboardingModule) Store(context.Context, uuid.UUID) (model.Store, error
 	return currentStore(), nil
 }
 
-func (m *onboardingModule) MyKYC(context.Context, uuid.UUID) (model.KYCApplication, error) {
+func (m *onboardingModule) MyKYC(context.Context, ids.AccountID) (model.KYCApplication, error) {
 	return m.kyc, m.kycErr
 }
 

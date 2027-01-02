@@ -11,20 +11,21 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
-func (s *Service) HitScope(ctx context.Context, entryID uuid.UUID, fallback []uuid.UUID) ([]uuid.UUID, error) {
+func (s *Service) HitScope(ctx context.Context, entryID uuid.UUID, fallback []ids.AccountID) ([]ids.AccountID, error) {
 	row, err := s.queries(ctx).BankEntryByID(ctx, entryID)
-	var accounts []uuid.UUID
+	var accounts []ids.AccountID
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		accounts = slices.Clone(fallback)
 	case err != nil:
 		return nil, err
 	default:
-		accounts = append([]uuid.UUID{row.OwnerAccountID}, row.LinkedAccountIds...)
+		accounts = append([]ids.AccountID{row.OwnerAccountID}, row.LinkedAccountIds...)
 	}
-	slices.SortFunc(accounts, uuid.UUID.Compare)
+	slices.SortFunc(accounts, ids.AccountID.Compare)
 	return slices.Compact(accounts), nil
 }
 
@@ -35,8 +36,8 @@ func sample(row store.EnabledEntriesOfAccountsRow) model.Sample {
 	}
 }
 
-func (s *Service) EnabledSamplesOfAccounts(ctx context.Context, accountIDs []uuid.UUID) ([]model.Sample, error) {
-	rows, err := s.queries(ctx).EnabledEntriesOfAccounts(ctx, accountIDs)
+func (s *Service) EnabledSamplesOfAccounts(ctx context.Context, accountIDs []ids.AccountID) ([]model.Sample, error) {
+	rows, err := s.queries(ctx).EnabledEntriesOfAccounts(ctx, ids.UUIDs(accountIDs))
 	if err != nil {
 		return nil, err
 	}
@@ -102,8 +103,8 @@ func (s *Service) WithdrawClearance(ctx context.Context, id uuid.UUID, adminID u
 	return err
 }
 
-func (s *Service) PriorClearances(ctx context.Context, accountID uuid.UUID) ([]model.PriorClearance, error) {
-	rows, err := s.queries(ctx).ImageClearancesOfAccount(ctx, accountID)
+func (s *Service) PriorClearances(ctx context.Context, accountID ids.AccountID) ([]model.PriorClearance, error) {
+	rows, err := s.queries(ctx).ImageClearancesOfAccount(ctx, accountID.UUID())
 	if err != nil {
 		return nil, err
 	}

@@ -14,9 +14,10 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
-func suspensionAfter(ctx context.Context, q *store.Queries, accountID uuid.UUID, wasInForce []uuid.UUID, ending []uuid.UUID, measureID uuid.UUID, now time.Time) (sanction.SuspensionAfter, error) {
+func suspensionAfter(ctx context.Context, q *store.Queries, accountID ids.AccountID, wasInForce []uuid.UUID, ending []uuid.UUID, measureID uuid.UUID, now time.Time) (sanction.SuspensionAfter, error) {
 	if !slices.Contains(wasInForce, measureID) {
 		return sanction.SuspensionUnaffected, nil
 	}
@@ -40,7 +41,7 @@ func (s *Service) NotifyEnd(ctx context.Context, args endnotice.Args) error {
 		if err != nil {
 			return err
 		}
-		if err := s.d.Stores.LockAccountStores(ctx, []uuid.UUID{row.AccountID}); err != nil {
+		if err := s.d.Stores.LockAccountStores(ctx, []ids.AccountID{row.AccountID}); err != nil {
 			return err
 		}
 		if row, err = q.MeasureByID(ctx, args.MeasureID); err != nil {

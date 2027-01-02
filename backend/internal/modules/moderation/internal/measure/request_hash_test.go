@@ -16,7 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-func ids(n int) []uuid.UUID {
+func numberedIDs(n int) []uuid.UUID {
 	out := make([]uuid.UUID, n)
 	for i := range out {
 		out[i] = uuid.MustParse(fmt.Sprintf("0190a000-0000-7000-8000-%012x", i+1))
@@ -60,7 +60,7 @@ func permutations(in []uuid.UUID) [][]uuid.UUID {
 }
 
 func TestRequestHashIgnoresTheOrderOfCitedFindingsWithANewFinding(t *testing.T) {
-	f := ids(4)
+	f := numberedIDs(4)
 	want := requestHash(violationInput(newFinding(), f[0], f[1], f[2]))
 	for _, p := range permutations(f[:3]) {
 		if got := requestHash(violationInput(newFinding(), p...)); !bytes.Equal(got, want) {
@@ -79,7 +79,7 @@ func TestRequestHashIgnoresTheOrderOfCitedFindingsWithANewFinding(t *testing.T) 
 }
 
 func TestRequestHashIgnoresTheOrderOfCitedFindingsWithoutANewFinding(t *testing.T) {
-	f := ids(4)
+	f := numberedIDs(4)
 	inputs := map[string]func(cited ...uuid.UUID) sanction.CreateMeasureInput{
 		"重大違約的終止合作":  terminationInput,
 		"只引用既有認定的警告": func(cited ...uuid.UUID) sanction.CreateMeasureInput { return violationInput(nil, cited...) },
@@ -107,7 +107,7 @@ func TestRequestHashIgnoresTheOrderOfCitedFindingsWithoutANewFinding(t *testing.
 }
 
 func TestRequestHashDoesNotReorderTheCallersLists(t *testing.T) {
-	r := ids(3)
+	r := numberedIDs(3)
 	reversed := []uuid.UUID{r[2], r[1], r[0]}
 	cited := slices.Clone(reversed)
 	requestHash(violationInput(newFinding(), cited...))
@@ -118,7 +118,7 @@ func TestRequestHashDoesNotReorderTheCallersLists(t *testing.T) {
 }
 
 func TestRequestHashIgnoresTheOrderOfChosenImagesAndSeparatesNoneFromAbsent(t *testing.T) {
-	a := ids(3)
+	a := numberedIDs(3)
 	input := func(choice *contentaction.ImageChoice) sanction.CreateMeasureInput {
 		in := violationInput(newFinding())
 		in.Takedown = &sanction.ContentTakedown{Contents: []sanction.TakedownContent{{
@@ -146,7 +146,7 @@ func TestRequestHashStillSeparatesEveryOtherField(t *testing.T) {
 	}
 	end := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
 	changes := map[string]func(in *sanction.CreateMeasureInput){
-		"案件":     func(in *sanction.CreateMeasureInput) { in.CaseID = &ids(1)[0] },
+		"案件":     func(in *sanction.CreateMeasureInput) { in.CaseID = &numberedIDs(1)[0] },
 		"店家":     func(in *sanction.CreateMeasureInput) { in.StoreID = idfixture.Store(101) },
 		"種類":     func(in *sanction.CreateMeasureInput) { in.Kind = sanction.MeasureSuspension },
 		"給賣家的理由": func(in *sanction.CreateMeasureInput) { in.Statement = "別的理由" },

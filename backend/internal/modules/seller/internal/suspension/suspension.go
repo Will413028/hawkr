@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -35,7 +36,7 @@ func New(d Deps) *Service {
 	return &Service{d: d, gate: retention.NewGate(d.Preservation, d.Parties)}
 }
 
-func (s *Service) ActingStore(ctx context.Context, accountID uuid.UUID, c model.Capability) (model.Store, error) {
+func (s *Service) ActingStore(ctx context.Context, accountID ids.AccountID, c model.Capability) (model.Store, error) {
 	if err := model.NonNil(accountID); err != nil {
 		return model.Store{}, err
 	}
@@ -65,20 +66,20 @@ func WriteRestriction(ctx context.Context, q *store.Queries, r model.Restriction
 	return nil
 }
 
-func RecordIdentities(ctx context.Context, q *store.Queries, measureID uuid.UUID, accountID uuid.UUID) error {
+func RecordIdentities(ctx context.Context, q *store.Queries, measureID uuid.UUID, accountID ids.AccountID) error {
 	return q.SnapshotMeasureIdentities(ctx, store.SnapshotMeasureIdentitiesParams{MeasureID: measureID, AccountID: accountID})
 }
 
 type identitySnapshots struct {
-	accountID uuid.UUID
+	accountID ids.AccountID
 	storeIDs  []uuid.UUID
 }
 
-func (s *Service) Recompute(ctx context.Context, accountID uuid.UUID, now time.Time) error {
+func (s *Service) Recompute(ctx context.Context, accountID ids.AccountID, now time.Time) error {
 	return s.recompute(ctx, accountID, now)
 }
 
-func (s *Service) recompute(ctx context.Context, accountID uuid.UUID, now time.Time) error {
+func (s *Service) recompute(ctx context.Context, accountID ids.AccountID, now time.Time) error {
 	q := store.New(s.d.DB.Conn(ctx))
 	stores, err := q.LockAccountStores(ctx, accountID)
 	if err != nil {
@@ -93,7 +94,7 @@ func (s *Service) recompute(ctx context.Context, accountID uuid.UUID, now time.T
 	return stint.StampFirstExposedByAccount(ctx, q, accountID, now)
 }
 
-func (s *Service) pruneIdentities(ctx context.Context, q *store.Queries, stores []store.SellerStore, accountID uuid.UUID, now time.Time) error {
+func (s *Service) pruneIdentities(ctx context.Context, q *store.Queries, stores []store.SellerStore, accountID ids.AccountID, now time.Time) error {
 	owner := identitySnapshots{accountID: accountID}
 	for _, row := range stores {
 		owner.storeIDs = append(owner.storeIDs, row.StoreID)
@@ -105,7 +106,7 @@ func (s *Service) pruneIdentities(ctx context.Context, q *store.Queries, stores 
 	return q.DeleteIneffectiveIdentities(ctx, store.DeleteIneffectiveIdentitiesParams{AccountID: accountID, Now: now})
 }
 
-func recomputeSuspension(ctx context.Context, q *store.Queries, bus *events.Bus, enqueuer jobs.Enqueuer, stores []store.SellerStore, accountID uuid.UUID, now time.Time) error {
+func recomputeSuspension(ctx context.Context, q *store.Queries, bus *events.Bus, enqueuer jobs.Enqueuer, stores []store.SellerStore, accountID ids.AccountID, now time.Time) error {
 	sanctions, err := stint.Effective(ctx, q, accountID, now)
 	if err != nil {
 		return err

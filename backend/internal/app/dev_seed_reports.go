@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/fcm"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/llm"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/resend"
@@ -40,7 +41,7 @@ func seedDevReports(ctx context.Context, c *sellerCommand, out io.Writer) error 
 		Push: fcm.NewFakeSender(fcm.NewFake(c.Logger)), Mail: resend.NewFakeSender(resend.NewFake(c.Logger)),
 		SuppressionKeys: notification.SuppressionKeys{Current: []byte(devSuppressionKey)},
 	})
-	for _, account := range []uuid.UUID{devSeedBuyerAccountA, devSeedBuyerAccountB} {
+	for _, account := range []ids.AccountID{devSeedBuyerAccountA, devSeedBuyerAccountB} {
 		if _, err := shared.Buyer.Profile(ctx, account); apperr.KindOf(err) == apperr.KindNotFound {
 			found = false
 		} else if err != nil {
@@ -79,7 +80,7 @@ func seedDevReports(ctx context.Context, c *sellerCommand, out io.Writer) error 
 	return err
 }
 
-func seedDevReport(ctx context.Context, shared *assembly.Modules, reports *moderation.Module, account uuid.UUID, target moderation.Target, category policy.Category, description string, caseID *uuid.UUID) error {
+func seedDevReport(ctx context.Context, shared *assembly.Modules, reports *moderation.Module, account ids.AccountID, target moderation.Target, category policy.Category, description string, caseID *uuid.UUID) error {
 	profile, err := shared.Buyer.Profile(ctx, account)
 	if err != nil {
 		return err

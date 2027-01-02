@@ -21,7 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-func (f *productFixture) stocked(storeID uuid.UUID, acct uuid.UUID, title string, stock int32, active bool) (Product, ids.SkuID) {
+func (f *productFixture) stocked(storeID uuid.UUID, acct ids.AccountID, title string, stock int32, active bool) (Product, ids.SkuID) {
 	f.t.Helper()
 	in := f.input(title)
 	in.Skus[0].StockQty = stock

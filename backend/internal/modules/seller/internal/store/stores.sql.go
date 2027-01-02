@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -18,7 +19,7 @@ SELECT store_id, account_id FROM seller.stores WHERE store_id = ANY ($1::uuid[])
 
 type AccountIDsByStoreIDsRow struct {
 	StoreID   uuid.UUID
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 }
 
 func (q *Queries) AccountIDsByStoreIDs(ctx context.Context, storeIds []uuid.UUID) ([]AccountIDsByStoreIDsRow, error) {
@@ -331,7 +332,7 @@ RETURNING store_id, store_code, account_id, status, version, store_name, currenc
 type CreateStoreParams struct {
 	StoreID            uuid.UUID
 	StoreCode          int64
-	AccountID          uuid.UUID
+	AccountID          ids.AccountID
 	StoreName          string
 	Currency           string
 	Description        *string
@@ -409,7 +410,7 @@ FROM seller.stores
 WHERE account_id = $1 AND status <> 'CLOSED'
 `
 
-func (q *Queries) CurrentStore(ctx context.Context, accountID uuid.UUID) (SellerStore, error) {
+func (q *Queries) CurrentStore(ctx context.Context, accountID ids.AccountID) (SellerStore, error) {
 	row := q.db.QueryRow(ctx, currentStore, accountID)
 	var i SellerStore
 	err := row.Scan(
@@ -647,7 +648,7 @@ ORDER BY created_at DESC, store_id DESC
 LIMIT 1
 `
 
-func (q *Queries) LatestStoreOfAccount(ctx context.Context, accountID uuid.UUID) (SellerStore, error) {
+func (q *Queries) LatestStoreOfAccount(ctx context.Context, accountID ids.AccountID) (SellerStore, error) {
 	row := q.db.QueryRow(ctx, latestStoreOfAccount, accountID)
 	var i SellerStore
 	err := row.Scan(
@@ -703,7 +704,7 @@ type ListClosingStoreAccountsParams struct {
 
 type ListClosingStoreAccountsRow struct {
 	StoreID   uuid.UUID
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 }
 
 func (q *Queries) ListClosingStoreAccounts(ctx context.Context, arg ListClosingStoreAccountsParams) ([]ListClosingStoreAccountsRow, error) {
@@ -741,7 +742,7 @@ type ListLiveStoreAccountsParams struct {
 
 type ListLiveStoreAccountsRow struct {
 	StoreID   uuid.UUID
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 }
 
 func (q *Queries) ListLiveStoreAccounts(ctx context.Context, arg ListLiveStoreAccountsParams) ([]ListLiveStoreAccountsRow, error) {
@@ -772,7 +773,7 @@ ORDER BY store_id
 FOR UPDATE
 `
 
-func (q *Queries) LockAccountStores(ctx context.Context, accountID uuid.UUID) ([]SellerStore, error) {
+func (q *Queries) LockAccountStores(ctx context.Context, accountID ids.AccountID) ([]SellerStore, error) {
 	rows, err := q.db.Query(ctx, lockAccountStores, accountID)
 	if err != nil {
 		return nil, err
@@ -1308,7 +1309,7 @@ WHERE account_id = $1
 ORDER BY store_id
 `
 
-func (q *Queries) StoreIDsByAccount(ctx context.Context, accountID uuid.UUID) ([]uuid.UUID, error) {
+func (q *Queries) StoreIDsByAccount(ctx context.Context, accountID ids.AccountID) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, storeIDsByAccount, accountID)
 	if err != nil {
 		return nil, err
@@ -1409,7 +1410,7 @@ WHERE account_id = $1
 ORDER BY created_at DESC, store_id DESC
 `
 
-func (q *Queries) StoresOfAccount(ctx context.Context, accountID uuid.UUID) ([]SellerStore, error) {
+func (q *Queries) StoresOfAccount(ctx context.Context, accountID ids.AccountID) ([]SellerStore, error) {
 	rows, err := q.db.Query(ctx, storesOfAccount, accountID)
 	if err != nil {
 		return nil, err

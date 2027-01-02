@@ -12,12 +12,13 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
-func (f *fixture) freezeReport(storeID uuid.UUID, reporter uuid.UUID, caseID uuid.UUID) (EvidenceSnapshot, error) {
+func (f *fixture) freezeReport(storeID uuid.UUID, reporter ids.AccountID, caseID uuid.UUID) (EvidenceSnapshot, error) {
 	var snapshot EvidenceSnapshot
 	err := f.db.InTx(context.Background(), func(ctx context.Context) error {
 		target, err := f.module.LockReportEvidenceTarget(ctx, EvidenceFreezeInput{StoreID: storeID, AccountID: reporter, CapturedAt: f.now})
@@ -30,7 +31,7 @@ func (f *fixture) freezeReport(storeID uuid.UUID, reporter uuid.UUID, caseID uui
 	return snapshot, err
 }
 
-func (f *fixture) describedStore(t *testing.T) (uuid.UUID, Store) {
+func (f *fixture) describedStore(t *testing.T) (ids.AccountID, Store) {
 	t.Helper()
 	accountID, s := f.exposable(t)
 	coverToken, _ := f.stagePublic(t, media.Uploader{AccountID: accountID})

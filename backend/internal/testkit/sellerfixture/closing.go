@@ -8,9 +8,10 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
-func Close(ctx context.Context, d *db.DB, m *seller.Module, accountID uuid.UUID) (seller.Store, error) {
+func Close(ctx context.Context, d *db.DB, m *seller.Module, accountID ids.AccountID) (seller.Store, error) {
 	entered, err := m.CloseCurrent(ctx, accountID)
 	if err != nil {
 		return seller.Store{}, err

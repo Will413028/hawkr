@@ -9,6 +9,8 @@ import (
 	"slices"
 	"testing"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 const testBuyerCurrency = "TWD"
@@ -36,7 +38,7 @@ func (f *productFixture) leavesInTwoTopCategories() (first, second, firstTop uui
 	return first, second, firstTop
 }
 
-func (f *productFixture) inCategory(storeID uuid.UUID, acct uuid.UUID, leaf uuid.UUID, title string, skus ...SkuInput) Product {
+func (f *productFixture) inCategory(storeID uuid.UUID, acct ids.AccountID, leaf uuid.UUID, title string, skus ...SkuInput) Product {
 	f.t.Helper()
 	in := f.input(title)
 	in.CategoryID, in.Skus = leaf, skus
@@ -67,7 +69,7 @@ func categoryCounts(t *testing.T, o FilterOptions) map[uuid.UUID]int32 {
 type optionsFixture struct {
 	*productFixture
 	store        uuid.UUID
-	account      uuid.UUID
+	account      ids.AccountID
 	a, b, topOfA uuid.UUID
 }
 

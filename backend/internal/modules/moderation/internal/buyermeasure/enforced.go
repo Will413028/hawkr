@@ -29,7 +29,7 @@ type EnforcedMeasure struct {
 
 type EnforcedBuyer struct {
 	BuyerID   ids.BuyerID
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	Measures  []EnforcedMeasure
 }
 
@@ -82,7 +82,7 @@ func (s *Service) EnforcedBuyers(ctx context.Context, f EnforcedFilter, after *E
 		buyerIDs := make([]ids.BuyerID, len(rows))
 		at := make(map[uuid.UUID]int, len(rows))
 		for i, r := range rows {
-			out.Items[i] = EnforcedBuyer{BuyerID: ids.From[ids.BuyerID](r.BuyerID), AccountID: r.AccountID}
+			out.Items[i] = EnforcedBuyer{BuyerID: ids.From[ids.BuyerID](r.BuyerID), AccountID: ids.From[ids.AccountID](r.AccountID)}
 			buyerIDs[i], at[r.BuyerID] = out.Items[i].BuyerID, i
 		}
 		measures, err := q.ActiveMeasuresOfBuyers(ctx, store.ActiveMeasuresOfBuyersParams{BuyerIds: ids.UUIDs(buyerIDs), Now: now})
@@ -130,20 +130,20 @@ func (s *Service) CreatableKinds(ctx context.Context, buyerID ids.BuyerID) ([]Ki
 	return kinds, nil
 }
 
-func (s *Service) LiveAccountID(ctx context.Context, buyerID ids.BuyerID) (uuid.UUID, error) {
+func (s *Service) LiveAccountID(ctx context.Context, buyerID ids.BuyerID) (ids.AccountID, error) {
 	accountID, err := s.d.Buyers.AccountIDByBuyerID(ctx, buyerID)
 	if apperr.KindOf(err) == apperr.KindNotFound {
-		return uuid.Nil(), nil
+		return ids.AccountID{}, nil
 	}
 	if err != nil {
-		return uuid.Nil(), err
+		return ids.AccountID{}, err
 	}
 	account, err := s.d.Accounts.Account(ctx, accountID)
 	if apperr.KindOf(err) == apperr.KindNotFound || err == nil && account.Deleted {
-		return uuid.Nil(), nil
+		return ids.AccountID{}, nil
 	}
 	if err != nil {
-		return uuid.Nil(), err
+		return ids.AccountID{}, err
 	}
 	return accountID, nil
 }

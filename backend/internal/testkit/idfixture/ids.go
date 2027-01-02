@@ -14,11 +14,15 @@ const (
 	buyerKind   = 0x0b
 )
 
-func Account(n int64) uuid.UUID { return numbered(accountKind, n) }
+func Account(n int64) ids.AccountID { return ids.From[ids.AccountID](numbered(accountKind, n)) }
 
 func Admin(n int64) uuid.UUID { return numbered(adminKind, n) }
 
 func Store(n int64) uuid.UUID { return numbered(storeKind, n) }
+
+func OffsetAccount(id ids.AccountID, delta int64) ids.AccountID {
+	return ids.From[ids.AccountID](Offset(id.UUID(), delta))
+}
 
 func Buyer(n int64) ids.BuyerID { return ids.From[ids.BuyerID](numbered(buyerKind, n)) }
 

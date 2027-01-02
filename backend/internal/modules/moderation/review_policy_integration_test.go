@@ -13,6 +13,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
@@ -35,7 +36,7 @@ type reviewRow struct {
 	Kind, ItemID                               string
 	ReportID, CaseID, InquiryID, OrderID       *uuid.UUID
 	Position                                   *int16
-	AccountID                                  *uuid.UUID
+	AccountID                                  *ids.AccountID
 	MeasureID, RequestID, KYCID, MatchReviewID *uuid.UUID
 	StoreID                                    *uuid.UUID
 	StoreName                                  *string
@@ -149,7 +150,7 @@ func fmtTime(t *time.Time) string {
 	return t.Format(time.RFC3339Nano)
 }
 
-func (f *fixture) submitKYCFor(t *testing.T, accountID uuid.UUID) seller.KYCApplication {
+func (f *fixture) submitKYCFor(t *testing.T, accountID ids.AccountID) seller.KYCApplication {
 	t.Helper()
 	d := f.savedDraft(t, kycDraft(accountID))
 	a, err := f.seller.SubmitKYC(context.Background(), seller.SubmitKYCInput{AcceptedAgreements: seller.CurrentKYCAcceptances(), AccountID: accountID, ExpectedVersion: d.Version})

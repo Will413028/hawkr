@@ -29,7 +29,7 @@ func TestEnqueueEraseRejectsInvalidParties(t *testing.T) {
 }
 
 func unitParties() retention.PartyAccounts {
-	none := func(context.Context, []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) { return nil, nil }
-	buyers := func(context.Context, []ids.BuyerID) (map[ids.BuyerID]uuid.UUID, error) { return nil, nil }
+	none := func(context.Context, []uuid.UUID) (map[uuid.UUID]ids.AccountID, error) { return nil, nil }
+	buyers := func(context.Context, []ids.BuyerID) (map[ids.BuyerID]ids.AccountID, error) { return nil, nil }
 	return retention.PartyAccounts{Buyers: buyers, Stores: none}
 }

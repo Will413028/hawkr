@@ -27,6 +27,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -43,12 +44,12 @@ func sourceAuthorityOrdersField(prefix string) string {
 	return prefix + ".Finding.SourceAuthorityOrderIDs"
 }
 
-func validateSourceAuthorityOrders(field string, ids []uuid.UUID) error {
-	if len(ids) > sanction.MaxSourceAuthorityOrders {
+func validateSourceAuthorityOrders(field string, idList []uuid.UUID) error {
+	if len(idList) > sanction.MaxSourceAuthorityOrders {
 		return apperr.ForUser(apperr.KindInvalidInput, text.MeasureSourceAuthorityOrdersCount()).On(field)
 	}
-	seen := make(map[uuid.UUID]bool, len(ids))
-	for i, id := range ids {
+	seen := make(map[uuid.UUID]bool, len(idList))
+	for i, id := range idList {
 		if id == uuid.Nil() || seen[id] {
 			return apperr.ForUser(apperr.KindInvalidInput, text.MeasureSourceAuthorityOrderDuplicate()).On(apperr.IndexedField(field, i))
 		}
@@ -228,8 +229,8 @@ func findingAppliesToContents(category policy.Category, contents []sanction.Take
 	return true
 }
 
-func sortedUUIDs(ids []uuid.UUID) []uuid.UUID {
-	return slices.SortedFunc(slices.Values(ids), uuid.UUID.Compare)
+func sortedUUIDs(idList []uuid.UUID) []uuid.UUID {
+	return slices.SortedFunc(slices.Values(idList), uuid.UUID.Compare)
 }
 
 func sortedContents(refs []sanction.TakedownContent) []sanction.TakedownContent {
@@ -304,9 +305,9 @@ func requestHash(in sanction.CreateMeasureInput) []byte {
 				put("SEEN", c.SeenIdentity)
 			}
 			if c.Images != nil {
-				ids := chosenAssets(c.Images)
-				put("IMAGES", strconv.Itoa(len(ids)))
-				for _, id := range ids {
+				idList := chosenAssets(c.Images)
+				put("IMAGES", strconv.Itoa(len(idList)))
+				for _, id := range idList {
 					put(id.String())
 				}
 			}
@@ -472,8 +473,8 @@ func (s *Service) prepareContentMatch(ctx context.Context, input sanction.Create
 		return none, measureReadError(ctx, err)
 	}
 	if !sellerLocksHeld {
-		accounts := []uuid.UUID{target.AccountID, root.AccountID}
-		slices.SortFunc(accounts, uuid.UUID.Compare)
+		accounts := []ids.AccountID{target.AccountID, root.AccountID}
+		slices.SortFunc(accounts, ids.AccountID.Compare)
 		accounts = slices.Compact(accounts)
 		if err := s.d.Stores.LockAccountStores(ctx, accounts); err != nil {
 			return none, err
@@ -784,11 +785,11 @@ func checkNoActiveTakedown(ctx context.Context, q *store.Queries, in sanction.Cr
 	if in.Takedown == nil {
 		return nil
 	}
-	kinds, ids := make([]string, len(in.Takedown.Contents)), make([]uuid.UUID, len(in.Takedown.Contents))
+	kinds, idList := make([]string, len(in.Takedown.Contents)), make([]uuid.UUID, len(in.Takedown.Contents))
 	for i, c := range in.Takedown.Contents {
-		kinds[i], ids[i] = string(c.Kind), c.ID
+		kinds[i], idList[i] = string(c.Kind), c.ID
 	}
-	taken, err := q.ActiveTakedownOfContents(ctx, store.ActiveTakedownOfContentsParams{Kinds: kinds, Ids: ids})
+	taken, err := q.ActiveTakedownOfContents(ctx, store.ActiveTakedownOfContentsParams{Kinds: kinds, Ids: idList})
 	if err != nil {
 		return err
 	}
@@ -866,7 +867,7 @@ func (s *Service) lockStints(ctx context.Context, q *store.Queries, in sanction.
 	if err != nil {
 		return seller.StoreStanding{}, err
 	}
-	accounts := []uuid.UUID{owner.AccountID}
+	accounts := []ids.AccountID{owner.AccountID}
 	if t := in.Termination; t != nil && t.SourceMeasureID != nil {
 		source, err := q.MeasureByID(ctx, *t.SourceMeasureID)
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -1038,12 +1039,12 @@ func (s *Service) writeFindings(ctx context.Context, q *store.Queries, locked se
 	return err
 }
 
-func checkNamingOrders(ctx context.Context, q *store.Queries, ids []uuid.UUID, accountID uuid.UUID, storeID uuid.UUID, field func(int) string) error {
-	named, err := q.OrdersNamingMeasureTarget(ctx, store.OrdersNamingMeasureTargetParams{OrderIds: ids, AccountID: accountID, StoreID: &storeID})
+func checkNamingOrders(ctx context.Context, q *store.Queries, idList []uuid.UUID, accountID ids.AccountID, storeID uuid.UUID, field func(int) string) error {
+	named, err := q.OrdersNamingMeasureTarget(ctx, store.OrdersNamingMeasureTargetParams{OrderIds: idList, AccountID: accountID, StoreID: &storeID})
 	if err != nil {
 		return err
 	}
-	for i, id := range ids {
+	for i, id := range idList {
 		j := slices.IndexFunc(named, func(r store.OrdersNamingMeasureTargetRow) bool { return r.ID == id })
 		switch {
 		case j < 0:
@@ -1055,7 +1056,7 @@ func checkNamingOrders(ctx context.Context, q *store.Queries, ids []uuid.UUID, a
 	return nil
 }
 
-func escalate(ctx context.Context, q *store.Queries, accountID uuid.UUID, severity sanction.Severity, now time.Time) (sanction.Severity, *sanction.Severity, error) {
+func escalate(ctx context.Context, q *store.Queries, accountID ids.AccountID, severity sanction.Severity, now time.Time) (sanction.Severity, *sanction.Severity, error) {
 	if severity != sanction.SeverityMedium {
 		return severity, nil, nil
 	}

@@ -13,12 +13,12 @@ import (
 	"slices"
 	"strings"
 	"time"
-	"uuid"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 	"github.com/Will413028/hawkr/backend/internal/platform/viewerkey/internal/store"
@@ -57,7 +57,7 @@ func DeclaredBot(userAgent string) bool {
 }
 
 type Visitor struct {
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	IP        string
 	UserAgent string
 }
@@ -119,7 +119,7 @@ func (s *Store) salt(ctx context.Context, day time.Time) ([]byte, error) {
 
 func digest(salt []byte, purpose Purpose, contentID string, v Visitor) []byte {
 	fields := []string{string(purpose), contentID}
-	if v.AccountID != uuid.Nil() {
+	if !v.AccountID.IsZero() {
 		fields = append(fields, "account", v.AccountID.String())
 	} else {
 		fields = append(fields, "visitor", v.IP, v.UserAgent)

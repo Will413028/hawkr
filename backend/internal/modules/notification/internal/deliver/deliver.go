@@ -21,6 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/emailaddr"
 	"github.com/Will413028/hawkr/backend/internal/platform/fcm"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/resend"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -55,11 +56,11 @@ const (
 )
 
 type Contacts interface {
-	ContactEmail(ctx context.Context, accountID uuid.UUID) (identity.ContactEmail, bool, error)
+	ContactEmail(ctx context.Context, accountID ids.AccountID) (identity.ContactEmail, bool, error)
 }
 
 type Locales interface {
-	PreferredLocale(ctx context.Context, accountID uuid.UUID) (uitext.Locale, error)
+	PreferredLocale(ctx context.Context, accountID ids.AccountID) (uitext.Locale, error)
 }
 
 type Suppression interface {
@@ -287,7 +288,7 @@ func appFor(a model.Audience) string {
 	return appBuyer
 }
 
-func (s *Service) emailTarget(ctx context.Context, q *store.Queries, accountID uuid.UUID) (address, reason string, err error) {
+func (s *Service) emailTarget(ctx context.Context, q *store.Queries, accountID ids.AccountID) (address, reason string, err error) {
 	c, ok, err := s.d.Contacts.ContactEmail(ctx, accountID)
 	switch {
 	case apperr.KindOf(err) == apperr.KindNotFound:

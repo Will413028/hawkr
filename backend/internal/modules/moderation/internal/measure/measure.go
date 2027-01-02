@@ -23,6 +23,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
@@ -31,11 +32,11 @@ import (
 )
 
 type Identity interface {
-	LockAccount(context.Context, uuid.UUID) (bool, error)
+	LockAccount(context.Context, ids.AccountID) (bool, error)
 }
 
 type LinkedIdentities interface {
-	LinkedAccountHits(ctx context.Context, at time.Time, measureID uuid.UUID, exceptAccountID uuid.UUID, accountID *uuid.UUID) ([]seller.LinkedHit, error)
+	LinkedAccountHits(ctx context.Context, at time.Time, measureID uuid.UUID, exceptAccountID ids.AccountID, accountID *ids.AccountID) ([]seller.LinkedHit, error)
 }
 
 type Content interface {
@@ -63,7 +64,7 @@ type ContentMatch interface {
 	RecordRelease(context.Context, uuid.UUID) error
 	SampleScope(context.Context, uuid.UUID) (contentmatch.SampleScope, error)
 	SampleActive(context.Context, uuid.UUID) (bool, error)
-	SameImageSamples(context.Context, contentmatch.MatchEvent, []uuid.UUID) (contentmatch.SameImageSamples, error)
+	SameImageSamples(context.Context, contentmatch.MatchEvent, []ids.AccountID) (contentmatch.SameImageSamples, error)
 	SamplesDisabledBy(context.Context, uuid.UUID) ([]contentmatch.Sample, error)
 	SampleIDsOfMeasures(context.Context, []uuid.UUID) ([]uuid.UUID, error)
 	DisabledSamplesOfContent(context.Context, uuid.UUID, contentkind.ContentRef) ([]contentmatch.Sample, error)
@@ -71,7 +72,7 @@ type ContentMatch interface {
 	EnableSamples(context.Context, uuid.UUID) ([]uuid.UUID, error)
 	RecordClearance(context.Context, contentmatch.Clearance) error
 	WithdrawClearance(context.Context, uuid.UUID, uuid.UUID) error
-	PriorClearances(context.Context, uuid.UUID) ([]contentmatch.PriorClearance, error)
+	PriorClearances(context.Context, ids.AccountID) ([]contentmatch.PriorClearance, error)
 }
 
 type Deps struct {
@@ -147,11 +148,11 @@ func (s *Service) hydrate(ctx context.Context, q *store.Queries, rows []store.Mo
 	if len(rows) == 0 {
 		return out, nil
 	}
-	ids := make([]uuid.UUID, len(rows))
+	idList := make([]uuid.UUID, len(rows))
 	index := make(map[uuid.UUID]int, len(rows))
 	for i, row := range rows {
 		out[i] = toMeasure(row, now)
-		ids[i] = row.ID
+		idList[i] = row.ID
 		index[row.ID] = i
 	}
 	storeIDs := make([]uuid.UUID, 0, len(rows))
@@ -171,7 +172,7 @@ func (s *Service) hydrate(ctx context.Context, q *store.Queries, rows []store.Mo
 			out[i].StoreName = stores[*row.StoreID].Name
 		}
 	}
-	findings, err := q.MeasureFindings(ctx, ids)
+	findings, err := q.MeasureFindings(ctx, idList)
 	if err != nil {
 		return nil, err
 	}
@@ -190,7 +191,7 @@ func (s *Service) hydrate(ctx context.Context, q *store.Queries, rows []store.Mo
 	if err := loadContents(ctx, q, out, index); err != nil {
 		return nil, err
 	}
-	requests, err := q.RequestsByMeasures(ctx, ids)
+	requests, err := q.RequestsByMeasures(ctx, idList)
 	if err != nil {
 		return nil, err
 	}
@@ -247,16 +248,16 @@ func (s *Service) hydrate(ctx context.Context, q *store.Queries, rows []store.Mo
 }
 
 func loadContents(ctx context.Context, q *store.Queries, measures []sanction.Measure, index map[uuid.UUID]int) error {
-	var ids []uuid.UUID
+	var idList []uuid.UUID
 	for _, m := range measures {
 		if m.Kind == sanction.MeasureContentTakedown {
-			ids = append(ids, m.ID)
+			idList = append(idList, m.ID)
 		}
 	}
-	if len(ids) == 0 {
+	if len(idList) == 0 {
 		return nil
 	}
-	rows, err := q.MeasureContents(ctx, ids)
+	rows, err := q.MeasureContents(ctx, idList)
 	if err != nil {
 		return err
 	}
@@ -329,9 +330,9 @@ func toViolations(ctx context.Context, q *store.Queries, rows []store.Moderation
 	if len(rows) == 0 {
 		return out, nil
 	}
-	ids := make([]uuid.UUID, len(rows))
+	idList := make([]uuid.UUID, len(rows))
 	for i, row := range rows {
-		ids[i] = row.ID
+		idList[i] = row.ID
 	}
 	for i, row := range rows {
 		out[i] = toViolation(row)
@@ -407,7 +408,7 @@ func (s *Service) Current(ctx context.Context, measureID uuid.UUID) (sanction.Me
 	return result, err
 }
 
-func (s *Service) AccountMeasure(ctx context.Context, accountID uuid.UUID, measureID uuid.UUID) (sanction.Measure, error) {
+func (s *Service) AccountMeasure(ctx context.Context, accountID ids.AccountID, measureID uuid.UUID) (sanction.Measure, error) {
 	if err := sanction.NonNil(accountID); err != nil {
 		return sanction.Measure{}, err
 	}

@@ -11,9 +11,10 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
-func HitAccounts(t testing.TB, d *db.DB, measureID uuid.UUID, exceptAccount uuid.UUID, at time.Time) []uuid.UUID {
+func HitAccounts(t testing.TB, d *db.DB, measureID uuid.UUID, exceptAccount ids.AccountID, at time.Time) []ids.AccountID {
 	t.Helper()
 	ctx := context.Background()
 	rows, err := d.Conn(ctx).Query(ctx,
@@ -22,9 +23,9 @@ func HitAccounts(t testing.TB, d *db.DB, measureID uuid.UUID, exceptAccount uuid
 		t.Fatal(err)
 	}
 	defer rows.Close()
-	var out []uuid.UUID
+	var out []ids.AccountID
 	for rows.Next() {
-		var id uuid.UUID
+		var id ids.AccountID
 		if err := rows.Scan(&id); err != nil {
 			t.Fatal(err)
 		}
@@ -36,7 +37,7 @@ func HitAccounts(t testing.TB, d *db.DB, measureID uuid.UUID, exceptAccount uuid
 	return out
 }
 
-func IdentityBlocked(t testing.TB, m *seller.Module, accountID uuid.UUID, taxID string) bool {
+func IdentityBlocked(t testing.TB, m *seller.Module, accountID ids.AccountID, taxID string) bool {
 	t.Helper()
 	d := SaveDraft(t, m, CompanyDraft(accountID, taxID))
 	_, err := m.SubmitKYC(context.Background(), seller.SubmitKYCInput{AcceptedAgreements: seller.CurrentKYCAcceptances(), AccountID: accountID, ExpectedVersion: d.Version})

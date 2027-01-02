@@ -6,15 +6,15 @@ import (
 	"context"
 	"errors"
 	"testing"
-	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-func (f *fixture) approvedStore(t *testing.T) (uuid.UUID, Store) {
+func (f *fixture) approvedStore(t *testing.T) (ids.AccountID, Store) {
 	t.Helper()
 	accountID, s, sub := f.submitted(t)
 	must(t, approve(f, sub))

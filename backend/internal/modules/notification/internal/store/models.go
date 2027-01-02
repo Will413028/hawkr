@@ -7,6 +7,7 @@ package store
 import (
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -26,7 +27,7 @@ type NotificationAnnouncement struct {
 type NotificationDelivery struct {
 	ID            uuid.UUID
 	IntentID      uuid.UUID
-	AccountID     uuid.UUID
+	AccountID     ids.AccountID
 	Audience      string
 	StoreID       *uuid.UUID
 	Channel       string
@@ -42,7 +43,7 @@ type NotificationDelivery struct {
 
 type NotificationDeviceToken struct {
 	Token            string
-	AccountID        uuid.UUID
+	AccountID        ids.AccountID
 	App              string
 	LastRegisteredAt time.Time
 }
@@ -55,13 +56,13 @@ type NotificationEmailSuppression struct {
 
 type NotificationInboxItem struct {
 	ID              uuid.UUID
-	AccountID       uuid.UUID
+	AccountID       ids.AccountID
 	Audience        string
 	StoreID         *uuid.UUID
 	Type            string
 	Params          []byte
 	AggregationKey  *string
-	ActorAccountIds []uuid.UUID
+	ActorAccountIds []ids.AccountID
 	OccurredAt      time.Time
 	ReadAt          *time.Time
 	CreatedAt       time.Time
@@ -81,12 +82,12 @@ type NotificationIntent struct {
 	Params         []byte
 	OccurredAt     time.Time
 	CreatedAt      time.Time
-	KeptAccountID  *uuid.UUID
+	KeptAccountID  *ids.AccountID
 	KeptStoreID    *uuid.UUID
 }
 
 type NotificationPreferenceOverride struct {
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	Audience  string
 	Category  string
 	Channel   string
@@ -96,7 +97,7 @@ type NotificationPreferenceOverride struct {
 
 type SellerPubBankAccountHit struct {
 	SourceID   uuid.UUID
-	AccountID  uuid.UUID
+	AccountID  ids.AccountID
 	FirstHitAt time.Time
 	StoreID    uuid.UUID
 	Restricted bool
@@ -118,7 +119,7 @@ type SellerPubReviewItem struct {
 	InquiryID        *uuid.UUID
 	AuthorityOrderID *uuid.UUID
 	TargetPosition   *int16
-	AccountID        *uuid.UUID
+	AccountID        *ids.AccountID
 	MeasureID        *uuid.UUID
 	RequestID        *uuid.UUID
 	KycApplicationID *uuid.UUID
@@ -131,7 +132,7 @@ type SellerPubReviewItem struct {
 
 type SellerPubStoreStanding struct {
 	StoreID     uuid.UUID
-	AccountID   uuid.UUID
+	AccountID   ids.AccountID
 	StoreName   *string
 	Closed      bool
 	PiiPurgedAt *time.Time

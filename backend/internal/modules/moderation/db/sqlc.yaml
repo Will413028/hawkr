@@ -35,16 +35,41 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "BuyerID"
+          - column: "moderation.authority_order_prepurged_accounts.account_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AccountID"
+          - column: "moderation.authority_order_targets.account_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AccountID"
+          - column: "moderation.case_inquiries.replied_by_account_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AccountID"
+              pointer: true
           - column: "moderation.cases.subject_buyer_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "BuyerID"
               pointer: true
+          - column: "moderation.match_reviews.account_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AccountID"
+          - column: "moderation.measure_linked_reviews.account_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AccountID"
           - column: "moderation.measure_requests.buyer_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "BuyerID"
               pointer: true
+          - column: "moderation.measures.account_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AccountID"
           - column: "moderation.measures.buyer_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -65,11 +90,28 @@ sql:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "BuyerID"
               pointer: true
+          - column: "moderation.violations.account_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AccountID"
           - column: "moderation.violations.buyer_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "BuyerID"
               pointer: true
+          - column: "seller.pub_bank_account_hit.account_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AccountID"
+          - column: "seller.pub_review_item.account_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AccountID"
+              pointer: true
+          - column: "seller.pub_store_standing.account_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AccountID"
           - db_type: "uuid"
             go_type:
               import: "uuid"

@@ -21,6 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/notification"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -32,14 +33,14 @@ var (
 
 type stores struct{}
 
-func (stores) ActingStore(_ context.Context, a uuid.UUID, _ seller.Capability) (seller.Store, error) {
+func (stores) ActingStore(_ context.Context, a ids.AccountID, _ seller.Capability) (seller.Store, error) {
 	if a == account {
 		return seller.Store{StoreID: storeIDOfAcc}, nil
 	}
 	return seller.Store{}, apperr.DeveloperOnly(apperr.KindNotFound, "no store")
 }
 
-func (stores) CurrentStore(context.Context, uuid.UUID) (seller.Store, error) {
+func (stores) CurrentStore(context.Context, ids.AccountID) (seller.Store, error) {
 	return seller.Store{}, errors.New("this package resolves the acting store, not the current one")
 }
 
@@ -101,7 +102,7 @@ func setupStream(t *testing.T, fs *fakeStreams, lifetime time.Duration) notifica
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if v := r.Header.Get("X-Test-Account"); v != "" {
-			a := uuid.MustParse(v)
+			a := ids.From[ids.AccountID](uuid.MustParse(v))
 			r = r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: a}))
 		}
 		h.ServeHTTP(w, r)
@@ -111,7 +112,7 @@ func setupStream(t *testing.T, fs *fakeStreams, lifetime time.Duration) notifica
 	return notificationv1connect.NewNotificationAppServiceClient(srv.Client(), srv.URL)
 }
 
-func watch(t *testing.T, c notificationv1connect.NotificationAppServiceClient, a uuid.UUID, aud pb.NotificationAudience) (*connect.ServerStreamForClient[pb.WatchNotificationsResponse], error) {
+func watch(t *testing.T, c notificationv1connect.NotificationAppServiceClient, a ids.AccountID, aud pb.NotificationAudience) (*connect.ServerStreamForClient[pb.WatchNotificationsResponse], error) {
 	t.Helper()
 	req := connect.NewRequest(&pb.WatchNotificationsRequest{Audience: aud})
 	req.Header().Set("X-Test-Account", a.String())
@@ -205,7 +206,7 @@ func TestWatchBuyerAudienceSubscribesWithoutAStore(t *testing.T) {
 	}
 }
 
-func failure(t *testing.T, c notificationv1connect.NotificationAppServiceClient, a uuid.UUID, aud pb.NotificationAudience) connect.Code {
+func failure(t *testing.T, c notificationv1connect.NotificationAppServiceClient, a ids.AccountID, aud pb.NotificationAudience) connect.Code {
 	t.Helper()
 	st, err := watch(t, c, a, aud)
 	if err != nil {

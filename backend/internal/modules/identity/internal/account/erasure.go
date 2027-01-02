@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"time"
-	"uuid"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
@@ -13,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
@@ -21,9 +21,9 @@ const releaseMaxAttempts = 5
 
 const releaseSweepBatch int32 = 100
 
-var releaseHolds = retention.Policy[uuid.UUID]{Job: "identity.release_erasure", Accounts: retention.Self[uuid.UUID]}
+var releaseHolds = retention.Policy[ids.AccountID]{Job: "identity.release_erasure", Accounts: retention.Self[ids.AccountID]}
 
-func (m *Service) ReleaseErasure(ctx context.Context, accountID uuid.UUID) error {
+func (m *Service) ReleaseErasure(ctx context.Context, accountID ids.AccountID) error {
 	return m.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := m.q(ctx)
 		a, err := q.LockAccountRow(ctx, accountID)
@@ -55,7 +55,7 @@ func (m *Service) ReleaseErasure(ctx context.Context, accountID uuid.UUID) error
 }
 
 func (m *Service) ReleaseErasureSweep(ctx context.Context) error {
-	var cursor uuid.UUID
+	var cursor ids.AccountID
 	var failures []error
 	for {
 		ids, err := m.q(ctx).ListAccountsAwaitingErasure(ctx, store.ListAccountsAwaitingErasureParams{AfterID: cursor, MaxRows: releaseSweepBatch})
@@ -75,7 +75,7 @@ func (m *Service) ReleaseErasureSweep(ctx context.Context) error {
 }
 
 type ReleaseErasureArgs struct {
-	AccountID uuid.UUID `json:"account_id" river:"unique"`
+	AccountID ids.AccountID `json:"account_id" river:"unique"`
 }
 
 func (ReleaseErasureArgs) Kind() string { return "identity.release_erasure" }

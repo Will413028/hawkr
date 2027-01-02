@@ -179,7 +179,7 @@ func (f fakeStores) LockOpen(_ context.Context, storeIDs []uuid.UUID) error {
 	return f.lockErr
 }
 
-func (f fakeStores) StoreIDsByAccount(context.Context, uuid.UUID) ([]uuid.UUID, error) {
+func (f fakeStores) StoreIDsByAccount(context.Context, ids.AccountID) ([]uuid.UUID, error) {
 	return f.ownIDs, nil
 }
 

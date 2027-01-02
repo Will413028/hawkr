@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
@@ -104,7 +105,7 @@ func TestRecipientShapeIsEnforced(t *testing.T) {
 func TestUnreadAggregationKeyIsUniquePerRecipient(t *testing.T) {
 	t.Parallel()
 	d := setup(t)
-	insert := func(account uuid.UUID) error {
+	insert := func(account ids.AccountID) error {
 		return exec(t, d, `INSERT INTO notification.inbox_items (id, account_id, audience, type, params, aggregation_key, occurred_at, created_at, updated_at)
 			VALUES ($1, $2, 'BUYER', 'buyer_measure_issued', '{}', 'like:1', $3, $3, $3)`, uuid.NewV7(), account, epoch)
 	}

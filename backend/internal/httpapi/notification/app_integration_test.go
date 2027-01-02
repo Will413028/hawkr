@@ -14,6 +14,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/httpapitest"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
@@ -33,9 +34,9 @@ var pg *testdb.Server
 
 func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
-type fakeStores struct{ stores map[uuid.UUID]uuid.UUID }
+type fakeStores struct{ stores map[ids.AccountID]uuid.UUID }
 
-func (f fakeStores) ActingStore(_ context.Context, accountID uuid.UUID, c seller.Capability) (seller.Store, error) {
+func (f fakeStores) ActingStore(_ context.Context, accountID ids.AccountID, c seller.Capability) (seller.Store, error) {
 	if c != seller.CapNotification {
 		return seller.Store{}, errors.New("通知只該要求 CapNotification")
 	}
@@ -46,7 +47,7 @@ func (f fakeStores) ActingStore(_ context.Context, accountID uuid.UUID, c seller
 	return seller.Store{StoreID: id}, nil
 }
 
-func (fakeStores) CurrentStore(context.Context, uuid.UUID) (seller.Store, error) {
+func (fakeStores) CurrentStore(context.Context, ids.AccountID) (seller.Store, error) {
 	return seller.Store{}, errors.New("this package resolves the acting store, not the current one")
 }
 
@@ -74,7 +75,7 @@ func setup(t *testing.T) *stack {
 	if err != nil {
 		t.Fatal(err)
 	}
-	app, err := NewApp(m, rpc.NewCaller(nil, fakeStores{stores: map[uuid.UUID]uuid.UUID{idfixture.Account(9): idfixture.Store(90), idfixture.Account(10): idfixture.Store(100)}}), images, log)
+	app, err := NewApp(m, rpc.NewCaller(nil, fakeStores{stores: map[ids.AccountID]uuid.UUID{idfixture.Account(9): idfixture.Store(90), idfixture.Account(10): idfixture.Store(100)}}), images, log)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +84,7 @@ func setup(t *testing.T) *stack {
 	mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch kind, id, _ := cutPrincipal(r.Header.Get("X-Test-Principal")); kind {
 		case "account":
-			r = r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: uuid.MustParse(id)}))
+			r = r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: ids.From[ids.AccountID](uuid.MustParse(id))}))
 		case "admin":
 			r = r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(adminNumber(t, id))}))
 		}
@@ -112,7 +113,7 @@ func cutPrincipal(v string) (kind, value string, ok bool) {
 	return "", "", false
 }
 
-func as[T any](req *connect.Request[T], account uuid.UUID, lang ...string) *connect.Request[T] {
+func as[T any](req *connect.Request[T], account ids.AccountID, lang ...string) *connect.Request[T] {
 	req.Header().Set("X-Test-Principal", "account:"+account.String())
 	if len(lang) > 0 {
 		req.Header().Set("Accept-Language", lang[0])
@@ -136,7 +137,7 @@ func (s *stack) count(t *testing.T, sql string, args ...any) int {
 	return n
 }
 
-func (s *stack) item(t *testing.T, account uuid.UUID, audience string, storeID uuid.UUID, typ, params string, updated int, readAt *time.Time) string {
+func (s *stack) item(t *testing.T, account ids.AccountID, audience string, storeID uuid.UUID, typ, params string, updated int, readAt *time.Time) string {
 	t.Helper()
 	id := uuid.NewV7()
 	var store *uuid.UUID

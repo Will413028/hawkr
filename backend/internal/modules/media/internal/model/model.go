@@ -4,6 +4,8 @@ import (
 	"errors"
 	"time"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 var ErrNotSecure = errors.New("media：不是機敏資產")
@@ -11,7 +13,7 @@ var ErrNotSecure = errors.New("media：不是機敏資產")
 var ErrNoKeyring = errors.New("media：沒有設定 KEK，不能處理機敏資產")
 
 type Uploader struct {
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	AdminID   uuid.UUID
 
 	Store uuid.UUID

@@ -261,7 +261,7 @@ func (hiddenEvidence) StoreEvidenceHidden(context.Context, uuid.UUID) (bool, err
 func TestEvidenceFileIsOnlyServedToTheOrderBuyerAndStore(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
-		account uuid.UUID
+		account ids.AccountID
 		store   uuid.UUID
 		want    int
 	}{
@@ -313,14 +313,14 @@ func TestEvidenceForAnAccountWithoutABuyerIsAnInvariantFailure(t *testing.T) {
 
 type missingBuyer struct{}
 
-func (missingBuyer) CurrentBuyerID(context.Context, uuid.UUID) (ids.BuyerID, error) {
+func (missingBuyer) CurrentBuyerID(context.Context, ids.AccountID) (ids.BuyerID, error) {
 	return ids.BuyerID{}, apperr.DeveloperOnly(apperr.KindNotFound, "no buyer identity")
 }
 
 func TestHiddenEvidenceIsNotServedToTheStore(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
-		account uuid.UUID
+		account ids.AccountID
 		want    int
 	}{
 		"store member": {account: idfixture.Account(6), want: http.StatusNotFound},

@@ -11,6 +11,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func (s *Service) Violation(ctx context.Context, violationID uuid.UUID) (sanction.Violation, error) {
@@ -38,8 +39,8 @@ func (s *Service) Violations(ctx context.Context, in sanction.ViolationListInput
 	if in.StoreID != uuid.Nil() {
 		params.StoreID = &in.StoreID
 	}
-	if in.AccountID != uuid.Nil() {
-		params.AccountID = &in.AccountID
+	if !in.AccountID.IsZero() {
+		params.AccountID = ids.UUIDPtr(&in.AccountID)
 	}
 	if in.Status != nil {
 		if err := sanction.OneOf(*in.Status, sanction.ViolationStatusValues(), "Status", apperr.DeveloperOnly(apperr.KindInvalidInput, "violation status is invalid")); err != nil {

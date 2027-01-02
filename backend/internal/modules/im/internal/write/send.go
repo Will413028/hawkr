@@ -206,25 +206,25 @@ func unavailable(l uitext.Locale, cause error) error {
 	return apperr.WithCause(apperr.ForUser(apperr.KindUnavailable, text.ImIdentityUnavailable(l)), cause)
 }
 
-func (s *Service) resolve(ctx context.Context, l uitext.Locale, in model.SendInput) (target, uuid.UUID, error) {
+func (s *Service) resolve(ctx context.Context, l uitext.Locale, in model.SendInput) (target, ids.AccountID, error) {
 	var buyerID ids.BuyerID
 	var storeID uuid.UUID
 	existing := in.ConversationID != (uuid.UUID{})
 	if existing {
 		c, err := s.q(ctx).GetConversation(ctx, in.ConversationID)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return target{}, uuid.Nil(), apperr.ForUser(apperr.KindNotFound, text.ImConversationNotFound(l))
+			return target{}, ids.AccountID{}, apperr.ForUser(apperr.KindNotFound, text.ImConversationNotFound(l))
 		}
 		if err != nil {
-			return target{}, uuid.Nil(), err
+			return target{}, ids.AccountID{}, err
 		}
 		if (in.Sender.Kind == model.PartyBuyer && c.BuyerID != in.Sender.BuyerID) || (in.Sender.Kind == model.PartyStore && c.StoreID != in.Sender.Store.StoreID) {
-			return target{}, uuid.Nil(), apperr.ForUser(apperr.KindNotFound, text.ImConversationNotFound(l))
+			return target{}, ids.AccountID{}, apperr.ForUser(apperr.KindNotFound, text.ImConversationNotFound(l))
 		}
 		buyerID, storeID = c.BuyerID, c.StoreID
 	} else {
 		if in.CounterpartID == uuid.Nil() {
-			return target{}, uuid.Nil(), apperr.ForUser(apperr.KindInvalidInput, text.ImCounterpartRequired(l)).On("CounterpartID")
+			return target{}, ids.AccountID{}, apperr.ForUser(apperr.KindInvalidInput, text.ImCounterpartRequired(l)).On("CounterpartID")
 		}
 		if in.Sender.Kind == model.PartyBuyer {
 			buyerID, storeID = in.Sender.BuyerID, in.CounterpartID
@@ -238,26 +238,26 @@ func (s *Service) resolve(ctx context.Context, l uitext.Locale, in model.SendInp
 		t.store = *in.Sender.Store
 		if !existing {
 			if _, err := s.d.Buyers.ProfileByBuyerID(ctx, buyerID); err != nil {
-				return target{}, uuid.Nil(), s.counterpartErr(l, err)
+				return target{}, ids.AccountID{}, s.counterpartErr(l, err)
 			}
 		}
 	} else {
 		st, err := s.d.Stores.Store(ctx, storeID)
 		if err != nil {
-			return target{}, uuid.Nil(), s.counterpartErr(l, err)
+			return target{}, ids.AccountID{}, s.counterpartErr(l, err)
 		}
 		t.store = st
 	}
 	account, err := s.d.Buyers.AccountIDByBuyerID(ctx, buyerID)
 	if err != nil {
-		return target{}, uuid.Nil(), s.counterpartErr(l, err)
+		return target{}, ids.AccountID{}, s.counterpartErr(l, err)
 	}
 	if account == t.store.AccountID {
-		return target{}, uuid.Nil(), model.WithReason(apperr.DeveloperOnly(apperr.KindInvalidInput, "the sender and the receiver are the same account"), model.ReasonSelfMessageNotAllowed)
+		return target{}, ids.AccountID{}, model.WithReason(apperr.DeveloperOnly(apperr.KindInvalidInput, "the sender and the receiver are the same account"), model.ReasonSelfMessageNotAllowed)
 	}
 	if in.Sender.Kind == model.PartyStore && !existing {
 		if err := s.requireDealing(ctx, l, t); err != nil {
-			return target{}, uuid.Nil(), err
+			return target{}, ids.AccountID{}, err
 		}
 	}
 	return t, account, nil

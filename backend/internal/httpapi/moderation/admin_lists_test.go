@@ -117,7 +117,7 @@ func TestListCasesPageTokensDoNotCrossCategoryOrSeverityFilters(t *testing.T) {
 func TestGetCaseCarriesTheAccountOfABuyerSubjectOnly(t *testing.T) {
 	for name, tc := range map[string]struct {
 		subject uuid.UUID
-		account uuid.UUID
+		account ids.AccountID
 		want    string
 		looked  int
 	}{

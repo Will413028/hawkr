@@ -21,6 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
@@ -64,11 +65,11 @@ func (f *fakePublic) StoreCards(_ context.Context, ids []uuid.UUID) ([]model.Sto
 	return f.cards, nil
 }
 
-func (f *fakePublic) ActingStore(context.Context, uuid.UUID, model.Capability) (model.Store, error) {
+func (f *fakePublic) ActingStore(context.Context, ids.AccountID, model.Capability) (model.Store, error) {
 	return model.Store{}, errors.New("瀏覽紀錄不能以能力取店家")
 }
 
-func (f *fakePublic) CurrentStore(context.Context, uuid.UUID) (model.Store, error) {
+func (f *fakePublic) CurrentStore(context.Context, ids.AccountID) (model.Store, error) {
 	if f.ownerErr != nil {
 		return model.Store{}, f.ownerErr
 	}

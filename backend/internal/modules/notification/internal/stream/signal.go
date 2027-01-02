@@ -10,6 +10,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 const Channel = "notification_signals"
@@ -22,14 +23,14 @@ const (
 )
 
 type payload struct {
-	V        int       `json:"v"`
-	Kind     string    `json:"k"`
-	Account  uuid.UUID `json:"a,omitzero"`
-	Audience string    `json:"u,omitempty"`
-	Store    uuid.UUID `json:"s,omitzero"`
-	Hint     string    `json:"h,omitempty"`
-	Item     string    `json:"i,omitempty"`
-	Change   int       `json:"c,omitempty"`
+	V        int           `json:"v"`
+	Kind     string        `json:"k"`
+	Account  ids.AccountID `json:"a,omitzero"`
+	Audience string        `json:"u,omitempty"`
+	Store    uuid.UUID     `json:"s,omitzero"`
+	Hint     string        `json:"h,omitempty"`
+	Item     string        `json:"i,omitempty"`
+	Change   int           `json:"c,omitempty"`
 }
 
 var errPayload = errors.New("notification/stream：不合法的通知")
@@ -52,7 +53,7 @@ func decode(s string) (payload, error) {
 	}
 	switch p.Kind {
 	case kindInbox:
-		if p.Account == uuid.Nil() || SellerChange(p.Change) != 0 {
+		if p.Account.IsZero() || SellerChange(p.Change) != 0 {
 			return payload{}, fmt.Errorf("%w：收件匣通知缺欄位", errPayload)
 		}
 		switch model.Audience(p.Audience) {

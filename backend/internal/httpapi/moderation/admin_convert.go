@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/measurepb"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func toNote(n moderation.GovernanceNote) *modpb.GovernanceNote {
@@ -37,8 +38,8 @@ func optionalAdminID(id uuid.UUID) string {
 	return id.String()
 }
 
-func optionalID(id uuid.UUID) string {
-	if id == uuid.Nil() {
+func optionalID(id ids.AccountID) string {
+	if id.IsZero() {
 		return ""
 	}
 	return id.String()

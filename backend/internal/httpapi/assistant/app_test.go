@@ -43,11 +43,11 @@ var testAccess = map[string]rpc.Access{
 
 type buyerLookup struct{}
 
-func (buyerLookup) CurrentBuyerID(_ context.Context, account uuid.UUID) (ids.BuyerID, error) {
+func (buyerLookup) CurrentBuyerID(_ context.Context, account ids.AccountID) (ids.BuyerID, error) {
 	switch account {
 	case accountID:
 		return buyerID, nil
-	case idfixture.Offset(accountID, 1):
+	case idfixture.OffsetAccount(accountID, 1):
 		return idfixture.OffsetBuyer(buyerID, 1), nil
 	}
 	return ids.BuyerID{}, fmt.Errorf("沒有買家")
@@ -125,7 +125,7 @@ func setup(t *testing.T, m Module, window time.Duration) (assistantv1connect.Ass
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("X-Test-Account") != "" {
-			acct := uuid.MustParse(r.Header.Get("X-Test-Account"))
+			acct := ids.From[ids.AccountID](uuid.MustParse(r.Header.Get("X-Test-Account")))
 			r = r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: acct}))
 		}
 		h.ServeHTTP(w, r)
@@ -135,7 +135,7 @@ func setup(t *testing.T, m Module, window time.Duration) (assistantv1connect.Ass
 	return assistantv1connect.NewAssistantAppServiceClient(srv.Client(), srv.URL), struct{}{}
 }
 
-func asAccount[T any](req *connect.Request[T], account uuid.UUID) *connect.Request[T] {
+func asAccount[T any](req *connect.Request[T], account ids.AccountID) *connect.Request[T] {
 	req.Header().Set("X-Test-Account", account.String())
 	return req
 }
@@ -251,7 +251,7 @@ func TestRequestsWithoutAnAccountAreRejected(t *testing.T) {
 	}
 }
 
-func drain(t *testing.T, c assistantv1connect.AssistantAppServiceClient, req *pb.WatchAssistantTurnRequest, account uuid.UUID) ([]*pb.WatchAssistantTurnResponse, error) {
+func drain(t *testing.T, c assistantv1connect.AssistantAppServiceClient, req *pb.WatchAssistantTurnRequest, account ids.AccountID) ([]*pb.WatchAssistantTurnResponse, error) {
 	t.Helper()
 	stream, err := c.WatchAssistantTurn(t.Context(), asAccount(connect.NewRequest(req), account))
 	if err != nil {

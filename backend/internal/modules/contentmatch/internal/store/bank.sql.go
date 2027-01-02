@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -30,8 +31,8 @@ WHERE id = $1
 `
 
 type BankEntryByIDRow struct {
-	OwnerAccountID   uuid.UUID
-	LinkedAccountIds []uuid.UUID
+	OwnerAccountID   ids.AccountID
+	LinkedAccountIds []ids.AccountID
 }
 
 func (q *Queries) BankEntryByID(ctx context.Context, id uuid.UUID) (BankEntryByIDRow, error) {
@@ -52,8 +53,8 @@ type BankEntryTitlesRow struct {
 	Title string
 }
 
-func (q *Queries) BankEntryTitles(ctx context.Context, ids []uuid.UUID) ([]BankEntryTitlesRow, error) {
-	rows, err := q.db.Query(ctx, bankEntryTitles, ids)
+func (q *Queries) BankEntryTitles(ctx context.Context, argIds []uuid.UUID) ([]BankEntryTitlesRow, error) {
+	rows, err := q.db.Query(ctx, bankEntryTitles, argIds)
 	if err != nil {
 		return nil, err
 	}
@@ -107,7 +108,7 @@ type CandidateBankEntriesRow struct {
 	RootMeasureID  uuid.UUID
 	ContentKind    string
 	ContentID      uuid.UUID
-	OwnerAccountID uuid.UUID
+	OwnerAccountID ids.AccountID
 	PdqHash        []byte
 	PdqQuality     int16
 	EndsAt         *time.Time
@@ -279,7 +280,7 @@ type DisabledEntriesOfContentRow struct {
 	MeasureID      uuid.UUID
 	ContentKind    string
 	ContentID      uuid.UUID
-	OwnerAccountID uuid.UUID
+	OwnerAccountID ids.AccountID
 	PdqHash        []byte
 	SnapshotID     uuid.UUID
 	AssetID        uuid.UUID
@@ -376,7 +377,7 @@ type EnabledEntriesOfAccountsRow struct {
 	MeasureID      uuid.UUID
 	ContentKind    string
 	ContentID      uuid.UUID
-	OwnerAccountID uuid.UUID
+	OwnerAccountID ids.AccountID
 	PdqHash        []byte
 	SnapshotID     uuid.UUID
 	AssetID        uuid.UUID
@@ -442,7 +443,7 @@ type EntriesDisabledByCorrectionRow struct {
 	MeasureID      uuid.UUID
 	ContentKind    string
 	ContentID      uuid.UUID
-	OwnerAccountID uuid.UUID
+	OwnerAccountID ids.AccountID
 	PdqHash        []byte
 	SnapshotID     uuid.UUID
 	AssetID        uuid.UUID
@@ -511,8 +512,8 @@ WHERE measure_id = $1
 `
 
 type MeasureSamplesRow struct {
-	OwnerAccountID   uuid.UUID
-	LinkedAccountIds []uuid.UUID
+	OwnerAccountID   ids.AccountID
+	LinkedAccountIds []ids.AccountID
 	ApplicableKinds  []string
 }
 
@@ -555,8 +556,8 @@ type RegisterBankEntryParams struct {
 	ApplicableKinds  []string
 	ContentKind      string
 	ContentID        uuid.UUID
-	OwnerAccountID   uuid.UUID
-	LinkedAccountIds []uuid.UUID
+	OwnerAccountID   ids.AccountID
+	LinkedAccountIds []ids.AccountID
 	PdqHash          []byte
 	PdqQuality       int16
 	Title            string

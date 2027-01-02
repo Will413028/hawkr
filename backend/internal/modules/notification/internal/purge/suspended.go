@@ -10,13 +10,14 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
 type SuspendedTokensArgs struct {
-	AccountID    uuid.UUID `json:"account_id"`
-	SuspensionID uuid.UUID `json:"suspension_id"`
-	SuspendedAt  time.Time `json:"suspended_at"`
+	AccountID    ids.AccountID `json:"account_id"`
+	SuspensionID uuid.UUID     `json:"suspension_id"`
+	SuspendedAt  time.Time     `json:"suspended_at"`
 }
 
 func (SuspendedTokensArgs) Kind() string { return "notification.purge_suspended_tokens" }

@@ -40,8 +40,10 @@ type fakeModule struct {
 	profile model.Profile
 }
 
-func (f fakeModule) Profile(context.Context, uuid.UUID) (model.Profile, error) { return f.profile, nil }
-func (f fakeModule) CurrentBuyerID(context.Context, uuid.UUID) (ids.BuyerID, error) {
+func (f fakeModule) Profile(context.Context, ids.AccountID) (model.Profile, error) {
+	return f.profile, nil
+}
+func (f fakeModule) CurrentBuyerID(context.Context, ids.AccountID) (ids.BuyerID, error) {
 	return f.profile.BuyerID, nil
 }
 func (f fakeModule) UpdateProfile(context.Context, model.UpdateProfileInput) (model.Profile, error) {
@@ -55,7 +57,7 @@ type lookupModule struct {
 	err   error
 }
 
-func (m lookupModule) CurrentBuyerID(_ context.Context, accountID uuid.UUID) (ids.BuyerID, error) {
+func (m lookupModule) CurrentBuyerID(_ context.Context, accountID ids.AccountID) (ids.BuyerID, error) {
 	*m.calls++
 	if accountID != idfixture.Account(1) {
 		return ids.BuyerID{}, errors.New("wrong account")
@@ -69,7 +71,7 @@ type profileModule struct {
 	err   error
 }
 
-func (m profileModule) Profile(_ context.Context, accountID uuid.UUID) (model.Profile, error) {
+func (m profileModule) Profile(_ context.Context, accountID ids.AccountID) (model.Profile, error) {
 	*m.calls++
 	if accountID != idfixture.Account(1) {
 		return model.Profile{}, errors.New("wrong account")
@@ -77,7 +79,7 @@ func (m profileModule) Profile(_ context.Context, accountID uuid.UUID) (model.Pr
 	return model.Profile{BuyerID: idfixture.Buyer(5007), AccountID: idfixture.Account(1), DisplayName: "買家甲", Version: 3}, m.err
 }
 
-func (m profileModule) CurrentBuyerID(context.Context, uuid.UUID) (ids.BuyerID, error) {
+func (m profileModule) CurrentBuyerID(context.Context, ids.AccountID) (ids.BuyerID, error) {
 	*m.calls += 100
 	return ids.BuyerID{}, errors.New("GetProfile 不該另外查 buyer_id")
 }
@@ -419,7 +421,7 @@ type visitModule struct {
 	visitID uuid.UUID
 }
 
-func (m visitModule) CurrentBuyerID(context.Context, uuid.UUID) (ids.BuyerID, error) {
+func (m visitModule) CurrentBuyerID(context.Context, ids.AccountID) (ids.BuyerID, error) {
 	return ids.From[ids.BuyerID](m.visitID), nil
 }
 func (m visitModule) RecordVisit(_ context.Context, buyerID ids.BuyerID, productID uuid.UUID) error {

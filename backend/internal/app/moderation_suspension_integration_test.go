@@ -10,6 +10,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
@@ -76,10 +77,10 @@ func newSuspensionFixture(t *testing.T) *suspensionFixture {
 	return f
 }
 
-func (f *suspensionFixture) account(t *testing.T) uuid.UUID {
+func (f *suspensionFixture) account(t *testing.T) ids.AccountID {
 	t.Helper()
 	ctx := context.Background()
-	var id uuid.UUID
+	var id ids.AccountID
 	if err := f.db.Conn(ctx).QueryRow(ctx, "INSERT INTO identity.accounts (id) VALUES ($1) RETURNING id", uuid.NewV7()).Scan(&id); err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +90,7 @@ func (f *suspensionFixture) account(t *testing.T) uuid.UUID {
 	return id
 }
 
-func (f *suspensionFixture) buyerCase(t *testing.T, accountID uuid.UUID) moderation.Case {
+func (f *suspensionFixture) buyerCase(t *testing.T, accountID ids.AccountID) moderation.Case {
 	t.Helper()
 	ctx := context.Background()
 	target, err := f.buyer.Profile(ctx, accountID)
@@ -117,7 +118,7 @@ func (f *suspensionFixture) suspend(ctx context.Context, c moderation.Case) erro
 	return err
 }
 
-func (f *suspensionFixture) open(t *testing.T, accountID uuid.UUID) (seller.Store, error) {
+func (f *suspensionFixture) open(t *testing.T, accountID ids.AccountID) (seller.Store, error) {
 	t.Helper()
 	return f.seller.Apply(context.Background(), seller.ApplyInput{AcceptedAgreements: seller.CurrentApplyAcceptances(), AccountID: accountID, StoreName: "測試小店"})
 }
@@ -131,12 +132,12 @@ func (f *suspensionFixture) count(t *testing.T, query string, args ...any) int {
 	return n
 }
 
-func (f *suspensionFixture) suspendedAccount(t *testing.T, id uuid.UUID) bool {
+func (f *suspensionFixture) suspendedAccount(t *testing.T, id ids.AccountID) bool {
 	t.Helper()
 	return f.count(t, `SELECT count(*) FROM identity.account_suspensions WHERE account_id = $1 AND released_at IS NULL AND (ends_at IS NULL OR ends_at > $2)`, id, time.Now()) > 0
 }
 
-func (f *suspensionFixture) records(t *testing.T, id uuid.UUID) (all, unreleased int) {
+func (f *suspensionFixture) records(t *testing.T, id ids.AccountID) (all, unreleased int) {
 	t.Helper()
 	return f.count(t, `SELECT count(*) FROM identity.account_suspensions WHERE account_id = $1`, id),
 		f.count(t, `SELECT count(*) FROM identity.account_suspensions WHERE account_id = $1 AND released_at IS NULL`, id)
@@ -148,7 +149,7 @@ func (f *suspensionFixture) events() (int, int) {
 	return len(f.suspended), len(f.ended)
 }
 
-func (f *suspensionFixture) hasStore(t *testing.T, id uuid.UUID) bool {
+func (f *suspensionFixture) hasStore(t *testing.T, id ids.AccountID) bool {
 	t.Helper()
 	_, err := f.seller.CurrentStore(context.Background(), id)
 	if err != nil && apperr.KindOf(err) != apperr.KindNotFound {

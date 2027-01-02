@@ -149,7 +149,7 @@ func (f *fixture) count(t *testing.T, sql string, args ...any) int {
 	return n
 }
 
-func (f *fixture) newBuyer(t *testing.T) (buyerID ids.BuyerID, accountID uuid.UUID) {
+func (f *fixture) newBuyer(t *testing.T) (buyerID ids.BuyerID, accountID ids.AccountID) {
 	t.Helper()
 	ctx := context.Background()
 	if err := f.db.Conn(ctx).QueryRow(ctx, "INSERT INTO identity.accounts (id) VALUES ($1) RETURNING id", uuid.NewV7()).Scan(&accountID); err != nil {
@@ -165,17 +165,17 @@ func (f *fixture) newBuyer(t *testing.T) (buyerID ids.BuyerID, accountID uuid.UU
 	return p.BuyerID, accountID
 }
 
-func (f *fixture) exposableStore(t *testing.T) (storeID uuid.UUID, accountID uuid.UUID) {
+func (f *fixture) exposableStore(t *testing.T) (storeID uuid.UUID, accountID ids.AccountID) {
 	t.Helper()
 	return f.exposableStoreWithNewAccount(t)
 }
 
-func (f *fixture) exposableStoreOnIdentityAccount(t *testing.T) (storeID uuid.UUID, accountID uuid.UUID) {
+func (f *fixture) exposableStoreOnIdentityAccount(t *testing.T) (storeID uuid.UUID, accountID ids.AccountID) {
 	t.Helper()
 	return f.exposableStoreWithNewAccount(t)
 }
 
-func (f *fixture) exposableStoreWithNewAccount(t *testing.T) (storeID uuid.UUID, accountID uuid.UUID) {
+func (f *fixture) exposableStoreWithNewAccount(t *testing.T) (storeID uuid.UUID, accountID ids.AccountID) {
 	t.Helper()
 	ctx := context.Background()
 	var err error
@@ -258,7 +258,7 @@ func (f *fixture) stage(t *testing.T) string {
 	return f.stageAs(t, stagedUploader.AccountID)
 }
 
-func (f *fixture) stageAs(t *testing.T, accountID uuid.UUID) string {
+func (f *fixture) stageAs(t *testing.T, accountID ids.AccountID) string {
 	t.Helper()
 	res, err := f.media.PutPublic(context.Background(), sellerfixture.Uploader{AccountID: accountID}, bytes.NewReader(tinyPNG(t)))
 	if err != nil {

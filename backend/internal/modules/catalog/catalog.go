@@ -303,18 +303,18 @@ type ports struct {
 	Media                   model.Media
 	Fingerprints            evidence.FingerprintReader
 	ContentMatch            contentMatcher
-	MeasureLinkedAccountIDs func(context.Context, db.DBTX, uuid.UUID) ([]uuid.UUID, error)
+	MeasureLinkedAccountIDs func(context.Context, db.DBTX, ids.AccountID) ([]ids.AccountID, error)
 	Events                  *events.Bus
 	ShippingFeeConfigured   func(context.Context, uuid.UUID) (bool, error)
 	ShippingProfileInStore  func(context.Context, uuid.UUID, uuid.UUID) (bool, error)
-	StoreAccount            func(context.Context, uuid.UUID) (uuid.UUID, error)
-	StoreAccounts           func(context.Context, []uuid.UUID) (map[uuid.UUID]uuid.UUID, error)
+	StoreAccount            func(context.Context, uuid.UUID) (ids.AccountID, error)
+	StoreAccounts           func(context.Context, []uuid.UUID) (map[uuid.UUID]ids.AccountID, error)
 	RequireStoreNotRetired  func(context.Context, uuid.UUID) error
 	StoreCurrency           func(context.Context, uuid.UUID) (string, error)
 	Jobs                    jobs.Enqueuer
-	StoreIDsByAccount       func(context.Context, uuid.UUID) ([]uuid.UUID, error)
+	StoreIDsByAccount       func(context.Context, ids.AccountID) ([]uuid.UUID, error)
 
-	BuyerAccounts  func(context.Context, []ids.BuyerID) (map[ids.BuyerID]uuid.UUID, error)
+	BuyerAccounts  func(context.Context, []ids.BuyerID) (map[ids.BuyerID]ids.AccountID, error)
 	BuyerNotClosed func(context.Context, ids.BuyerID) error
 	Logger         *slog.Logger
 	Preservation   *preservation.Module
@@ -509,7 +509,7 @@ func (m *Module) ReleaseHold(ctx context.Context, productID uuid.UUID, identity 
 	return m.product.ReleaseHold(ctx, productID, identity)
 }
 
-func (m *Module) ListScreenable(ctx context.Context, accountIDs []uuid.UUID, after uuid.UUID, limit int32) ([]uuid.UUID, error) {
+func (m *Module) ListScreenable(ctx context.Context, accountIDs []ids.AccountID, after uuid.UUID, limit int32) ([]uuid.UUID, error) {
 	return m.product.ListScreenable(ctx, accountIDs, after, limit)
 }
 

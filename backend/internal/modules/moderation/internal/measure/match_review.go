@@ -22,6 +22,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -93,14 +94,14 @@ func (s *Service) lockRepostSources(ctx context.Context, q *store.Queries, in sa
 	if err := s.d.Stores.LockAccountStores(ctx, repostAccounts(owner, root, entry)); err != nil {
 		return none, false, err
 	}
-	ids := []uuid.UUID{root.ID, entry.ID}
-	slices.SortFunc(ids, func(a, b uuid.UUID) int { return a.Compare(b) })
-	ids = slices.Compact(ids)
-	locked, err := q.MeasuresByIDs(ctx, ids)
+	idList := []uuid.UUID{root.ID, entry.ID}
+	slices.SortFunc(idList, func(a, b uuid.UUID) int { return a.Compare(b) })
+	idList = slices.Compact(idList)
+	locked, err := q.MeasuresByIDs(ctx, idList)
 	if err != nil {
 		return none, false, err
 	}
-	if !sameMeasureIDs(ids, measureIDs(locked)) {
+	if !sameMeasureIDs(idList, measureIDs(locked)) {
 		return none, false, nil
 	}
 	byID := make(map[uuid.UUID]store.ModerationMeasure, len(locked))
@@ -251,9 +252,9 @@ func (s *Service) releaseReviewHold(ctx context.Context, review store.Moderation
 	return s.pres.Release(ctx, hold.owner, hold.holder)
 }
 
-func repostAccounts(owner seller.StoreStanding, root, entry store.ModerationMeasure) []uuid.UUID {
-	accounts := []uuid.UUID{owner.AccountID, root.AccountID, entry.AccountID}
-	slices.SortFunc(accounts, uuid.UUID.Compare)
+func repostAccounts(owner seller.StoreStanding, root, entry store.ModerationMeasure) []ids.AccountID {
+	accounts := []ids.AccountID{owner.AccountID, root.AccountID, entry.AccountID}
+	slices.SortFunc(accounts, ids.AccountID.Compare)
 	return slices.Compact(accounts)
 }
 
@@ -312,7 +313,7 @@ func validateAssessRepost(in sanction.AssessRepostInput) error {
 	if (in.Content.Kind != contentkind.Product && in.Content.Kind != contentkind.Post) || in.Content.ID == uuid.Nil() {
 		return apperr.DeveloperOnly(apperr.KindInvalidInput, "content kind or id is invalid").On("Content")
 	}
-	if in.Candidate.ID == uuid.Nil() || in.Candidate.MeasureID == uuid.Nil() || in.Candidate.RootMeasureID == uuid.Nil() || in.Candidate.ContentID == uuid.Nil() || in.Candidate.OwnerAccountID == uuid.Nil() || !in.Candidate.ContentKind.Valid() || in.Candidate.Quality < 50 || in.Candidate.Quality > 100 {
+	if in.Candidate.ID == uuid.Nil() || in.Candidate.MeasureID == uuid.Nil() || in.Candidate.RootMeasureID == uuid.Nil() || in.Candidate.ContentID == uuid.Nil() || in.Candidate.OwnerAccountID.IsZero() || !in.Candidate.ContentKind.Valid() || in.Candidate.Quality < 50 || in.Candidate.Quality > 100 {
 		return apperr.DeveloperOnly(apperr.KindInvalidInput, "match candidate is invalid").On("Candidate")
 	}
 	return sanction.ValidateContentTargets("Content", []sanction.TakedownContent{{ContentRef: in.Content, EvidenceRef: in.EvidenceRef}})
@@ -474,7 +475,7 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in sanction.ResolveMat
 				}
 			}
 			var scope revokeScope
-			var lockedAccounts []uuid.UUID
+			var lockedAccounts []ids.AccountID
 			also := lift.also()
 			if in.Decision == sanction.MatchReviewRelease && row.MeasureID != nil {
 				also.accounts = append(also.accounts, row.AccountID)
@@ -490,7 +491,7 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in sanction.ResolveMat
 					measures = append(measures, target)
 				}
 				measures = append(measures, also.measures...)
-				accounts := append([]uuid.UUID{row.AccountID}, also.accounts...)
+				accounts := append([]ids.AccountID{row.AccountID}, also.accounts...)
 				identity := false
 				for _, m := range measures {
 					accounts = append(accounts, m.AccountID)
@@ -832,7 +833,7 @@ func (s *Service) selectMatchCategoryAndSeverity(contentKind contentkind.Kind, r
 	return category, severity, nil
 }
 
-func (s *Service) resolveMatchCategoryAndSeverityWithEscalationApplied(ctx context.Context, q *store.Queries, accountID uuid.UUID, contentKind contentkind.Kind, rootCategory policy.Category, rootSeverity sanction.Severity, in sanction.ResolveMatchReviewInput, now time.Time) (policy.Category, sanction.Severity, *sanction.Severity, error) {
+func (s *Service) resolveMatchCategoryAndSeverityWithEscalationApplied(ctx context.Context, q *store.Queries, accountID ids.AccountID, contentKind contentkind.Kind, rootCategory policy.Category, rootSeverity sanction.Severity, in sanction.ResolveMatchReviewInput, now time.Time) (policy.Category, sanction.Severity, *sanction.Severity, error) {
 	category, severity, err := s.selectMatchCategoryAndSeverity(contentKind, rootCategory, rootSeverity, in)
 	if err != nil {
 		return "", "", nil, err

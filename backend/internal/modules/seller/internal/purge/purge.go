@@ -10,6 +10,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/revalidate"
@@ -69,13 +70,13 @@ func (s *Service) Run(ctx context.Context) (int, error) {
 
 type storeOwner struct {
 	storeID   uuid.UUID
-	accountID uuid.UUID
+	accountID ids.AccountID
 }
 
 var storeHolds = retention.Policy[storeOwner]{
 	Job:      "seller.purge_pii",
 	Stores:   func(o storeOwner) []uuid.UUID { return retention.Self(o.storeID) },
-	Accounts: func(o storeOwner) []uuid.UUID { return retention.Self(o.accountID) },
+	Accounts: func(o storeOwner) []ids.AccountID { return retention.Self(o.accountID) },
 }
 
 func (s *Service) holds(ctx context.Context, stores []storeOwner) (map[uuid.UUID]bool, error) {

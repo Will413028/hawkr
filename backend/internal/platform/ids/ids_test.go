@@ -115,7 +115,14 @@ func TestConversionsKeepNil(t *testing.T) {
 	if ids.FromPtr[ids.SkuID](nil) != nil || ids.FromSlice[ids.SkuID](nil) != nil || ids.UUIDs[ids.SkuID](nil) != nil {
 		t.Fatal("nil 要維持 nil")
 	}
+	if ids.UUIDPtr[ids.SkuID](nil) != nil {
+		t.Fatal("nil 要維持 nil")
+	}
 	u := uuid.MustParse(low)
+	typedU := sku(low)
+	if got := ids.UUIDPtr(&typedU); got == nil || *got != u {
+		t.Fatalf("UUIDPtr = %v", got)
+	}
 	if got := ids.FromPtr[ids.SkuID](&u); got == nil || *got != sku(low) {
 		t.Fatalf("FromPtr = %v", got)
 	}

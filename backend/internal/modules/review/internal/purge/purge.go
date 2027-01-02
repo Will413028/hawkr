@@ -47,7 +47,7 @@ type Deps struct {
 }
 
 type Buyers interface {
-	AccountIDByBuyerID(ctx context.Context, buyerID ids.BuyerID) (uuid.UUID, error)
+	AccountIDByBuyerID(ctx context.Context, buyerID ids.BuyerID) (ids.AccountID, error)
 }
 
 type Service struct {

@@ -139,14 +139,14 @@ type fakeStores struct {
 	own *seller.Store
 }
 
-func (f *fakeStores) CurrentStore(_ context.Context, accountID uuid.UUID) (seller.Store, error) {
+func (f *fakeStores) CurrentStore(_ context.Context, accountID ids.AccountID) (seller.Store, error) {
 	if accountID != callerAccount || f.own == nil {
 		return seller.Store{}, apperr.DeveloperOnly(apperr.KindNotFound, "no store")
 	}
 	return *f.own, nil
 }
 
-func (f *fakeStores) ActingStore(context.Context, uuid.UUID, seller.Capability) (seller.Store, error) {
+func (f *fakeStores) ActingStore(context.Context, ids.AccountID, seller.Capability) (seller.Store, error) {
 	return seller.Store{}, errors.New("這組方法只要求呼叫者有店家，不能要求能力")
 }
 

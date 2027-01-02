@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -306,7 +307,7 @@ ON CONFLICT (store_id) DO NOTHING
 
 type InsertPaymentAccountParams struct {
 	StoreID               uuid.UUID
-	OwnerAccountID        uuid.UUID
+	OwnerAccountID        ids.AccountID
 	Provider              string
 	RequirementCollection string
 	Now                   time.Time

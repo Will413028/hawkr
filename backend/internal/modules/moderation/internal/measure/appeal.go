@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -154,11 +155,11 @@ func (s *Service) submitRequest(ctx context.Context, spec requestSpec, in sancti
 }
 
 func (s *Service) lockCasesOfMeasure(ctx context.Context, q *store.Queries, measureID uuid.UUID) ([]uuid.UUID, error) {
-	ids, err := s.retain.CasesAffectedByAppealOf(ctx, []uuid.UUID{measureID})
-	if err != nil || len(ids) == 0 {
+	idList, err := s.retain.CasesAffectedByAppealOf(ctx, []uuid.UUID{measureID})
+	if err != nil || len(idList) == 0 {
 		return nil, err
 	}
-	locked, err := q.LockCasesByID(ctx, ids)
+	locked, err := q.LockCasesByID(ctx, idList)
 	if err != nil {
 		return nil, fmt.Errorf("moderation：鎖措施 %s 的案件：%w", measureID, err)
 	}
@@ -180,7 +181,7 @@ func (s *Service) lockForRequest(ctx context.Context, q *store.Queries, measureI
 	if err != nil {
 		return seller.StoreStanding{}, current, err
 	}
-	accounts := []uuid.UUID{current.AccountID}
+	accounts := []ids.AccountID{current.AccountID}
 	if current.Kind == string(sanction.MeasureTermination) {
 		linked, err := q.LinkedMeasureAccounts(ctx, []uuid.UUID{measureID})
 		if err != nil {

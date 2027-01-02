@@ -40,14 +40,16 @@ func (stubBuyers) LockActive(context.Context, ids.BuyerID) error { return nil }
 
 func (stubBuyers) RequireUnrestricted(context.Context, ids.BuyerID) error { return nil }
 
-func (stubBuyers) AccountIDByBuyerID(_ context.Context, buyerID ids.BuyerID) (uuid.UUID, error) {
+func (stubBuyers) AccountIDByBuyerID(_ context.Context, buyerID ids.BuyerID) (ids.AccountID, error) {
 	return idfixture.Account(idfixture.Number(buyerID.UUID())), nil
 }
 
 type stubStores struct{}
 
-func (stubStores) LockOpen(context.Context, []uuid.UUID) error                       { return nil }
-func (stubStores) StoreIDsByAccount(context.Context, uuid.UUID) ([]uuid.UUID, error) { return nil, nil }
+func (stubStores) LockOpen(context.Context, []uuid.UUID) error { return nil }
+func (stubStores) StoreIDsByAccount(context.Context, ids.AccountID) ([]uuid.UUID, error) {
+	return nil, nil
+}
 func (stubStores) QuoteStoreShippingFee(context.Context, uuid.UUID, []shipping.ShippingQuoteLine, postaladdr.Address) (shipping.ShippingQuote, error) {
 	return shipping.ShippingQuote{}, nil
 }
@@ -177,10 +179,10 @@ func TestNewFailsAtConstructionWithoutRequiredDependencies(t *testing.T) {
 	}
 }
 
-func noBuyerAccounts(context.Context, []ids.BuyerID) (map[ids.BuyerID]uuid.UUID, error) {
+func noBuyerAccounts(context.Context, []ids.BuyerID) (map[ids.BuyerID]ids.AccountID, error) {
 	return nil, nil
 }
 
-func noAccounts(context.Context, []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
-	return map[uuid.UUID]uuid.UUID{}, nil
+func noAccounts(context.Context, []uuid.UUID) (map[uuid.UUID]ids.AccountID, error) {
+	return map[uuid.UUID]ids.AccountID{}, nil
 }

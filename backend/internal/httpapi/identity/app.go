@@ -22,25 +22,26 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type appIdentity interface {
-	Account(ctx context.Context, id uuid.UUID) (identity.Account, error)
-	LinkIdentity(ctx context.Context, accountID uuid.UUID, id identity.ProviderIdentity) error
-	ListSessions(ctx context.Context, accountID uuid.UUID) ([]identity.SessionInfo, error)
-	ListLinkedIdentities(ctx context.Context, accountID uuid.UUID) ([]identity.LinkedIdentity, error)
-	RevokeSession(ctx context.Context, accountID uuid.UUID, sessionID identity.SessionID) error
-	ContactEmail(ctx context.Context, accountID uuid.UUID) (identity.ContactEmail, bool, error)
-	SetSelfEnteredEmail(ctx context.Context, accountID uuid.UUID, email string) (identity.ContactEmail, error)
-	CurrentSuspension(ctx context.Context, accountID uuid.UUID) (identity.AccountSuspension, bool, error)
+	Account(ctx context.Context, id ids.AccountID) (identity.Account, error)
+	LinkIdentity(ctx context.Context, accountID ids.AccountID, id identity.ProviderIdentity) error
+	ListSessions(ctx context.Context, accountID ids.AccountID) ([]identity.SessionInfo, error)
+	ListLinkedIdentities(ctx context.Context, accountID ids.AccountID) ([]identity.LinkedIdentity, error)
+	RevokeSession(ctx context.Context, accountID ids.AccountID, sessionID identity.SessionID) error
+	ContactEmail(ctx context.Context, accountID ids.AccountID) (identity.ContactEmail, bool, error)
+	SetSelfEnteredEmail(ctx context.Context, accountID ids.AccountID, email string) (identity.ContactEmail, error)
+	CurrentSuspension(ctx context.Context, accountID ids.AccountID) (identity.AccountSuspension, bool, error)
 }
 
 type buyerProfiles interface {
-	Profile(ctx context.Context, accountID uuid.UUID) (buyer.Profile, error)
-	CurrentRestriction(ctx context.Context, accountID uuid.UUID) (buyer.CurrentRestriction, bool, error)
+	Profile(ctx context.Context, accountID ids.AccountID) (buyer.Profile, error)
+	CurrentRestriction(ctx context.Context, accountID ids.AccountID) (buyer.CurrentRestriction, bool, error)
 }
 
 type suspensionMeasures interface {
@@ -124,7 +125,7 @@ func (h *App) GetSession(ctx context.Context, _ *connect.Request[pb.GetSessionRe
 	return connect.NewResponse(resp), nil
 }
 
-func (h *App) suspension(ctx context.Context, accountID uuid.UUID, at time.Time) *pb.Suspension {
+func (h *App) suspension(ctx context.Context, accountID ids.AccountID, at time.Time) *pb.Suspension {
 	out := &pb.Suspension{SuspendedAt: timestamppb.New(at)}
 	rec, ok, err := h.m.CurrentSuspension(ctx, accountID)
 	if err != nil {
@@ -144,7 +145,7 @@ func (h *App) suspension(ctx context.Context, accountID uuid.UUID, at time.Time)
 	return out
 }
 
-func (h *App) restriction(ctx context.Context, accountID uuid.UUID) *pb.Restriction {
+func (h *App) restriction(ctx context.Context, accountID ids.AccountID) *pb.Restriction {
 	current, ok, err := h.profiles.CurrentRestriction(ctx, accountID)
 	if err != nil {
 		h.log.WarnContext(ctx, "identity.session_restriction_unavailable", "account_id", accountID, "error", err)

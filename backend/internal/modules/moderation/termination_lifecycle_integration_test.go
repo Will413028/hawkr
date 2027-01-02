@@ -13,6 +13,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
@@ -26,7 +27,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
-func (f *fixture) terminated(t *testing.T, ground seller.TerminationGround) (uuid.UUID, seller.Store, Measure) {
+func (f *fixture) terminated(t *testing.T, ground seller.TerminationGround) (ids.AccountID, seller.Store, Measure) {
 	t.Helper()
 	accountID, s := f.open(t)
 	m := f.terminate(t, s.StoreID, ground)
@@ -655,7 +656,7 @@ func TestLinkedAccountsAreFoundAcrossHMACKeyRotation(t *testing.T) {
 			f := setupSanctions(t)
 			rotate := func() { f.buildModules(t, rotatedMAC(t)) }
 			var sA, sB seller.Store
-			var accountB uuid.UUID
+			var accountB ids.AccountID
 			if sourceFirst {
 				_, sA, _ = f.submittedCompany(t, taxIDOne)
 				rotate()

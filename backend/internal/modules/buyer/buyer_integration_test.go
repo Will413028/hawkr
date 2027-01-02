@@ -135,7 +135,7 @@ func pngBytes(t *testing.T) []byte {
 	return body.Bytes()
 }
 
-func stageAvatar(t *testing.T, fixture *fixture, accountID uuid.UUID) (string, uuid.UUID) {
+func stageAvatar(t *testing.T, fixture *fixture, accountID ids.AccountID) (string, uuid.UUID) {
 	t.Helper()
 	put, err := fixture.media.PutPublic(context.Background(), media.Uploader{AccountID: accountID}, bytes.NewReader(pngBytes(t)))
 	must(t, err)
@@ -159,7 +159,7 @@ func must(t *testing.T, err error) {
 	}
 }
 
-func profile(t *testing.T, fixture *fixture, id uuid.UUID) Profile {
+func profile(t *testing.T, fixture *fixture, id ids.AccountID) Profile {
 	t.Helper()
 	must(t, fixture.module.OnAccountCreated(context.Background(), identity.AccountCreated{AccountID: id, Name: "測試買家"}))
 	buyer, err := fixture.module.Profile(context.Background(), id)
@@ -213,7 +213,7 @@ func TestAccountCreatedCreatesTheOnlyBuyer(t *testing.T) {
 	if err := fixture.module.OnAccountCreated(ctx, identity.AccountCreated{AccountID: idfixture.Account(101), Name: "不可覆寫"}); err == nil {
 		t.Fatal("second buyer for the same account was accepted")
 	}
-	current, err := fixture.module.CurrentBuyerIDsByAccounts(ctx, []uuid.UUID{idfixture.Account(101), idfixture.Account(102)})
+	current, err := fixture.module.CurrentBuyerIDsByAccounts(ctx, []ids.AccountID{idfixture.Account(101), idfixture.Account(102)})
 	must(t, err)
 	if len(current) != 1 || current[idfixture.Account(101)] != buyer.BuyerID {
 		t.Fatalf("current buyers = %v", current)
@@ -228,7 +228,7 @@ func TestAccountCreatedCreatesTheOnlyBuyer(t *testing.T) {
 	if _, err := fixture.module.CurrentBuyerID(ctx, idfixture.Account(101)); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("current buyer after close err=%v", err)
 	}
-	current, err = fixture.module.CurrentBuyerIDsByAccounts(ctx, []uuid.UUID{idfixture.Account(101)})
+	current, err = fixture.module.CurrentBuyerIDsByAccounts(ctx, []ids.AccountID{idfixture.Account(101)})
 	must(t, err)
 	if len(current) != 0 {
 		t.Fatalf("closed buyer is still current: %v", current)

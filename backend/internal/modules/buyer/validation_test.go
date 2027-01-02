@@ -41,10 +41,10 @@ func TestInvalidIDsRejectedBeforeDatabaseAccess(t *testing.T) {
 	ctx := context.Background()
 	for _, invalidID := range []uuid.UUID{uuid.Nil()} {
 		checks := map[string]func() error{
-			"profile":          func() error { _, err := module.Profile(ctx, uuid.Nil()); return err },
+			"profile":          func() error { _, err := module.Profile(ctx, ids.AccountID{}); return err },
 			"profile by buyer": func() error { _, err := module.ProfileByBuyerID(ctx, ids.From[ids.BuyerID](invalidID)); return err },
 			"lock active":      func() error { return module.LockActive(ctx, ids.From[ids.BuyerID](invalidID)) },
-			"account stints":   func() error { _, err := module.BuyerIDsByAccount(ctx, uuid.Nil()); return err },
+			"account stints":   func() error { _, err := module.BuyerIDsByAccount(ctx, ids.AccountID{}); return err },
 			"addresses":        func() error { _, err := module.ListAddresses(ctx, ids.From[ids.BuyerID](invalidID)); return err },
 			"address owner": func() error {
 				_, err := module.GetAddress(ctx, ids.From[ids.BuyerID](invalidID), validUUID)

@@ -7,6 +7,7 @@ package store
 import (
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -17,8 +18,8 @@ type ContentmatchBankEntry struct {
 	ApplicableKinds        []string
 	ContentKind            string
 	ContentID              uuid.UUID
-	OwnerAccountID         uuid.UUID
-	LinkedAccountIds       []uuid.UUID
+	OwnerAccountID         ids.AccountID
+	LinkedAccountIds       []ids.AccountID
 	PdqHash                []byte
 	PdqQuality             int16
 	Title                  string
@@ -34,7 +35,7 @@ type ContentmatchBankEntry struct {
 type ContentmatchImageClearance struct {
 	ID                 uuid.UUID
 	PdqHash            []byte
-	AccountIds         []uuid.UUID
+	AccountIds         []ids.AccountID
 	AdminID            uuid.UUID
 	CreatedAt          time.Time
 	WithdrawnAt        *time.Time
@@ -47,7 +48,7 @@ type ContentmatchMatchEvent struct {
 	ContentKind      string
 	ContentID        uuid.UUID
 	ContentIdentity  string
-	OwnerAccountID   uuid.UUID
+	OwnerAccountID   ids.AccountID
 	BankEntryID      uuid.UUID
 	EntryMeasureID   uuid.UUID
 	RootMeasureID    uuid.UUID
@@ -63,6 +64,6 @@ type ContentmatchMatchRelease struct {
 	ContentKind     string
 	ContentID       uuid.UUID
 	ContentIdentity string
-	OwnerAccountID  uuid.UUID
+	OwnerAccountID  ids.AccountID
 	SampleIds       []uuid.UUID
 }

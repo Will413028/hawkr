@@ -18,6 +18,7 @@ import (
 	buyerconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1/buyerv1connect"
 	sellerconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1/sellerv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1/socialv1connect"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/httpapitest"
 
@@ -66,7 +67,7 @@ func (noDashboardOrders) StatusCounts(context.Context, uuid.UUID) (httpseller.Or
 	return httpseller.OrderStatusCounts{}, errors.New("not used")
 }
 
-func exposableStore(t *testing.T, d *db.DB, accountID uuid.UUID) {
+func exposableStore(t *testing.T, d *db.DB, accountID ids.AccountID) {
 	t.Helper()
 	if _, err := sellerfixture.ExposableStore(context.Background(), d, accountID, time.Now(), shippingfixture.DefaultProfile(d, func() time.Time { return time.Now() })); err != nil {
 		t.Fatal(err)

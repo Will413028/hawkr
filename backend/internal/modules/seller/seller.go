@@ -9,6 +9,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 
 	"github.com/riverqueue/river"
@@ -409,11 +410,11 @@ func (m *Module) Apply(ctx context.Context, in ApplyInput) (Store, error) {
 	return m.onboarding.Apply(ctx, in)
 }
 
-func (m *Module) StoreOpening(ctx context.Context, accountID uuid.UUID) (StoreOpening, error) {
+func (m *Module) StoreOpening(ctx context.Context, accountID ids.AccountID) (StoreOpening, error) {
 	return m.onboarding.Opening(ctx, accountID)
 }
 
-func (m *Module) CurrentStore(ctx context.Context, accountID uuid.UUID) (Store, error) {
+func (m *Module) CurrentStore(ctx context.Context, accountID ids.AccountID) (Store, error) {
 	return m.profile.CurrentStore(ctx, accountID)
 }
 
@@ -453,11 +454,11 @@ func (m *Module) StoreFacts(ctx context.Context, storeID uuid.UUID) (StoreFacts,
 	return m.profile.StoreFacts(ctx, storeID)
 }
 
-func (m *Module) StoreIDsByAccount(ctx context.Context, accountID uuid.UUID) ([]uuid.UUID, error) {
+func (m *Module) StoreIDsByAccount(ctx context.Context, accountID ids.AccountID) ([]uuid.UUID, error) {
 	return m.profile.StoreIDsByAccount(ctx, accountID)
 }
 
-func (m *Module) ActingStore(ctx context.Context, accountID uuid.UUID, c Capability) (Store, error) {
+func (m *Module) ActingStore(ctx context.Context, accountID ids.AccountID, c Capability) (Store, error) {
 	return m.suspension.ActingStore(ctx, accountID, c)
 }
 
@@ -469,11 +470,11 @@ func (m *Module) CompleteOnboarding(ctx context.Context, storeID uuid.UUID, expe
 	return m.profile.CompleteOnboarding(ctx, storeID, expectedVersion)
 }
 
-func (m *Module) CloseCurrent(ctx context.Context, accountID uuid.UUID) (Store, error) {
+func (m *Module) CloseCurrent(ctx context.Context, accountID ids.AccountID) (Store, error) {
 	return m.closing.CloseCurrent(ctx, accountID)
 }
 
-func (m *Module) CancelClosing(ctx context.Context, accountID uuid.UUID) (Store, error) {
+func (m *Module) CancelClosing(ctx context.Context, accountID ids.AccountID) (Store, error) {
 	return m.closing.CancelClosing(ctx, accountID)
 }
 
@@ -493,7 +494,7 @@ func StorePaymentTask(l uitext.Locale, s Store, p OnboardingPaymentRead) Onboard
 	return model.StorePaymentTask(l, s, p)
 }
 
-func (m *Module) AccountStores(ctx context.Context, accountID uuid.UUID) ([]Store, error) {
+func (m *Module) AccountStores(ctx context.Context, accountID ids.AccountID) ([]Store, error) {
 	return m.profile.AccountStores(ctx, accountID)
 }
 
@@ -557,7 +558,7 @@ type DevSeedStore = devseed.Store
 
 type DevSeedSanctions = devseed.Sanctions
 
-func (m *Module) SeedDevStores(ctx context.Context, stores []DevSeedStore, seedAccountIDs []uuid.UUID, sanctions DevSeedSanctions) error {
+func (m *Module) SeedDevStores(ctx context.Context, stores []DevSeedStore, seedAccountIDs []ids.AccountID, sanctions DevSeedSanctions) error {
 	return m.devSeed.Seed(ctx, stores, seedAccountIDs, sanctions)
 }
 
@@ -565,7 +566,7 @@ func (m *Module) LockDevSeedStores(ctx context.Context, stores []DevSeedStore) e
 	return m.devSeed.Lock(ctx, stores)
 }
 
-func (m *Module) CheckDevSeed(ctx context.Context, stores []DevSeedStore, seedAccountIDs []uuid.UUID, sanctions DevSeedSanctions) error {
+func (m *Module) CheckDevSeed(ctx context.Context, stores []DevSeedStore, seedAccountIDs []ids.AccountID, sanctions DevSeedSanctions) error {
 	return m.devSeed.Check(ctx, stores, seedAccountIDs, sanctions)
 }
 
@@ -577,11 +578,11 @@ func (m *Module) ExpireMeasure(ctx context.Context, measureID uuid.UUID, endsAt 
 	return m.suspension.Expire(ctx, measureID, endsAt)
 }
 
-func (m *Module) MeasureLinkedAccountIDs(ctx context.Context, q db.DBTX, accountID uuid.UUID) ([]uuid.UUID, error) {
+func (m *Module) MeasureLinkedAccountIDs(ctx context.Context, q db.DBTX, accountID ids.AccountID) ([]ids.AccountID, error) {
 	if _, ok := db.TxFrom(ctx); !ok {
 		return nil, errors.New("seller: measure linked account IDs require the caller's transaction")
 	}
-	if q == nil || accountID == uuid.Nil() {
+	if q == nil || accountID.IsZero() {
 		return nil, errors.New("seller: invalid measure linked account ID query")
 	}
 	return m.kyc.MeasureLinkedAccountIDs(ctx, q, accountID)
@@ -591,7 +592,7 @@ func (m *Module) ReconcileSuspensions(ctx context.Context) (int, error) {
 	return m.suspension.Reconcile(ctx)
 }
 
-func AccountLookup(database *db.DB) func(context.Context, []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
+func AccountLookup(database *db.DB) func(context.Context, []uuid.UUID) (map[uuid.UUID]ids.AccountID, error) {
 	return profile.AccountLookup(database)
 }
 

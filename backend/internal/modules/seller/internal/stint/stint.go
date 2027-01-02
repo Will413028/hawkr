@@ -11,6 +11,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/revalidate"
@@ -77,17 +78,17 @@ func LockAccountOf(ctx context.Context, q *store.Queries, storeID uuid.UUID) (st
 	return store.SellerStore{}, apperr.ForUser(apperr.KindNotFound, text.StintStoreMissing(uitext.LocaleFrom(ctx)))
 }
 
-func Effective(ctx context.Context, q *store.Queries, accountID uuid.UUID, now time.Time) (*model.Sanctions, error) {
-	byAccount, err := EffectiveMany(ctx, q, []uuid.UUID{accountID}, now)
+func Effective(ctx context.Context, q *store.Queries, accountID ids.AccountID, now time.Time) (*model.Sanctions, error) {
+	byAccount, err := EffectiveMany(ctx, q, []ids.AccountID{accountID}, now)
 	return byAccount[accountID], err
 }
 
-func EffectiveMany(ctx context.Context, q *store.Queries, accountIDs []uuid.UUID, now time.Time) (map[uuid.UUID]*model.Sanctions, error) {
-	rows, err := q.EffectiveRestrictions(ctx, store.EffectiveRestrictionsParams{AccountIds: accountIDs, Now: now})
+func EffectiveMany(ctx context.Context, q *store.Queries, accountIDs []ids.AccountID, now time.Time) (map[ids.AccountID]*model.Sanctions, error) {
+	rows, err := q.EffectiveRestrictions(ctx, store.EffectiveRestrictionsParams{AccountIds: ids.UUIDs(accountIDs), Now: now})
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[uuid.UUID]*model.Sanctions, len(accountIDs))
+	out := make(map[ids.AccountID]*model.Sanctions, len(accountIDs))
 	for _, id := range accountIDs {
 		out[id] = model.NoSanctions()
 	}
@@ -97,19 +98,19 @@ func EffectiveMany(ctx context.Context, q *store.Queries, accountIDs []uuid.UUID
 	return out, nil
 }
 
-func EffectiveAll(ctx context.Context, q *store.Queries, now time.Time) (map[uuid.UUID]*model.Sanctions, error) {
+func EffectiveAll(ctx context.Context, q *store.Queries, now time.Time) (map[ids.AccountID]*model.Sanctions, error) {
 	rows, err := q.EffectiveRestrictionsAll(ctx, now)
 	if err != nil {
 		return nil, err
 	}
-	out := map[uuid.UUID]*model.Sanctions{}
+	out := map[ids.AccountID]*model.Sanctions{}
 	for _, r := range rows {
 		add(out, r)
 	}
 	return out, nil
 }
 
-func add(out map[uuid.UUID]*model.Sanctions, r store.EffectiveRestrictionsAllRow) {
+func add(out map[ids.AccountID]*model.Sanctions, r store.EffectiveRestrictionsAllRow) {
 	entry := model.EffectiveRestriction{SourceID: r.MeasureID, Kind: model.RestrictionKind(r.Kind)}
 	if r.Basis != nil {
 		entry.Basis = model.Basis(*r.Basis)
@@ -130,10 +131,10 @@ func add(out map[uuid.UUID]*model.Sanctions, r store.EffectiveRestrictionsAllRow
 	out[r.AccountID] = sanctions
 }
 
-func LockAccounts(ctx context.Context, q *store.Queries, accountIDs []uuid.UUID) error {
-	ids := slices.Clone(accountIDs)
-	slices.SortFunc(ids, uuid.UUID.Compare)
-	for _, id := range slices.Compact(ids) {
+func LockAccounts(ctx context.Context, q *store.Queries, accountIDs []ids.AccountID) error {
+	ordered := slices.Clone(accountIDs)
+	slices.SortFunc(ordered, ids.AccountID.Compare)
+	for _, id := range slices.Compact(ordered) {
 		if _, err := q.LockAccountStores(ctx, id); err != nil {
 			return err
 		}
@@ -141,20 +142,20 @@ func LockAccounts(ctx context.Context, q *store.Queries, accountIDs []uuid.UUID)
 	return nil
 }
 
-func SuspendedAccounts(ctx context.Context, q *store.Queries, now time.Time) ([]uuid.UUID, error) {
+func SuspendedAccounts(ctx context.Context, q *store.Queries, now time.Time) ([]ids.AccountID, error) {
 	byAccount, err := EffectiveAll(ctx, q, now)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]uuid.UUID, 0, len(byAccount))
+	out := make([]ids.AccountID, 0, len(byAccount))
 	for id := range byAccount {
 		out = append(out, id)
 	}
-	slices.SortFunc(out, uuid.UUID.Compare)
+	slices.SortFunc(out, ids.AccountID.Compare)
 	return out, nil
 }
 
-func Derive(ctx context.Context, q *store.Queries, accountID uuid.UUID, now time.Time) (bool, error) {
+func Derive(ctx context.Context, q *store.Queries, accountID ids.AccountID, now time.Time) (bool, error) {
 	sanctions, err := Effective(ctx, q, accountID, now)
 	return sanctions.Suspended(), err
 }
@@ -327,8 +328,8 @@ func StampFirstExposed(ctx context.Context, q *store.Queries, storeID uuid.UUID,
 	return err
 }
 
-func StampFirstExposedByAccount(ctx context.Context, q *store.Queries, accountID uuid.UUID, now time.Time) error {
-	_, err := q.StampFirstExposedIfExposableByAccount(ctx, store.StampFirstExposedIfExposableByAccountParams{AccountID: accountID, Now: now})
+func StampFirstExposedByAccount(ctx context.Context, q *store.Queries, accountID ids.AccountID, now time.Time) error {
+	_, err := q.StampFirstExposedIfExposableByAccount(ctx, store.StampFirstExposedIfExposableByAccountParams{AccountID: accountID.UUID(), Now: now})
 	return err
 }
 

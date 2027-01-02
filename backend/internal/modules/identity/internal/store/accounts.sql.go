@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -50,7 +51,7 @@ WHERE id = $2 AND deleted_at IS NULL
 
 type DeleteAccountParams struct {
 	Now time.Time
-	ID  uuid.UUID
+	ID  ids.AccountID
 }
 
 func (q *Queries) DeleteAccount(ctx context.Context, arg DeleteAccountParams) (int64, error) {
@@ -65,7 +66,7 @@ const getAccount = `-- name: GetAccount :one
 SELECT id, email, self_entered_email, deleted_at, deletion_pending_at, erasable_at, preferred_locale, created_at, updated_at FROM identity.accounts WHERE id = $1
 `
 
-func (q *Queries) GetAccount(ctx context.Context, id uuid.UUID) (IdentityAccount, error) {
+func (q *Queries) GetAccount(ctx context.Context, id ids.AccountID) (IdentityAccount, error) {
 	row := q.db.QueryRow(ctx, getAccount, id)
 	var i IdentityAccount
 	err := row.Scan(
@@ -86,8 +87,8 @@ const getAccounts = `-- name: GetAccounts :many
 SELECT id, email, self_entered_email, deleted_at, deletion_pending_at, erasable_at, preferred_locale, created_at, updated_at FROM identity.accounts WHERE id = ANY($1::uuid[]) ORDER BY id
 `
 
-func (q *Queries) GetAccounts(ctx context.Context, ids []uuid.UUID) ([]IdentityAccount, error) {
-	rows, err := q.db.Query(ctx, getAccounts, ids)
+func (q *Queries) GetAccounts(ctx context.Context, argIds []uuid.UUID) ([]IdentityAccount, error) {
+	rows, err := q.db.Query(ctx, getAccounts, argIds)
 	if err != nil {
 		return nil, err
 	}
@@ -123,14 +124,14 @@ RETURNING id
 `
 
 type InsertFederatedAccountParams struct {
-	ID    uuid.UUID
+	ID    ids.AccountID
 	Email *string
 	Now   time.Time
 }
 
-func (q *Queries) InsertFederatedAccount(ctx context.Context, arg InsertFederatedAccountParams) (uuid.UUID, error) {
+func (q *Queries) InsertFederatedAccount(ctx context.Context, arg InsertFederatedAccountParams) (ids.AccountID, error) {
 	row := q.db.QueryRow(ctx, insertFederatedAccount, arg.ID, arg.Email, arg.Now)
-	var id uuid.UUID
+	var id ids.AccountID
 	err := row.Scan(&id)
 	return id, err
 }
@@ -207,19 +208,19 @@ LIMIT $2
 `
 
 type ListAccountsAwaitingErasureParams struct {
-	AfterID uuid.UUID
+	AfterID ids.AccountID
 	MaxRows int32
 }
 
-func (q *Queries) ListAccountsAwaitingErasure(ctx context.Context, arg ListAccountsAwaitingErasureParams) ([]uuid.UUID, error) {
+func (q *Queries) ListAccountsAwaitingErasure(ctx context.Context, arg ListAccountsAwaitingErasureParams) ([]ids.AccountID, error) {
 	rows, err := q.db.Query(ctx, listAccountsAwaitingErasure, arg.AfterID, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.AccountID{}
 	for rows.Next() {
-		var id uuid.UUID
+		var id ids.AccountID
 		if err := rows.Scan(&id); err != nil {
 			return nil, err
 		}
@@ -235,7 +236,7 @@ const lockAccountRow = `-- name: LockAccountRow :one
 SELECT id, email, self_entered_email, deleted_at, deletion_pending_at, erasable_at, preferred_locale, created_at, updated_at FROM identity.accounts WHERE id = $1 FOR UPDATE
 `
 
-func (q *Queries) LockAccountRow(ctx context.Context, id uuid.UUID) (IdentityAccount, error) {
+func (q *Queries) LockAccountRow(ctx context.Context, id ids.AccountID) (IdentityAccount, error) {
 	row := q.db.QueryRow(ctx, lockAccountRow, id)
 	var i IdentityAccount
 	err := row.Scan(
@@ -256,7 +257,7 @@ const lockLiveAccount = `-- name: LockLiveAccount :one
 SELECT id, email, self_entered_email, deleted_at, deletion_pending_at, erasable_at, preferred_locale, created_at, updated_at FROM identity.accounts WHERE id = $1 AND deleted_at IS NULL FOR UPDATE
 `
 
-func (q *Queries) LockLiveAccount(ctx context.Context, id uuid.UUID) (IdentityAccount, error) {
+func (q *Queries) LockLiveAccount(ctx context.Context, id ids.AccountID) (IdentityAccount, error) {
 	row := q.db.QueryRow(ctx, lockLiveAccount, id)
 	var i IdentityAccount
 	err := row.Scan(
@@ -281,7 +282,7 @@ WHERE id = $2 AND deleted_at IS NOT NULL AND erasable_at IS NULL
 
 type MarkAccountErasableParams struct {
 	Now time.Time
-	ID  uuid.UUID
+	ID  ids.AccountID
 }
 
 func (q *Queries) MarkAccountErasable(ctx context.Context, arg MarkAccountErasableParams) (int64, error) {
@@ -300,7 +301,7 @@ WHERE id = $2 AND deleted_at IS NULL AND deletion_pending_at IS NULL
 
 type MarkDeletionPendingParams struct {
 	Now time.Time
-	ID  uuid.UUID
+	ID  ids.AccountID
 }
 
 func (q *Queries) MarkDeletionPending(ctx context.Context, arg MarkDeletionPendingParams) (int64, error) {
@@ -320,7 +321,7 @@ WHERE id = $3 AND deleted_at IS NULL AND preferred_locale <> $1
 type SetPreferredLocaleParams struct {
 	Locale string
 	Now    time.Time
-	ID     uuid.UUID
+	ID     ids.AccountID
 }
 
 func (q *Queries) SetPreferredLocale(ctx context.Context, arg SetPreferredLocaleParams) (int64, error) {
@@ -340,7 +341,7 @@ WHERE id = $3 AND deleted_at IS NULL
 type SetSelfEnteredEmailParams struct {
 	SelfEnteredEmail *string
 	Now              time.Time
-	ID               uuid.UUID
+	ID               ids.AccountID
 }
 
 func (q *Queries) SetSelfEnteredEmail(ctx context.Context, arg SetSelfEnteredEmailParams) (int64, error) {
@@ -355,7 +356,7 @@ const shareLockAccountRow = `-- name: ShareLockAccountRow :one
 SELECT deleted_at FROM identity.accounts WHERE id = $1 FOR SHARE
 `
 
-func (q *Queries) ShareLockAccountRow(ctx context.Context, id uuid.UUID) (*time.Time, error) {
+func (q *Queries) ShareLockAccountRow(ctx context.Context, id ids.AccountID) (*time.Time, error) {
 	row := q.db.QueryRow(ctx, shareLockAccountRow, id)
 	var deleted_at *time.Time
 	err := row.Scan(&deleted_at)
@@ -371,7 +372,7 @@ WHERE id = $3 AND deleted_at IS NULL AND email IS DISTINCT FROM $1
 type UpdateAccountEmailParams struct {
 	Email *string
 	Now   time.Time
-	ID    uuid.UUID
+	ID    ids.AccountID
 }
 
 func (q *Queries) UpdateAccountEmail(ctx context.Context, arg UpdateAccountEmailParams) (int64, error) {

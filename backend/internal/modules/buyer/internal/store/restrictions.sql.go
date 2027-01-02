@@ -22,7 +22,7 @@ LIMIT 1
 `
 
 type CurrentRestrictionParams struct {
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	Now       time.Time
 }
 
@@ -92,7 +92,7 @@ SELECT EXISTS (
 `
 
 type IsRestrictedByAccountParams struct {
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	Now       time.Time
 }
 

@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/pdq"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
@@ -136,8 +137,8 @@ func TestSocialTakedownRegistersEligiblePostFingerprint(t *testing.T) {
 	ownerID := f.store(t, w.storeID).AccountID
 	var kind string
 	var contentID uuid.UUID
-	var gotOwner uuid.UUID
-	var linked []uuid.UUID
+	var gotOwner ids.AccountID
+	var linked []ids.AccountID
 	var gotHash []byte
 	var quality int16
 	var title string

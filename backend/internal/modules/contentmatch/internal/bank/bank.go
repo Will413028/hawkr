@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/pdq"
 )
 
@@ -44,7 +45,7 @@ func (s *Service) Register(ctx context.Context, in model.Registration) error {
 	if _, ok := db.TxFrom(ctx); !ok {
 		return errors.New("contentmatch: registration requires the caller's transaction")
 	}
-	if in.ID == uuid.Nil() || in.MeasureID == uuid.Nil() || in.RootMeasureID == uuid.Nil() || in.ContentID == uuid.Nil() || in.SnapshotID == uuid.Nil() || in.AssetID == uuid.Nil() || in.OwnerAccountID == uuid.Nil() || !model.ValidContentKind(in.ContentKind) || in.Quality < pdq.MinUsableQuality || in.Quality > 100 || in.CreatedAt.IsZero() {
+	if in.ID == uuid.Nil() || in.MeasureID == uuid.Nil() || in.RootMeasureID == uuid.Nil() || in.ContentID == uuid.Nil() || in.SnapshotID == uuid.Nil() || in.AssetID == uuid.Nil() || in.OwnerAccountID.IsZero() || !model.ValidContentKind(in.ContentKind) || in.Quality < pdq.MinUsableQuality || in.Quality > 100 || in.CreatedAt.IsZero() {
 		return errors.New("contentmatch: invalid bank registration")
 	}
 	applicableKinds := slices.Clone(in.ApplicableKinds)
@@ -58,15 +59,15 @@ func (s *Service) Register(ctx context.Context, in model.Registration) error {
 	applicableKinds = slices.Compact(applicableKinds)
 	linkedIDs := slices.Clone(in.LinkedAccountIDs)
 	if linkedIDs == nil {
-		linkedIDs = []uuid.UUID{}
+		linkedIDs = []ids.AccountID{}
 	}
 	for _, id := range linkedIDs {
-		if id == uuid.Nil() {
+		if id.IsZero() {
 			return errors.New("contentmatch: linked account ID must be positive")
 		}
 	}
-	linkedIDs = slices.DeleteFunc(linkedIDs, func(id uuid.UUID) bool { return id == in.OwnerAccountID })
-	slices.SortFunc(linkedIDs, uuid.UUID.Compare)
+	linkedIDs = slices.DeleteFunc(linkedIDs, func(id ids.AccountID) bool { return id == in.OwnerAccountID })
+	slices.SortFunc(linkedIDs, ids.AccountID.Compare)
 	linkedIDs = slices.Compact(linkedIDs)
 	applicableValues := make([]string, len(applicableKinds))
 	for i, kind := range applicableKinds {
@@ -118,15 +119,15 @@ func (s *Service) RevokeMeasure(ctx context.Context, measureID uuid.UUID) (int64
 	return s.queries(ctx).RevokeMeasureEntries(ctx, measureID)
 }
 
-func (s *Service) Candidates(ctx context.Context, at time.Time, accountID uuid.UUID, kind contentkind.Kind, onlyMeasureID uuid.UUID) ([]model.Candidate, error) {
-	if at.IsZero() || accountID == uuid.Nil() || !model.ValidContentKind(kind) {
+func (s *Service) Candidates(ctx context.Context, at time.Time, accountID ids.AccountID, kind contentkind.Kind, onlyMeasureID uuid.UUID) ([]model.Candidate, error) {
+	if at.IsZero() || accountID.IsZero() || !model.ValidContentKind(kind) {
 		return nil, errors.New("contentmatch: invalid candidate query")
 	}
 	var only *uuid.UUID
 	if onlyMeasureID != uuid.Nil() {
 		only = &onlyMeasureID
 	}
-	rows, err := s.queries(ctx).CandidateBankEntries(ctx, store.CandidateBankEntriesParams{AccountID: accountID, Kind: string(kind), At: at.UTC(), OnlyMeasureID: only})
+	rows, err := s.queries(ctx).CandidateBankEntries(ctx, store.CandidateBankEntriesParams{AccountID: accountID.UUID(), Kind: string(kind), At: at.UTC(), OnlyMeasureID: only})
 	if err != nil {
 		return nil, err
 	}
@@ -161,7 +162,7 @@ func (s *Service) RecordMatchEvent(ctx context.Context, in model.MatchEventInput
 	if err := requireWrite(ctx); err != nil {
 		return model.MatchEvent{}, err
 	}
-	if !model.ValidContentKind(in.ContentKind) || in.ContentID == uuid.Nil() || in.Identity == "" || in.OwnerAccountID == uuid.Nil() || in.Entry.ID == uuid.Nil() || in.Entry.MeasureID == uuid.Nil() || in.Entry.RootMeasureID == uuid.Nil() || in.Entry.ContentID == uuid.Nil() || !model.ValidContentKind(in.Entry.ContentKind) || in.PDQDistance < 0 || in.PDQDistance > 256 || math.IsNaN(in.TitleJaccard) || in.TitleJaccard < 0 || in.TitleJaccard > 1 || in.ContentAssetID == uuid.Nil() || in.CreatedAt.IsZero() {
+	if !model.ValidContentKind(in.ContentKind) || in.ContentID == uuid.Nil() || in.Identity == "" || in.OwnerAccountID.IsZero() || in.Entry.ID == uuid.Nil() || in.Entry.MeasureID == uuid.Nil() || in.Entry.RootMeasureID == uuid.Nil() || in.Entry.ContentID == uuid.Nil() || !model.ValidContentKind(in.Entry.ContentKind) || in.PDQDistance < 0 || in.PDQDistance > 256 || math.IsNaN(in.TitleJaccard) || in.TitleJaccard < 0 || in.TitleJaccard > 1 || in.ContentAssetID == uuid.Nil() || in.CreatedAt.IsZero() {
 		return model.MatchEvent{}, errors.New("contentmatch: invalid match event")
 	}
 	event := model.MatchEvent{
@@ -330,7 +331,7 @@ func (s *Service) SampleScope(ctx context.Context, measureID uuid.UUID) (model.S
 			scope.Kinds = append(scope.Kinds, contentkind.Kind(kind))
 		}
 	}
-	slices.SortFunc(scope.AccountIDs, uuid.UUID.Compare)
+	slices.SortFunc(scope.AccountIDs, ids.AccountID.Compare)
 	scope.AccountIDs = slices.Compact(scope.AccountIDs)
 	slices.Sort(scope.Kinds)
 	scope.Kinds = slices.Compact(scope.Kinds)

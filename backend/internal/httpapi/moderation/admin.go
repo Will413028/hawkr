@@ -45,12 +45,12 @@ type Cases interface {
 	DecideCase(ctx context.Context, in moderation.DecideInput) (moderation.CaseDetail, error)
 	ReportEntries(ctx context.Context, f moderation.ReportEntryFilter, after *moderation.ReportCursor, size int32) (moderation.ReportEntryPage, error)
 	CreatableMeasureKinds(ctx context.Context, c moderation.Case) ([]moderation.MeasureKind, error)
-	LiveBuyerAccountID(ctx context.Context, buyerID ids.BuyerID) (uuid.UUID, error)
+	LiveBuyerAccountID(ctx context.Context, buyerID ids.BuyerID) (ids.AccountID, error)
 	ActiveTakedownOfContent(context.Context, contentkind.ContentRef) (*uuid.UUID, error)
 }
 
 type Accounts interface {
-	Accounts(ctx context.Context, ids []uuid.UUID) ([]identity.Account, error)
+	Accounts(ctx context.Context, ids []ids.AccountID) ([]identity.Account, error)
 }
 
 type CaseWork interface {
@@ -261,7 +261,7 @@ func (h *Admin) GetCase(ctx context.Context, req *connect.Request[adminpb.GetCas
 		if err != nil {
 			return nil, err
 		}
-		if accountID != uuid.Nil() {
+		if !accountID.IsZero() {
 			cases[0].AccountId = accountID.String()
 		}
 	}

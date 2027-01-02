@@ -191,7 +191,7 @@ type fakeBuyers struct {
 	displayIDs   *[][]ids.BuyerID
 }
 
-func (f fakeBuyers) CurrentBuyerID(context.Context, uuid.UUID) (ids.BuyerID, error) {
+func (f fakeBuyers) CurrentBuyerID(context.Context, ids.AccountID) (ids.BuyerID, error) {
 	return ids.From[ids.BuyerID](f.id), nil
 }
 
@@ -218,7 +218,7 @@ type fakeStores struct {
 	storeLookups int
 }
 
-func (f *fakeStores) CurrentStore(context.Context, uuid.UUID) (seller.Store, error) {
+func (f *fakeStores) CurrentStore(context.Context, ids.AccountID) (seller.Store, error) {
 	f.storeLookups++
 	if f.own == nil {
 		return seller.Store{}, apperr.DeveloperOnly(apperr.KindNotFound, "no store")
@@ -226,7 +226,7 @@ func (f *fakeStores) CurrentStore(context.Context, uuid.UUID) (seller.Store, err
 	return *f.own, nil
 }
 
-func (*fakeStores) ActingStore(context.Context, uuid.UUID, seller.Capability) (seller.Store, error) {
+func (*fakeStores) ActingStore(context.Context, ids.AccountID, seller.Capability) (seller.Store, error) {
 	return seller.Store{}, errors.New("this package resolves the current store, not an acting one")
 }
 

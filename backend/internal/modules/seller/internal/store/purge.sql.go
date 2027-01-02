@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -59,7 +60,7 @@ type ExpiredIdentityHashStoresParams struct {
 
 type ExpiredIdentityHashStoresRow struct {
 	StoreID   uuid.UUID
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 }
 
 func (q *Queries) ExpiredIdentityHashStores(ctx context.Context, arg ExpiredIdentityHashStoresParams) ([]ExpiredIdentityHashStoresRow, error) {
@@ -237,7 +238,7 @@ type RetireDueStoresParams struct {
 type RetireDueStoresRow struct {
 	StoreID      uuid.UUID
 	StoreCode    int64
-	AccountID    uuid.UUID
+	AccountID    ids.AccountID
 	LogoAssetID  *uuid.UUID
 	CoverAssetID *uuid.UUID
 }

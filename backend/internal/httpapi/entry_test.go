@@ -30,6 +30,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
@@ -615,12 +616,12 @@ func TestCustomerFileRoutesReceiveTheirDeclarationAndBackOfficeRoutesDoNot(t *te
 
 type fileRouteStores struct{ asked []seller.Capability }
 
-func (f *fileRouteStores) CurrentStore(context.Context, uuid.UUID) (seller.Store, error) {
+func (f *fileRouteStores) CurrentStore(context.Context, ids.AccountID) (seller.Store, error) {
 	f.asked = append(f.asked, "")
 	return seller.Store{}, nil
 }
 
-func (f *fileRouteStores) ActingStore(_ context.Context, _ uuid.UUID, c seller.Capability) (seller.Store, error) {
+func (f *fileRouteStores) ActingStore(_ context.Context, _ ids.AccountID, c seller.Capability) (seller.Store, error) {
 	f.asked = append(f.asked, c)
 	return seller.Store{}, nil
 }

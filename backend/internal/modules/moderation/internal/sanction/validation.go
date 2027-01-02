@@ -3,7 +3,6 @@ package sanction
 import (
 	"slices"
 	"unicode/utf8"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -62,9 +61,10 @@ func Positive[I comparable](ids ...I) error {
 	return nil
 }
 
-func NonNil(ids ...uuid.UUID) error {
+func NonNil[I comparable](ids ...I) error {
+	var zero I
 	for _, id := range ids {
-		if id == uuid.Nil() {
+		if id == zero {
 			return apperr.DeveloperOnly(apperr.KindInvalidInput, "ID is required")
 		}
 	}

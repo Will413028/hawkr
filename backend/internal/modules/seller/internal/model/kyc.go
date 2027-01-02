@@ -11,6 +11,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/phone"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
@@ -152,7 +153,7 @@ type KYCRejection struct {
 type KYCApplication struct {
 	ID         uuid.UUID
 	StoreID    uuid.UUID
-	AccountID  uuid.UUID
+	AccountID  ids.AccountID
 	Status     KYCStatus
 	Version    int64
 	SellerType KYCSellerType
@@ -251,7 +252,7 @@ type ReadKYCDocumentInput struct {
 }
 
 type ReadOwnKYCDocumentInput struct {
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	Position  int
 }
 
@@ -263,7 +264,7 @@ type FileContent struct {
 var ErrFileMissing = errors.New("seller：機敏檔在 media 找不到")
 
 type KYCDraftInput struct {
-	AccountID                               uuid.UUID
+	AccountID                               ids.AccountID
 	ExpectedVersion                         int64
 	SellerType                              *KYCSellerType
 	ProductType                             *string
@@ -276,7 +277,7 @@ type KYCDraftInput struct {
 }
 
 type SubmitKYCInput struct {
-	AccountID       uuid.UUID
+	AccountID       ids.AccountID
 	ExpectedVersion int64
 
 	AcceptedAgreements  []AgreementAcceptance
@@ -284,7 +285,7 @@ type SubmitKYCInput struct {
 }
 
 type CancelKYCInput struct {
-	AccountID       uuid.UUID
+	AccountID       ids.AccountID
 	ExpectedVersion int64
 	Reason          string
 }
@@ -333,7 +334,7 @@ type KYCSubmitted struct {
 	EventID       uuid.UUID
 	ApplicationID uuid.UUID
 	StoreID       uuid.UUID
-	AccountID     uuid.UUID
+	AccountID     ids.AccountID
 }
 
 type KYCApproved struct {
@@ -341,7 +342,7 @@ type KYCApproved struct {
 	EventID       uuid.UUID
 	ApplicationID uuid.UUID
 	StoreID       uuid.UUID
-	AccountID     uuid.UUID
+	AccountID     ids.AccountID
 }
 
 type KYCRejected struct {
@@ -349,7 +350,7 @@ type KYCRejected struct {
 	EventID       uuid.UUID
 	ApplicationID uuid.UUID
 	StoreID       uuid.UUID
-	AccountID     uuid.UUID
+	AccountID     ids.AccountID
 	Reason        string
 }
 
@@ -358,7 +359,7 @@ type KYCCancelled struct {
 	EventID       uuid.UUID
 	ApplicationID uuid.UUID
 	StoreID       uuid.UUID
-	AccountID     uuid.UUID
+	AccountID     ids.AccountID
 }
 
 var (

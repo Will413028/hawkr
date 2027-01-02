@@ -11,22 +11,23 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
 const departedBatch = 500
 
 type DepartedCursor struct {
-	Stores         bool      `json:"stores"`
-	AfterAccountID uuid.UUID `json:"after_account_id,omitzero"`
-	AfterStoreID   uuid.UUID `json:"after_store_id"`
+	Stores         bool          `json:"stores"`
+	AfterAccountID ids.AccountID `json:"after_account_id,omitzero"`
+	AfterStoreID   uuid.UUID     `json:"after_store_id"`
 }
 
 func (s *Service) SweepDepartedPage(ctx context.Context, c DepartedCursor) (*DepartedCursor, error) {
 	if c.Stores {
 		return s.sweepRetiredStores(ctx, c)
 	}
-	rows, err := store.New(s.d.DB.Conn(ctx)).ListAccountsHoldingData(ctx, store.ListAccountsHoldingDataParams{AfterAccountID: c.AfterAccountID, MaxRows: departedBatch})
+	rows, err := store.New(s.d.DB.Conn(ctx)).ListAccountsHoldingData(ctx, store.ListAccountsHoldingDataParams{AfterAccountID: c.AfterAccountID.UUID(), MaxRows: departedBatch})
 	if err != nil {
 		return nil, fmt.Errorf("找出還有資料的帳號：%w", err)
 	}
@@ -45,7 +46,7 @@ func (s *Service) SweepDepartedPage(ctx context.Context, c DepartedCursor) (*Dep
 	return &DepartedCursor{AfterAccountID: rows[len(rows)-1]}, errors.Join(failures...)
 }
 
-func (s *Service) sweepAccount(ctx context.Context, accountID uuid.UUID) error {
+func (s *Service) sweepAccount(ctx context.Context, accountID ids.AccountID) error {
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		erasable, err := s.d.Erasable(ctx, accountID)
 		if err != nil || !erasable {

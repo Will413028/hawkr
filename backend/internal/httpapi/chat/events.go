@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -122,7 +123,7 @@ func (h *App) toEvent(ev im.Event, info streamInfo) (*pb.ChatEvent, error) {
 
 const guardTimeout = 10 * time.Second
 
-func (h *App) guard(header http.Header, accountID uuid.UUID, kind im.PartyKind, sub Subscription, reparty func(context.Context, uuid.UUID) (im.Party, error), same func(im.Party) bool) func(context.Context) error {
+func (h *App) guard(header http.Header, accountID ids.AccountID, kind im.PartyKind, sub Subscription, reparty func(context.Context, ids.AccountID) (im.Party, error), same func(im.Party) bool) func(context.Context) error {
 	return func(ctx context.Context) error {
 		ctx, cancel := context.WithTimeout(ctx, guardTimeout)
 		defer cancel()
@@ -152,7 +153,7 @@ func (h *App) guard(header http.Header, accountID uuid.UUID, kind im.PartyKind, 
 }
 
 func (h *App) serveStream(ctx context.Context, header http.Header, rawCursors map[string]int64, out func(*pb.ChatEvent) error,
-	party func(context.Context) (im.Party, error), reparty func(context.Context, uuid.UUID) (im.Party, error)) error {
+	party func(context.Context) (im.Party, error), reparty func(context.Context, ids.AccountID) (im.Party, error)) error {
 	cursors, err := parseCursors(rawCursors)
 	if err != nil {
 		return err

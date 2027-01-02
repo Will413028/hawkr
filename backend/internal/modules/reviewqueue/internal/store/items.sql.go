@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -59,7 +60,7 @@ type ListItemsRow struct {
 	InquiryID        *uuid.UUID
 	AuthorityOrderID *uuid.UUID
 	TargetPosition   *int16
-	AccountID        *uuid.UUID
+	AccountID        *ids.AccountID
 	MeasureID        *uuid.UUID
 	RequestID        *uuid.UUID
 	KycApplicationID *uuid.UUID

@@ -42,10 +42,10 @@ type fakeModule struct {
 	completed  bool
 	opening    model.StoreOpening
 	openingErr error
-	openingFor uuid.UUID
+	openingFor ids.AccountID
 }
 
-func (f *fakeModule) StoreOpening(_ context.Context, accountID uuid.UUID) (model.StoreOpening, error) {
+func (f *fakeModule) StoreOpening(_ context.Context, accountID ids.AccountID) (model.StoreOpening, error) {
 	f.openingFor = accountID
 	return f.opening, f.openingErr
 }

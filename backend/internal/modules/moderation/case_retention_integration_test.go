@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
@@ -79,7 +80,7 @@ func TestAnyPartysLegalHoldKeepsTheCaseData(t *testing.T) {
 	t.Parallel()
 	type held struct {
 		report  uuid.UUID
-		account uuid.UUID
+		account ids.AccountID
 	}
 	for name, open := range map[string]func(t *testing.T, f *fixture) held{
 		"檢舉人是買家": func(t *testing.T, f *fixture) held {

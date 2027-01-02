@@ -23,6 +23,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -162,7 +163,7 @@ func (s *Service) referenced(ctx context.Context, uploader model.Uploader, token
 }
 
 func checkUploader(ctx context.Context, u model.Uploader) error {
-	if (u.AccountID != uuid.Nil()) == (u.AdminID != uuid.Nil()) || u.Store != uuid.Nil() && u.AdminID == uuid.Nil() {
+	if (!u.AccountID.IsZero()) == (u.AdminID != uuid.Nil()) || u.Store != uuid.Nil() && u.AdminID == uuid.Nil() {
 		return apperr.ForUser(apperr.KindInvalidInput, text.MediaUploaderInvalid(loc(ctx))).On("uploader")
 	}
 	return nil
@@ -175,8 +176,8 @@ func delegatedStore(u model.Uploader) *uuid.UUID {
 	return &u.Store
 }
 
-func uploaderAccount(u model.Uploader) *uuid.UUID {
-	if u.AccountID == uuid.Nil() {
+func uploaderAccount(u model.Uploader) *ids.AccountID {
+	if u.AccountID.IsZero() {
 		return nil
 	}
 	return &u.AccountID
@@ -189,9 +190,9 @@ func uploaderAdmin(u model.Uploader) *uuid.UUID {
 	return &u.AdminID
 }
 
-func accountOf(row store.MediaStagedUpload) uuid.UUID {
+func accountOf(row store.MediaStagedUpload) ids.AccountID {
 	if row.UploaderAccountID == nil {
-		return uuid.Nil()
+		return ids.AccountID{}
 	}
 	return *row.UploaderAccountID
 }

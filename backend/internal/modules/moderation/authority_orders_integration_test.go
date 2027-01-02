@@ -13,6 +13,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
@@ -41,7 +42,7 @@ func (f *fixture) createOrder(t *testing.T, in CreateAuthorityOrderInput) AdminA
 	return r.Order
 }
 
-func (f *fixture) holdOrder(t *testing.T, accountID uuid.UUID) AdminAuthorityOrder {
+func (f *fixture) holdOrder(t *testing.T, accountID ids.AccountID) AdminAuthorityOrder {
 	t.Helper()
 	return f.createOrder(t, f.orderIn(AuthorityDataRequest, AuthorityTargetInput{AccountID: accountID}))
 }
@@ -68,7 +69,7 @@ func (f *fixture) completeOrder(o AdminAuthorityOrder, provide *time.Time, notic
 	})
 }
 
-func (f *fixture) closedStore(t *testing.T) (uuid.UUID, seller.Store) {
+func (f *fixture) closedStore(t *testing.T) (ids.AccountID, seller.Store) {
 	t.Helper()
 	accountID, s := f.open(t)
 	_, err := sellerfixture.Close(context.Background(), f.db, f.seller, accountID)
@@ -567,7 +568,7 @@ func TestListAuthorityOrdersOrderingAndFilters(t *testing.T) {
 			open = append(open, o)
 		}
 	}
-	ids := func(state *AuthorityOrderState, account uuid.UUID) []uuid.UUID {
+	ids := func(state *AuthorityOrderState, account ids.AccountID) []uuid.UUID {
 		var out []uuid.UUID
 		var after *AuthorityCursor
 		for {
@@ -738,7 +739,7 @@ func TestPreservationPredicateDecidesWhichOrdersCount(t *testing.T) {
 		receivedOffset time.Duration
 		byStore        bool
 		noOrder        bool
-		account        uuid.UUID
+		account        ids.AccountID
 		store          seller.Store
 	}
 	scenarios := []*scenario{
@@ -775,7 +776,7 @@ func TestPreservationPredicateDecidesWhichOrdersCount(t *testing.T) {
 	}
 }
 
-func (f *fixture) holdOrderAt(t *testing.T, accountID uuid.UUID, storeID *uuid.UUID, receivedOffset time.Duration) AdminAuthorityOrder {
+func (f *fixture) holdOrderAt(t *testing.T, accountID ids.AccountID, storeID *uuid.UUID, receivedOffset time.Duration) AdminAuthorityOrder {
 	t.Helper()
 	in := f.orderIn(AuthorityDataRequest, AuthorityTargetInput{AccountID: accountID, StoreID: storeID})
 	in.ReceivedAt = f.now.Add(receivedOffset)
@@ -836,20 +837,20 @@ func TestAuthorityOrderSchemaConstraints(t *testing.T) {
 	} {
 		f.wantViolates(t, v.name, v.constraint, v.sql)
 	}
-	target := func(position int, account uuid.UUID, store string, extraColumns, extraValues string) string {
+	target := func(position int, account ids.AccountID, store string, extraColumns, extraValues string) string {
 		return fmt.Sprintf("INSERT INTO moderation.authority_order_targets (order_id, position, account_id, store_id%s) VALUES ('%s', %d, '%s', %s%s)", extraColumns, o.ID, position, account, store, extraValues)
 	}
 	noticeColumns := ", notice, notified_at, notice_note, recheck_on, notice_recorded_at, notice_recorded_by_admin_id"
 	for _, v := range []struct{ name, constraint, sql string }{
 		{"位置超過 19", "authority_order_targets_position_check", fmt.Sprintf("INSERT INTO moderation.authority_order_targets (order_id, position, account_id) SELECT '%s', p, uuidv7() FROM generate_series(1, 20) p", o.ID)},
-		{"商品超過 50 個", "authority_order_targets_products_check", target(1, uuid.NewV7(), "NULL", ", product_ids", ", array_fill('00000000-0000-4000-8000-000000000001'::uuid, ARRAY[51])")},
+		{"商品超過 50 個", "authority_order_targets_products_check", target(1, ids.New[ids.AccountID](uuid.NewV7), "NULL", ", product_ids", ", array_fill('00000000-0000-4000-8000-000000000001'::uuid, ARRAY[51])")},
 		{"同一個帳號整個列兩次", "authority_order_targets_unique", target(1, accountID, "NULL", "", "")},
-		{"告知只有說明", "authority_order_targets_notice_check", target(1, uuid.NewV7(), "NULL", ", notice_note", ", 'x'")},
-		{"已告知沒有時間", "authority_order_targets_notice_check", target(1, uuid.NewV7(), "NULL", noticeColumns, ", 'NOTIFIED', NULL, NULL, NULL, now(), '00000000-0000-7000-8000-000000000001'")},
-		{"暫不告知沒有確認日期", "authority_order_targets_notice_check", target(1, uuid.NewV7(), "NULL", noticeColumns, ", 'WITHHELD', NULL, NULL, NULL, now(), '00000000-0000-7000-8000-000000000001'")},
-		{"由措施告知帶了確認日期", "authority_order_targets_notice_check", target(1, uuid.NewV7(), "NULL", noticeColumns, ", 'MEASURE_IS_NOTICE', NULL, NULL, current_date, now(), '00000000-0000-7000-8000-000000000001'")},
-		{"告知方式不認得", "authority_order_targets_notice_check", target(1, uuid.NewV7(), "NULL", noticeColumns, ", 'OTHER', NULL, NULL, NULL, now(), '00000000-0000-7000-8000-000000000001'")},
-		{"告知說明超過 2000 字", "authority_order_targets_note_check", target(1, uuid.NewV7(), "NULL", noticeColumns, ", 'NOTIFIED', now(), repeat('字', 2001), NULL, now(), '00000000-0000-7000-8000-000000000001'")},
+		{"告知只有說明", "authority_order_targets_notice_check", target(1, ids.New[ids.AccountID](uuid.NewV7), "NULL", ", notice_note", ", 'x'")},
+		{"已告知沒有時間", "authority_order_targets_notice_check", target(1, ids.New[ids.AccountID](uuid.NewV7), "NULL", noticeColumns, ", 'NOTIFIED', NULL, NULL, NULL, now(), '00000000-0000-7000-8000-000000000001'")},
+		{"暫不告知沒有確認日期", "authority_order_targets_notice_check", target(1, ids.New[ids.AccountID](uuid.NewV7), "NULL", noticeColumns, ", 'WITHHELD', NULL, NULL, NULL, now(), '00000000-0000-7000-8000-000000000001'")},
+		{"由措施告知帶了確認日期", "authority_order_targets_notice_check", target(1, ids.New[ids.AccountID](uuid.NewV7), "NULL", noticeColumns, ", 'MEASURE_IS_NOTICE', NULL, NULL, current_date, now(), '00000000-0000-7000-8000-000000000001'")},
+		{"告知方式不認得", "authority_order_targets_notice_check", target(1, ids.New[ids.AccountID](uuid.NewV7), "NULL", noticeColumns, ", 'OTHER', NULL, NULL, NULL, now(), '00000000-0000-7000-8000-000000000001'")},
+		{"告知說明超過 2000 字", "authority_order_targets_note_check", target(1, ids.New[ids.AccountID](uuid.NewV7), "NULL", noticeColumns, ", 'NOTIFIED', now(), repeat('字', 2001), NULL, now(), '00000000-0000-7000-8000-000000000001'")},
 	} {
 		f.wantViolates(t, v.name, v.constraint, v.sql)
 	}
@@ -1057,12 +1058,12 @@ func TestAuthorityOrderRecordsAccountsAlreadyErasableAtRegistration(t *testing.T
 	_, err := f.db.Conn(ctx).Exec(ctx, "UPDATE identity.accounts SET deleted_at = $2, erasable_at = $2, self_entered_email = NULL WHERE id = $1", erased, f.now)
 	must(t, err)
 	o := f.createOrder(t, f.orderIn(AuthorityDataRequest, AuthorityTargetInput{AccountID: erased}, AuthorityTargetInput{AccountID: live}))
-	var recorded []uuid.UUID
+	var recorded []ids.AccountID
 	rows, err := f.db.Conn(ctx).Query(ctx, "SELECT account_id FROM moderation.authority_order_prepurged_accounts WHERE order_id = $1", o.ID)
 	must(t, err)
 	defer rows.Close()
 	for rows.Next() {
-		var id uuid.UUID
+		var id ids.AccountID
 		must(t, rows.Scan(&id))
 		recorded = append(recorded, id)
 	}

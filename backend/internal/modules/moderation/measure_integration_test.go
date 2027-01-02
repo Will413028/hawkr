@@ -13,6 +13,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"github.com/jackc/pgx/v5/pgconn"
 
@@ -72,7 +73,7 @@ func expiryJobs(t *testing.T, f *fixture) map[string]time.Time {
 
 type consumers struct{ store, capability, acting, listed bool }
 
-func (f *fixture) consumersOf(t *testing.T, accountID uuid.UUID, storeID uuid.UUID) consumers {
+func (f *fixture) consumersOf(t *testing.T, accountID ids.AccountID, storeID uuid.UUID) consumers {
 	t.Helper()
 	ctx := context.Background()
 	s, err := f.seller.Store(ctx, storeID)
@@ -95,7 +96,7 @@ func (f *fixture) consumersOf(t *testing.T, accountID uuid.UUID, storeID uuid.UU
 	return consumers{store: s.Suspended(), capability: missing, acting: apperr.KindOf(actingErr) == apperr.KindPermissionDenied, listed: listed}
 }
 
-func (f *fixture) wantSuspended(t *testing.T, label string, accountID uuid.UUID, storeID uuid.UUID, want bool) {
+func (f *fixture) wantSuspended(t *testing.T, label string, accountID ids.AccountID, storeID uuid.UUID, want bool) {
 	t.Helper()
 	got := f.consumersOf(t, accountID, storeID)
 	if got != (consumers{want, want, want, want}) {
@@ -673,7 +674,7 @@ func TestConcurrentCreateMeasureWithTheSameRequestIDWritesOneRow(t *testing.T) {
 	}
 }
 
-func (f *fixture) cascadeWorld(t *testing.T) (accountID uuid.UUID, s seller.Store, m1, m2 Measure) {
+func (f *fixture) cascadeWorld(t *testing.T) (accountID ids.AccountID, s seller.Store, m1, m2 Measure) {
 	t.Helper()
 	accountID, s = f.open(t)
 	ends := f.now.Add(30 * 24 * time.Hour)
@@ -959,17 +960,17 @@ func TestCanFlagsMatchWhetherTheActionSucceeds(t *testing.T) {
 	type scenario struct {
 		name  string
 		clock time.Duration
-		build func() (uuid.UUID, Measure)
+		build func() (ids.AccountID, Measure)
 	}
 	long := func() *time.Time { return ptr(base.Add(30 * 24 * time.Hour)) }
-	violation := func(kind MeasureKind, ends *time.Time) func() (uuid.UUID, Measure) {
-		return func() (uuid.UUID, Measure) {
+	violation := func(kind MeasureKind, ends *time.Time) func() (ids.AccountID, Measure) {
+		return func() (ids.AccountID, Measure) {
 			accountID, s := f.open(t)
 			return accountID, f.violate(t, s.StoreID, SeverityHigh, kind, ends)
 		}
 	}
-	risk := func(ends *time.Time) func() (uuid.UUID, Measure) {
-		return func() (uuid.UUID, Measure) {
+	risk := func(ends *time.Time) func() (ids.AccountID, Measure) {
+		return func() (ids.AccountID, Measure) {
 			accountID, s := f.open(t)
 			review := base.Add(7 * 24 * time.Hour)
 			r, err := f.module.CreateMeasure(ctx, CreateMeasureInput{Action: "test",
@@ -980,25 +981,25 @@ func TestCanFlagsMatchWhetherTheActionSucceeds(t *testing.T) {
 			return accountID, r.Measure
 		}
 	}
-	termination := func(ground seller.TerminationGround) func() (uuid.UUID, Measure) {
-		return func() (uuid.UUID, Measure) {
+	termination := func(ground seller.TerminationGround) func() (ids.AccountID, Measure) {
+		return func() (ids.AccountID, Measure) {
 			accountID, s := f.open(t)
 			return accountID, f.terminate(t, s.StoreID, ground)
 		}
 	}
-	takedown := func() (uuid.UUID, Measure) {
+	takedown := func() (ids.AccountID, Measure) {
 		accountID, s := f.open(t)
 		return accountID, f.takedown(t, s.StoreID, takedownContents(2))
 	}
-	appealed := func(inner func() (uuid.UUID, Measure)) func() (uuid.UUID, Measure) {
-		return func() (uuid.UUID, Measure) {
+	appealed := func(inner func() (ids.AccountID, Measure)) func() (ids.AccountID, Measure) {
+		return func() (ids.AccountID, Measure) {
 			accountID, m := inner()
 			f.appeal(t, accountID, m, "申訴")
 			return accountID, f.measureOf(t, m.ID)
 		}
 	}
-	rejected := func(inner func() (uuid.UUID, Measure)) func() (uuid.UUID, Measure) {
-		return func() (uuid.UUID, Measure) {
+	rejected := func(inner func() (ids.AccountID, Measure)) func() (ids.AccountID, Measure) {
+		return func() (ids.AccountID, Measure) {
 			accountID, m := appealed(inner)()
 			_, err := decideMeasureAppeal(ctx, f.module, m.ID, DecideAppealInput{Action: "test", AdminID: idfixture.Admin(7), ExpectedVersion: m.Version, Outcome: RequestRejected, Reason: "不成立"})
 			must(t, err)
@@ -1006,23 +1007,23 @@ func TestCanFlagsMatchWhetherTheActionSucceeds(t *testing.T) {
 		}
 	}
 	short := func() *time.Time { return ptr(base.Add(time.Hour)) }
-	remediating := func(inner func() (uuid.UUID, Measure)) func() (uuid.UUID, Measure) {
-		return func() (uuid.UUID, Measure) {
+	remediating := func(inner func() (ids.AccountID, Measure)) func() (ids.AccountID, Measure) {
+		return func() (ids.AccountID, Measure) {
 			accountID, m := inner()
 			f.remediate(t, accountID, m.ID, "補正")
 			return accountID, f.measureOf(t, m.ID)
 		}
 	}
-	rejectedRemediation := func(inner func() (uuid.UUID, Measure)) func() (uuid.UUID, Measure) {
-		return func() (uuid.UUID, Measure) {
+	rejectedRemediation := func(inner func() (ids.AccountID, Measure)) func() (ids.AccountID, Measure) {
+		return func() (ids.AccountID, Measure) {
 			accountID, m := remediating(inner)()
 			_, err := f.decideRemediation(m.ID, idfixture.Admin(7), RequestRejected, "佐證不足")
 			must(t, err)
 			return accountID, f.measureOf(t, m.ID)
 		}
 	}
-	inCooldown := func(inner func() (uuid.UUID, Measure)) func() (uuid.UUID, Measure) {
-		return func() (uuid.UUID, Measure) {
+	inCooldown := func(inner func() (ids.AccountID, Measure)) func() (ids.AccountID, Measure) {
+		return func() (ids.AccountID, Measure) {
 			accountID, m := inner()
 			for i, kind := range []string{"REMEDIATION", "APPEAL", "REMEDIATION"} {
 				_, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO moderation.measure_requests (id, measure_id, kind, state, reason, revision, submitted_at, decision_reason, decided_by_admin_id, decided_at, basis)
@@ -1053,7 +1054,7 @@ func TestCanFlagsMatchWhetherTheActionSucceeds(t *testing.T) {
 		{"預告終止，生效中", 721 * time.Hour, termination(seller.GroundNotice)},
 		{"預告終止，申覆期限的最後一刻前", 720*time.Hour + 4416*time.Hour - time.Microsecond, termination(seller.GroundNotice)},
 		{"預告終止，申覆期限已過", 720*time.Hour + 4416*time.Hour, termination(seller.GroundNotice)},
-		{"預告終止，店家關閉而結束", 25 * time.Hour, func() (uuid.UUID, Measure) {
+		{"預告終止，店家關閉而結束", 25 * time.Hour, func() (ids.AccountID, Measure) {
 			accountID, m := termination(seller.GroundNotice)()
 			f.now = base.Add(24 * time.Hour)
 			_, err := sellerfixture.Close(ctx, f.db, f.seller, accountID)
@@ -1065,31 +1066,31 @@ func TestCanFlagsMatchWhetherTheActionSucceeds(t *testing.T) {
 		{"21.3 終止，申訴已駁回", 0, rejected(termination(seller.GroundFraud))},
 		{"21.3 終止，申覆期限已過", 4416*time.Hour + time.Second, termination(seller.GroundCeasedBusiness)},
 		{"風險停權，補正待處理而措施已結束", 2 * time.Hour, remediating(risk(short()))},
-		{"風險停權，補正待處理，縮短後已結束", 2 * time.Hour, func() (uuid.UUID, Measure) {
+		{"風險停權，補正待處理，縮短後已結束", 2 * time.Hour, func() (ids.AccountID, Measure) {
 			accountID, m := remediating(risk(long()))()
 			_, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test", MeasureID: m.ID, AdminID: idfixture.Admin(7), ExpectedVersion: m.Version, ChangeEndsAt: true, EndsAt: short()})
 			must(t, err)
 			return accountID, f.measureOf(t, m.ID)
 		}},
 		{"認定停權，已結束", 2 * time.Hour, violation(MeasureSuspension, short())},
-		{"認定停權，已結束後才申訴", 2 * time.Hour, func() (uuid.UUID, Measure) {
+		{"認定停權，已結束後才申訴", 2 * time.Hour, func() (ids.AccountID, Measure) {
 			accountID, m := violation(MeasureSuspension, short())()
 			f.now = base.Add(2 * time.Hour)
 			defer func() { f.now = base }()
 			f.appeal(t, accountID, f.measureOf(t, m.ID), "已結束仍申訴")
 			return accountID, f.measureOf(t, m.ID)
 		}},
-		{"風險停權，已由平台結束", time.Microsecond, func() (uuid.UUID, Measure) {
+		{"風險停權，已由平台結束", time.Microsecond, func() (ids.AccountID, Measure) {
 			accountID, m := risk(nil)()
 			return accountID, f.endRisk(t, m)
 		}},
-		{"內容下架，已撤銷", 0, func() (uuid.UUID, Measure) {
+		{"內容下架，已撤銷", 0, func() (ids.AccountID, Measure) {
 			accountID, m := takedown()
 			_, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: m.ID, ExpectedVersion: m.Version, AdminID: idfixture.Admin(7), Reason: RevokeOther})
 			must(t, err)
 			return accountID, f.measureOf(t, m.ID)
 		}},
-		{"已撤銷", 0, func() (uuid.UUID, Measure) {
+		{"已撤銷", 0, func() (ids.AccountID, Measure) {
 			accountID, m := violation(MeasureSuspension, long())()
 			_, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: m.ID, ExpectedVersion: m.Version, AdminID: idfixture.Admin(7), Reason: RevokeOther})
 			must(t, err)
@@ -1099,7 +1100,7 @@ func TestCanFlagsMatchWhetherTheActionSucceeds(t *testing.T) {
 	type action struct {
 		name string
 		can  func(m Measure) bool
-		run  func(accountID uuid.UUID, m Measure) error
+		run  func(accountID ids.AccountID, m Measure) error
 		skip func(m Measure) bool
 	}
 	later := func(m Measure) *time.Time {
@@ -1109,11 +1110,11 @@ func TestCanFlagsMatchWhetherTheActionSucceeds(t *testing.T) {
 		return ptr(m.EndsAt.Add(24 * time.Hour))
 	}
 	actions := []action{
-		{"改理由", Measure.CanUpdateStatement, func(_ uuid.UUID, m Measure) error {
+		{"改理由", Measure.CanUpdateStatement, func(_ ids.AccountID, m Measure) error {
 			_, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test", MeasureID: m.ID, AdminID: idfixture.Admin(7), ExpectedVersion: m.Version, Statement: ptr("新的理由")})
 			return err
 		}, nil},
-		{"延長", Measure.CanExtend, func(_ uuid.UUID, m Measure) error {
+		{"延長", Measure.CanExtend, func(_ ids.AccountID, m Measure) error {
 			end := later(m)
 			if m.State != StateActive || end == nil {
 				end = ptr(f.now.Add(24 * time.Hour))
@@ -1121,36 +1122,36 @@ func TestCanFlagsMatchWhetherTheActionSucceeds(t *testing.T) {
 			_, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test", MeasureID: m.ID, AdminID: idfixture.Admin(7), ExpectedVersion: m.Version, ChangeEndsAt: true, EndsAt: end})
 			return err
 		}, func(m Measure) bool { return m.State == StateActive && m.EndsAt == nil && m.Kind != MeasureTermination }},
-		{"縮短", Measure.CanShorten, func(_ uuid.UUID, m Measure) error {
+		{"縮短", Measure.CanShorten, func(_ ids.AccountID, m Measure) error {
 			_, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test", MeasureID: m.ID, AdminID: idfixture.Admin(7), ExpectedVersion: m.Version, ChangeEndsAt: true, EndsAt: ptr(f.now.Add(30 * time.Minute))})
 			return err
 		}, nil},
-		{"結束", Measure.CanEnd, func(_ uuid.UUID, m Measure) error {
+		{"結束", Measure.CanEnd, func(_ ids.AccountID, m Measure) error {
 			f.afterCreation(m)
 			_, err := f.module.EndMeasure(ctx, EndMeasureInput{Action: "test", MeasureID: m.ID, AdminID: idfixture.Admin(7), ExpectedVersion: m.Version})
 			return err
 		}, nil},
-		{"撤銷", Measure.CanRevoke, func(_ uuid.UUID, m Measure) error {
+		{"撤銷", Measure.CanRevoke, func(_ ids.AccountID, m Measure) error {
 			_, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: m.ID, AdminID: idfixture.Admin(7), ExpectedVersion: m.Version, Reason: RevokeOther})
 			return err
 		}, nil},
-		{"重排複審", Measure.CanScheduleReview, func(_ uuid.UUID, m Measure) error {
+		{"重排複審", Measure.CanScheduleReview, func(_ ids.AccountID, m Measure) error {
 			_, err := f.module.ScheduleMeasureReview(ctx, ScheduleReviewInput{Action: "test", MeasureID: m.ID, AdminID: idfixture.Admin(7), ExpectedVersion: m.Version, ReviewBy: f.now.Add(3 * 24 * time.Hour), Note: "延後"})
 			return err
 		}, nil},
-		{"裁定申訴", Measure.CanDecideAppeal, func(_ uuid.UUID, m Measure) error {
+		{"裁定申訴", Measure.CanDecideAppeal, func(_ ids.AccountID, m Measure) error {
 			_, err := decideMeasureAppeal(ctx, f.module, m.ID, DecideAppealInput{Action: "test", AdminID: idfixture.Admin(7), ExpectedVersion: m.Version, Outcome: RequestRejected, Reason: "不成立"})
 			return err
 		}, nil},
-		{"賣家申訴", Measure.CanAppeal, func(accountID uuid.UUID, m Measure) error {
+		{"賣家申訴", Measure.CanAppeal, func(accountID ids.AccountID, m Measure) error {
 			_, err := f.module.SubmitAppeal(ctx, SubmitAppealInput{AccountID: accountID, MeasureID: m.ID, ExpectedVersion: m.SellerVersion(), Reason: "申訴"})
 			return err
 		}, nil},
-		{"賣家請求補正", Measure.CanRequestRemediation, func(accountID uuid.UUID, m Measure) error {
+		{"賣家請求補正", Measure.CanRequestRemediation, func(accountID ids.AccountID, m Measure) error {
 			_, err := f.module.RequestRemediation(ctx, RequestRemediationInput{AccountID: accountID, MeasureID: m.ID, ExpectedVersion: m.SellerVersion(), Reason: "補正"})
 			return err
 		}, nil},
-		{"裁定補正", Measure.CanDecideRemediation, func(_ uuid.UUID, m Measure) error {
+		{"裁定補正", Measure.CanDecideRemediation, func(_ ids.AccountID, m Measure) error {
 			_, err := f.module.DecideRemediation(ctx, DecideRemediationInput{Action: "test", MeasureID: m.ID, AdminID: idfixture.Admin(7), ExpectedVersion: m.Version, Outcome: RequestRejected, Reason: "不足"})
 			return err
 		}, nil},
@@ -1480,7 +1481,7 @@ func TestReviewDueAppliesEveryOtherFilterToo(t *testing.T) {
 	f := setupSanctions(t)
 	ctx := context.Background()
 	review := f.now.Add(24 * time.Hour)
-	mk := func() (uuid.UUID, seller.Store, Measure) {
+	mk := func() (ids.AccountID, seller.Store, Measure) {
 		accountID, s := f.open(t)
 		r, err := f.module.CreateMeasure(ctx, CreateMeasureInput{Action: "test",
 			AdminID: idfixture.Admin(7), StoreID: s.StoreID, Kind: MeasureSuspension, Statement: "風險", Note: "n", ReviewBy: &review, Risk: &RiskBasis{Ground: seller.RiskFraud},
@@ -1927,7 +1928,7 @@ func TestAppealRules(t *testing.T) {
 	decided := record[MeasureRequestDecided](f)
 	accountID, s, m := f.appealable(t)
 	stranger, _ := f.open(t)
-	submit := func(account uuid.UUID, version int64, reason string) error {
+	submit := func(account ids.AccountID, version int64, reason string) error {
 		_, err := f.module.SubmitAppeal(ctx, SubmitAppealInput{AccountID: account, MeasureID: m.ID, ExpectedVersion: version, Reason: reason})
 		return err
 	}

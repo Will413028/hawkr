@@ -21,7 +21,7 @@ import (
 )
 
 type restockBuyer struct {
-	account uuid.UUID
+	account ids.AccountID
 	id      ids.BuyerID
 }
 
@@ -68,7 +68,7 @@ func (f *productFixture) subscribed(buyerID ids.BuyerID, product uuid.UUID) bool
 	return got[product]
 }
 
-func (f *productFixture) hold(account uuid.UUID) (lift func()) {
+func (f *productFixture) hold(account ids.AccountID) (lift func()) {
 	f.t.Helper()
 	registry := preservation.New(preservation.Deps{DB: f.d, Now: time.Now})
 	holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}
@@ -97,7 +97,7 @@ func (f *productFixture) release(b restockBuyer) {
 	}
 }
 
-func (f *productFixture) twoSizes(storeID uuid.UUID, acct uuid.UUID) (Product, ids.SkuID, ids.SkuID) {
+func (f *productFixture) twoSizes(storeID uuid.UUID, acct ids.AccountID) (Product, ids.SkuID, ids.SkuID) {
 	f.t.Helper()
 	in := f.input("兩個尺寸")
 	in.Axes = []Axis{{Name: "尺寸", Values: []string{"S", "M"}}}

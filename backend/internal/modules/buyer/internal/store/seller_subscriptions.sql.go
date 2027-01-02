@@ -207,7 +207,7 @@ type ListLiveFollowerAccountsParams struct {
 
 type ListLiveFollowerAccountsRow struct {
 	BuyerID   ids.BuyerID
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 }
 
 func (q *Queries) ListLiveFollowerAccounts(ctx context.Context, arg ListLiveFollowerAccountsParams) ([]ListLiveFollowerAccountsRow, error) {

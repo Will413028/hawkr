@@ -9,7 +9,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"uuid"
 
 	identityconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1/identityv1connect"
 	httpidentity "github.com/Will413028/hawkr/backend/internal/httpapi/identity"
@@ -18,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -31,7 +31,7 @@ func (authModule) ConsumeLoginFlow(context.Context, string, string, identity.Pro
 	return identity.LoginFlow{}, apperr.DeveloperOnly(apperr.KindUnauthenticated, "expired")
 }
 
-func (authModule) LinkIdentity(context.Context, uuid.UUID, identity.ProviderIdentity) error {
+func (authModule) LinkIdentity(context.Context, ids.AccountID, identity.ProviderIdentity) error {
 	return apperr.DeveloperOnly(apperr.KindUnauthenticated, "expired")
 }
 

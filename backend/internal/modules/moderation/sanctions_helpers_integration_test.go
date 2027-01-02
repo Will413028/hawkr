@@ -35,9 +35,9 @@ const (
 
 var enabledSnapshot = sellerfixture.EnabledSnapshot
 
-func kycDraft(accountID uuid.UUID) seller.KYCDraftInput { return sellerfixture.KYCDraft(accountID) }
+func kycDraft(accountID ids.AccountID) seller.KYCDraftInput { return sellerfixture.KYCDraft(accountID) }
 
-func companyDraft(accountID uuid.UUID, taxID string) seller.KYCDraftInput {
+func companyDraft(accountID ids.AccountID, taxID string) seller.KYCDraftInput {
 	return sellerfixture.CompanyDraft(accountID, taxID)
 }
 
@@ -46,13 +46,13 @@ func (f *fixture) savedDraft(t *testing.T, in seller.KYCDraftInput) seller.KYCAp
 	return sellerfixture.SaveDraft(t, f.seller, in)
 }
 
-func (f *fixture) submitted(t *testing.T) (uuid.UUID, seller.Store, seller.KYCApplication) {
+func (f *fixture) submitted(t *testing.T) (ids.AccountID, seller.Store, seller.KYCApplication) {
 	t.Helper()
 	accountID, s := f.open(t)
 	return accountID, s, sellerfixture.Submit(t, f.seller, kycDraft(accountID))
 }
 
-func (f *fixture) submittedCompany(t *testing.T, taxID string) (uuid.UUID, seller.Store, seller.KYCApplication) {
+func (f *fixture) submittedCompany(t *testing.T, taxID string) (ids.AccountID, seller.Store, seller.KYCApplication) {
 	t.Helper()
 	accountID, s := f.open(t)
 	return accountID, s, sellerfixture.Submit(t, f.seller, companyDraft(accountID, taxID))
@@ -74,7 +74,7 @@ func (f *fixture) setPayment(t *testing.T, storeID uuid.UUID, s payment.Snapshot
 	sellerfixture.SetPayment(t, f.payments, f.paymentFake, storeID, s)
 }
 
-func (f *fixture) approvedWithFingerprints(t *testing.T, fingerprints ...string) (uuid.UUID, seller.Store) {
+func (f *fixture) approvedWithFingerprints(t *testing.T, fingerprints ...string) (ids.AccountID, seller.Store) {
 	t.Helper()
 	accountID, s, sub := f.submitted(t)
 	must(t, approve(f, sub))
@@ -84,7 +84,7 @@ func (f *fixture) approvedWithFingerprints(t *testing.T, fingerprints ...string)
 	return accountID, s
 }
 
-func (f *fixture) exposable(t *testing.T) (uuid.UUID, seller.Store) {
+func (f *fixture) exposable(t *testing.T) (ids.AccountID, seller.Store) {
 	t.Helper()
 	accountID, s, sub := f.submitted(t)
 	must(t, approve(f, sub))
@@ -163,7 +163,7 @@ func (f *fixture) closureOf(t *testing.T, storeID uuid.UUID) closureRow {
 	return r
 }
 
-func (f *fixture) ownerClose(ctx context.Context, accountID uuid.UUID, storeID uuid.UUID) error {
+func (f *fixture) ownerClose(ctx context.Context, accountID ids.AccountID, storeID uuid.UUID) error {
 	if _, err := f.seller.CloseCurrent(ctx, accountID); err != nil {
 		return err
 	}

@@ -6,6 +6,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/pdq"
 )
 
@@ -18,8 +19,8 @@ type Registration struct {
 	ApplicableKinds  []contentkind.Kind
 	ContentKind      contentkind.Kind
 	ContentID        uuid.UUID
-	OwnerAccountID   uuid.UUID
-	LinkedAccountIDs []uuid.UUID
+	OwnerAccountID   ids.AccountID
+	LinkedAccountIDs []ids.AccountID
 	Fingerprint      pdq.Hash
 	Quality          int16
 	Title            string
@@ -35,7 +36,7 @@ type Candidate struct {
 	RootMeasureID  uuid.UUID
 	ContentKind    contentkind.Kind
 	ContentID      uuid.UUID
-	OwnerAccountID uuid.UUID
+	OwnerAccountID ids.AccountID
 	Fingerprint    pdq.Hash
 	Quality        int16
 	Title          string
@@ -46,7 +47,7 @@ type MatchEventInput struct {
 	ContentKind    contentkind.Kind
 	ContentID      uuid.UUID
 	Identity       string
-	OwnerAccountID uuid.UUID
+	OwnerAccountID ids.AccountID
 	Entry          Candidate
 	PDQDistance    int16
 	TitleJaccard   float64
@@ -60,7 +61,7 @@ type MatchEvent struct {
 	ContentKind      contentkind.Kind
 	ContentID        uuid.UUID
 	Identity         string
-	OwnerAccountID   uuid.UUID
+	OwnerAccountID   ids.AccountID
 	BankEntryID      uuid.UUID
 	EntryMeasureID   uuid.UUID
 	RootMeasureID    uuid.UUID
@@ -77,7 +78,7 @@ type Sample struct {
 	MeasureID      uuid.UUID
 	ContentKind    contentkind.Kind
 	ContentID      uuid.UUID
-	OwnerAccountID uuid.UUID
+	OwnerAccountID ids.AccountID
 	Fingerprint    pdq.Hash
 	SnapshotID     uuid.UUID
 	AssetID        uuid.UUID
@@ -85,14 +86,14 @@ type Sample struct {
 
 type SameImageSamples struct {
 	Basis      pdq.Hash
-	AccountIDs []uuid.UUID
+	AccountIDs []ids.AccountID
 	Samples    []Sample
 }
 
 type Clearance struct {
 	ID         uuid.UUID
 	Basis      pdq.Hash
-	AccountIDs []uuid.UUID
+	AccountIDs []ids.AccountID
 	AdminID    uuid.UUID
 }
 
@@ -112,6 +113,6 @@ type SampleAlignment struct {
 }
 
 type SampleScope struct {
-	AccountIDs []uuid.UUID
+	AccountIDs []ids.AccountID
 	Kinds      []contentkind.Kind
 }

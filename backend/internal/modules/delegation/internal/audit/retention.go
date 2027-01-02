@@ -8,6 +8,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
@@ -43,6 +44,6 @@ func (m *Module) PurgeExpired(ctx context.Context) (int64, error) {
 
 var auditHolds = retention.Policy[store.ListExpiredAuditLogsRow]{
 	Job:      "delegation.purge_audit_logs",
-	Accounts: func(r store.ListExpiredAuditLogsRow) []uuid.UUID { return retention.Self(r.TargetSellerAccountID) },
+	Accounts: func(r store.ListExpiredAuditLogsRow) []ids.AccountID { return retention.Self(r.TargetSellerAccountID) },
 	Stores:   func(r store.ListExpiredAuditLogsRow) []uuid.UUID { return retention.Self(r.TargetStoreID) },
 }

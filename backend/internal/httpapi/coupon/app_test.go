@@ -135,7 +135,7 @@ type fakeBuyers struct {
 	err      error
 }
 
-func (f *fakeBuyers) CurrentBuyerID(_ context.Context, accountID uuid.UUID) (ids.BuyerID, error) {
+func (f *fakeBuyers) CurrentBuyerID(_ context.Context, accountID ids.AccountID) (ids.BuyerID, error) {
 	if accountID != callerAccount {
 		return ids.BuyerID{}, apperr.DeveloperOnly(apperr.KindNotFound, "no buyer")
 	}
@@ -177,7 +177,7 @@ type fakeStores struct {
 	events     *[]string
 }
 
-func (f *fakeStores) ActingStore(_ context.Context, _ uuid.UUID, c seller.Capability) (seller.Store, error) {
+func (f *fakeStores) ActingStore(_ context.Context, _ ids.AccountID, c seller.Capability) (seller.Store, error) {
 	f.asked = append(f.asked, c)
 	if f.suspended {
 		return seller.Store{}, apperr.DeveloperOnly(apperr.KindPermissionDenied, "suspended").WithReason(apperr.ReasonSellerSuspended)
@@ -233,7 +233,7 @@ func newRig(t *testing.T) *rig {
 
 func (r *rig) caller() rpc.Caller { return rpc.NewCaller(r.buyers, r.stores) }
 
-func (f *fakeStores) CurrentStore(context.Context, uuid.UUID) (seller.Store, error) {
+func (f *fakeStores) CurrentStore(context.Context, ids.AccountID) (seller.Store, error) {
 	return seller.Store{}, errors.New("賣家方法要以能力取店家")
 }
 

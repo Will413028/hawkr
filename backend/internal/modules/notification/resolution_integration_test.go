@@ -68,7 +68,7 @@ func setupResolution(t *testing.T) *fixture {
 	return &fixture{db: d, identity: id, buyer: buyers, sellerMod: sl, bus: bus, jobs: rec, module: m, logs: logs, resolver: resolver}
 }
 
-func (f *fixture) openStore(t *testing.T, account uuid.UUID) uuid.UUID {
+func (f *fixture) openStore(t *testing.T, account ids.AccountID) uuid.UUID {
 	t.Helper()
 	s, err := f.sellerMod.Apply(context.Background(), seller.ApplyInput{AcceptedAgreements: seller.CurrentApplyAcceptances(), AccountID: account, StoreName: "測試小店"})
 	if err != nil {
@@ -181,7 +181,7 @@ func resolutionTestEntries() []registry.Entry {
 	return []registry.Entry{testStoreComment, testBuyerReply, testFollowPost, testFollowPostItem}
 }
 
-func (f *fixture) buyerID(t *testing.T, account uuid.UUID) ids.BuyerID {
+func (f *fixture) buyerID(t *testing.T, account ids.AccountID) ids.BuyerID {
 	t.Helper()
 	p, err := f.buyer.Profile(context.Background(), account)
 	if err != nil {
@@ -190,7 +190,7 @@ func (f *fixture) buyerID(t *testing.T, account uuid.UUID) ids.BuyerID {
 	return p.BuyerID
 }
 
-func (f *fixture) newBuyer(t *testing.T) (account uuid.UUID, buyerID ids.BuyerID) {
+func (f *fixture) newBuyer(t *testing.T) (account ids.AccountID, buyerID ids.BuyerID) {
 	t.Helper()
 	account = f.newAccount(t)
 	return account, f.buyerID(t, account)
@@ -337,7 +337,7 @@ func TestBlockedPairsAreSkippedInBothDirections(t *testing.T) {
 		f.accept(t, "test_store_comment", storeCommentParams{EventID: id, StoreID: store, ActorBuyerID: actorBuyer})
 		f.run(t)
 	}
-	want := func(name string, account uuid.UUID, n int) {
+	want := func(name string, account ids.AccountID, n int) {
 		t.Helper()
 		if got := f.inboxCount(t, account); got != n {
 			t.Fatalf("%s：帳號 %s 有 %d 列，預期 %d", name, account, got, n)
@@ -422,8 +422,8 @@ func TestProcessCancelsAnIntentWithAnInvalidBuyerID(t *testing.T) {
 
 type noBuyersResolver struct{ registry.Resolver }
 
-func (noBuyersResolver) BuyerAccounts(context.Context, []ids.BuyerID) (map[ids.BuyerID]uuid.UUID, error) {
-	return map[ids.BuyerID]uuid.UUID{}, nil
+func (noBuyersResolver) BuyerAccounts(context.Context, []ids.BuyerID) (map[ids.BuyerID]ids.AccountID, error) {
+	return map[ids.BuyerID]ids.AccountID{}, nil
 }
 
 func TestFanoutPagesFollowersAndRerunningCreatesNoDuplicates(t *testing.T) {
@@ -432,7 +432,7 @@ func TestFanoutPagesFollowersAndRerunningCreatesNoDuplicates(t *testing.T) {
 	ctx := context.Background()
 	storeOwner, _ := f.newBuyer(t)
 	storeID := f.openStore(t, storeOwner)
-	var accounts []uuid.UUID
+	var accounts []ids.AccountID
 	var buyerIDs []ids.BuyerID
 	for range 5 {
 		a, b := f.newBuyer(t)
@@ -496,7 +496,7 @@ func TestFanoutContinuesPastAPageThatTheTypeFilteredEmpty(t *testing.T) {
 	ctx := context.Background()
 	storeOwner, _ := f.newBuyer(t)
 	storeID := f.openStore(t, storeOwner)
-	var accounts []uuid.UUID
+	var accounts []ids.AccountID
 	var buyerIDs []ids.BuyerID
 	for range 5 {
 		a, b := f.newBuyer(t)
@@ -581,7 +581,7 @@ func TestAnIntentForAHeldDepartedRecipientKeepsItsParamsUntilReleased(t *testing
 	if n := f.count(t, kept+` AND kept_account_id = $1 AND kept_store_id = $2`, owner, storeID); n != 1 {
 		t.Fatalf("保留中的意圖參數要留著並記下收件人：%d", n)
 	}
-	sweeper := purge.New(purge.Deps{Logger: slog.New(slog.DiscardHandler), Preservation: preservation.New(preservation.Deps{DB: f.db, Now: time.Now}), DB: f.db, Accounts: f.identity, Jobs: f.jobs, Now: time.Now, StoreAccounts: partyfixture.Each(noBuyerAccount, func(context.Context, uuid.UUID) (uuid.UUID, error) { return owner, nil }).Stores})
+	sweeper := purge.New(purge.Deps{Logger: slog.New(slog.DiscardHandler), Preservation: preservation.New(preservation.Deps{DB: f.db, Now: time.Now}), DB: f.db, Accounts: f.identity, Jobs: f.jobs, Now: time.Now, StoreAccounts: partyfixture.Each(noBuyerAccount, func(context.Context, uuid.UUID) (ids.AccountID, error) { return owner, nil }).Stores})
 	if err := sweeper.Recipient(ctx, purge.RecipientArgs{AccountID: owner}); err != nil {
 		t.Fatal(err)
 	}

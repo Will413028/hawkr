@@ -83,7 +83,7 @@ type source struct {
 	products  map[uuid.UUID]httpbuyer.ProductInfo
 	skus      map[ids.SkuID]httpbuyer.RestockSku
 	stores    map[uuid.UUID]seller.StoreCard
-	owners    map[uuid.UUID]uuid.UUID
+	owners    map[uuid.UUID]ids.AccountID
 	summaries []httpbuyer.MerchantSummary
 	storesErr error
 }
@@ -151,7 +151,7 @@ type fixture struct {
 	module     *buyer.Module
 	id         *identity.Module
 	dev        *identity.DevAuth
-	accountID  uuid.UUID
+	accountID  ids.AccountID
 	buyerID    ids.BuyerID
 	source     *source
 	stores     *switchStores
@@ -216,7 +216,7 @@ func setup(t *testing.T) *fixture {
 		t.Fatal(err)
 	}
 	stores := &switchStores{}
-	s := &source{products: map[uuid.UUID]httpbuyer.ProductInfo{}, skus: map[ids.SkuID]httpbuyer.RestockSku{}, stores: map[uuid.UUID]seller.StoreCard{}, owners: map[uuid.UUID]uuid.UUID{}}
+	s := &source{products: map[uuid.UUID]httpbuyer.ProductInfo{}, skus: map[ids.SkuID]httpbuyer.RestockSku{}, stores: map[uuid.UUID]seller.StoreCard{}, owners: map[uuid.UUID]ids.AccountID{}}
 	images, err := rpc.NewImages("https://media.example.test")
 	if err != nil {
 		t.Fatal(err)

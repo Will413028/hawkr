@@ -40,7 +40,7 @@ type Deps struct {
 }
 
 type Buyers interface {
-	AccountIDByBuyerID(ctx context.Context, buyerID ids.BuyerID) (uuid.UUID, error)
+	AccountIDByBuyerID(ctx context.Context, buyerID ids.BuyerID) (ids.AccountID, error)
 }
 
 type Stores interface {
@@ -155,7 +155,7 @@ func (s *Service) partyReleasable(ctx context.Context, kind model.PartyKind, id 
 	return releasable, err
 }
 
-func (s *Service) partyAccount(ctx context.Context, kind model.PartyKind, id uuid.UUID) (uuid.UUID, error) {
+func (s *Service) partyAccount(ctx context.Context, kind model.PartyKind, id uuid.UUID) (ids.AccountID, error) {
 	if kind == model.PartyBuyer {
 		return s.d.Buyers.AccountIDByBuyerID(ctx, ids.From[ids.BuyerID](id))
 	}

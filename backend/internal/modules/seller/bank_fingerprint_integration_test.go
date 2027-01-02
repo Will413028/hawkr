@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
@@ -23,7 +24,7 @@ const (
 	fpOther  = sellerfixture.FingerprintOther
 )
 
-func (f *fixture) approvedWithFingerprints(t *testing.T, fingerprints ...string) (uuid.UUID, Store) {
+func (f *fixture) approvedWithFingerprints(t *testing.T, fingerprints ...string) (ids.AccountID, Store) {
 	t.Helper()
 	accountID, s, sub := f.submitted(t)
 	must(t, approve(f, sub))
@@ -137,9 +138,9 @@ func TestLinkedAccountLookupUsesTheFingerprintHashIndex(t *testing.T) {
 		must(t, err)
 	}
 	rec := &recorder{inner: f.db.Conn(ctx)}
-	hits, err := store.New(rec).LinkedAccountHits(ctx, store.LinkedAccountHitsParams{At: f.now, MeasureID: source.ID, ExceptAccountID: sS.AccountID})
+	hits, err := store.New(rec).LinkedAccountHits(ctx, store.LinkedAccountHitsParams{At: f.now, MeasureID: source.ID, ExceptAccountID: sS.AccountID.UUID()})
 	must(t, err)
-	if len(hits) != 1 || hits[0].AccountID != accountO || hits[0].Field != "BANK_FINGERPRINT" {
+	if len(hits) != 1 || hits[0].AccountID != accountO.UUID() || hits[0].Field != "BANK_FINGERPRINT" {
 		t.Fatalf("hits=%+v", hits)
 	}
 	plan := f.explain(t, rec)
@@ -183,7 +184,7 @@ func TestMeasureIdentityMatchesUsesTheHashIndexes(t *testing.T) {
 		must(t, err)
 	}
 	rec := &recorder{inner: f.db.Conn(ctx)}
-	_, err = store.New(rec).MeasureIdentityMatches(ctx, store.MeasureIdentityMatchesParams{At: f.now, Hashes: [][]byte{[]byte("no-such-hash")}, AccountID: idfixture.Account(0)})
+	_, err = store.New(rec).MeasureIdentityMatches(ctx, store.MeasureIdentityMatchesParams{At: f.now, Hashes: [][]byte{[]byte("no-such-hash")}, AccountID: idfixture.Account(0).UUID()})
 	must(t, err)
 	plan := f.explain(t, rec)
 	t.Logf("MeasureIdentityMatches：\n%s", plan)

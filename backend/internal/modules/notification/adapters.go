@@ -19,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/fcm"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/resend"
@@ -82,7 +83,7 @@ type ports struct {
 
 	StoreCodes app.StoreCodes
 
-	StoreAccounts func(context.Context, []uuid.UUID) (map[uuid.UUID]uuid.UUID, error)
+	StoreAccounts func(context.Context, []uuid.UUID) (map[uuid.UUID]ids.AccountID, error)
 	Preservation  *preservation.Module
 }
 

@@ -23,6 +23,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
@@ -53,7 +54,7 @@ func errVersionConflict() error {
 	return apperr.DeveloperOnly(apperr.KindVersionConflict, "store profile was modified")
 }
 
-func (s *Service) CurrentStore(ctx context.Context, accountID uuid.UUID) (model.Store, error) {
+func (s *Service) CurrentStore(ctx context.Context, accountID ids.AccountID) (model.Store, error) {
 	if err := model.NonNil(accountID); err != nil {
 		return model.Store{}, err
 	}
@@ -65,7 +66,7 @@ func (s *Service) CurrentStore(ctx context.Context, accountID uuid.UUID) (model.
 	return stint.Load(ctx, q, row, s.d.Now().UTC())
 }
 
-func (s *Service) AccountStores(ctx context.Context, accountID uuid.UUID) ([]model.Store, error) {
+func (s *Service) AccountStores(ctx context.Context, accountID ids.AccountID) ([]model.Store, error) {
 	if err := model.NonNil(accountID); err != nil {
 		return nil, err
 	}
@@ -700,7 +701,7 @@ func (s *Service) StoreFacts(ctx context.Context, storeID uuid.UUID) (model.Stor
 	return facts, nil
 }
 
-func (s *Service) StoreIDsByAccount(ctx context.Context, accountID uuid.UUID) ([]uuid.UUID, error) {
+func (s *Service) StoreIDsByAccount(ctx context.Context, accountID ids.AccountID) ([]uuid.UUID, error) {
 	if err := model.NonNil(accountID); err != nil {
 		return nil, err
 	}
@@ -714,13 +715,13 @@ func (s *Service) StoreIDsByAccount(ctx context.Context, accountID uuid.UUID) ([
 	return ids, nil
 }
 
-func AccountLookup(database *db.DB) func(context.Context, []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
-	return func(ctx context.Context, storeIDs []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
+func AccountLookup(database *db.DB) func(context.Context, []uuid.UUID) (map[uuid.UUID]ids.AccountID, error) {
+	return func(ctx context.Context, storeIDs []uuid.UUID) (map[uuid.UUID]ids.AccountID, error) {
 		rows, err := store.New(database.Conn(ctx)).AccountIDsByStoreIDs(ctx, storeIDs)
 		if err != nil {
 			return nil, err
 		}
-		out := make(map[uuid.UUID]uuid.UUID, len(rows))
+		out := make(map[uuid.UUID]ids.AccountID, len(rows))
 		for _, row := range rows {
 			out[row.StoreID] = row.AccountID
 		}

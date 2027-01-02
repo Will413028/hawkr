@@ -46,9 +46,9 @@ func (f *fakeMedia) MarkDeleted(_ context.Context, ids []uuid.UUID) error {
 }
 
 func testParties() retention.PartyAccounts {
-	return partyfixture.Each(func(_ context.Context, id ids.BuyerID) (uuid.UUID, error) {
+	return partyfixture.Each(func(_ context.Context, id ids.BuyerID) (ids.AccountID, error) {
 		return idfixture.Account(idfixture.Number(idfixture.Offset(id.UUID(), int64(1000)))), nil
-	}, func(_ context.Context, id uuid.UUID) (uuid.UUID, error) {
+	}, func(_ context.Context, id uuid.UUID) (ids.AccountID, error) {
 		return idfixture.Account(idfixture.Number(idfixture.Offset(id, int64(2000)))), nil
 	})
 }

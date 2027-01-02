@@ -26,7 +26,7 @@ type BuyerBlockedStore struct {
 
 type BuyerBuyer struct {
 	BuyerID       ids.BuyerID
-	AccountID     uuid.UUID
+	AccountID     ids.AccountID
 	Status        string
 	Version       int64
 	DisplayName   *string

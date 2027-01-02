@@ -266,7 +266,7 @@ func (f *fakePosts) ListMyPosts(_ context.Context, st seller.Store, status socia
 
 type noBuyers struct{}
 
-func (noBuyers) CurrentBuyerID(context.Context, uuid.UUID) (ids.BuyerID, error) {
+func (noBuyers) CurrentBuyerID(context.Context, ids.AccountID) (ids.BuyerID, error) {
 	return ids.BuyerID{}, nil
 }
 func (noBuyers) BatchDisplay(context.Context, []ids.BuyerID) ([]buyer.Display, error) {
@@ -275,11 +275,11 @@ func (noBuyers) BatchDisplay(context.Context, []ids.BuyerID) ([]buyer.Display, e
 
 type delegatedCards struct{}
 
-func (delegatedCards) ActingStore(context.Context, uuid.UUID, seller.Capability) (seller.Store, error) {
+func (delegatedCards) ActingStore(context.Context, ids.AccountID, seller.Capability) (seller.Store, error) {
 	return seller.Store{}, errors.New("this package resolves the current store, not an acting one")
 }
 
-func (delegatedCards) CurrentStore(context.Context, uuid.UUID) (seller.Store, error) {
+func (delegatedCards) CurrentStore(context.Context, ids.AccountID) (seller.Store, error) {
 	return seller.Store{}, nil
 }
 

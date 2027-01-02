@@ -120,7 +120,7 @@ func (h *App) buyerParty(ctx context.Context) (im.Party, error) {
 	return im.Party{Kind: im.PartyBuyer, BuyerID: id}, nil
 }
 
-func (h *App) buyerPartyOf(ctx context.Context, accountID uuid.UUID) (im.Party, error) {
+func (h *App) buyerPartyOf(ctx context.Context, accountID ids.AccountID) (im.Party, error) {
 	id, err := h.caller.BuyerOf(ctx, accountID)
 	if err != nil {
 		return im.Party{}, err
@@ -136,7 +136,7 @@ func (h *App) storeParty(ctx context.Context) (im.Party, error) {
 	return im.Party{Kind: im.PartyStore, Store: &st}, nil
 }
 
-func (h *App) storePartyOf(ctx context.Context, accountID uuid.UUID) (im.Party, error) {
+func (h *App) storePartyOf(ctx context.Context, accountID ids.AccountID) (im.Party, error) {
 	st, err := h.caller.StoreOf(ctx, accountID)
 	if err != nil {
 		return im.Party{}, err

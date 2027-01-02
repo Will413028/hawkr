@@ -28,24 +28,24 @@ type Deps struct {
 	Media        model.Media
 	Evidence     *evidence.Service
 	Jobs         jobs.Enqueuer
-	Buyers       func(context.Context, []ids.BuyerID) (map[ids.BuyerID]uuid.UUID, error)
+	Buyers       func(context.Context, []ids.BuyerID) (map[ids.BuyerID]ids.AccountID, error)
 	Now          func() time.Time
 	Preservation *preservation.Module
 }
 
-var eraseHolds = retention.Policy[erasedBuyer]{Job: "buyer.erase", Accounts: func(b erasedBuyer) []uuid.UUID { return retention.Self(b.accountID) }}
+var eraseHolds = retention.Policy[erasedBuyer]{Job: "buyer.erase", Accounts: func(b erasedBuyer) []ids.AccountID { return retention.Self(b.accountID) }}
 
 var blockHolds = retention.Policy[blockOfBuyer]{
 	Job:      "buyer.cleanup_pii",
-	Accounts: func(b blockOfBuyer) []uuid.UUID { return retention.Self(b.blockerAccountID) },
+	Accounts: func(b blockOfBuyer) []ids.AccountID { return retention.Self(b.blockerAccountID) },
 	Buyers:   func(b blockOfBuyer) []ids.BuyerID { return retention.Self(b.blockedBuyerID) },
 }
 
-type erasedBuyer struct{ accountID uuid.UUID }
+type erasedBuyer struct{ accountID ids.AccountID }
 
 type blockOfBuyer struct {
 	blockedBuyerID, blockerBuyerID ids.BuyerID
-	blockerAccountID               uuid.UUID
+	blockerAccountID               ids.AccountID
 }
 
 type Service struct {

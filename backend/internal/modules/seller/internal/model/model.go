@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -190,7 +191,7 @@ type Store struct {
 	Profile
 	StoreID              uuid.UUID
 	StoreCode            int64
-	AccountID            uuid.UUID
+	AccountID            ids.AccountID
 	Version              int64
 	Currency             string
 	Status               Status
@@ -241,7 +242,7 @@ type StoreListInput struct {
 
 	KYCAwaitingReview bool
 
-	AccountID *uuid.UUID
+	AccountID *ids.AccountID
 
 	Suspended *bool
 	PageSize  int32
@@ -263,7 +264,7 @@ type StoreStats struct {
 }
 
 type ApplyInput struct {
-	AccountID                                   uuid.UUID
+	AccountID                                   ids.AccountID
 	StoreName, Description, ContactPhone, Prize string
 
 	Address *postaladdr.Address
@@ -283,7 +284,7 @@ type UpdateProfileInput struct {
 	Prize, WebsiteURL                        *string
 
 	LogoToken, CoverToken string
-	UploaderID            uuid.UUID
+	UploaderID            ids.AccountID
 }
 
 type StoreProfileWritten struct {
@@ -313,14 +314,14 @@ type StoreOpened struct {
 	EventID    uuid.UUID
 	StoreID    uuid.UUID
 	StoreCode  int64
-	AccountID  uuid.UUID
+	AccountID  ids.AccountID
 }
 
 type StoreSuspended struct {
 	OccurredAt   time.Time
 	EventID      uuid.UUID
 	StoreID      uuid.UUID
-	AccountID    uuid.UUID
+	AccountID    ids.AccountID
 	SuspensionID uuid.UUID
 }
 
@@ -328,7 +329,7 @@ type StoreUnsuspended struct {
 	OccurredAt   time.Time
 	EventID      uuid.UUID
 	StoreID      uuid.UUID
-	AccountID    uuid.UUID
+	AccountID    ids.AccountID
 	SuspensionID uuid.UUID
 }
 
@@ -337,7 +338,7 @@ type StoreClosing struct {
 	EventID    uuid.UUID
 	StoreID    uuid.UUID
 	StoreCode  int64
-	AccountID  uuid.UUID
+	AccountID  ids.AccountID
 	Reason     ClosedBy
 }
 
@@ -345,7 +346,7 @@ type StoreClosingReasonAdded struct {
 	OccurredAt time.Time
 	EventID    uuid.UUID
 	StoreID    uuid.UUID
-	AccountID  uuid.UUID
+	AccountID  ids.AccountID
 	Reason     ClosedBy
 }
 
@@ -354,7 +355,7 @@ type StoreResumed struct {
 	EventID    uuid.UUID
 	StoreID    uuid.UUID
 	StoreCode  int64
-	AccountID  uuid.UUID
+	AccountID  ids.AccountID
 }
 
 type StoreClosed struct {
@@ -362,7 +363,7 @@ type StoreClosed struct {
 	EventID    uuid.UUID
 	StoreID    uuid.UUID
 	StoreCode  int64
-	AccountID  uuid.UUID
+	AccountID  ids.AccountID
 }
 
 type StoreReopened struct {
@@ -370,7 +371,7 @@ type StoreReopened struct {
 	EventID    uuid.UUID
 	StoreID    uuid.UUID
 	StoreCode  int64
-	AccountID  uuid.UUID
+	AccountID  ids.AccountID
 }
 
 type StoreRetired struct {
@@ -378,7 +379,7 @@ type StoreRetired struct {
 	EventID    uuid.UUID
 	StoreID    uuid.UUID
 	StoreCode  int64
-	AccountID  uuid.UUID
+	AccountID  ids.AccountID
 }
 
 func Error(ctx context.Context, err error) error {
@@ -390,14 +391,15 @@ func Error(ctx context.Context, err error) error {
 
 type StoreAccount struct {
 	StoreID   uuid.UUID
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 }
 
 const MaxLiveStoresPage = 1000
 
-func NonNil(ids ...uuid.UUID) error {
+func NonNil[I comparable](ids ...I) error {
+	var zero I
 	for _, id := range ids {
-		if id == uuid.Nil() {
+		if id == zero {
 			return apperr.DeveloperOnly(apperr.KindInvalidInput, "ID is required")
 		}
 	}

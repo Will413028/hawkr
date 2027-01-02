@@ -4,6 +4,8 @@ import (
 	"time"
 
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type Basis string
@@ -143,7 +145,7 @@ const (
 func (i LinkedIdentity) CountsAsGround() bool { return i != LinkedBankAccount }
 
 type LinkedHit struct {
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	Identity  LinkedIdentity
 }
 

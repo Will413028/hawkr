@@ -214,9 +214,9 @@ const storeAccountID = `-- name: StoreAccountID :one
 SELECT account_id FROM seller.stores WHERE store_id = $1
 `
 
-func (q *Queries) StoreAccountID(ctx context.Context, storeID uuid.UUID) (uuid.UUID, error) {
+func (q *Queries) StoreAccountID(ctx context.Context, storeID uuid.UUID) (ids.AccountID, error) {
 	row := q.db.QueryRow(ctx, storeAccountID, storeID)
-	var account_id uuid.UUID
+	var account_id ids.AccountID
 	err := row.Scan(&account_id)
 	return account_id, err
 }

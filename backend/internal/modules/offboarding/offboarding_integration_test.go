@@ -150,7 +150,7 @@ func setupWith(t *testing.T, extra ...migrate.Module) *fixture {
 	return &fixture{db: d, identity: id, buyer: b, seller: sl, orders: orders, module: m, queue: queue, bus: bus}
 }
 
-func (f *fixture) erase(t *testing.T, accountID uuid.UUID, buyerID ids.BuyerID) {
+func (f *fixture) erase(t *testing.T, accountID ids.AccountID, buyerID ids.BuyerID) {
 	t.Helper()
 	ctx := context.Background()
 	if err := f.identity.ReleaseErasure(ctx, accountID); err != nil {
@@ -164,7 +164,7 @@ func (f *fixture) erase(t *testing.T, accountID uuid.UUID, buyerID ids.BuyerID) 
 	}
 }
 
-func (f *fixture) account(t *testing.T) (uuid.UUID, ids.BuyerID) {
+func (f *fixture) account(t *testing.T) (ids.AccountID, ids.BuyerID) {
 	t.Helper()
 	ctx := context.Background()
 	id := f.accountWithoutBuyer(t)
@@ -178,17 +178,17 @@ func (f *fixture) account(t *testing.T) (uuid.UUID, ids.BuyerID) {
 	return id, p.BuyerID
 }
 
-func (f *fixture) accountWithoutBuyer(t *testing.T) uuid.UUID {
+func (f *fixture) accountWithoutBuyer(t *testing.T) ids.AccountID {
 	t.Helper()
 	ctx := context.Background()
-	var id uuid.UUID
+	var id ids.AccountID
 	if err := f.db.Conn(ctx).QueryRow(ctx, "INSERT INTO identity.accounts (id) VALUES ($1) RETURNING id", uuid.NewV7()).Scan(&id); err != nil {
 		t.Fatal(err)
 	}
 	return id
 }
 
-func (f *fixture) count(t *testing.T, accountID uuid.UUID) int {
+func (f *fixture) count(t *testing.T, accountID ids.AccountID) int {
 	t.Helper()
 	var n int
 	if err := f.db.Conn(context.Background()).QueryRow(context.Background(), "SELECT count(*) FROM offboarding.deletion_requests WHERE account_id=$1", accountID).Scan(&n); err != nil {
@@ -409,7 +409,7 @@ type beforeAccountLock struct {
 	hook func()
 }
 
-func (b *beforeAccountLock) LockAccount(ctx context.Context, id uuid.UUID) (bool, error) {
+func (b *beforeAccountLock) LockAccount(ctx context.Context, id ids.AccountID) (bool, error) {
 	if hook := b.hook; hook != nil {
 		b.hook = nil
 		hook()
@@ -438,22 +438,22 @@ func TestStoreOpenedBetweenSnapshotAndTransactionWritesNothing(t *testing.T) {
 
 type grantSellerBeforeLock struct {
 	inner     *identity.Module
-	accountID uuid.UUID
+	accountID ids.AccountID
 }
 
-func (g *grantSellerBeforeLock) Account(ctx context.Context, id uuid.UUID) (identity.Account, error) {
+func (g *grantSellerBeforeLock) Account(ctx context.Context, id ids.AccountID) (identity.Account, error) {
 	return g.inner.Account(ctx, id)
 }
-func (g *grantSellerBeforeLock) LockAccount(ctx context.Context, id uuid.UUID) (bool, error) {
+func (g *grantSellerBeforeLock) LockAccount(ctx context.Context, id ids.AccountID) (bool, error) {
 	if err := g.inner.GrantRole(context.Background(), identity.GrantRoleInput{AccountID: g.accountID, Role: identity.RoleSeller}); err != nil {
 		return false, err
 	}
 	return g.inner.LockAccount(ctx, id)
 }
-func (g *grantSellerBeforeLock) BeginDeletion(ctx context.Context, id uuid.UUID) error {
+func (g *grantSellerBeforeLock) BeginDeletion(ctx context.Context, id ids.AccountID) error {
 	return g.inner.BeginDeletion(ctx, id)
 }
-func (g *grantSellerBeforeLock) DeleteAccount(ctx context.Context, id uuid.UUID) error {
+func (g *grantSellerBeforeLock) DeleteAccount(ctx context.Context, id ids.AccountID) error {
 	return g.inner.DeleteAccount(ctx, id)
 }
 
@@ -516,9 +516,9 @@ func TestConcurrentRequestsReuseOneProcessRow(t *testing.T) {
 
 func TestAccountWithoutBuyerIsInternalError(t *testing.T) {
 	t.Parallel()
-	cases := map[string]func(*fixture, uuid.UUID){
-		"account without buyer": func(*fixture, uuid.UUID) {},
-		"seller without buyer": func(f *fixture, id uuid.UUID) {
+	cases := map[string]func(*fixture, ids.AccountID){
+		"account without buyer": func(*fixture, ids.AccountID) {},
+		"seller without buyer": func(f *fixture, id ids.AccountID) {
 			if err := f.identity.GrantRole(context.Background(), identity.GrantRoleInput{AccountID: id, Role: identity.RoleSeller}); err != nil {
 				t.Fatal(err)
 			}
@@ -555,7 +555,7 @@ func TestReconcileBatchesAndContinuesAfterError(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	var failedID uuid.UUID
+	var failedID ids.AccountID
 	for i := 0; i < 101; i++ {
 		id, _ := f.account(t)
 		if i == 0 {
@@ -659,7 +659,7 @@ func TestRequestConstraints(t *testing.T) {
 }
 func ptrTime(v time.Time) *time.Time { return &v }
 
-func (f *fixture) store(t *testing.T, accountID uuid.UUID) seller.Store {
+func (f *fixture) store(t *testing.T, accountID ids.AccountID) seller.Store {
 	t.Helper()
 	s, err := f.seller.Apply(context.Background(), seller.ApplyInput{AcceptedAgreements: seller.CurrentApplyAcceptances(), AccountID: accountID, StoreName: "測試小店"})
 	if err != nil {
@@ -686,7 +686,7 @@ func (f *fixture) buyerStatus(t *testing.T, buyerID ids.BuyerID) string {
 	return status
 }
 
-func adminRequest(accountID uuid.UUID) RequestInput {
+func adminRequest(accountID ids.AccountID) RequestInput {
 	adminID := idfixture.Admin(99)
 	return RequestInput{AccountID: accountID, Requester: Admin, OperatorAdminID: &adminID, Reason: "管理員刪除帳號"}
 }

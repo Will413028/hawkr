@@ -8,12 +8,12 @@ import (
 )
 
 type Holds interface {
-	HeldPartiesForClearing(ctx context.Context, stores []uuid.UUID, accounts []uuid.UUID) (map[uuid.UUID]bool, map[uuid.UUID]bool, error)
+	HeldPartiesForClearing(ctx context.Context, stores []uuid.UUID, accounts []ids.AccountID) (map[uuid.UUID]bool, map[ids.AccountID]bool, error)
 }
 
 type PartyAccounts struct {
-	Buyers func(context.Context, []ids.BuyerID) (map[ids.BuyerID]uuid.UUID, error)
-	Stores func(context.Context, []uuid.UUID) (map[uuid.UUID]uuid.UUID, error)
+	Buyers func(context.Context, []ids.BuyerID) (map[ids.BuyerID]ids.AccountID, error)
+	Stores func(context.Context, []uuid.UUID) (map[uuid.UUID]ids.AccountID, error)
 }
 
 type Gate struct {
@@ -28,14 +28,14 @@ func NewGate(holds Holds, accounts PartyAccounts) Gate {
 	return newGate(holds, accounts)
 }
 
-func NewBuyerGate(holds Holds, buyers func(context.Context, []ids.BuyerID) (map[ids.BuyerID]uuid.UUID, error)) Gate {
+func NewBuyerGate(holds Holds, buyers func(context.Context, []ids.BuyerID) (map[ids.BuyerID]ids.AccountID, error)) Gate {
 	if buyers == nil {
 		panic("retention: buyer account lookup is required")
 	}
 	return newGate(holds, PartyAccounts{Buyers: buyers})
 }
 
-func NewStoreGate(holds Holds, stores func(context.Context, []uuid.UUID) (map[uuid.UUID]uuid.UUID, error)) Gate {
+func NewStoreGate(holds Holds, stores func(context.Context, []uuid.UUID) (map[uuid.UUID]ids.AccountID, error)) Gate {
 	if stores == nil {
 		panic("retention: store account lookup is required")
 	}

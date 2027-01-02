@@ -5,11 +5,11 @@ package refusal_test
 import (
 	"context"
 	"testing"
-	"uuid"
 
 	"google.golang.org/protobuf/proto"
 
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 const (
@@ -31,7 +31,7 @@ func (w *world) loginNonce(t *testing.T) string {
 	return ok(t, res, err).GetNonce()
 }
 
-func (w *world) identitiesOf(accounts ...uuid.UUID) func(t *testing.T) string {
+func (w *world) identitiesOf(accounts ...ids.AccountID) func(t *testing.T) string {
 	selections := []selection{}
 	for _, account := range accounts {
 		selections = append(selections,

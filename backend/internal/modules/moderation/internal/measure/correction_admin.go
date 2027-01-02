@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func (s *Service) SameImageSamples(ctx context.Context, subject sanction.SameImageSubject) ([]sanction.SameImageSample, error) {
@@ -218,7 +219,7 @@ func (s *Service) ReactivateSamples(ctx context.Context, in sanction.ReactivateS
 			if err != nil {
 				return err
 			}
-			var accounts []uuid.UUID
+			var accounts []ids.AccountID
 			for _, sample := range samples {
 				accounts = append(accounts, sample.OwnerAccountID)
 			}

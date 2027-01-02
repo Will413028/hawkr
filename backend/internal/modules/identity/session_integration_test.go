@@ -12,6 +12,7 @@ import (
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -55,7 +56,7 @@ func (f *fixture) lastUsed(t *testing.T, token string) time.Time {
 	return at
 }
 
-func (f *fixture) accountEmail(t *testing.T, id uuid.UUID) string {
+func (f *fixture) accountEmail(t *testing.T, id ids.AccountID) string {
 	t.Helper()
 	acc, err := f.m.Account(context.Background(), id)
 	if err != nil {
@@ -181,7 +182,7 @@ func TestAutoLinking(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			f := setup(t)
-			var existing []uuid.UUID
+			var existing []ids.AccountID
 			for i, w := range c.existing {
 				first := w
 				first.email = "setup-" + w.subject + "@gmail.com"
@@ -288,7 +289,7 @@ func TestLinkIdentityConflict(t *testing.T) {
 	err := f.m.LinkIdentity(ctx, a.AccountID, lineBob.identity())
 	wantKind(t, err, apperr.KindAlreadyExists)
 	wantReason(t, err, apperr.ReasonIdentityAlreadyLinked)
-	var owner uuid.UUID
+	var owner ids.AccountID
 	if err := f.db.Pool().QueryRow(ctx, `SELECT account_id FROM identity.account_identities WHERE provider = 'LINE' AND subject = 'line-bob'`).Scan(&owner); err != nil || owner != b.AccountID {
 		t.Fatalf("身分的擁有者 = %s, %v，預期仍是 %s", owner, err, b.AccountID)
 	}

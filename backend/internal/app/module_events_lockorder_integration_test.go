@@ -11,6 +11,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/assembly"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch"
@@ -385,7 +386,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	}
 }
 
-func lifecycleAccount(t *testing.T, ctx context.Context, accounts *identity.Module, subject string) uuid.UUID {
+func lifecycleAccount(t *testing.T, ctx context.Context, accounts *identity.Module, subject string) ids.AccountID {
 	t.Helper()
 	login, err := accounts.Login(ctx, identity.LoginInput{
 		Identity: identity.ProviderIdentity{Provider: identity.ProviderGoogle, Subject: subject, Name: subject},

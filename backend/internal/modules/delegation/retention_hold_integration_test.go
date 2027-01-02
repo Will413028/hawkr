@@ -9,6 +9,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -20,7 +21,7 @@ func TestAuditRetentionKeepsRowsOfAHeldStoreOrSellerUntilReleased(t *testing.T) 
 	s := f.start(t, startInput(admin, testStore, "ik-held"))
 	var account = idfixture.Account(4242)
 	old := f.now.Add(-800 * 24 * time.Hour)
-	insert := func(request string, seller uuid.UUID) {
+	insert := func(request string, seller ids.AccountID) {
 		t.Helper()
 		if _, err := f.db.Pool().Exec(ctx, `INSERT INTO delegation.admin_operation_audit_logs
 			(id, session_id, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name,
@@ -44,7 +45,7 @@ func TestAuditRetentionKeepsRowsOfAHeldStoreOrSellerUntilReleased(t *testing.T) 
 		"seller": preservation.Account(account),
 	} {
 		insert(name, account)
-		insert(name+"-other", idfixture.Offset(account, 1))
+		insert(name+"-other", idfixture.OffsetAccount(account, 1))
 		holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}
 		if err := f.db.InTx(ctx, func(ctx context.Context) error {
 			return registry.PlaceSubject(ctx, subject, holder, preservation.Indefinite())

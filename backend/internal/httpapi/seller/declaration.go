@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"time"
-	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/reflect/protoreflect"
@@ -18,6 +17,7 @@ import (
 	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -164,7 +164,7 @@ func serviceDescriptor() protoreflect.ServiceDescriptor {
 }
 
 type Acting interface {
-	ActingStore(ctx context.Context, accountID uuid.UUID, c model.Capability) (model.Store, error)
+	ActingStore(ctx context.Context, accountID ids.AccountID, c model.Capability) (model.Store, error)
 }
 
 type storeKey struct{}
@@ -228,7 +228,7 @@ func (i *interceptor) enter(ctx context.Context, procedure string) (context.Cont
 	return context.WithValue(ctx, storeKey{}, s), nil
 }
 
-func (i *interceptor) count(ctx context.Context, accountID uuid.UUID, procedure string, d declaration) error {
+func (i *interceptor) count(ctx context.Context, accountID ids.AccountID, procedure string, d declaration) error {
 	if d.limit == nil {
 		return nil
 	}

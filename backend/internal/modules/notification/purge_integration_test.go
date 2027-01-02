@@ -13,6 +13,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
@@ -28,7 +29,7 @@ import (
 
 type recipient struct {
 	name     string
-	account  uuid.UUID
+	account  ids.AccountID
 	audience string
 	storeID  uuid.UUID
 	intents  []string
@@ -70,11 +71,11 @@ func (r recipient) scrubbedIntents(t *testing.T, f *fixture) (scrubbed, total in
 	return scrubbed, total
 }
 
-func prefCount(t *testing.T, f *fixture, account uuid.UUID, audience string) int {
+func prefCount(t *testing.T, f *fixture, account ids.AccountID, audience string) int {
 	return f.count(t, `SELECT count(*) FROM notification.preference_overrides WHERE account_id = $1 AND audience = $2`, account, audience)
 }
 
-func seedRecipients(t *testing.T, f *fixture) (a uuid.UUID, b uuid.UUID, rs map[string]recipient) {
+func seedRecipients(t *testing.T, f *fixture) (a ids.AccountID, b ids.AccountID, rs map[string]recipient) {
 	t.Helper()
 	a, b = f.newAccount(t), f.newAccount(t)
 	rs = map[string]recipient{
@@ -100,7 +101,7 @@ func seedRecipients(t *testing.T, f *fixture) (a uuid.UUID, b uuid.UUID, rs map[
 	}
 	f.run(t)
 	f.mustExec(t, `UPDATE notification.deliveries SET status = 'SENT', sent_at = $1, locale = 'zh-TW', sent_title = '標題', sent_body = '內文'`, epoch)
-	for _, acct := range []uuid.UUID{a, b} {
+	for _, acct := range []ids.AccountID{a, b} {
 		for _, aud := range []string{"BUYER", "STORE"} {
 			f.mustExec(t, `INSERT INTO notification.preference_overrides (account_id, audience, category, channel, enabled, updated_at) VALUES ($1, $2, 'LIKE', 'PUSH', false, $3)`, acct, aud, epoch)
 		}
@@ -119,14 +120,14 @@ func seedRecipients(t *testing.T, f *fixture) (a uuid.UUID, b uuid.UUID, rs map[
 func TestPurgeAfterEachDeletionEvent(t *testing.T) {
 	type scenario struct {
 		name      string
-		publish   func(t *testing.T, f *fixture, a uuid.UUID) purge.RecipientArgs
+		publish   func(t *testing.T, f *fixture, a ids.AccountID) purge.RecipientArgs
 		gone      []string
 		prefsGone []string
 	}
 	scenarios := []scenario{
 		{
 			name: "AccountErasable",
-			publish: func(t *testing.T, f *fixture, a uuid.UUID) purge.RecipientArgs {
+			publish: func(t *testing.T, f *fixture, a ids.AccountID) purge.RecipientArgs {
 				if err := f.identity.DeleteAccount(context.Background(), a); err != nil {
 					t.Fatal(err)
 				}
@@ -141,7 +142,7 @@ func TestPurgeAfterEachDeletionEvent(t *testing.T) {
 		},
 		{
 			name: "BuyerErasable",
-			publish: func(t *testing.T, f *fixture, a uuid.UUID) purge.RecipientArgs {
+			publish: func(t *testing.T, f *fixture, a ids.AccountID) purge.RecipientArgs {
 				ctx := context.Background()
 				id, err := f.buyer.CurrentBuyerID(ctx, a)
 				if err != nil {
@@ -164,7 +165,7 @@ func TestPurgeAfterEachDeletionEvent(t *testing.T) {
 		},
 		{
 			name: "StoreRetired",
-			publish: func(t *testing.T, f *fixture, a uuid.UUID) purge.RecipientArgs {
+			publish: func(t *testing.T, f *fixture, a ids.AccountID) purge.RecipientArgs {
 				err := f.db.InTx(context.Background(), func(ctx context.Context) error {
 					return events.Publish(ctx, f.bus, seller.StoreRetired{OccurredAt: epoch, EventID: uuid.NewV7(), StoreID: idfixture.Store(11), StoreCode: 1011, AccountID: a})
 				})
@@ -232,7 +233,7 @@ func TestPurgeAfterEachDeletionEvent(t *testing.T) {
 			}
 			for _, p := range []struct {
 				key     string
-				account uuid.UUID
+				account ids.AccountID
 				aud     string
 			}{{"A/BUYER", a, "BUYER"}, {"A/STORE", a, "STORE"}, {"B/BUYER", b, "BUYER"}, {"B/STORE", b, "STORE"}} {
 				gone := false
@@ -507,6 +508,52 @@ func TestRetentionSweepDeletesExpiredRowsOnly(t *testing.T) {
 	}
 }
 
+func TestRetentionSweepChecksHoldsAgainstTheIntentRecipient(t *testing.T) {
+	r := newRetentionFixture(t)
+	held, free := idfixture.Account(1), idfixture.Account(2)
+	keep := func(intent uuid.UUID, account any, store any) {
+		r.f.mustExec(t, `UPDATE notification.intents SET kept_account_id = $2, kept_store_id = $3 WHERE id = $1`, intent, account, store)
+	}
+	inbox := func(account ids.AccountID, intent uuid.UUID) {
+		r.f.mustExec(t, `UPDATE notification.inbox_items SET account_id = $2 WHERE id = $1`, r.inbox(t, 179, intent), account)
+	}
+	inboxHeld := r.intent(t, "inbox-held", 200)
+	inbox(held, inboxHeld)
+	inboxWins := r.intent(t, "inbox-wins", 200)
+	inbox(free, inboxWins)
+	keep(inboxWins, held, nil)
+	keptStoreFills := r.intent(t, "kept-store-fills", 200)
+	inbox(free, keptStoreFills)
+	keep(keptStoreFills, free, idfixture.Store(11))
+	keptHeld := r.intent(t, "kept-held", 200)
+	keep(keptHeld, held, nil)
+	keptFree := r.intent(t, "kept-free", 200)
+	keep(keptFree, free, nil)
+	nobody := r.intent(t, "nobody", 200)
+	r.f.holdSubject(t, preservation.Account(held))
+	r.f.holdSubject(t, preservation.Store(idfixture.Store(11)))
+
+	if _, err := r.svc.Sweep(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name string
+		id   uuid.UUID
+		want bool
+	}{
+		{"收件匣的收件人被保留", inboxHeld, true},
+		{"收件匣的收件人優先於 kept 帳號", inboxWins, false},
+		{"收件匣沒有店家時用 kept 店家", keptStoreFills, true},
+		{"只有 kept 且帳號被保留", keptHeld, true},
+		{"只有 kept 且帳號沒被保留", keptFree, false},
+		{"沒有收件匣也沒有 kept", nobody, false},
+	} {
+		if got := r.exists(t, "intents", c.id); got != c.want {
+			t.Errorf("%s：存在 = %v，預期 %v", c.name, got, c.want)
+		}
+	}
+}
+
 func departedPage(t *testing.T, f *fixture, c purge.DepartedCursor) *purge.DepartedCursor {
 	t.Helper()
 	next, err := f.module.purge.SweepDepartedPage(context.Background(), c)
@@ -626,8 +673,8 @@ func TestDepartedSweepResumesFromItsSavedCursorOntoTheNextPage(t *testing.T) {
 type sharedIntent struct {
 	f          *fixture
 	intent     uuid.UUID
-	inboxOwner uuid.UUID
-	other      uuid.UUID
+	inboxOwner ids.AccountID
+	other      ids.AccountID
 }
 
 func newSharedIntent(t *testing.T, ownerHasDelivery bool, otherStore *uuid.UUID) *sharedIntent {
@@ -639,7 +686,7 @@ func newSharedIntent(t *testing.T, ownerHasDelivery bool, otherStore *uuid.UUID)
 	f.mustExec(t, `INSERT INTO notification.inbox_items (id, account_id, audience, type, params, actor_account_ids, occurred_at, created_at, updated_at)
 		VALUES ($1, $2, 'BUYER', 'test_push', '{"x":1}', '{00000000-0000-7000-800a-000000000005}', $3, $3, $3)`, item, s.inboxOwner, epoch)
 	f.mustExec(t, `INSERT INTO notification.inbox_item_intents (intent_id, inbox_item_id) VALUES ($1, $2)`, s.intent, item)
-	sent := func(account uuid.UUID, audience string, store *uuid.UUID) {
+	sent := func(account ids.AccountID, audience string, store *uuid.UUID) {
 		f.mustExec(t, `INSERT INTO notification.deliveries (id, intent_id, account_id, audience, store_id, channel, status, locale, sent_title, sent_body, sent_at, created_at, updated_at)
 			VALUES ($1, $2, $3, $4, $5, 'PUSH', 'SENT', 'zh-TW', 't', 'b', $6, $6, $6)`, uuid.NewV7(), s.intent, account, audience, store, epoch)
 	}

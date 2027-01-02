@@ -320,7 +320,7 @@ func TestTheCaseSubjectAccountIsGivenOnlyWhileTheAccountLives(t *testing.T) {
 	must(t, sellerfixture.RequestDeletion(ctx, f.db, f.identity, f.buyer, f.seller, w.authorAccount, false))
 	got, err = f.module.LiveBuyerAccountID(ctx, buyerCase.SubjectBuyerID)
 	must(t, err)
-	if got != uuid.Nil() {
+	if !got.IsZero() {
 		t.Fatalf("已刪除的帳號 = %s", got)
 	}
 }

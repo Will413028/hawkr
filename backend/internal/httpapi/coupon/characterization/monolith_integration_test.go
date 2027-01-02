@@ -39,6 +39,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/shippingfixture"
@@ -58,7 +59,7 @@ func (noDashboardOrders) StatusCounts(context.Context, uuid.UUID) (httpseller.Or
 	return httpseller.OrderStatusCounts{}, errors.New("not used")
 }
 
-func exposableStore(t *testing.T, d *db.DB, accountID uuid.UUID) {
+func exposableStore(t *testing.T, d *db.DB, accountID ids.AccountID) {
 	t.Helper()
 	if _, err := sellerfixture.ExposableStore(context.Background(), d, accountID, time.Now(), shippingfixture.DefaultProfile(d, func() time.Time { return time.Now() })); err != nil {
 		t.Fatal(err)

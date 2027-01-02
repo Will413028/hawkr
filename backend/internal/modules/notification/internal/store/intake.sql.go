@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -35,7 +36,7 @@ RETURNING id
 type InsertDeliveryParams struct {
 	ID        uuid.UUID
 	IntentID  uuid.UUID
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	Audience  string
 	StoreID   *uuid.UUID
 	Channel   string
@@ -144,7 +145,7 @@ WHERE account_id = $1 AND audience = $2 AND category = $3
 `
 
 type PreferenceOverridesParams struct {
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	Audience  string
 	Category  string
 }
@@ -189,7 +190,7 @@ RETURNING id
 
 type UpsertInboxItemParams struct {
 	ID              uuid.UUID
-	AccountID       uuid.UUID
+	AccountID       ids.AccountID
 	Audience        string
 	StoreID         *uuid.UUID
 	Type            string

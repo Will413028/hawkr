@@ -113,7 +113,7 @@ func (o *orders) OpenOrderBetween(ctx context.Context, _ ids.BuyerID, _ uuid.UUI
 
 type buyers struct {
 	mu       sync.Mutex
-	accounts map[ids.BuyerID]uuid.UUID
+	accounts map[ids.BuyerID]ids.AccountID
 	blocking bool
 	blockErr error
 	owner    *buyer.Module
@@ -122,7 +122,7 @@ type buyers struct {
 func seedBuyers(t *testing.T, d *db.DB, buyerIDs []ids.BuyerID) {
 	t.Helper()
 	ctx := context.Background()
-	accountIDs := make([]uuid.UUID, len(buyerIDs))
+	accountIDs := make([]ids.AccountID, len(buyerIDs))
 	for i, id := range buyerIDs {
 		accountIDs[i] = idfixture.Account(idfixture.Number(id.UUID()) + 1000)
 	}
@@ -140,7 +140,7 @@ func (b *buyers) RequireUnrestricted(ctx context.Context, id ids.BuyerID) error 
 	return b.owner.RequireUnrestricted(ctx, id)
 }
 
-func (b *buyers) AccountIDByBuyerID(_ context.Context, id ids.BuyerID) (uuid.UUID, error) {
+func (b *buyers) AccountIDByBuyerID(_ context.Context, id ids.BuyerID) (ids.AccountID, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if a, ok := b.accounts[id]; ok {
@@ -223,7 +223,7 @@ func (s *stores) blockedAll(ids []uuid.UUID) (map[uuid.UUID]bool, error) {
 	return out, s.blockErr
 }
 
-func activeStore(id uuid.UUID, account uuid.UUID) seller.Store {
+func activeStore(id uuid.UUID, account ids.AccountID) seller.Store {
 	return seller.Store{
 		StoreID: id, AccountID: account, Status: seller.Active, Sanctions: seller.NoSanctions(),
 		Conditions: seller.Conditions{Derived: true, Active: true, NotClosing: true},
@@ -277,7 +277,7 @@ func setup(t *testing.T) *fixture {
 	))
 	f := &fixture{
 		db: database, bus: events.NewBus(), jobs: &queue{},
-		buyers: &buyers{accounts: map[ids.BuyerID]uuid.UUID{}}, stores: &stores{byID: map[uuid.UUID]seller.Store{}}, orders: &orders{paid: true},
+		buyers: &buyers{accounts: map[ids.BuyerID]ids.AccountID{}}, stores: &stores{byID: map[uuid.UUID]seller.Store{}}, orders: &orders{paid: true},
 		now: time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC),
 	}
 	logger := slog.New(slog.NewTextHandler(&strings.Builder{}, nil))
@@ -325,7 +325,7 @@ func setup(t *testing.T) *fixture {
 	return f
 }
 
-func (f *fixture) stage(t *testing.T, accountID uuid.UUID) (string, uuid.UUID) {
+func (f *fixture) stage(t *testing.T, accountID ids.AccountID) (string, uuid.UUID) {
 	t.Helper()
 	var body bytes.Buffer
 	if err := png.Encode(&body, goimage.NewNRGBA(goimage.Rect(0, 0, 4, 4))); err != nil {

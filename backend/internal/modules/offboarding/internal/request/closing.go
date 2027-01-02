@@ -112,7 +112,7 @@ func (s *Service) AdvanceClosingStore(ctx context.Context, storeID uuid.UUID) er
 	})
 }
 
-func (s *Service) enqueueCompletion(ctx context.Context, accountID uuid.UUID) error {
+func (s *Service) enqueueCompletion(ctx context.Context, accountID ids.AccountID) error {
 	_, err := store.New(s.d.DB.Conn(ctx)).PendingRequest(ctx, accountID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil

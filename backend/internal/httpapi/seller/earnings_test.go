@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"uuid"
 
@@ -36,7 +37,7 @@ func (c closedStores) Store(_ context.Context, storeID uuid.UUID) (model.Store, 
 	return model.Store{}, apperr.DeveloperOnly(apperr.KindNotFound, "store not found")
 }
 
-func (c closedStores) AccountStores(_ context.Context, accountID uuid.UUID) ([]model.Store, error) {
+func (c closedStores) AccountStores(_ context.Context, accountID ids.AccountID) ([]model.Store, error) {
 	var out []model.Store
 	for _, s := range c.stores {
 		if s.AccountID == accountID {
@@ -120,7 +121,7 @@ func ownedStoreCalls(app *App, storeID string) map[string]func(context.Context) 
 
 func ownershipFixture(t *testing.T) (*App, *paymentModule) {
 	t.Helper()
-	store := func(id uuid.UUID, account uuid.UUID, status model.Status) model.Store {
+	store := func(id uuid.UUID, account ids.AccountID, status model.Status) model.Store {
 		s := currentStore()
 		s.StoreID, s.AccountID, s.Status = id, account, status
 		s.StoreCode, s.CreatedAt = idfixture.Number(id)+100, time.Date(2026, 10, int(idfixture.Number(id)), 1, 2, 3, 0, time.UTC)

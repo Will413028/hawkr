@@ -16,6 +16,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
@@ -88,7 +89,7 @@ func setupWebhook(t *testing.T, secret string) *webhookFixture {
 		Preservation:  preservation.New(preservation.Deps{DB: d, Now: time.Now}),
 		StoreAccounts: partyfixture.DB(d).Stores,
 		DB:            d, Identity: id, Buyer: buyers, Seller: &fakeStores{retired: map[uuid.UUID]bool{}}, Validity: noVouchers{}, Jobs: &jobQueue{}, Now: time.Now, NewID: uuid.NewV7, Logger: log,
-		Contacts: &fakeContacts{m: map[uuid.UUID]identity.ContactEmail{}}, Locales: id,
+		Contacts: &fakeContacts{m: map[ids.AccountID]identity.ContactEmail{}}, Locales: id,
 		Push: fcm.NewFake(nil), Mail: resend.NewFake(nil), Inbox: box, ResendWebhookSecret: secret, SuppressionKeys: testSuppressionKeys,
 	}, testRegistry{})
 	return &webhookFixture{db: d, module: m, box: box, jobs: jobs}

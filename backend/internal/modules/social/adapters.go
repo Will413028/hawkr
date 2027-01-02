@@ -19,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/readcache"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
@@ -32,7 +33,7 @@ type contentMatcher interface {
 	post.Matcher
 }
 
-type measureLinkedAccountIDs func(context.Context, db.DBTX, uuid.UUID) ([]uuid.UUID, error)
+type measureLinkedAccountIDs func(context.Context, db.DBTX, ids.AccountID) ([]ids.AccountID, error)
 
 type ports struct {
 	DB     *db.DB
@@ -43,8 +44,8 @@ type ports struct {
 	ContentMatch            contentMatcher
 	MeasureLinkedAccountIDs measureLinkedAccountIDs
 	Jobs                    jobs.Enqueuer
-	StoreAccount            func(context.Context, uuid.UUID) (uuid.UUID, error)
-	StoreIDsByAccount       func(context.Context, uuid.UUID) ([]uuid.UUID, error)
+	StoreAccount            func(context.Context, uuid.UUID) (ids.AccountID, error)
+	StoreIDsByAccount       func(context.Context, ids.AccountID) ([]uuid.UUID, error)
 	Buyers                  actor.Buyers
 	Stores                  readcache.Stores
 	Parties                 retention.PartyAccounts
@@ -67,7 +68,7 @@ func portsOf(d Deps) ports {
 		Media:   d.Media, Fingerprints: d.Media, ContentMatch: d.ContentMatch, StoreIDsByAccount: d.Sellers.StoreIDsByAccount,
 		Jobs: d.Jobs, Buyers: d.Buyers, Products: catalogProducts{d.Catalog}, Stores: d.Sellers, StoreBlocks: d.Sellers,
 		MeasureLinkedAccountIDs: d.Sellers.MeasureLinkedAccountIDs,
-		StoreAccount: func(ctx context.Context, storeID uuid.UUID) (uuid.UUID, error) {
+		StoreAccount: func(ctx context.Context, storeID uuid.UUID) (ids.AccountID, error) {
 			st, err := d.Sellers.Store(ctx, storeID)
 			return st.AccountID, err
 		},

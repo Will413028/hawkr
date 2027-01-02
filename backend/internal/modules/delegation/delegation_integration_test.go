@@ -157,7 +157,7 @@ func build(t *testing.T, withSocial bool) *fixture {
 func (f *fixture) deps() ports {
 	parties := partyfixture.DB(f.db)
 	if f.realSocial == nil {
-		parties = partyfixture.Each(noBuyerAccount, func(_ context.Context, storeID uuid.UUID) (uuid.UUID, error) {
+		parties = partyfixture.Each(noBuyerAccount, func(_ context.Context, storeID uuid.UUID) (ids.AccountID, error) {
 			return idfixture.Account(idfixture.Number(storeID) + 900000), nil
 		})
 	}
@@ -261,8 +261,8 @@ func (noSchedules) PendingSchedulerRefs(context.Context, social.ScheduleKind) ([
 	return nil, nil
 }
 
-func noBuyerAccount(_ context.Context, buyerID ids.BuyerID) (uuid.UUID, error) {
-	return uuid.Nil(), fmt.Errorf("delegation 不查買家帳號，卻查了 %s", buyerID)
+func noBuyerAccount(_ context.Context, buyerID ids.BuyerID) (ids.AccountID, error) {
+	return ids.AccountID{}, fmt.Errorf("delegation 不查買家帳號，卻查了 %s", buyerID)
 }
 
 func (f *fixture) stage(t *testing.T, uploader sellerfixture.Uploader) string {

@@ -11,13 +11,14 @@ import (
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 type stintWorld struct {
 	exposed, pending, suspended, deleting, closed, reopened Store
-	closedAccount                                           uuid.UUID
+	closedAccount                                           ids.AccountID
 	suspension                                              sanction
 }
 

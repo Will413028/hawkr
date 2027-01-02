@@ -19,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/pdq"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
@@ -37,7 +38,7 @@ type holdWorld struct {
 	*dispositionFixture
 	kind      contentkind.Kind
 	job       *moderation.Repost
-	accountID uuid.UUID
+	accountID ids.AccountID
 	storeID   uuid.UUID
 	hash      pdq.Hash
 }
@@ -441,7 +442,7 @@ func (w *holdWorld) releaseHold(id uuid.UUID, identity string) {
 	w.must(release(context.Background(), id, identity))
 }
 
-func (w *holdWorld) linkSamples(measure moderation.Measure, accountID uuid.UUID) {
+func (w *holdWorld) linkSamples(measure moderation.Measure, accountID ids.AccountID) {
 	w.t.Helper()
 	w.exec(`UPDATE contentmatch.bank_entries SET linked_account_ids = array_append(linked_account_ids, $2) WHERE measure_id = $1`, measure.ID, accountID)
 }

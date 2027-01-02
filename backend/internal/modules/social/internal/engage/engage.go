@@ -188,13 +188,13 @@ func (s *Service) RecordShare(ctx context.Context, buyerID ids.BuyerID, postID u
 }
 
 type Viewer struct {
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	IP        string
 	UserAgent string
 }
 
 func (s *Service) RecordView(ctx context.Context, c model.Caller, postID uuid.UUID, v Viewer) (bool, error) {
-	if v.AccountID == uuid.Nil() && v.IP == "" {
+	if v.AccountID.IsZero() && v.IP == "" {
 		return false, nil
 	}
 	now := s.d.Now().UTC()

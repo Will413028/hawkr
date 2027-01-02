@@ -42,7 +42,7 @@ func GenderValues() []Gender { return []Gender{Male, Female, Other} }
 
 type Profile struct {
 	BuyerID   ids.BuyerID
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	Version   int64
 
 	Status                   Status
@@ -74,12 +74,12 @@ type Display struct {
 
 type AccountRef struct {
 	BuyerID   ids.BuyerID
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 }
 
 type Reference struct {
 	BuyerID     ids.BuyerID
-	AccountID   uuid.UUID
+	AccountID   ids.AccountID
 	DisplayName string
 }
 
@@ -215,21 +215,21 @@ type BuyerDeleted struct {
 	OccurredAt time.Time
 	EventID    uuid.UUID
 	BuyerID    ids.BuyerID
-	AccountID  uuid.UUID
+	AccountID  ids.AccountID
 }
 
 type BuyerErasable struct {
 	OccurredAt time.Time
 	EventID    uuid.UUID
 	BuyerID    ids.BuyerID
-	AccountID  uuid.UUID
+	AccountID  ids.AccountID
 }
 
 type BuyerDeletionRequested struct {
 	OccurredAt time.Time
 	EventID    uuid.UUID
 	BuyerID    ids.BuyerID
-	AccountID  uuid.UUID
+	AccountID  ids.AccountID
 }
 
 func Error(ctx context.Context, err error) error {
@@ -249,9 +249,10 @@ func Positive[I comparable](ids ...I) error {
 	return nil
 }
 
-func NonNil(ids ...uuid.UUID) error {
+func NonNil[I comparable](ids ...I) error {
+	var zero I
 	for _, id := range ids {
-		if id == (uuid.UUID{}) {
+		if id == zero {
 			return apperr.DeveloperOnly(apperr.KindInvalidInput, "ids are required")
 		}
 	}

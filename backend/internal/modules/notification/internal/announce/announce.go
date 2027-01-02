@@ -40,7 +40,7 @@ const (
 )
 
 type Recipient struct {
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	StoreID   uuid.UUID
 	Cursor    uuid.UUID
 }

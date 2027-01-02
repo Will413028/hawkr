@@ -56,21 +56,21 @@ type Ref struct {
 type FreezeInput struct {
 	CaptureID  uuid.UUID
 	Holder     preservation.Holder
-	AccountID  uuid.UUID
+	AccountID  ids.AccountID
 	CapturedAt time.Time
 	Refs       []Ref
 }
 
 type ReportInput struct {
 	Ref        Ref
-	AccountID  uuid.UUID
+	AccountID  ids.AccountID
 	CapturedAt time.Time
 }
 
 type Target struct {
 	tx         db.DBTX
 	ref        Ref
-	accountID  uuid.UUID
+	accountID  ids.AccountID
 	capturedAt time.Time
 }
 
@@ -125,8 +125,8 @@ type Service struct {
 	media        Media
 	fingerprints FingerprintReader
 	contentmatch ContentMatcher
-	storeAccount func(context.Context, uuid.UUID) (uuid.UUID, error)
-	linkedIDs    func(context.Context, db.DBTX, uuid.UUID) ([]uuid.UUID, error)
+	storeAccount func(context.Context, uuid.UUID) (ids.AccountID, error)
+	linkedIDs    func(context.Context, db.DBTX, ids.AccountID) ([]ids.AccountID, error)
 	reader       Reader
 	pres         *preservation.Module
 	holds        pevidence.Holds[preservation.Owner, preservation.Holder]
@@ -135,7 +135,7 @@ type Service struct {
 	newID        func() uuid.UUID
 }
 
-func New(database *db.DB, pres *preservation.Module, media Media, fingerprints FingerprintReader, matcher ContentMatcher, storeAccount func(context.Context, uuid.UUID) (uuid.UUID, error), linkedIDs func(context.Context, db.DBTX, uuid.UUID) ([]uuid.UUID, error), reader Reader, parties retention.PartyAccounts, now func() time.Time, newID func() uuid.UUID) *Service {
+func New(database *db.DB, pres *preservation.Module, media Media, fingerprints FingerprintReader, matcher ContentMatcher, storeAccount func(context.Context, uuid.UUID) (ids.AccountID, error), linkedIDs func(context.Context, db.DBTX, ids.AccountID) ([]ids.AccountID, error), reader Reader, parties retention.PartyAccounts, now func() time.Time, newID func() uuid.UUID) *Service {
 	s := &Service{db: database, media: media, fingerprints: fingerprints, contentmatch: matcher, storeAccount: storeAccount, linkedIDs: linkedIDs, reader: reader, pres: pres, now: now, newID: newID}
 	s.holds = pevidence.Holds[preservation.Owner, preservation.Holder]{Registry: pres, Owner: preservation.OwnerSocial, Lock: func(ctx context.Context, id uuid.UUID) error {
 		_, err := s.q(ctx).LockEvidenceSnapshotByID(ctx, id)
@@ -200,7 +200,7 @@ func (s *Service) LockReportTarget(ctx context.Context, in ReportInput) (Target,
 	if !ok {
 		return Target{}, errors.New("social: report evidence target lock requires the caller's transaction")
 	}
-	if in.AccountID == uuid.Nil() || in.CapturedAt.IsZero() {
+	if in.AccountID.IsZero() || in.CapturedAt.IsZero() {
 		return Target{}, errors.New("social: invalid report evidence freeze input")
 	}
 	found, err := s.lockContent(ctx, in.Ref)
@@ -592,7 +592,7 @@ func (s *Service) printImages(ctx context.Context, images []Image) error {
 	return nil
 }
 
-func (s *Service) freezeScreened(ctx context.Context, p store.SocialPost, prints map[uuid.UUID]media.ImageFingerprint, accountID uuid.UUID) (contentkind.EvidenceSnapshotRef, error) {
+func (s *Service) freezeScreened(ctx context.Context, p store.SocialPost, prints map[uuid.UUID]media.ImageFingerprint, accountID ids.AccountID) (contentkind.EvidenceSnapshotRef, error) {
 	if _, ok := db.TxFrom(ctx); !ok {
 		return contentkind.EvidenceSnapshotRef{}, errors.New("social: screened evidence must be frozen in a transaction")
 	}

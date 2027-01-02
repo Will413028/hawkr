@@ -6,6 +6,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/pdq"
 )
 
@@ -21,7 +22,7 @@ type ViolatingImages struct {
 	Title            string
 	SnapshotID       uuid.UUID
 	Images           []ViolatingImage
-	LinkedAccountIDs []uuid.UUID
+	LinkedAccountIDs []ids.AccountID
 }
 
 func (m *Module) RegisterViolating(ctx context.Context, in ViolatingImages) (int, error) {

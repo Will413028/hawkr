@@ -5,6 +5,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/gcis"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/kyc"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
@@ -152,7 +153,7 @@ func (m *Module) CancelKYC(ctx context.Context, in CancelKYCInput) (KYCApplicati
 	return m.kyc.Cancel(ctx, in)
 }
 
-func (m *Module) MyKYC(ctx context.Context, accountID uuid.UUID) (KYCApplication, error) {
+func (m *Module) MyKYC(ctx context.Context, accountID ids.AccountID) (KYCApplication, error) {
 	return m.kyc.Mine(ctx, accountID)
 }
 

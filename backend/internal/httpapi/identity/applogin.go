@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"time"
-	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/durationpb"
@@ -17,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -30,7 +30,7 @@ type appLoginModule interface {
 	IssueAppNonce(ctx context.Context) (string, time.Time, error)
 	ConsumeAppNonce(ctx context.Context, nonce string) error
 	Login(ctx context.Context, in identity.LoginInput) (identity.LoginResult, error)
-	LinkIdentity(ctx context.Context, accountID uuid.UUID, id identity.ProviderIdentity) error
+	LinkIdentity(ctx context.Context, accountID ids.AccountID, id identity.ProviderIdentity) error
 }
 
 type AppLogin struct {

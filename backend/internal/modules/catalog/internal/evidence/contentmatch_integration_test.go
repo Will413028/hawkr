@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/pdq"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
@@ -56,8 +57,8 @@ func TestSnapshotImagesAreHandedOverWithTheirSnapshot(t *testing.T) {
 	matcher := &catalogContentMatcher{}
 	service := &Service{
 		db: database, contentmatch: matcher,
-		linkedIDs: func(context.Context, db.DBTX, uuid.UUID) ([]uuid.UUID, error) {
-			return []uuid.UUID{idfixture.Account(703)}, nil
+		linkedIDs: func(context.Context, db.DBTX, ids.AccountID) ([]ids.AccountID, error) {
+			return []ids.AccountID{idfixture.Account(703)}, nil
 		}, newID: uuid.NewV7,
 	}
 	digest := sha256.Sum256(content)
@@ -97,7 +98,7 @@ func TestSnapshotImagesAreHandedOverWithTheirSnapshot(t *testing.T) {
 		{AssetID: skipped, Fingerprint: pdq.Hash{2}, Quality: sharp, Detectable: true},
 		{AssetID: blurry},
 	}
-	if call.SnapshotID != snapshotID || call.Title != "商品" || call.MeasureID != derivedMeasureID || call.RootMeasureID() != rootMeasureID || !slices.Equal(call.LinkedAccountIDs, []uuid.UUID{idfixture.Account(703)}) || !slices.Equal(call.Images, want) {
+	if call.SnapshotID != snapshotID || call.Title != "商品" || call.MeasureID != derivedMeasureID || call.RootMeasureID() != rootMeasureID || !slices.Equal(call.LinkedAccountIDs, []ids.AccountID{idfixture.Account(703)}) || !slices.Equal(call.Images, want) {
 		t.Fatalf("call = %+v", call)
 	}
 }

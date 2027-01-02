@@ -10,9 +10,10 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
-func (e *orderEnv) afterSaleRows(t *testing.T, account uuid.UUID, id uuid.UUID) []string {
+func (e *orderEnv) afterSaleRows(t *testing.T, account ids.AccountID, id uuid.UUID) []string {
 	t.Helper()
 	rows, err := e.db.Pool().Query(context.Background(), `SELECT type FROM notification.inbox_items WHERE account_id = $1 AND params->>'after_sale_id' = $2 ORDER BY type`, account, id.String())
 	if err != nil {

@@ -9,6 +9,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 	"github.com/Will413028/hawkr/backend/internal/platform/viewerkey"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
@@ -26,7 +27,7 @@ func (f *productFixture) views(storeID uuid.UUID) int {
 	return f.count(`SELECT count(*) FROM catalog.product_views WHERE store_id = $1`, storeID)
 }
 
-func (f *productFixture) activeProduct(storeID uuid.UUID, accountID uuid.UUID, title string) Product {
+func (f *productFixture) activeProduct(storeID uuid.UUID, accountID ids.AccountID, title string) Product {
 	f.t.Helper()
 	p := f.create(storeID, accountID, f.input(title))
 	if err := setStatusP(f.m, f.ct, storeID, p.ID, StatusActive); err != nil {

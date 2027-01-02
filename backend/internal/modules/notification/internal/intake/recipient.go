@@ -7,6 +7,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type Checks struct {
@@ -26,7 +27,7 @@ const (
 	GoneStoreRetired   Gone = "store_retired"
 )
 
-func CheckRecipient(ctx context.Context, c Checks, audience model.Audience, accountID uuid.UUID, storeID uuid.UUID) (Gone, error) {
+func CheckRecipient(ctx context.Context, c Checks, audience model.Audience, accountID ids.AccountID, storeID uuid.UUID) (Gone, error) {
 	account, err := c.Accounts.Account(ctx, accountID)
 	if err != nil {
 		if apperr.KindOf(err) == apperr.KindNotFound {

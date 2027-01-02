@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/pdq"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
@@ -139,7 +140,7 @@ func (m *Module) SampleActive(ctx context.Context, entryID uuid.UUID) (bool, err
 	return m.bank.SampleActive(ctx, entryID)
 }
 
-func (m *Module) SameImageSamples(ctx context.Context, event MatchEvent, fallbackAccounts []uuid.UUID) (SameImageSamples, error) {
+func (m *Module) SameImageSamples(ctx context.Context, event MatchEvent, fallbackAccounts []ids.AccountID) (SameImageSamples, error) {
 	accounts, err := m.bank.HitScope(ctx, event.BankEntryID, fallbackAccounts)
 	if err != nil {
 		return SameImageSamples{}, err
@@ -176,7 +177,7 @@ func (m *Module) WithdrawClearance(ctx context.Context, id uuid.UUID, adminID uu
 	return m.bank.WithdrawClearance(ctx, id, adminID)
 }
 
-func (m *Module) PriorClearances(ctx context.Context, accountID uuid.UUID) ([]PriorClearance, error) {
+func (m *Module) PriorClearances(ctx context.Context, accountID ids.AccountID) ([]PriorClearance, error) {
 	return m.bank.PriorClearances(ctx, accountID)
 }
 

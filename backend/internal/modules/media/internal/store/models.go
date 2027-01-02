@@ -7,6 +7,7 @@ package store
 import (
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/jackc/pgx/v5/pgtype"
 	"uuid"
 )
@@ -55,7 +56,7 @@ type MediaSecureChunk struct {
 type MediaStagedUpload struct {
 	ID                  uuid.UUID
 	TokenHash           []byte
-	UploaderAccountID   *uuid.UUID
+	UploaderAccountID   *ids.AccountID
 	UploaderAdminID     *uuid.UUID
 	DelegatedStoreID    *uuid.UUID
 	Visibility          string

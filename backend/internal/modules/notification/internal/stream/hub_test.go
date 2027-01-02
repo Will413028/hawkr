@@ -13,16 +13,19 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func fakeRead(_ context.Context, key Key, storeID uuid.UUID) (Inbox, error) {
-	return Inbox{UnreadCount: int32(idfixture.Number(storeID) + idfixture.Number(key.AccountID)*10)}, nil
+	return Inbox{UnreadCount: int32(idfixture.Number(storeID) + idfixture.Number(key.AccountID.UUID())*10)}, nil
 }
 
-func buyer(account uuid.UUID) Key    { return Key{AccountID: account, Audience: model.AudienceBuyer} }
-func storeKey(account uuid.UUID) Key { return Key{AccountID: account, Audience: model.AudienceStore} }
+func buyer(account ids.AccountID) Key { return Key{AccountID: account, Audience: model.AudienceBuyer} }
+func storeKey(account ids.AccountID) Key {
+	return Key{AccountID: account, Audience: model.AudienceStore}
+}
 
 func next(t *testing.T, s *Subscription) Event {
 	t.Helper()
@@ -202,7 +205,7 @@ func TestFailedReadKeepsTheDirtyMarkAndHints(t *testing.T) {
 	wantNone(t, s)
 }
 
-func ids(n int) []uuid.UUID {
+func numberedIDs(n int) []uuid.UUID {
 	out := make([]uuid.UUID, n)
 	for i := range out {
 		out[i] = uuid.NewV7()
@@ -216,7 +219,7 @@ func TestNewItemIDsAreAnOrderedDeduplicatedUnionAcrossCoalescedSignals(t *testin
 	if ev := next(t, s); len(ev.Inbox.NewItemIDs) != 0 || ev.Inbox.NewItemsTruncated {
 		t.Fatalf("連線建立的第一則不帶新通知 ID：%+v", ev.Inbox)
 	}
-	x := ids(2)
+	x := numberedIDs(2)
 	h.InboxChanged(buyer(idfixture.Account(1)), uuid.Nil(), model.StateHintNone, x[0])
 	h.InboxChanged(buyer(idfixture.Account(1)), uuid.Nil(), model.StateHintNone, x[1])
 	h.InboxChanged(buyer(idfixture.Account(1)), uuid.Nil(), model.StateHintNone, x[0])
@@ -245,13 +248,13 @@ func TestMoreThanTheCapMarksTruncatedAndDropsTheIDs(t *testing.T) {
 	h := newHub(fakeRead, 8, slog.New(slog.DiscardHandler))
 	s := subscribe(t, h, buyer(idfixture.Account(1)), uuid.Nil())
 	next(t, s)
-	for _, id := range ids(MaxNewItemIDs) {
+	for _, id := range numberedIDs(MaxNewItemIDs) {
 		h.InboxChanged(buyer(idfixture.Account(1)), uuid.Nil(), model.StateHintNone, id)
 	}
 	if ev := next(t, s); len(ev.Inbox.NewItemIDs) != MaxNewItemIDs || ev.Inbox.NewItemsTruncated {
 		t.Fatalf("剛好等於上限不算超過：%d 個、truncated=%v", len(ev.Inbox.NewItemIDs), ev.Inbox.NewItemsTruncated)
 	}
-	for _, id := range ids(MaxNewItemIDs + 1) {
+	for _, id := range numberedIDs(MaxNewItemIDs + 1) {
 		h.InboxChanged(buyer(idfixture.Account(1)), uuid.Nil(), model.StateHintNone, id)
 	}
 	ev := next(t, s)
@@ -274,7 +277,7 @@ func TestRestoreAfterReadFailureKeepsTheIDsAndMergesLaterOnes(t *testing.T) {
 	}, 8, slog.New(slog.DiscardHandler))
 	s := subscribe(t, h, buyer(idfixture.Account(1)), uuid.Nil())
 	next(t, s)
-	x := ids(3)
+	x := numberedIDs(3)
 	h.InboxChanged(buyer(idfixture.Account(1)), uuid.Nil(), model.StateHintNone, x[0])
 	h.InboxChanged(buyer(idfixture.Account(1)), uuid.Nil(), model.StateHintNone, x[1])
 	fail = true
@@ -299,7 +302,7 @@ func TestRestoreOverTheCapBecomesTruncated(t *testing.T) {
 	}, 8, slog.New(slog.DiscardHandler))
 	s := subscribe(t, h, buyer(idfixture.Account(1)), uuid.Nil())
 	next(t, s)
-	for _, id := range ids(MaxNewItemIDs) {
+	for _, id := range numberedIDs(MaxNewItemIDs) {
 		h.InboxChanged(buyer(idfixture.Account(1)), uuid.Nil(), model.StateHintNone, id)
 	}
 	fail = true

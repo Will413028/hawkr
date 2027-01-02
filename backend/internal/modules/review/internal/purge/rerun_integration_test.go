@@ -41,7 +41,7 @@ func (ownStores) Store(_ context.Context, id uuid.UUID) (seller.Store, error) {
 
 type ownBuyers struct{}
 
-func (ownBuyers) AccountIDByBuyerID(_ context.Context, id ids.BuyerID) (uuid.UUID, error) {
+func (ownBuyers) AccountIDByBuyerID(_ context.Context, id ids.BuyerID) (ids.AccountID, error) {
 	return idfixture.Account(idfixture.Number(idfixture.Offset(id.UUID(), int64(2000)))), nil
 }
 
@@ -58,7 +58,7 @@ func TestPurgeBatchCountsNothingWhenTheRerunFindsTheReviewsDeleted(t *testing.T)
 		VALUES ($1, 'N1', $2, '00000000-0000-7000-800b-000000000007', '00000000-0000-7000-800c-000000000008', $3, 5, 'sku', 100, $4, 'TWD')`, uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), now); err != nil {
 		t.Fatal(err)
 	}
-	s := purge.New(purge.Deps{Logger: slog.New(slog.DiscardHandler), Preservation: preservation.New(preservation.Deps{DB: d, Now: func() time.Time { return now }}), DB: d, Jobs: noJobs{}, Media: mediatest.NewFake(), Stores: ownStores{}, Buyers: ownBuyers{}, Parties: partyfixture.Each(ownBuyers{}.AccountIDByBuyerID, func(_ context.Context, id uuid.UUID) (uuid.UUID, error) {
+	s := purge.New(purge.Deps{Logger: slog.New(slog.DiscardHandler), Preservation: preservation.New(preservation.Deps{DB: d, Now: func() time.Time { return now }}), DB: d, Jobs: noJobs{}, Media: mediatest.NewFake(), Stores: ownStores{}, Buyers: ownBuyers{}, Parties: partyfixture.Each(ownBuyers{}.AccountIDByBuyerID, func(_ context.Context, id uuid.UUID) (ids.AccountID, error) {
 		return idfixture.Account(idfixture.Number(idfixture.Offset(id, int64(1000)))), nil
 	}), NewID: uuid.NewV7, Now: func() time.Time { return now }})
 	testdb.BetweenAttempts(t, d, "review.reviews", "40001", func() {

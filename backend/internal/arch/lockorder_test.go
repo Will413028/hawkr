@@ -1,8 +1,11 @@
 package arch
 
 import (
+	"go/parser"
+	"go/token"
 	"maps"
 	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -95,6 +98,33 @@ func TestAModuleMayLockLastOnlyWhenItWritesItsOwnHoldsAndDependsOnNothing(t *tes
 	}
 	if got := lockOrderProblems(deps, order, map[string][]string{"holds_mod": {"holds_mod：寫 buyer.buyers"}}); !anyContains(got, "寫 buyer.buyers") {
 		t.Errorf("條件不成立卻沒有違規：%v", got)
+	}
+}
+
+func TestIDsImportsNoProjectPackage(t *testing.T) {
+	t.Parallel()
+	paths, err := filepath.Glob(filepath.Join(moduleRoot(t), "internal", "platform", "ids", "*.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	scanned := 0
+	for _, path := range paths {
+		if strings.HasSuffix(path, "_test.go") {
+			continue
+		}
+		scanned++
+		f, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.ImportsOnly)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, i := range f.Imports {
+			if strings.HasPrefix(strings.Trim(i.Path.Value, `"`), ModulePath+"/") {
+				t.Errorf("%s import %s：ids 在可最後上鎖模組的允許清單裡，不得依賴專案內的套件", path, i.Path.Value)
+			}
+		}
+	}
+	if scanned == 0 {
+		t.Fatal("沒有掃到任何檔")
 	}
 }
 

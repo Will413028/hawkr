@@ -2,6 +2,7 @@ package identity
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"testing"
 	"uuid"
@@ -33,7 +34,7 @@ func (f *referenceAccounts) Admins(context.Context, []uuid.UUID) (map[uuid.UUID]
 	return out, nil
 }
 
-func (f *referenceAccounts) Accounts(_ context.Context, ids []uuid.UUID) ([]identity.Account, error) {
+func (f *referenceAccounts) Accounts(_ context.Context, ids []ids.AccountID) ([]identity.Account, error) {
 	f.calls++
 	var out []identity.Account
 	for _, a := range f.accounts {
@@ -50,7 +51,7 @@ type referenceBuyers struct {
 	calls int
 }
 
-func (f *referenceBuyers) References(_ context.Context, accountIDs []uuid.UUID, buyerIDs []ids.BuyerID) ([]buyer.Reference, error) {
+func (f *referenceBuyers) References(_ context.Context, accountIDs []ids.AccountID, buyerIDs []ids.BuyerID) ([]buyer.Reference, error) {
 	f.calls++
 	var out []buyer.Reference
 	for _, r := range f.refs {
@@ -61,9 +62,9 @@ func (f *referenceBuyers) References(_ context.Context, accountIDs []uuid.UUID, 
 	return out, nil
 }
 
-func referenceStrings(ids ...uuid.UUID) []string {
-	out := make([]string, len(ids))
-	for i, id := range ids {
+func referenceStrings(values ...fmt.Stringer) []string {
+	out := make([]string, len(values))
+	for i, id := range values {
 		out[i] = id.String()
 	}
 	return out

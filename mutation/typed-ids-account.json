@@ -1,0 +1,14 @@
+{"mutants": [
+  {"id": "intent-recipient-kept-over-inbox", "stack": "go-integration", "file": "backend/internal/modules/notification/internal/purge/purge.go",
+   "old": "cmp.Or(accounts[r.ID], r.KeptAccountID)", "new": "cmp.Or(r.KeptAccountID, accounts[r.ID])",
+   "test": "internal/modules/notification ^TestRetentionSweepChecksHoldsAgainstTheIntentRecipient$",
+   "why": "kept 帳號蓋過收件匣的收件人，保全查錯人"},
+  {"id": "intent-recipient-drops-kept-store", "stack": "go-integration", "file": "backend/internal/modules/notification/internal/purge/purge.go",
+   "old": "cmp.Or(stores[r.ID], r.KeptStoreID)", "new": "cmp.Or(stores[r.ID])",
+   "test": "internal/modules/notification ^TestRetentionSweepChecksHoldsAgainstTheIntentRecipient$",
+   "why": "收件匣沒有店家時不再用 kept 店家，保全中的店家被刪"},
+  {"id": "intent-recipient-skips-inbox-account", "stack": "go-integration", "file": "backend/internal/modules/notification/internal/purge/purge.go",
+   "old": "accounts[r.IntentID], stores[r.IntentID] = &r.AccountID, r.StoreID", "new": "stores[r.IntentID] = r.StoreID",
+   "test": "internal/modules/notification ^TestRetentionSweepChecksHoldsAgainstTheIntentRecipient$",
+   "why": "收件匣收件人不參與保全判斷"}
+]}

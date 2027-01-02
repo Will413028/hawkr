@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
@@ -58,7 +59,7 @@ func (s *Service) EffectTermination(ctx context.Context, measureID uuid.UUID) er
 		if !active {
 			return nil
 		}
-		if err := s.d.Stores.LockAccountStores(ctx, []uuid.UUID{m.AccountID}); err != nil {
+		if err := s.d.Stores.LockAccountStores(ctx, []ids.AccountID{m.AccountID}); err != nil {
 			return err
 		}
 		if err := s.d.Stores.RecomputeSuspension(ctx, m.AccountID, at); err != nil {

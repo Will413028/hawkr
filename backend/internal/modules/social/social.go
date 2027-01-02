@@ -696,7 +696,7 @@ func (m *Module) RegisterViolatingImages(ctx context.Context, in contentaction.S
 	return m.evidence.RegisterViolatingImages(ctx, in)
 }
 
-func (m *Module) ListScreenable(ctx context.Context, accountIDs []uuid.UUID, after uuid.UUID, limit int32) ([]uuid.UUID, error) {
+func (m *Module) ListScreenable(ctx context.Context, accountIDs []ids.AccountID, after uuid.UUID, limit int32) ([]uuid.UUID, error) {
 	return m.post.ListScreenable(ctx, accountIDs, after, limit)
 }
 

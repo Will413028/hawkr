@@ -16,7 +16,7 @@ import (
 
 func TestReadAndConversationMethodsReturnNotFoundForAnotherBuyer(t *testing.T) {
 	c := setup(t, &fakeModule{})
-	other := idfixture.Offset(accountID, 1)
+	other := idfixture.OffsetAccount(accountID, 1)
 	id := ownedRun.String()
 	calls := map[string]func() error{
 		"GetSnapshot": func() error {

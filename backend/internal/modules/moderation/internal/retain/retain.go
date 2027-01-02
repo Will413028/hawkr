@@ -9,6 +9,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type Retainer struct {
@@ -22,7 +23,7 @@ func New(database *db.DB, now func() time.Time, pres *preservation.Module) *Reta
 }
 
 type OrderTarget struct {
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	StoreID   *uuid.UUID
 }
 

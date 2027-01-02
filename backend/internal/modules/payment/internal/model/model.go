@@ -119,9 +119,10 @@ type PayoutDeadlineApproaching struct {
 	Tier       DeadlineTier
 }
 
-func NonNil(ids ...uuid.UUID) error {
+func NonNil[I comparable](ids ...I) error {
+	var zero I
 	for _, id := range ids {
-		if id == uuid.Nil() {
+		if id == zero {
 			return apperr.DeveloperOnly(apperr.KindInvalidInput, "ids are required")
 		}
 	}

@@ -153,7 +153,7 @@ func TestModerationOutcomesMapToTheReportOutcomeCategories(t *testing.T) {
 }
 
 func TestStoreSideTypesResolveTheStoreOwner(t *testing.T) {
-	r := fakeResolver{stores: map[uuid.UUID]uuid.UUID{idfixture.Store(11): idfixture.Account(501)}}
+	r := fakeResolver{stores: map[uuid.UUID]ids.AccountID{idfixture.Store(11): idfixture.Account(501)}}
 	e := entryOf(t, "store_suspended")
 	x, ok, err := e.Expand(context.Background(), r, mustJSON(t, StoreSuspendedParams{StoreID: idfixture.Store(11), MeasureID: exampleMeasureID, OccurredAt: exampleAt}))
 	if err != nil || !ok || x.Recipient != (Recipient{AccountID: idfixture.Account(501), StoreID: idfixture.Store(11)}) {
@@ -168,7 +168,7 @@ func TestStoreSideTypesResolveTheStoreOwner(t *testing.T) {
 }
 
 func TestReportNoticesSkipReportersWhoAreGone(t *testing.T) {
-	r := fakeResolver{buyers: map[ids.BuyerID]uuid.UUID{idfixture.Buyer(42): idfixture.Account(4)}, stores: map[uuid.UUID]uuid.UUID{idfixture.Store(11): idfixture.Account(1)}}
+	r := fakeResolver{buyers: map[ids.BuyerID]ids.AccountID{idfixture.Buyer(42): idfixture.Account(4)}, stores: map[uuid.UUID]ids.AccountID{idfixture.Store(11): idfixture.Account(1)}}
 	for name, gone := range map[string]ReportSubmissionParams{
 		"report_insufficient":       {ReportID: exampleReportID, BuyerID: idfixture.Buyer(43), OccurredAt: exampleAt},
 		"store_report_insufficient": {ReportID: exampleReportID, StoreID: idfixture.Store(12), OccurredAt: exampleAt},
@@ -180,7 +180,7 @@ func TestReportNoticesSkipReportersWhoAreGone(t *testing.T) {
 }
 
 func TestExpandRejectsValuesThatHaveNoText(t *testing.T) {
-	r := fakeResolver{buyers: map[ids.BuyerID]uuid.UUID{idfixture.Buyer(42): idfixture.Account(4)}, stores: map[uuid.UUID]uuid.UUID{idfixture.Store(11): idfixture.Account(1)}}
+	r := fakeResolver{buyers: map[ids.BuyerID]ids.AccountID{idfixture.Buyer(42): idfixture.Account(4)}, stores: map[uuid.UUID]ids.AccountID{idfixture.Store(11): idfixture.Account(1)}}
 	for name, c := range map[string]struct {
 		typ    string
 		params any
@@ -259,7 +259,7 @@ func TestAResumedStoreThatIsStillSuspendedIsNotToldItCanTakeOrders(t *testing.T)
 	e := entryOf(t, "store_resumed")
 	raw := []byte(`{"store_id":"00000000-0000-7000-800c-00000000000b","event_id":"0190a000-0000-7000-8000-000000000007","occurred_at":"2026-11-23T04:30:00Z"}`)
 	for suspended, want := range map[bool]bool{true: false, false: true} {
-		r := fakeResolver{stores: map[uuid.UUID]uuid.UUID{idfixture.Store(11): idfixture.Account(5)}, suspended: map[uuid.UUID]bool{idfixture.Store(11): suspended}}
+		r := fakeResolver{stores: map[uuid.UUID]ids.AccountID{idfixture.Store(11): idfixture.Account(5)}, suspended: map[uuid.UUID]bool{idfixture.Store(11): suspended}}
 		_, ok, err := e.Expand(context.Background(), r, raw)
 		if err != nil || ok != want {
 			t.Errorf("停權=%v：寄送=%v（%v），預期 %v", suspended, ok, err, want)

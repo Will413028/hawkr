@@ -9,6 +9,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation/internal/register"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
 )
 
@@ -48,7 +49,7 @@ const (
 
 func Store(storeID uuid.UUID) Subject { return register.Store(storeID) }
 
-func Account(accountID uuid.UUID) Subject { return register.Account(accountID) }
+func Account(accountID ids.AccountID) Subject { return register.Account(accountID) }
 
 func Until(t time.Time) Deadline { return register.Until(t) }
 
@@ -96,7 +97,7 @@ func (m *Module) PeekHeldSubjects(ctx context.Context, subjects []Subject, now t
 	return m.register.PeekHeldSubjects(ctx, subjects, now, holders...)
 }
 
-func (m *Module) HeldPartiesForClearing(ctx context.Context, stores []uuid.UUID, accounts []uuid.UUID) (map[uuid.UUID]bool, map[uuid.UUID]bool, error) {
+func (m *Module) HeldPartiesForClearing(ctx context.Context, stores []uuid.UUID, accounts []ids.AccountID) (map[uuid.UUID]bool, map[ids.AccountID]bool, error) {
 	return m.register.HeldPartiesForClearing(ctx, stores, accounts)
 }
 

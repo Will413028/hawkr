@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -17,8 +18,8 @@ UPDATE notification.inbox_items SET params = '{}'::jsonb, actor_account_ids = '{
 WHERE id = ANY($1::uuid[])
 `
 
-func (q *Queries) BlankInboxItemsByID(ctx context.Context, ids []uuid.UUID) error {
-	_, err := q.db.Exec(ctx, blankInboxItemsByID, ids)
+func (q *Queries) BlankInboxItemsByID(ctx context.Context, argIds []uuid.UUID) error {
+	_, err := q.db.Exec(ctx, blankInboxItemsByID, argIds)
 	return err
 }
 
@@ -29,7 +30,7 @@ WHERE account_id = $1
 `
 
 type DeleteAccountPreferenceOverridesParams struct {
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	Audience  *string
 }
 
@@ -42,8 +43,8 @@ const deleteDeliveriesByID = `-- name: DeleteDeliveriesByID :execrows
 DELETE FROM notification.deliveries WHERE id = ANY($1::uuid[])
 `
 
-func (q *Queries) DeleteDeliveriesByID(ctx context.Context, ids []uuid.UUID) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteDeliveriesByID, ids)
+func (q *Queries) DeleteDeliveriesByID(ctx context.Context, argIds []uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteDeliveriesByID, argIds)
 	if err != nil {
 		return 0, err
 	}
@@ -54,8 +55,8 @@ const deleteInboxItemsByID = `-- name: DeleteInboxItemsByID :execrows
 DELETE FROM notification.inbox_items WHERE id = ANY($1::uuid[])
 `
 
-func (q *Queries) DeleteInboxItemsByID(ctx context.Context, ids []uuid.UUID) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteInboxItemsByID, ids)
+func (q *Queries) DeleteInboxItemsByID(ctx context.Context, argIds []uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteInboxItemsByID, argIds)
 	if err != nil {
 		return 0, err
 	}
@@ -66,12 +67,45 @@ const deleteIntentsByID = `-- name: DeleteIntentsByID :execrows
 DELETE FROM notification.intents WHERE id = ANY($1::uuid[])
 `
 
-func (q *Queries) DeleteIntentsByID(ctx context.Context, ids []uuid.UUID) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteIntentsByID, ids)
+func (q *Queries) DeleteIntentsByID(ctx context.Context, argIds []uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteIntentsByID, argIds)
 	if err != nil {
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const intentInboxRecipients = `-- name: IntentInboxRecipients :many
+SELECT l.intent_id, x.account_id, x.store_id
+FROM notification.inbox_item_intents l
+JOIN notification.inbox_items x ON x.id = l.inbox_item_id
+WHERE l.intent_id = ANY($1::uuid[])
+`
+
+type IntentInboxRecipientsRow struct {
+	IntentID  uuid.UUID
+	AccountID ids.AccountID
+	StoreID   *uuid.UUID
+}
+
+func (q *Queries) IntentInboxRecipients(ctx context.Context, intentIds []uuid.UUID) ([]IntentInboxRecipientsRow, error) {
+	rows, err := q.db.Query(ctx, intentInboxRecipients, intentIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []IntentInboxRecipientsRow{}
+	for rows.Next() {
+		var i IntentInboxRecipientsRow
+		if err := rows.Scan(&i.IntentID, &i.AccountID, &i.StoreID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const keepIntentForRecipient = `-- name: KeepIntentForRecipient :exec
@@ -81,7 +115,7 @@ WHERE id = $3
 `
 
 type KeepIntentForRecipientParams struct {
-	AccountID *uuid.UUID
+	AccountID *ids.AccountID
 	StoreID   *uuid.UUID
 	ID        uuid.UUID
 }
@@ -135,15 +169,15 @@ type ListAccountsHoldingDataParams struct {
 	MaxRows        int32
 }
 
-func (q *Queries) ListAccountsHoldingData(ctx context.Context, arg ListAccountsHoldingDataParams) ([]uuid.UUID, error) {
+func (q *Queries) ListAccountsHoldingData(ctx context.Context, arg ListAccountsHoldingDataParams) ([]ids.AccountID, error) {
 	rows, err := q.db.Query(ctx, listAccountsHoldingData, arg.AfterAccountID, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.AccountID{}
 	for rows.Next() {
-		var account_id uuid.UUID
+		var account_id ids.AccountID
 		if err := rows.Scan(&account_id); err != nil {
 			return nil, err
 		}
@@ -207,7 +241,7 @@ ORDER BY store_id, account_id
 `
 
 type ListStoreRecipientsHoldingDataRow struct {
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	StoreID   uuid.UUID
 }
 
@@ -240,7 +274,7 @@ FOR UPDATE
 `
 
 type LockAccountPreferenceOverridesParams struct {
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	Audience  *string
 }
 
@@ -282,7 +316,7 @@ type LockExpiredDeliveriesParams struct {
 
 type LockExpiredDeliveriesRow struct {
 	ID        uuid.UUID
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	StoreID   *uuid.UUID
 	CreatedAt time.Time
 }
@@ -335,7 +369,7 @@ type LockExpiredInboxItemsParams struct {
 
 type LockExpiredInboxItemsRow struct {
 	ID        uuid.UUID
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	StoreID   *uuid.UUID
 	UpdatedAt time.Time
 }
@@ -371,10 +405,8 @@ func (q *Queries) LockExpiredInboxItems(ctx context.Context, arg LockExpiredInbo
 }
 
 const lockExpiredIntents = `-- name: LockExpiredIntents :many
-SELECT i.id, x.account_id, x.store_id, i.kept_account_id, i.kept_store_id, i.created_at
+SELECT i.id, i.kept_account_id, i.kept_store_id, i.created_at
 FROM notification.intents i
-LEFT JOIN notification.inbox_item_intents l ON l.intent_id = i.id
-LEFT JOIN notification.inbox_items x ON x.id = l.inbox_item_id
 WHERE i.created_at < $1
   AND NOT EXISTS (SELECT 1 FROM notification.deliveries d WHERE d.intent_id = i.id)
   AND (i.created_at, i.id) > ($2::timestamptz, $3::uuid)
@@ -392,9 +424,7 @@ type LockExpiredIntentsParams struct {
 
 type LockExpiredIntentsRow struct {
 	ID            uuid.UUID
-	AccountID     *uuid.UUID
-	StoreID       *uuid.UUID
-	KeptAccountID *uuid.UUID
+	KeptAccountID *ids.AccountID
 	KeptStoreID   *uuid.UUID
 	CreatedAt     time.Time
 }
@@ -415,8 +445,6 @@ func (q *Queries) LockExpiredIntents(ctx context.Context, arg LockExpiredIntents
 		var i LockExpiredIntentsRow
 		if err := rows.Scan(
 			&i.ID,
-			&i.AccountID,
-			&i.StoreID,
 			&i.KeptAccountID,
 			&i.KeptStoreID,
 			&i.CreatedAt,
@@ -446,7 +474,7 @@ FOR UPDATE
 
 type LockRecipientDeliveryTextParams struct {
 	AfterID   uuid.UUID
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	Audience  *string
 	StoreID   *uuid.UUID
 	MaxRows   int32
@@ -503,7 +531,7 @@ FOR UPDATE
 
 type LockRecipientInboxItemsParams struct {
 	AfterID   uuid.UUID
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	Audience  *string
 	StoreID   *uuid.UUID
 	MaxRows   int32
@@ -596,7 +624,7 @@ FOR UPDATE OF s
 
 type LockRecipientIntentsParams struct {
 	AfterID   uuid.UUID
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	Audience  *string
 	StoreID   *uuid.UUID
 	MaxRows   int32
@@ -638,8 +666,8 @@ const scrubDeliveriesText = `-- name: ScrubDeliveriesText :exec
 UPDATE notification.deliveries SET locale = NULL, sent_title = NULL, sent_body = NULL WHERE id = ANY($1::uuid[])
 `
 
-func (q *Queries) ScrubDeliveriesText(ctx context.Context, ids []uuid.UUID) error {
-	_, err := q.db.Exec(ctx, scrubDeliveriesText, ids)
+func (q *Queries) ScrubDeliveriesText(ctx context.Context, argIds []uuid.UUID) error {
+	_, err := q.db.Exec(ctx, scrubDeliveriesText, argIds)
 	return err
 }
 
@@ -658,7 +686,7 @@ const scrubIntentsParams = `-- name: ScrubIntentsParams :exec
 UPDATE notification.intents SET params = '{}'::jsonb WHERE id = ANY($1::uuid[])
 `
 
-func (q *Queries) ScrubIntentsParams(ctx context.Context, ids []uuid.UUID) error {
-	_, err := q.db.Exec(ctx, scrubIntentsParams, ids)
+func (q *Queries) ScrubIntentsParams(ctx context.Context, argIds []uuid.UUID) error {
+	_, err := q.db.Exec(ctx, scrubIntentsParams, argIds)
 	return err
 }

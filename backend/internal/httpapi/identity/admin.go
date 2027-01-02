@@ -2,10 +2,8 @@ package identity
 
 import (
 	"context"
-	"encoding/binary"
 	"fmt"
 	"strings"
-	"time"
 	"uuid"
 
 	"connectrpc.com/connect"
@@ -34,17 +32,17 @@ type AdminAccounts interface {
 	Admin(ctx context.Context, adminID uuid.UUID) (identity.Admin, error)
 	ListAccounts(ctx context.Context, in identity.ListAccountsInput) (identity.AccountPage, error)
 	ListAdmins(ctx context.Context, in identity.ListAdminsInput) (identity.AdminPage, error)
-	Account(ctx context.Context, id uuid.UUID) (identity.Account, error)
-	Accounts(ctx context.Context, ids []uuid.UUID) ([]identity.Account, error)
+	Account(ctx context.Context, id ids.AccountID) (identity.Account, error)
+	Accounts(ctx context.Context, ids []ids.AccountID) ([]identity.Account, error)
 	Admins(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]identity.Admin, error)
-	AdminRevealEmail(ctx context.Context, actor adminaudit.Actor, accountID uuid.UUID, grounds reveal.ContactGrounds) (string, error)
+	AdminRevealEmail(ctx context.Context, actor adminaudit.Actor, accountID ids.AccountID, grounds reveal.ContactGrounds) (string, error)
 }
 
 type AccountBuyers interface {
-	CurrentBuyerIDsByAccounts(ctx context.Context, accountIDs []uuid.UUID) (map[uuid.UUID]ids.BuyerID, error)
-	AccountIDByBuyerID(ctx context.Context, buyerID ids.BuyerID) (uuid.UUID, error)
-	AccountRestricted(ctx context.Context, accountID uuid.UUID) (bool, error)
-	References(ctx context.Context, accountIDs []uuid.UUID, buyerIDs []ids.BuyerID) ([]buyer.Reference, error)
+	CurrentBuyerIDsByAccounts(ctx context.Context, accountIDs []ids.AccountID) (map[ids.AccountID]ids.BuyerID, error)
+	AccountIDByBuyerID(ctx context.Context, buyerID ids.BuyerID) (ids.AccountID, error)
+	AccountRestricted(ctx context.Context, accountID ids.AccountID) (bool, error)
+	References(ctx context.Context, accountIDs []ids.AccountID, buyerIDs []ids.BuyerID) ([]buyer.Reference, error)
 }
 
 type BuyerMeasureKinds interface {
@@ -163,8 +161,8 @@ func (h *Admin) ListAccounts(ctx context.Context, req *connect.Request[adminpb.L
 	return connect.NewResponse(out), nil
 }
 
-func (h *Admin) accountPBs(ctx context.Context, accounts []identity.Account) ([]*adminpb.Account, map[uuid.UUID]ids.BuyerID, error) {
-	ids := make([]uuid.UUID, len(accounts))
+func (h *Admin) accountPBs(ctx context.Context, accounts []identity.Account) ([]*adminpb.Account, map[ids.AccountID]ids.BuyerID, error) {
+	ids := make([]ids.AccountID, len(accounts))
 	for i, a := range accounts {
 		ids[i] = a.ID
 	}
@@ -194,7 +192,7 @@ func AccountPB(a identity.Account) *adminpb.Account {
 }
 
 func (h *Admin) GetAccount(ctx context.Context, req *connect.Request[adminpb.GetAccountRequest]) (*connect.Response[adminpb.GetAccountResponse], error) {
-	id, err := rpc.ParseID("account_id", req.Msg.GetAccountId())
+	id, err := rpc.ParseEntityID[ids.AccountID]("account_id", req.Msg.GetAccountId())
 	if err != nil {
 		return nil, err
 	}
@@ -234,7 +232,7 @@ func (h *Admin) RevealAccountEmail(ctx context.Context, req *connect.Request[adm
 	if err != nil {
 		return nil, err
 	}
-	accountID, err := rpc.ParseID("account_id", req.Msg.GetAccountId())
+	accountID, err := rpc.ParseEntityID[ids.AccountID]("account_id", req.Msg.GetAccountId())
 	if err != nil {
 		return nil, err
 	}
@@ -256,7 +254,7 @@ func (h *Admin) DeleteAccount(ctx context.Context, req *connect.Request[adminpb.
 	if err != nil {
 		return nil, err
 	}
-	accountID, err := rpc.ParseID("account_id", req.Msg.GetAccountId())
+	accountID, err := rpc.ParseEntityID[ids.AccountID]("account_id", req.Msg.GetAccountId())
 	if err != nil {
 		return nil, err
 	}
@@ -284,54 +282,29 @@ func (h *Admin) SignOut(ctx context.Context, _ *connect.Request[adminpb.SignOutR
 	return connect.NewResponse(&adminpb.SignOutResponse{}), nil
 }
 
-func encodeTimeIDCursor(createdAt time.Time, id uuid.UUID) []byte {
-	b := binary.BigEndian.AppendUint64(nil, uint64(createdAt.UnixNano()))
-	return append(b, id[:]...)
-}
-
-func decodeTimeIDCursor(b []byte) (time.Time, uuid.UUID, error) {
-	invalid := rpc.DeveloperError(connect.CodeInvalidArgument, "page_token cannot be used; start from the first page")
-	if len(b) != 24 {
-		return time.Time{}, uuid.Nil(), invalid
-	}
-	createdAt := time.Unix(0, int64(binary.BigEndian.Uint64(b[:8]))).UTC() //nolint:gosec // cursor restores the original signed bits
-	var id uuid.UUID
-	copy(id[:], b[8:])
-	if id == uuid.Nil() {
-		return time.Time{}, uuid.Nil(), invalid
-	}
-	return createdAt, id, nil
-}
-
 func encodeAdminCursor(c *identity.AdminCursor) []byte {
-	b := binary.BigEndian.AppendUint64(nil, uint64(c.CreatedAt.UnixNano()))
-	return append(b, c.ID[:]...)
+	return rpc.EncodeTimeIDKey(c.CreatedAt, c.ID)
 }
 
 func decodeAdminCursor(b []byte) (*identity.AdminCursor, error) {
-	invalid := rpc.DeveloperError(connect.CodeInvalidArgument, "page_token cannot be used; start from the first page")
-	if len(b) != 24 {
-		return nil, invalid
+	at, id, err := rpc.DecodeTimeIDKey[ids.AdminID](b)
+	if err != nil {
+		return nil, err
 	}
-	c := &identity.AdminCursor{CreatedAt: time.Unix(0, int64(binary.BigEndian.Uint64(b[:8]))).UTC()} //nolint:gosec // cursor restores the original signed bits
-	copy(c.ID[:], b[8:])
-	if c.ID == uuid.Nil() {
-		return nil, invalid
-	}
-	return c, nil
+	return &identity.AdminCursor{CreatedAt: at, ID: id.UUID()}, nil
 }
 
 func encodeAccountCursor(c *identity.AccountCursor) []byte {
 	if c == nil {
 		return nil
 	}
-	return encodeTimeIDCursor(c.CreatedAt, c.ID)
+	return rpc.EncodeTimeIDKey(c.CreatedAt, c.ID.UUID())
 }
 
 func decodeAccountCursor(b []byte) (*identity.AccountCursor, error) {
-	createdAt, id, err := decodeTimeIDCursor(b)
+	at, id, err := rpc.DecodeTimeIDKey[ids.AccountID](b)
 	if err != nil {
 		return nil, err
 	}
-	return &identity.AccountCursor{CreatedAt: createdAt, ID: id}, nil
+	return &identity.AccountCursor{CreatedAt: at, ID: id}, nil
 }

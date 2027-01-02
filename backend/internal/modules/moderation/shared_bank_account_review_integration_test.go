@@ -14,6 +14,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"uuid"
 
@@ -80,7 +81,7 @@ func (f *fixture) sharedBankRows(t *testing.T, at time.Time) []reviewRow {
 	return out
 }
 
-func (f *fixture) sanctionedThenShared(t *testing.T) (m Measure, accountO uuid.UUID, sO seller.Store) {
+func (f *fixture) sanctionedThenShared(t *testing.T) (m Measure, accountO ids.AccountID, sO seller.Store) {
 	t.Helper()
 	_, sS := f.approvedWithFingerprints(t, fpShared)
 	f.tick(time.Hour)

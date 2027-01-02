@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -20,7 +21,7 @@ LIMIT 1
 `
 
 type CurrentAccountSuspensionParams struct {
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	Now       time.Time
 }
 
@@ -45,7 +46,7 @@ ON CONFLICT (measure_id) DO NOTHING
 
 type InsertAccountSuspensionParams struct {
 	MeasureID uuid.UUID
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	Now       time.Time
 	EndsAt    *time.Time
 }
@@ -72,7 +73,7 @@ WHERE measure_id = $2 AND account_id = $3 AND released_at IS NULL
 type ReleaseAccountSuspensionParams struct {
 	Now       time.Time
 	MeasureID uuid.UUID
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 }
 
 func (q *Queries) ReleaseAccountSuspension(ctx context.Context, arg ReleaseAccountSuspensionParams) (int64, error) {
@@ -91,7 +92,7 @@ WHERE account_id = $2 AND released_at IS NULL
 
 type ReleaseAllAccountSuspensionsParams struct {
 	Now       time.Time
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 }
 
 func (q *Queries) ReleaseAllAccountSuspensions(ctx context.Context, arg ReleaseAllAccountSuspensionsParams) (int64, error) {
@@ -111,7 +112,7 @@ WHERE measure_id = $2 AND account_id = $3 AND released_at IS NULL
 type RescheduleAccountSuspensionParams struct {
 	EndsAt    *time.Time
 	MeasureID uuid.UUID
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 }
 
 func (q *Queries) RescheduleAccountSuspension(ctx context.Context, arg RescheduleAccountSuspensionParams) (int64, error) {
@@ -132,15 +133,15 @@ type SuspendedAccountIDsParams struct {
 	Now        time.Time
 }
 
-func (q *Queries) SuspendedAccountIDs(ctx context.Context, arg SuspendedAccountIDsParams) ([]uuid.UUID, error) {
+func (q *Queries) SuspendedAccountIDs(ctx context.Context, arg SuspendedAccountIDsParams) ([]ids.AccountID, error) {
 	rows, err := q.db.Query(ctx, suspendedAccountIDs, arg.AccountIds, arg.Now)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.AccountID{}
 	for rows.Next() {
-		var account_id uuid.UUID
+		var account_id ids.AccountID
 		if err := rows.Scan(&account_id); err != nil {
 			return nil, err
 		}

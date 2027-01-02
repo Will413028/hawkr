@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -18,15 +19,15 @@ WHERE account_id = ANY($1::uuid[]) AND status = 'PENDING_ORDERS'
 ORDER BY account_id
 `
 
-func (q *Queries) AccountsWithOpenRequest(ctx context.Context, accountIds []uuid.UUID) ([]uuid.UUID, error) {
+func (q *Queries) AccountsWithOpenRequest(ctx context.Context, accountIds []uuid.UUID) ([]ids.AccountID, error) {
 	rows, err := q.db.Query(ctx, accountsWithOpenRequest, accountIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.AccountID{}
 	for rows.Next() {
-		var account_id uuid.UUID
+		var account_id ids.AccountID
 		if err := rows.Scan(&account_id); err != nil {
 			return nil, err
 		}
@@ -72,7 +73,7 @@ RETURNING id, account_id, status, requested_at, completed_at
 
 type InsertCompletedRequestParams struct {
 	ID          uuid.UUID
-	AccountID   uuid.UUID
+	AccountID   ids.AccountID
 	RequestedAt time.Time
 }
 
@@ -123,7 +124,7 @@ ORDER BY requested_at DESC, id DESC
 LIMIT 1
 `
 
-func (q *Queries) LatestRequest(ctx context.Context, accountID uuid.UUID) (OffboardingDeletionRequest, error) {
+func (q *Queries) LatestRequest(ctx context.Context, accountID ids.AccountID) (OffboardingDeletionRequest, error) {
 	row := q.db.QueryRow(ctx, latestRequest, accountID)
 	var i OffboardingDeletionRequest
 	err := row.Scan(
@@ -144,19 +145,19 @@ LIMIT $2
 `
 
 type PendingBatchParams struct {
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	Limit     int32
 }
 
-func (q *Queries) PendingBatch(ctx context.Context, arg PendingBatchParams) ([]uuid.UUID, error) {
+func (q *Queries) PendingBatch(ctx context.Context, arg PendingBatchParams) ([]ids.AccountID, error) {
 	rows, err := q.db.Query(ctx, pendingBatch, arg.AccountID, arg.Limit)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.AccountID{}
 	for rows.Next() {
-		var account_id uuid.UUID
+		var account_id ids.AccountID
 		if err := rows.Scan(&account_id); err != nil {
 			return nil, err
 		}
@@ -173,7 +174,7 @@ SELECT id, account_id, status, requested_at, completed_at FROM offboarding.delet
 WHERE account_id = $1 AND status = 'PENDING_ORDERS'
 `
 
-func (q *Queries) PendingRequest(ctx context.Context, accountID uuid.UUID) (OffboardingDeletionRequest, error) {
+func (q *Queries) PendingRequest(ctx context.Context, accountID ids.AccountID) (OffboardingDeletionRequest, error) {
 	row := q.db.QueryRow(ctx, pendingRequest, accountID)
 	var i OffboardingDeletionRequest
 	err := row.Scan(
@@ -215,7 +216,7 @@ RETURNING id, account_id, status, requested_at, completed_at
 
 type UpsertPendingRequestParams struct {
 	ID          uuid.UUID
-	AccountID   uuid.UUID
+	AccountID   ids.AccountID
 	RequestedAt time.Time
 }
 

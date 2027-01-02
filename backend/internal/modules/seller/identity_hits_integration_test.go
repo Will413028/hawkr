@@ -10,11 +10,12 @@ import (
 
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
-func (f *fixture) hitAccounts(t *testing.T, measureID uuid.UUID, exceptAccount uuid.UUID, at time.Time) []uuid.UUID {
+func (f *fixture) hitAccounts(t *testing.T, measureID uuid.UUID, exceptAccount ids.AccountID, at time.Time) []ids.AccountID {
 	t.Helper()
 	return sellerfixture.HitAccounts(t, f.db, measureID, exceptAccount, at)
 }
@@ -25,7 +26,7 @@ func TestMeasureLinkedAccountIDsUsesCurrentIdentityHashes(t *testing.T) {
 	accountS, _ := f.approvedWithFingerprints(t, fpShared)
 	accountO, _ := f.approvedWithFingerprints(t, fpShared)
 	measureID := uuid.NewV7()
-	var got []uuid.UUID
+	var got []ids.AccountID
 	if err := f.db.InTx(context.Background(), func(ctx context.Context) error {
 		var err error
 		got, err = f.module.MeasureLinkedAccountIDs(ctx, f.db.Conn(ctx), accountS)
@@ -33,7 +34,7 @@ func TestMeasureLinkedAccountIDsUsesCurrentIdentityHashes(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(got, []uuid.UUID{accountO}) {
+	if !slices.Equal(got, []ids.AccountID{accountO}) {
 		t.Fatalf("linked accounts = %v, want [%s]", got, accountO)
 	}
 	if count := f.count(t, "SELECT count(*) FROM seller.measure_identities mi JOIN seller.restrictions r ON r.id = mi.restriction_id WHERE r.source_id = $1::uuid::text", measureID); count != 0 {
@@ -48,7 +49,7 @@ func TestSnapshotStillHitsAfterTheSanctionedAccountsHashesExpire(t *testing.T) {
 	accountS, sS := f.approvedWithFingerprints(t, fpShared)
 	accountO, _ := f.approvedWithFingerprints(t, fpShared)
 	m := f.suspend(t, sS.StoreID)
-	if got := f.linkedAccountIDs(t, m); !slices.Equal(got, []uuid.UUID{accountO}) {
+	if got := f.linkedAccountIDs(t, m); !slices.Equal(got, []ids.AccountID{accountO}) {
 		t.Fatalf("前提：處分時 O 已命中：%v", got)
 	}
 	_, err := sellerfixture.Close(ctx, f.db, f.module, accountS)
@@ -68,10 +69,10 @@ func TestSnapshotStillHitsAfterTheSanctionedAccountsHashesExpire(t *testing.T) {
 	if n := f.count(t, "SELECT count(*) FROM seller.measure_identities mi JOIN seller.restrictions r ON r.id = mi.restriction_id WHERE r.source_id = $1::uuid::text", m.ID); n == 0 {
 		t.Fatal("前提：快照還在")
 	}
-	if got := f.hitAccounts(t, m.ID, m.AccountID, f.now); !slices.Equal(got, []uuid.UUID{accountO}) {
+	if got := f.hitAccounts(t, m.ID, m.AccountID, f.now); !slices.Equal(got, []ids.AccountID{accountO}) {
 		t.Fatalf("快照仍命中 O：%v", got)
 	}
-	if got := f.linkedAccountIDs(t, m); !slices.Equal(got, []uuid.UUID{accountO}) {
+	if got := f.linkedAccountIDs(t, m); !slices.Equal(got, []ids.AccountID{accountO}) {
 		t.Fatalf("關聯帳號仍列出 O：%v", got)
 	}
 }

@@ -67,11 +67,11 @@ var testAccess = map[string]rpc.Access{
 
 type buyerLookup struct{}
 
-func (buyerLookup) CurrentBuyerID(_ context.Context, account uuid.UUID) (ids.BuyerID, error) {
+func (buyerLookup) CurrentBuyerID(_ context.Context, account ids.AccountID) (ids.BuyerID, error) {
 	switch account {
 	case accountID:
 		return buyerID, nil
-	case idfixture.Offset(accountID, 1):
+	case idfixture.OffsetAccount(accountID, 1):
 		return idfixture.OffsetBuyer(buyerID, 1), nil
 	}
 	return ids.BuyerID{}, errors.New("沒有買家")
@@ -208,7 +208,7 @@ func setup(t *testing.T, m Module) procurementv1connect.BuyerProcurementAppServi
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if v := r.Header.Get("X-Test-Account"); v != "" {
-			acct := uuid.MustParse(v)
+			acct := ids.From[ids.AccountID](uuid.MustParse(v))
 			r = r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: acct}))
 		}
 		h.ServeHTTP(w, r)
@@ -218,7 +218,7 @@ func setup(t *testing.T, m Module) procurementv1connect.BuyerProcurementAppServi
 	return procurementv1connect.NewBuyerProcurementAppServiceClient(srv.Client(), srv.URL)
 }
 
-func as[T any](req *connect.Request[T], account uuid.UUID) *connect.Request[T] {
+func as[T any](req *connect.Request[T], account ids.AccountID) *connect.Request[T] {
 	req.Header().Set("X-Test-Account", account.String())
 	return req
 }
@@ -370,7 +370,7 @@ func TestResumeRunMapsNestedAnswerFieldPaths(t *testing.T) {
 
 func TestOtherBuyersGetNotFound(t *testing.T) {
 	c := setup(t, &fakeModule{})
-	other := idfixture.Offset(accountID, 1)
+	other := idfixture.OffsetAccount(accountID, 1)
 	_, err := c.CancelRun(t.Context(), as(connect.NewRequest(&pb.CancelRunRequest{RunId: ownedRun.String()}), other))
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Errorf("CancelRun = %v", err)

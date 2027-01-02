@@ -9,23 +9,24 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type fakeDevSessions struct {
-	live    map[uuid.UUID]bool
+	live    map[ids.AccountID]bool
 	created int
 	next    int64
 }
 
-func (f *fakeDevSessions) DevSession(_ context.Context, id uuid.UUID) (string, error) {
+func (f *fakeDevSessions) DevSession(_ context.Context, id ids.AccountID) (string, error) {
 	if !f.live[id] {
 		return "", apperr.DeveloperOnly(apperr.KindNotFound, fmt.Sprintf("account %s does not exist", id))
 	}
 	return "tok-for-account", nil
 }
 
-func (f *fakeDevSessions) DevNewAccount(context.Context) (uuid.UUID, error) {
+func (f *fakeDevSessions) DevNewAccount(context.Context) (ids.AccountID, error) {
 	f.created++
 	f.next++
 	id := idfixture.Account(500 + f.next)
@@ -34,7 +35,7 @@ func (f *fakeDevSessions) DevNewAccount(context.Context) (uuid.UUID, error) {
 }
 
 func TestIssueCustomerTokenForExistingAccount(t *testing.T) {
-	f := &fakeDevSessions{live: map[uuid.UUID]bool{idfixture.Account(2001): true}}
+	f := &fakeDevSessions{live: map[ids.AccountID]bool{idfixture.Account(2001): true}}
 	var out, errOut bytes.Buffer
 	if err := issueCustomerToken(t.Context(), f, idfixture.Account(2001), &out, &errOut); err != nil {
 		t.Fatal(err)
@@ -45,7 +46,7 @@ func TestIssueCustomerTokenForExistingAccount(t *testing.T) {
 }
 
 func TestIssueCustomerTokenRefusesAMissingAccount(t *testing.T) {
-	f := &fakeDevSessions{live: map[uuid.UUID]bool{}}
+	f := &fakeDevSessions{live: map[ids.AccountID]bool{}}
 	var out, errOut bytes.Buffer
 	err := issueCustomerToken(t.Context(), f, idfixture.Account(999999), &out, &errOut)
 	if err == nil || !strings.Contains(err.Error(), idfixture.Account(999999).String()) {
@@ -57,7 +58,7 @@ func TestIssueCustomerTokenRefusesAMissingAccount(t *testing.T) {
 }
 
 func TestIssueCustomerTokenCreatesAnAccountOnlyWithoutAccountFlag(t *testing.T) {
-	f := &fakeDevSessions{live: map[uuid.UUID]bool{}}
+	f := &fakeDevSessions{live: map[ids.AccountID]bool{}}
 	var out, errOut bytes.Buffer
 	if err := issueCustomerToken(t.Context(), f, idfixture.Account(0), &out, &errOut); err != nil {
 		t.Fatal(err)

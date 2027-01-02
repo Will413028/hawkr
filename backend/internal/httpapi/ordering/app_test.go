@@ -78,16 +78,16 @@ type fakeActing struct {
 	storeID  uuid.UUID
 	err      error
 	asked    seller.Capability
-	accounts []uuid.UUID
+	accounts []ids.AccountID
 }
 
-func (a *fakeActing) ActingStore(_ context.Context, accountID uuid.UUID, c seller.Capability) (seller.Store, error) {
+func (a *fakeActing) ActingStore(_ context.Context, accountID ids.AccountID, c seller.Capability) (seller.Store, error) {
 	a.asked = c
 	a.accounts = append(a.accounts, accountID)
 	return seller.Store{StoreID: a.storeID}, a.err
 }
 
-func (*fakeActing) CurrentStore(context.Context, uuid.UUID) (seller.Store, error) {
+func (*fakeActing) CurrentStore(context.Context, ids.AccountID) (seller.Store, error) {
 	return seller.Store{}, errors.New("this package resolves the acting store, not the current one")
 }
 
@@ -113,9 +113,9 @@ func (f *fakeReviews) ItemStates(_ context.Context, buyerID ids.BuyerID, items [
 	return f.states, f.err
 }
 
-type fakeBuyers map[uuid.UUID]ids.BuyerID
+type fakeBuyers map[ids.AccountID]ids.BuyerID
 
-func (b fakeBuyers) CurrentBuyerID(_ context.Context, accountID uuid.UUID) (ids.BuyerID, error) {
+func (b fakeBuyers) CurrentBuyerID(_ context.Context, accountID ids.AccountID) (ids.BuyerID, error) {
 	id, ok := b[accountID]
 	if !ok {
 		return ids.BuyerID{}, errors.New("no buyer")
@@ -139,7 +139,7 @@ func (c *fakeCards) StoreCards(_ context.Context, ids []uuid.UUID) ([]seller.Sto
 	return out, nil
 }
 
-func accountCtx(id uuid.UUID) context.Context {
+func accountCtx(id ids.AccountID) context.Context {
 	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: id})
 	return uitext.WithLocale(ctx, uitext.ZhTW)
 }

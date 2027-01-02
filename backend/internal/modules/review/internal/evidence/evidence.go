@@ -43,20 +43,20 @@ type Ref struct {
 type FreezeInput struct {
 	CaptureID  uuid.UUID
 	Holder     preservation.Holder
-	AccountID  uuid.UUID
+	AccountID  ids.AccountID
 	CapturedAt time.Time
 	Refs       []Ref
 }
 
 type ReportInput struct {
-	AccountID  uuid.UUID
+	AccountID  ids.AccountID
 	CapturedAt time.Time
 	Ref        Ref
 }
 
 type Target struct {
 	tx         db.DBTX
-	accountID  uuid.UUID
+	accountID  ids.AccountID
 	capturedAt time.Time
 	ref        Ref
 }

@@ -18,15 +18,15 @@ import (
 )
 
 type fakeResolver struct {
-	buyers    map[ids.BuyerID]uuid.UUID
-	stores    map[uuid.UUID]uuid.UUID
+	buyers    map[ids.BuyerID]ids.AccountID
+	stores    map[uuid.UUID]ids.AccountID
 	followers []FollowerRef
 	suspended map[uuid.UUID]bool
 	reporters map[uuid.UUID]map[model.Audience][]ReporterRef
 }
 
-func (f fakeResolver) BuyerAccounts(_ context.Context, buyerIDs []ids.BuyerID) (map[ids.BuyerID]uuid.UUID, error) {
-	out := map[ids.BuyerID]uuid.UUID{}
+func (f fakeResolver) BuyerAccounts(_ context.Context, buyerIDs []ids.BuyerID) (map[ids.BuyerID]ids.AccountID, error) {
+	out := map[ids.BuyerID]ids.AccountID{}
 	for _, id := range buyerIDs {
 		if a, ok := f.buyers[id]; ok {
 			out[id] = a
@@ -35,9 +35,9 @@ func (f fakeResolver) BuyerAccounts(_ context.Context, buyerIDs []ids.BuyerID) (
 	return out, nil
 }
 
-func (f fakeResolver) StoreAccounts(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
-	out := map[uuid.UUID]uuid.UUID{}
-	for _, id := range ids {
+func (f fakeResolver) StoreAccounts(_ context.Context, idList []uuid.UUID) (map[uuid.UUID]ids.AccountID, error) {
+	out := map[uuid.UUID]ids.AccountID{}
+	for _, id := range idList {
 		if a, ok := f.stores[id]; ok {
 			out[id] = a
 		}
@@ -148,7 +148,7 @@ func broadcastDef() Definition[expandParams] {
 func TestExpandResolvesRecipientSelfAndActorAccounts(t *testing.T) {
 	t.Parallel()
 	e := Define(buyerExpandDef())
-	r := fakeResolver{buyers: map[ids.BuyerID]uuid.UUID{idfixture.Buyer(5): idfixture.Account(105)}, stores: map[uuid.UUID]uuid.UUID{idfixture.Store(9): idfixture.Account(209)}}
+	r := fakeResolver{buyers: map[ids.BuyerID]ids.AccountID{idfixture.Buyer(5): idfixture.Account(105)}, stores: map[uuid.UUID]ids.AccountID{idfixture.Store(9): idfixture.Account(209)}}
 	raw := json.RawMessage(`{"buyer_id":"00000000-0000-7000-800b-000000000005","store_id":"00000000-0000-7000-800c-000000000009","EventID":"e1"}`)
 	x, ok, err := e.Expand(context.Background(), r, raw)
 	if err != nil || !ok {
@@ -174,7 +174,7 @@ func TestExpandHasNoRecipientWhenTheBuyerIsClosed(t *testing.T) {
 func TestExpandKeepsAnUnresolvedActorForBlockChecks(t *testing.T) {
 	t.Parallel()
 	e := Define(buyerExpandDef())
-	r := fakeResolver{buyers: map[ids.BuyerID]uuid.UUID{idfixture.Buyer(5): idfixture.Account(105)}}
+	r := fakeResolver{buyers: map[ids.BuyerID]ids.AccountID{idfixture.Buyer(5): idfixture.Account(105)}}
 	x, ok, err := e.Expand(context.Background(), r, json.RawMessage(`{"buyer_id":"00000000-0000-7000-800b-000000000005","store_id":"00000000-0000-7000-800c-000000000009","EventID":"e1"}`))
 	if err != nil || !ok {
 		t.Fatalf("Expand = %v %v", ok, err)
@@ -428,7 +428,7 @@ func TestSelfCheckRejectsBrokenResolutionDefinitions(t *testing.T) {
 		"Expand 與 Recipient 並存": func() Definition[expandParams] { d := buyerExpandDef(); d.Recipient = recipient; return d },
 		"Expand 與 Actors 並存": func() Definition[expandParams] {
 			d := buyerExpandDef()
-			d.Actors = func(expandParams) []uuid.UUID { return nil }
+			d.Actors = func(expandParams) []ids.AccountID { return nil }
 			return d
 		},
 		"Spawned 沒有 Expand": func() Definition[expandParams] { d := spawnedDef(); d.Expand = nil; return d },

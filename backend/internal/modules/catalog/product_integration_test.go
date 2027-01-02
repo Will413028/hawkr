@@ -138,7 +138,7 @@ func (f *productFixture) leaf() uuid.UUID {
 	return id
 }
 
-func (f *productFixture) store() (storeID uuid.UUID, accountID uuid.UUID) {
+func (f *productFixture) store() (storeID uuid.UUID, accountID ids.AccountID) {
 	f.t.Helper()
 	f.seq++
 	var err error
@@ -168,7 +168,7 @@ func (f *productFixture) input(title string) ProductInput {
 	return ProductInput{Title: title, CategoryID: f.leaf(), Skus: []SkuInput{{Currency: "TWD", Price: 100}}, Gallery: []Image{{Token: token}}}
 }
 
-func (f *productFixture) create(storeID uuid.UUID, accountID uuid.UUID, in ProductInput) Product {
+func (f *productFixture) create(storeID uuid.UUID, accountID ids.AccountID, in ProductInput) Product {
 	f.t.Helper()
 	p, err := createP(f.m, f.ct, storeID, media.Uploader{AccountID: accountID}, in)
 	if err != nil {

@@ -10,11 +10,12 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
-func (f *productFixture) closeStore(accountID uuid.UUID) {
+func (f *productFixture) closeStore(accountID ids.AccountID) {
 	f.t.Helper()
 	sellers, err := sellerfixture.NewModule(f.d, f.clock)
 	if err != nil {

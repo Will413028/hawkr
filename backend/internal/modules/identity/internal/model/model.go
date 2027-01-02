@@ -10,6 +10,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -28,7 +29,7 @@ const (
 
 type Principal struct {
 	Kind      PrincipalKind
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	AdminID   uuid.UUID
 
 	Roles []Role
@@ -66,7 +67,7 @@ type AdminVerifier interface {
 }
 
 type Account struct {
-	ID uuid.UUID
+	ID ids.AccountID
 
 	Email string
 
@@ -104,32 +105,32 @@ const (
 
 type SuspendInput struct {
 	MeasureID uuid.UUID
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	At        time.Time
 	EndsAt    *time.Time
 }
 
 type AccountSuspension struct {
 	MeasureID   uuid.UUID
-	AccountID   uuid.UUID
+	AccountID   ids.AccountID
 	SuspendedAt time.Time
 	EndsAt      *time.Time
 	ReleasedAt  *time.Time
 }
 
 type AccountSuspended struct {
-	AccountID    uuid.UUID
+	AccountID    ids.AccountID
 	SuspensionID uuid.UUID
 	SuspendedAt  time.Time
 }
 
 type RemoveRoleInput struct {
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	Role      Role
 }
 
 type GrantRoleInput struct {
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	Role      Role
 }
 
@@ -181,7 +182,7 @@ type AccountFilter struct {
 
 	Email string
 
-	Owner uuid.UUID
+	Owner ids.AccountID
 }
 
 type AdminCursor struct {
@@ -202,7 +203,7 @@ type ListAdminsInput struct {
 
 type AccountCursor struct {
 	CreatedAt time.Time
-	ID        uuid.UUID
+	ID        ids.AccountID
 }
 
 type AccountPage struct {
@@ -220,17 +221,17 @@ type ListAccountsInput struct {
 }
 
 type AccountCreated struct {
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	Name      string
 }
 
 type AccountDeleted struct {
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	DeletedAt time.Time
 }
 
 type AccountErasable struct {
-	AccountID  uuid.UUID
+	AccountID  ids.AccountID
 	ErasableAt time.Time
 }
 
@@ -293,7 +294,7 @@ type LoginResult struct {
 	SessionID uuid.UUID
 
 	AbsoluteExpiresAt time.Time
-	AccountID         uuid.UUID
+	AccountID         ids.AccountID
 
 	Created bool
 	Linked  bool
@@ -301,7 +302,7 @@ type LoginResult struct {
 
 type SessionInfo struct {
 	ID                uuid.UUID
-	AccountID         uuid.UUID
+	AccountID         ids.AccountID
 	Client            ClientKind
 	CreatedAt         time.Time
 	LastUsedAt        time.Time
@@ -319,7 +320,7 @@ type LoginFlowInput struct {
 	Provider   Provider
 	ReturnPath string
 
-	LinkAccountID *uuid.UUID
+	LinkAccountID *ids.AccountID
 }
 
 type LoginFlowStart struct {
@@ -334,7 +335,7 @@ type LoginFlow struct {
 	CodeVerifier  string
 	Nonce         string
 	ReturnPath    string
-	LinkAccountID *uuid.UUID
+	LinkAccountID *ids.AccountID
 }
 
 func (AdminIdentity) LogValue() slog.Value { return slog.StringValue("***") }

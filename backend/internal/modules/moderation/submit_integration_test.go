@@ -21,10 +21,10 @@ import (
 
 type world struct {
 	storeID       uuid.UUID
-	storeAccount  uuid.UUID
+	storeAccount  ids.AccountID
 	post          social.Post
 	author        ids.BuyerID
-	authorAccount uuid.UUID
+	authorAccount ids.AccountID
 	comment       social.Comment
 }
 

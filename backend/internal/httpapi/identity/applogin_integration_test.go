@@ -9,7 +9,6 @@ import (
 	"net/url"
 	"testing"
 	"time"
-	"uuid"
 
 	"connectrpc.com/connect"
 	"github.com/go-jose/go-jose/v4"
@@ -21,6 +20,7 @@ import (
 	httpidentity "github.com/Will413028/hawkr/backend/internal/httpapi/identity"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func (f *fakeIdP) appToken(nonce string, extra map[string]any) string {
@@ -493,7 +493,7 @@ func TestLinkIdentityConflictsOverApp(t *testing.T) {
 			if got := reasonOf(err); got != "IDENTITY_ALREADY_LINKED" {
 				t.Fatalf("reason = %q", got)
 			}
-			var owner uuid.UUID
+			var owner ids.AccountID
 			if err := f.db.Pool().QueryRow(t.Context(), `SELECT account_id FROM identity.account_identities WHERE provider = 'LINE'`).Scan(&owner); err != nil || owner != bobAccount.Principal.AccountID {
 				t.Fatalf("LINE 身分的擁有者 = %s, %v，預期仍是 %s", owner, err, bobAccount.Principal.AccountID)
 			}

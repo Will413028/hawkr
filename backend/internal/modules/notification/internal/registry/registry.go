@@ -75,7 +75,7 @@ type Definition[P any] struct {
 	Aggregatable   bool
 	AggregationKey func(P) string
 
-	Actors func(P) []uuid.UUID
+	Actors func(P) []ids.AccountID
 
 	Text func(l uitext.Locale, p P) (Content, error)
 
@@ -112,14 +112,14 @@ type Loaded struct {
 }
 
 type Recipient struct {
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	StoreID   uuid.UUID
 }
 
 type Resolved struct {
 	Recipient      Recipient
 	AggregationKey string
-	ActorAccounts  []uuid.UUID
+	ActorAccounts  []ids.AccountID
 }
 
 type Spec struct {
@@ -152,7 +152,7 @@ type Rendered struct {
 	Presentation   model.Presentation
 	StateHint      model.StateHint
 	AggregationKey string
-	ActorAccounts  []uuid.UUID
+	ActorAccounts  []ids.AccountID
 
 	Locale uitext.Locale
 }
@@ -406,7 +406,7 @@ func (e *entry[P]) resolve(p P) (Resolved, error) {
 		return Resolved{}, fmt.Errorf("通知型別 %s 沒有收件人解析", d.Name)
 	}
 	r := d.Recipient(p)
-	if r.AccountID == uuid.Nil() {
+	if r.AccountID.IsZero() {
 		return Resolved{}, fmt.Errorf("通知型別 %s 的參數沒有收件帳號", d.Name)
 	}
 	if (d.Audiences[0] == model.AudienceStore) != (r.StoreID != uuid.Nil()) {
@@ -453,7 +453,7 @@ func (e *entry[P]) Expand(ctx context.Context, r Resolver, params json.RawMessag
 	}
 	out.Self = NewPrincipal(d.Audiences[0], selfID)
 	for _, a := range x.Actors {
-		if a.AccountID != uuid.Nil() {
+		if !a.AccountID.IsZero() {
 			out.ActorAccounts = append(out.ActorAccounts, a.AccountID)
 		}
 	}
@@ -668,19 +668,19 @@ func (e *entry[P]) validate() []error {
 
 type echoResolver struct{}
 
-func echo[I comparable](in []I) map[I]uuid.UUID {
-	out := make(map[I]uuid.UUID, len(in))
+func echo[I comparable](in []I) map[I]ids.AccountID {
+	out := make(map[I]ids.AccountID, len(in))
 	for _, id := range in {
-		out[id] = uuid.NewV7()
+		out[id] = ids.New[ids.AccountID](uuid.NewV7)
 	}
 	return out
 }
 
-func (r echoResolver) BuyerAccounts(_ context.Context, ids []ids.BuyerID) (map[ids.BuyerID]uuid.UUID, error) {
+func (r echoResolver) BuyerAccounts(_ context.Context, ids []ids.BuyerID) (map[ids.BuyerID]ids.AccountID, error) {
 	return echo(ids), nil
 }
 
-func (r echoResolver) StoreAccounts(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
+func (r echoResolver) StoreAccounts(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]ids.AccountID, error) {
 	return echo(ids), nil
 }
 

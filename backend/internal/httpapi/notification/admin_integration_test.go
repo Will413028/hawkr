@@ -15,6 +15,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/httpapitest"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
@@ -172,7 +173,7 @@ func TestDeliveryAdminRPCs(t *testing.T) {
 	if _, err := d.Pool().Exec(ctx, `INSERT INTO notification.intents (id, type, idempotency_key, params, occurred_at, created_at) VALUES ($1, 'buyer_measure_issued', 'k1', '{}', $2, $2)`, intent, failedAt.Add(-time.Hour)); err != nil {
 		t.Fatal(err)
 	}
-	seed := func(account uuid.UUID, channel, status, reason string) {
+	seed := func(account ids.AccountID, channel, status, reason string) {
 		t.Helper()
 		var r *string
 		if reason != "" {

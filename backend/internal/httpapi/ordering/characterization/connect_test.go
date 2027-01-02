@@ -23,7 +23,7 @@ import (
 )
 
 type who struct {
-	Account uuid.UUID
+	Account ids.AccountID
 	Buyer   ids.BuyerID
 	Store   uuid.UUID
 }
@@ -112,6 +112,6 @@ func (d *connectDriver) CompleteDueOrders(ctx context.Context, t ch.T) {
 	}
 }
 
-func exposableStore(ctx context.Context, m *monolith, account uuid.UUID) (uuid.UUID, error) {
+func exposableStore(ctx context.Context, m *monolith, account ids.AccountID) (uuid.UUID, error) {
 	return sellerfixture.ExposableStoreNamed(ctx, m.db, account, time.Now(), "特性測試店"+account.String(), shippingfixture.DefaultProfile(m.db, func() time.Time { return time.Now() }))
 }

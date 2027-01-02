@@ -39,6 +39,19 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "BuyerID"
+          - column: "seller.pub_bank_account_hit.account_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AccountID"
+          - column: "seller.pub_review_item.account_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AccountID"
+              pointer: true
+          - column: "seller.pub_store_standing.account_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AccountID"
           - db_type: "uuid"
             go_type:
               import: "uuid"

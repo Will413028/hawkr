@@ -401,7 +401,7 @@ func (h *Admin) ListMeasures(ctx context.Context, req *connect.Request[adminpb.L
 		}
 	}
 	if msg.GetAccountId() != "" {
-		if in.AccountID, err = rpc.ParseID("account_id", msg.GetAccountId()); err != nil {
+		if in.AccountID, err = rpc.ParseEntityID[ids.AccountID]("account_id", msg.GetAccountId()); err != nil {
 			return nil, err
 		}
 	}
@@ -792,7 +792,7 @@ func (h *Admin) ListViolations(ctx context.Context, req *connect.Request[adminpb
 		}
 	}
 	if msg.GetAccountId() != "" {
-		if in.AccountID, err = rpc.ParseID("account_id", msg.GetAccountId()); err != nil {
+		if in.AccountID, err = rpc.ParseEntityID[ids.AccountID]("account_id", msg.GetAccountId()); err != nil {
 			return nil, err
 		}
 	}
@@ -828,7 +828,7 @@ func (h *Admin) MarkLinkedAccountReviewed(ctx context.Context, req *connect.Requ
 	if err != nil {
 		return nil, err
 	}
-	accountID, err := rpc.ParseID("account_id", req.Msg.GetAccountId())
+	accountID, err := rpc.ParseEntityID[ids.AccountID]("account_id", req.Msg.GetAccountId())
 	if err != nil {
 		return nil, err
 	}

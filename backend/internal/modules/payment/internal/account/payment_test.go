@@ -4,12 +4,12 @@ import (
 	"context"
 	"errors"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"log/slog"
 	"net/http"
 	"strings"
 	"testing"
 	"time"
-	"uuid"
 
 	"github.com/riverqueue/river"
 
@@ -137,7 +137,7 @@ func (noopJobs) Enqueue(context.Context, river.JobArgs, *river.InsertOpts) error
 
 type activeOwners struct{}
 
-func (activeOwners) ContactEmail(context.Context, uuid.UUID) (identity.ContactEmail, bool, error) {
+func (activeOwners) ContactEmail(context.Context, ids.AccountID) (identity.ContactEmail, bool, error) {
 	return identity.ContactEmail{Address: "owner@example.com"}, true, nil
 }
 
@@ -324,13 +324,13 @@ func TestRequestOutcomeRefusesAnotherOwnerAccount(t *testing.T) {
 }
 
 type contactIdentity struct {
-	asked *uuid.UUID
+	asked *ids.AccountID
 	email identity.ContactEmail
 	ok    bool
 	err   error
 }
 
-func (f contactIdentity) ContactEmail(_ context.Context, accountID uuid.UUID) (identity.ContactEmail, bool, error) {
+func (f contactIdentity) ContactEmail(_ context.Context, accountID ids.AccountID) (identity.ContactEmail, bool, error) {
 	*f.asked = accountID
 	return f.email, f.ok, f.err
 }
@@ -348,7 +348,7 @@ func TestContactEmailAsksIdentityAndTreatsAMissingAccountAsNoEmail(t *testing.T)
 		"找不到帳號": {contactIdentity{err: apperr.DeveloperOnly(apperr.KindNotFound, "no account")}, "", false, nil},
 		"查詢失敗":  {contactIdentity{err: boom}, "", false, boom},
 	} {
-		var asked uuid.UUID
+		var asked ids.AccountID
 		tc.identity.asked = &asked
 		s := &Service{d: Deps{Logger: slog.New(slog.DiscardHandler), Identity: tc.identity}}
 		email, ok, err := s.contactEmail(context.Background(), idfixture.Account(42))

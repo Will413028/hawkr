@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -139,7 +140,7 @@ func TestDelegatedWritesCarryTheActorAndShareTheWriteTransaction(t *testing.T) {
 	}
 }
 
-func (f *productFixture) activeProducts(storeID uuid.UUID, acct uuid.UUID, n int) []Product {
+func (f *productFixture) activeProducts(storeID uuid.UUID, acct ids.AccountID, n int) []Product {
 	f.t.Helper()
 	var out []Product
 	for i := range n {

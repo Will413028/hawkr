@@ -32,7 +32,7 @@ LIMIT $7
 `
 
 type AccountMeasuresParams struct {
-	AccountID    uuid.UUID
+	AccountID    ids.AccountID
 	State        *string
 	ActiveIds    []uuid.UUID
 	ScheduledIds []uuid.UUID
@@ -959,7 +959,7 @@ const buyerMeasuresOfAccount = `-- name: BuyerMeasuresOfAccount :many
 SELECT id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id, cancel_unshipped_orders, end_notified_at FROM moderation.measures WHERE account_id = $1 AND buyer_id IS NOT NULL ORDER BY id
 `
 
-func (q *Queries) BuyerMeasuresOfAccount(ctx context.Context, accountID uuid.UUID) ([]ModerationMeasure, error) {
+func (q *Queries) BuyerMeasuresOfAccount(ctx context.Context, accountID ids.AccountID) ([]ModerationMeasure, error) {
 	rows, err := q.db.Query(ctx, buyerMeasuresOfAccount, accountID)
 	if err != nil {
 		return nil, err
@@ -1349,7 +1349,7 @@ WHERE store_id IS NOT NULL AND account_id = $1 AND status = 'ENFORCED' AND COALE
 `
 
 type CountRecentMediumViolationsParams struct {
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	Since     time.Time
 }
 
@@ -1580,7 +1580,7 @@ SELECT id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_findin
 
 type InsertMeasureParams struct {
 	ID                     uuid.UUID
-	AccountID              uuid.UUID
+	AccountID              ids.AccountID
 	StoreID                *uuid.UUID
 	BuyerID                *ids.BuyerID
 	Kind                   string
@@ -1826,7 +1826,7 @@ SELECT id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_findin
 
 type InsertMeasureWithAdminRequestParams struct {
 	ID                     uuid.UUID
-	AccountID              uuid.UUID
+	AccountID              ids.AccountID
 	StoreID                *uuid.UUID
 	BuyerID                *ids.BuyerID
 	Kind                   string
@@ -1979,7 +1979,7 @@ SELECT id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_findin
 
 type InsertMeasureWithSystemRequestParams struct {
 	ID                     uuid.UUID
-	AccountID              uuid.UUID
+	AccountID              ids.AccountID
 	StoreID                *uuid.UUID
 	BuyerID                *ids.BuyerID
 	Kind                   string
@@ -2146,7 +2146,7 @@ type InsertViolationParams struct {
 	ID              uuid.UUID
 	StoreID         *uuid.UUID
 	BuyerID         *ids.BuyerID
-	AccountID       uuid.UUID
+	AccountID       ids.AccountID
 	CaseID          *uuid.UUID
 	Category        string
 	Severity        string
@@ -2201,15 +2201,15 @@ WHERE derived_from_measure_id = ANY($1::uuid[]) AND derivation = 'LINKED_ACCOUNT
 ORDER BY account_id
 `
 
-func (q *Queries) LinkedMeasureAccounts(ctx context.Context, sourceIds []uuid.UUID) ([]uuid.UUID, error) {
+func (q *Queries) LinkedMeasureAccounts(ctx context.Context, sourceIds []uuid.UUID) ([]ids.AccountID, error) {
 	rows, err := q.db.Query(ctx, linkedMeasureAccounts, sourceIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.AccountID{}
 	for rows.Next() {
-		var account_id uuid.UUID
+		var account_id ids.AccountID
 		if err := rows.Scan(&account_id); err != nil {
 			return nil, err
 		}
@@ -2230,7 +2230,7 @@ SELECT EXISTS (
 
 type LinkedMeasureExistsParams struct {
 	DerivedFromMeasureID *uuid.UUID
-	AccountID            uuid.UUID
+	AccountID            ids.AccountID
 }
 
 func (q *Queries) LinkedMeasureExists(ctx context.Context, arg LinkedMeasureExistsParams) (bool, error) {
@@ -2994,7 +2994,7 @@ WHERE account_id = $1 AND status = 'ENFORCED' AND kind = 'TERMINATION' AND termi
 ORDER BY id
 `
 
-func (q *Queries) OpenNoticeTerminations(ctx context.Context, accountID uuid.UUID) ([]ModerationMeasure, error) {
+func (q *Queries) OpenNoticeTerminations(ctx context.Context, accountID ids.AccountID) ([]ModerationMeasure, error) {
 	rows, err := q.db.Query(ctx, openNoticeTerminations, accountID)
 	if err != nil {
 		return nil, err
@@ -3140,7 +3140,7 @@ ORDER BY v.id
 
 type QualifyingCitedFindingsParams struct {
 	Ids       []uuid.UUID
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	OlderThan time.Time
 }
 

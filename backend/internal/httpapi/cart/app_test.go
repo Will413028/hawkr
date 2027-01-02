@@ -63,9 +63,9 @@ func (m *fakeModule) RemoveItems(_ context.Context, buyerID ids.BuyerID, ids []i
 	return m.cart, m.err
 }
 
-type fakeBuyers map[uuid.UUID]uuid.UUID
+type fakeBuyers map[ids.AccountID]uuid.UUID
 
-func (b fakeBuyers) CurrentBuyerID(_ context.Context, accountID uuid.UUID) (ids.BuyerID, error) {
+func (b fakeBuyers) CurrentBuyerID(_ context.Context, accountID ids.AccountID) (ids.BuyerID, error) {
 	id, ok := b[accountID]
 	if !ok {
 		return ids.BuyerID{}, errors.New("沒有買家")
@@ -104,7 +104,7 @@ func declared(ctx context.Context, method string) context.Context {
 	return rpc.WithAccess(ctx, procedure, testAccess[procedure])
 }
 
-func accountCtx(id uuid.UUID) context.Context {
+func accountCtx(id ids.AccountID) context.Context {
 	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: id})
 	return uitext.WithLocale(ctx, uitext.ZhTW)
 }

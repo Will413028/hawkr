@@ -56,7 +56,7 @@ func newModerationDecideFixture(t *testing.T) *moderationDecideFixture {
 	return &moderationDecideFixture{offboardingWiring: w, db: d, social: socialModule, module: module, checker: checker}
 }
 
-func (f *moderationDecideFixture) newBuyer(t *testing.T) (buyerID ids.BuyerID, accountID uuid.UUID) {
+func (f *moderationDecideFixture) newBuyer(t *testing.T) (buyerID ids.BuyerID, accountID ids.AccountID) {
 	t.Helper()
 	ctx := context.Background()
 	if err := f.db.Conn(ctx).QueryRow(ctx, "INSERT INTO identity.accounts (id) VALUES ($1) RETURNING id", uuid.NewV7()).Scan(&accountID); err != nil {

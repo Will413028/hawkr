@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/encoding/protojson"
@@ -53,11 +52,11 @@ func (f *fakeAccounts) ListAccounts(_ context.Context, in identity.ListAccountsI
 	return identity.AccountPage{Accounts: []identity.Account{f.account}, Total: 1}, nil
 }
 
-func (f *fakeAccounts) Account(context.Context, uuid.UUID) (identity.Account, error) {
+func (f *fakeAccounts) Account(context.Context, ids.AccountID) (identity.Account, error) {
 	return f.account, nil
 }
 
-func (f *fakeAccounts) AdminRevealEmail(_ context.Context, actor adminaudit.Actor, _ uuid.UUID, grounds reveal.ContactGrounds) (string, error) {
+func (f *fakeAccounts) AdminRevealEmail(_ context.Context, actor adminaudit.Actor, _ ids.AccountID, grounds reveal.ContactGrounds) (string, error) {
 	f.actors, f.revealed = append(f.actors, actor), append(f.revealed, grounds)
 	if f.err != nil {
 		return f.account.Email, f.err
@@ -111,26 +110,26 @@ type fakeAccountBuyers struct {
 	err        error
 }
 
-func (f fakeAccountBuyers) CurrentBuyerIDsByAccounts(_ context.Context, accountIDs []uuid.UUID) (map[uuid.UUID]ids.BuyerID, error) {
-	out := map[uuid.UUID]ids.BuyerID{}
+func (f fakeAccountBuyers) CurrentBuyerIDsByAccounts(_ context.Context, accountIDs []ids.AccountID) (map[ids.AccountID]ids.BuyerID, error) {
+	out := map[ids.AccountID]ids.BuyerID{}
 	if !f.id.IsZero() {
 		out[accountIDs[0]] = f.id
 	}
 	return out, f.err
 }
 
-func (fakeAccountBuyers) References(context.Context, []uuid.UUID, []ids.BuyerID) ([]buyer.Reference, error) {
+func (fakeAccountBuyers) References(context.Context, []ids.AccountID, []ids.BuyerID) ([]buyer.Reference, error) {
 	return nil, errors.New("not used")
 }
 
-func (f fakeAccountBuyers) AccountIDByBuyerID(_ context.Context, buyerID ids.BuyerID) (uuid.UUID, error) {
+func (f fakeAccountBuyers) AccountIDByBuyerID(_ context.Context, buyerID ids.BuyerID) (ids.AccountID, error) {
 	if buyerID != f.id {
-		return uuid.Nil(), apperr.DeveloperOnly(apperr.KindNotFound, "none")
+		return ids.AccountID{}, apperr.DeveloperOnly(apperr.KindNotFound, "none")
 	}
 	return idfixture.Account(4), nil
 }
 
-func (f fakeAccountBuyers) AccountRestricted(context.Context, uuid.UUID) (bool, error) {
+func (f fakeAccountBuyers) AccountRestricted(context.Context, ids.AccountID) (bool, error) {
 	return f.restricted, nil
 }
 

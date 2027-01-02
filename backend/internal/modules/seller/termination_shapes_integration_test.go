@@ -11,6 +11,7 @@ import (
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -47,16 +48,16 @@ func TestTerminationRestrictionsAgreeAcrossTheRestrictionQueries(t *testing.T) {
 		{"停權：晚 1µs 才開始", "SUSPENSION", "", now.Add(us), at(time.Hour), false, false},
 		{"停權：剛好開始", "SUSPENSION", "", now, at(time.Hour), false, true},
 	}
-	ids := make([]uuid.UUID, len(shapes))
+	measureIDs := make([]uuid.UUID, len(shapes))
 	for i, sh := range shapes {
-		ids[i] = uuid.NewV7()
+		measureIDs[i] = uuid.NewV7()
 		account := idfixture.Account(int64(200000 + i))
 		_, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO seller.stores (store_id, store_code, account_id, store_name, currency, created_at, updated_at) VALUES (uuidv7(), $1, $2, 'x', 'TWD', $3, $3)`,
 			3100000000+int64(i), account, now)
 		must(t, err)
 		basis := "CONTRACT"
 		r := Restriction{
-			AccountID: account, SourceKind: RestrictionFromMeasure, SourceID: ids[i].String(), Kind: RestrictionTerminated,
+			AccountID: account, SourceKind: RestrictionFromMeasure, SourceID: measureIDs[i].String(), Kind: RestrictionTerminated,
 			StartsAt: sh.created, EndsAt: sh.ends, Basis: &basis,
 		}
 		if sh.ground == "NOTICE" {
@@ -78,7 +79,7 @@ func TestTerminationRestrictionsAgreeAcrossTheRestrictionQueries(t *testing.T) {
 		must(t, f.module.ImposeRestriction(ctx, r))
 	}
 	q := store.New(f.db.Conn(ctx))
-	var accounts []uuid.UUID
+	var accounts []ids.AccountID
 	for i := range shapes {
 		accounts = append(accounts, idfixture.Account(int64(200000+i)))
 	}
@@ -97,8 +98,8 @@ func TestTerminationRestrictionsAgreeAcrossTheRestrictionQueries(t *testing.T) {
 		all[r.MeasureID] = true
 	}
 	for i, sh := range shapes {
-		if perAccount[ids[i]] != sh.want || all[ids[i]] != sh.want {
-			t.Errorf("%s：EffectiveRestrictions=%v EffectiveRestrictionsAll=%v want active=%v", sh.name, perAccount[ids[i]], all[ids[i]], sh.want)
+		if perAccount[measureIDs[i]] != sh.want || all[measureIDs[i]] != sh.want {
+			t.Errorf("%s：EffectiveRestrictions=%v EffectiveRestrictionsAll=%v want active=%v", sh.name, perAccount[measureIDs[i]], all[measureIDs[i]], sh.want)
 		}
 	}
 }

@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/suspension"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
@@ -65,11 +66,11 @@ func (s *Service) Stores(ctx context.Context, storeIDs []uuid.UUID) (map[uuid.UU
 	return out, nil
 }
 
-func (s *Service) CurrentStore(ctx context.Context, accountID uuid.UUID) (model.StoreStanding, error) {
+func (s *Service) CurrentStore(ctx context.Context, accountID ids.AccountID) (model.StoreStanding, error) {
 	return found(s.queries(ctx).CurrentStore(ctx, accountID))
 }
 
-func (s *Service) LatestStore(ctx context.Context, accountID uuid.UUID) (model.StoreStanding, error) {
+func (s *Service) LatestStore(ctx context.Context, accountID ids.AccountID) (model.StoreStanding, error) {
 	return found(s.queries(ctx).LatestStoreOfAccount(ctx, accountID))
 }
 
@@ -86,7 +87,7 @@ func (s *Service) LockStoreAccount(ctx context.Context, storeID uuid.UUID) (mode
 	return found(stint.LockAccountOf(ctx, s.queries(ctx), storeID))
 }
 
-func (s *Service) LockAccountStores(ctx context.Context, accountIDs []uuid.UUID) error {
+func (s *Service) LockAccountStores(ctx context.Context, accountIDs []ids.AccountID) error {
 	return stint.LockAccounts(ctx, s.queries(ctx), accountIDs)
 }
 
@@ -94,7 +95,7 @@ func (s *Service) Impose(ctx context.Context, r model.Restriction) error {
 	return suspension.WriteRestriction(ctx, s.queries(ctx), r)
 }
 
-func (s *Service) RecordIdentities(ctx context.Context, restrictionID uuid.UUID, accountID uuid.UUID) error {
+func (s *Service) RecordIdentities(ctx context.Context, restrictionID uuid.UUID, accountID ids.AccountID) error {
 	return suspension.RecordIdentities(ctx, s.queries(ctx), restrictionID, accountID)
 }
 
@@ -102,7 +103,7 @@ func (s *Service) ScheduleExpiry(ctx context.Context, restrictionID uuid.UUID, e
 	return suspension.ScheduleExpiry(ctx, s.d.Jobs, restrictionID, endsAt)
 }
 
-func (s *Service) Recompute(ctx context.Context, accountID uuid.UUID, now time.Time) error {
+func (s *Service) Recompute(ctx context.Context, accountID ids.AccountID, now time.Time) error {
 	return s.d.Suspensions.Recompute(ctx, accountID, now)
 }
 
@@ -110,11 +111,11 @@ func (s *Service) RestrictionInForce(ctx context.Context, restrictionID uuid.UUI
 	return s.queries(ctx).MeasureRestrictionInForce(ctx, store.MeasureRestrictionInForceParams{MeasureID: restrictionID, Now: at})
 }
 
-func (s *Service) EffectiveSanctions(ctx context.Context, now time.Time) (map[uuid.UUID]*model.Sanctions, error) {
+func (s *Service) EffectiveSanctions(ctx context.Context, now time.Time) (map[ids.AccountID]*model.Sanctions, error) {
 	return stint.EffectiveAll(ctx, s.queries(ctx), now)
 }
 
-func (s *Service) EnterTermination(ctx context.Context, accountID uuid.UUID, restrictionID uuid.UUID, cancelUnshippedOrders bool) (bool, error) {
+func (s *Service) EnterTermination(ctx context.Context, accountID ids.AccountID, restrictionID uuid.UUID, cancelUnshippedOrders bool) (bool, error) {
 	q := s.queries(ctx)
 	stores, err := q.LockAccountStores(ctx, accountID)
 	if err != nil {
@@ -128,11 +129,11 @@ func (s *Service) EnterTermination(ctx context.Context, accountID uuid.UUID, res
 	return false, nil
 }
 
-func (s *Service) ReleaseTermination(ctx context.Context, accountID uuid.UUID, restrictionID uuid.UUID) error {
+func (s *Service) ReleaseTermination(ctx context.Context, accountID ids.AccountID, restrictionID uuid.UUID) error {
 	return s.d.Closing.ReleaseTermination(ctx, s.queries(ctx), accountID, restrictionID)
 }
 
-func (s *Service) LockReopenPlan(ctx context.Context, accountID uuid.UUID, revoking []uuid.UUID, now time.Time) (uuid.UUID, error) {
+func (s *Service) LockReopenPlan(ctx context.Context, accountID ids.AccountID, revoking []uuid.UUID, now time.Time) (uuid.UUID, error) {
 	return s.d.Closing.LockReopenPlan(ctx, s.queries(ctx), accountID, revoking, now)
 }
 
@@ -153,7 +154,7 @@ func (s *Service) ClosedByTermination(ctx context.Context, storeID uuid.UUID, re
 	return false, nil
 }
 
-func (s *Service) TerminationClosedStores(ctx context.Context, accountID uuid.UUID, now time.Time) ([]model.TerminationClosedStore, error) {
+func (s *Service) TerminationClosedStores(ctx context.Context, accountID ids.AccountID, now time.Time) ([]model.TerminationClosedStore, error) {
 	rows, err := s.queries(ctx).TerminationClosedStores(ctx, store.TerminationClosedStoresParams{AccountID: accountID, Now: now})
 	if err != nil {
 		return nil, err
@@ -169,11 +170,11 @@ func (s *Service) TerminationClosedStores(ctx context.Context, accountID uuid.UU
 	return out, nil
 }
 
-func (s *Service) UnpurgedStoreIDs(ctx context.Context, accountIDs []uuid.UUID) ([]uuid.UUID, error) {
-	return s.queries(ctx).UnpurgedStoresOfAccounts(ctx, accountIDs)
+func (s *Service) UnpurgedStoreIDs(ctx context.Context, accountIDs []ids.AccountID) ([]uuid.UUID, error) {
+	return s.queries(ctx).UnpurgedStoresOfAccounts(ctx, ids.UUIDs(accountIDs))
 }
 
-func (s *Service) HasOpenStore(ctx context.Context, accountID uuid.UUID) (bool, error) {
+func (s *Service) HasOpenStore(ctx context.Context, accountID ids.AccountID) (bool, error) {
 	_, err := s.queries(ctx).CurrentStore(ctx, accountID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil

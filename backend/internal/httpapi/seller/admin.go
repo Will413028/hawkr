@@ -19,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/redact"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/reveal"
@@ -123,7 +124,7 @@ func (h *Admin) ListStores(ctx context.Context, req *connect.Request[adminpb.Lis
 	msg := req.Msg
 	in := model.StoreListInput{Query: msg.GetQuery(), PageSize: msg.GetPageSize(), KYCAwaitingReview: msg.GetKycAwaitingReview()}
 	if msg.GetAccountId() != "" {
-		accountID, err := rpc.ParseID("account_id", msg.GetAccountId())
+		accountID, err := rpc.ParseEntityID[ids.AccountID]("account_id", msg.GetAccountId())
 		if err != nil {
 			return nil, err
 		}

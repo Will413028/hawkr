@@ -8,7 +8,6 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/emptypb"
@@ -20,11 +19,11 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-type callerBuyers struct{ accounts []uuid.UUID }
+type callerBuyers struct{ accounts []ids.AccountID }
 
-func (b *callerBuyers) CurrentBuyerID(_ context.Context, accountID uuid.UUID) (ids.BuyerID, error) {
+func (b *callerBuyers) CurrentBuyerID(_ context.Context, accountID ids.AccountID) (ids.BuyerID, error) {
 	b.accounts = append(b.accounts, accountID)
-	return idfixture.Buyer(idfixture.Number(accountID) + 100), nil
+	return idfixture.Buyer(idfixture.Number(accountID.UUID()) + 100), nil
 }
 
 type callerStores struct {
@@ -33,14 +32,14 @@ type callerStores struct {
 	looked int
 }
 
-func (s *callerStores) CurrentStore(_ context.Context, accountID uuid.UUID) (seller.Store, error) {
+func (s *callerStores) CurrentStore(_ context.Context, accountID ids.AccountID) (seller.Store, error) {
 	s.looked++
-	return seller.Store{StoreID: idfixture.Store(idfixture.Number(accountID) + 200)}, s.err
+	return seller.Store{StoreID: idfixture.Store(idfixture.Number(accountID.UUID()) + 200)}, s.err
 }
 
-func (s *callerStores) ActingStore(_ context.Context, accountID uuid.UUID, c seller.Capability) (seller.Store, error) {
+func (s *callerStores) ActingStore(_ context.Context, accountID ids.AccountID, c seller.Capability) (seller.Store, error) {
 	s.acted = append(s.acted, c)
-	return seller.Store{StoreID: idfixture.Store(idfixture.Number(accountID) + 300)}, s.err
+	return seller.Store{StoreID: idfixture.Store(idfixture.Number(accountID.UUID()) + 300)}, s.err
 }
 
 func declaredCtx(access Access) context.Context {

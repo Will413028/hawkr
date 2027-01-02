@@ -74,7 +74,7 @@ func (s *Service) Hide(ctx context.Context, buyerID ids.BuyerID) error {
 	}
 }
 
-func (s *Service) withdraw(ctx context.Context, q *store.Queries, accountID uuid.UUID, images []image) error {
+func (s *Service) withdraw(ctx context.Context, q *store.Queries, accountID ids.AccountID, images []image) error {
 	published := make([]media.Published, len(images))
 	for i, img := range images {
 		published[i] = media.Published{

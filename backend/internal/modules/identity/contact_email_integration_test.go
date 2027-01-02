@@ -7,15 +7,15 @@ import (
 	"errors"
 	"strings"
 	"testing"
-	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-func (f *fixture) selfEntered(t *testing.T, accountID uuid.UUID) *string {
+func (f *fixture) selfEntered(t *testing.T, accountID ids.AccountID) *string {
 	t.Helper()
 	var v *string
 	if err := f.db.Pool().QueryRow(context.Background(), `SELECT self_entered_email FROM identity.accounts WHERE id = $1`, accountID).Scan(&v); err != nil {

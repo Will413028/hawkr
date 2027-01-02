@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
@@ -28,10 +29,10 @@ func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
 type accounts struct{}
 
-func (accounts) LockAccount(context.Context, uuid.UUID) (bool, error)       { return false, nil }
+func (accounts) LockAccount(context.Context, ids.AccountID) (bool, error)   { return false, nil }
 func (accounts) RemoveRole(context.Context, identity.RemoveRoleInput) error { return nil }
 func (accounts) GrantRole(context.Context, identity.GrantRoleInput) error   { return nil }
-func (accounts) Account(_ context.Context, id uuid.UUID) (identity.Account, error) {
+func (accounts) Account(_ context.Context, id ids.AccountID) (identity.Account, error) {
 	return identity.Account{ID: id, Lifecycle: identity.LifecycleActive}, nil
 }
 

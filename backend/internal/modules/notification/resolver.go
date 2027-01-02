@@ -34,8 +34,8 @@ func (r resolver) Retained() registry.Resolver { return retainedResolver{r} }
 
 type retainedResolver struct{ resolver }
 
-func (r retainedResolver) BuyerAccounts(ctx context.Context, buyerIDs []ids.BuyerID) (map[ids.BuyerID]uuid.UUID, error) {
-	out := make(map[ids.BuyerID]uuid.UUID, len(buyerIDs))
+func (r retainedResolver) BuyerAccounts(ctx context.Context, buyerIDs []ids.BuyerID) (map[ids.BuyerID]ids.AccountID, error) {
+	out := make(map[ids.BuyerID]ids.AccountID, len(buyerIDs))
 	for _, id := range buyerIDs {
 		account, err := r.buyers.AccountIDByBuyerID(ctx, id)
 		if apperr.KindOf(err) == apperr.KindNotFound {
@@ -49,8 +49,8 @@ func (r retainedResolver) BuyerAccounts(ctx context.Context, buyerIDs []ids.Buye
 	return out, nil
 }
 
-func (r retainedResolver) StoreAccounts(ctx context.Context, storeIDs []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
-	out := make(map[uuid.UUID]uuid.UUID, len(storeIDs))
+func (r retainedResolver) StoreAccounts(ctx context.Context, storeIDs []uuid.UUID) (map[uuid.UUID]ids.AccountID, error) {
+	out := make(map[uuid.UUID]ids.AccountID, len(storeIDs))
 	for _, id := range storeIDs {
 		st, err := r.stores.Store(ctx, id)
 		if apperr.KindOf(err) == apperr.KindNotFound {
@@ -64,12 +64,12 @@ func (r retainedResolver) StoreAccounts(ctx context.Context, storeIDs []uuid.UUI
 	return out, nil
 }
 
-func (r resolver) BuyerAccounts(ctx context.Context, buyerIDs []ids.BuyerID) (map[ids.BuyerID]uuid.UUID, error) {
+func (r resolver) BuyerAccounts(ctx context.Context, buyerIDs []ids.BuyerID) (map[ids.BuyerID]ids.AccountID, error) {
 	return r.buyers.ResolvePrincipals(ctx, buyerIDs)
 }
 
-func (r resolver) StoreAccounts(ctx context.Context, storeIDs []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
-	out := make(map[uuid.UUID]uuid.UUID, len(storeIDs))
+func (r resolver) StoreAccounts(ctx context.Context, storeIDs []uuid.UUID) (map[uuid.UUID]ids.AccountID, error) {
+	out := make(map[uuid.UUID]ids.AccountID, len(storeIDs))
 	for _, id := range slices.Compact(slices.SortedFunc(slices.Values(storeIDs), uuid.UUID.Compare)) {
 		st, err := r.stores.Store(ctx, id)
 		if apperr.KindOf(err) == apperr.KindNotFound {

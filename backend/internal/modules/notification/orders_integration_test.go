@@ -18,9 +18,9 @@ import (
 
 type orderEnv struct {
 	*fixture
-	buyerAccount  uuid.UUID
+	buyerAccount  ids.AccountID
 	buyerID       ids.BuyerID
-	sellerAccount uuid.UUID
+	sellerAccount ids.AccountID
 	storeID       uuid.UUID
 }
 

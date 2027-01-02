@@ -46,8 +46,8 @@ type Deps struct {
 
 	Matcher           Matcher
 	Fingerprints      FingerprintReader
-	StoreAccount      func(context.Context, uuid.UUID) (uuid.UUID, error)
-	StoreIDsByAccount func(context.Context, uuid.UUID) ([]uuid.UUID, error)
+	StoreAccount      func(context.Context, uuid.UUID) (ids.AccountID, error)
+	StoreIDsByAccount func(context.Context, ids.AccountID) ([]uuid.UUID, error)
 }
 
 type Service struct{ d Deps }

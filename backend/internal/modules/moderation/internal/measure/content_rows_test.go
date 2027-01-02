@@ -11,12 +11,12 @@ import (
 )
 
 func TestInsertContentsParamsKeepsParallelArraysAligned(t *testing.T) {
-	m := ids(1)[0]
-	evidenceID := ids(6)[5]
+	m := numberedIDs(1)[0]
+	evidenceID := numberedIDs(6)[5]
 	in := []sanction.TakedownContent{
-		{ContentRef: contentkind.ContentRef{Kind: contentkind.Comment, ID: ids(4)[3]}},
-		{ContentRef: contentkind.ContentRef{Kind: contentkind.ChatMessage, ID: ids(5)[4]}, EvidenceRef: &contentkind.EvidenceSnapshotRef{OwnerKind: contentkind.EvidenceOwnerIM, SnapshotID: evidenceID}},
-		{ContentRef: contentkind.ContentRef{Kind: contentkind.Product, ID: ids(3)[2]}},
+		{ContentRef: contentkind.ContentRef{Kind: contentkind.Comment, ID: numberedIDs(4)[3]}},
+		{ContentRef: contentkind.ContentRef{Kind: contentkind.ChatMessage, ID: numberedIDs(5)[4]}, EvidenceRef: &contentkind.EvidenceSnapshotRef{OwnerKind: contentkind.EvidenceOwnerIM, SnapshotID: evidenceID}},
+		{ContentRef: contentkind.ContentRef{Kind: contentkind.Product, ID: numberedIDs(3)[2]}},
 	}
 	got := insertContentsParams(m, in)
 	want := store.InsertMeasureContentsParams{

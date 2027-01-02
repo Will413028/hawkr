@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -85,8 +86,8 @@ type AnnouncementsByIDsRow struct {
 	Body  string
 }
 
-func (q *Queries) AnnouncementsByIDs(ctx context.Context, ids []uuid.UUID) ([]AnnouncementsByIDsRow, error) {
-	rows, err := q.db.Query(ctx, announcementsByIDs, ids)
+func (q *Queries) AnnouncementsByIDs(ctx context.Context, argIds []uuid.UUID) ([]AnnouncementsByIDsRow, error) {
+	rows, err := q.db.Query(ctx, announcementsByIDs, argIds)
 	if err != nil {
 		return nil, err
 	}
@@ -145,7 +146,7 @@ ON CONFLICT (announcement_id, account_id, audience, store_id) WHERE announcement
 
 type InsertAnnouncementInboxParams struct {
 	ID             uuid.UUID
-	AccountID      uuid.UUID
+	AccountID      ids.AccountID
 	Audience       string
 	StoreID        *uuid.UUID
 	AnnouncementID uuid.UUID

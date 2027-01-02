@@ -4,17 +4,17 @@ package identity_test
 
 import (
 	"context"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"testing"
 	"time"
-	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-func (f *fixture) updatedAt(t *testing.T, id uuid.UUID) time.Time {
+func (f *fixture) updatedAt(t *testing.T, id ids.AccountID) time.Time {
 	t.Helper()
 	var at time.Time
 	if err := f.db.Pool().QueryRow(context.Background(), `SELECT updated_at FROM identity.accounts WHERE id = $1`, id).Scan(&at); err != nil {
@@ -63,9 +63,9 @@ func TestPreferredLocaleRejectsUnsupportedAndMissingAccounts(t *testing.T) {
 	if got, _ := f.m.PreferredLocale(ctx, id); got != uitext.ZhTW {
 		t.Fatalf("被拒的語系不得寫入：%q", got)
 	}
-	_, err := f.m.PreferredLocale(ctx, idfixture.Offset(id, 1000))
+	_, err := f.m.PreferredLocale(ctx, idfixture.OffsetAccount(id, 1000))
 	wantKind(t, err, apperr.KindNotFound)
-	if changed, err := f.m.SetPreferredLocale(ctx, idfixture.Offset(id, 1000), uitext.EN); err != nil || changed {
+	if changed, err := f.m.SetPreferredLocale(ctx, idfixture.OffsetAccount(id, 1000), uitext.EN); err != nil || changed {
 		t.Fatalf("不存在的帳號：changed=%v err=%v", changed, err)
 	}
 }

@@ -10,16 +10,20 @@ FOR UPDATE SKIP LOCKED;
 DELETE FROM notification.deliveries WHERE id = ANY(sqlc.arg(ids)::uuid[]);
 
 -- name: LockExpiredIntents :many
-SELECT i.id, x.account_id, x.store_id, i.kept_account_id, i.kept_store_id, i.created_at
+SELECT i.id, i.kept_account_id, i.kept_store_id, i.created_at
 FROM notification.intents i
-LEFT JOIN notification.inbox_item_intents l ON l.intent_id = i.id
-LEFT JOIN notification.inbox_items x ON x.id = l.inbox_item_id
 WHERE i.created_at < sqlc.arg(cutoff)
   AND NOT EXISTS (SELECT 1 FROM notification.deliveries d WHERE d.intent_id = i.id)
   AND (i.created_at, i.id) > (sqlc.arg(after_at)::timestamptz, sqlc.arg(after_id)::uuid)
 ORDER BY i.created_at, i.id
 LIMIT sqlc.arg(max_rows)
 FOR UPDATE OF i SKIP LOCKED;
+
+-- name: IntentInboxRecipients :many
+SELECT l.intent_id, x.account_id, x.store_id
+FROM notification.inbox_item_intents l
+JOIN notification.inbox_items x ON x.id = l.inbox_item_id
+WHERE l.intent_id = ANY(sqlc.arg(intent_ids)::uuid[]);
 
 -- name: DeleteIntentsByID :execrows
 DELETE FROM notification.intents WHERE id = ANY(sqlc.arg(ids)::uuid[]);

@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
@@ -26,9 +27,9 @@ const batchSize = 500
 const SweepInterval = 24 * time.Hour
 
 type Accounts interface {
-	ShareLockAccount(ctx context.Context, id uuid.UUID) (deleted bool, err error)
+	ShareLockAccount(ctx context.Context, id ids.AccountID) (deleted bool, err error)
 
-	Account(ctx context.Context, id uuid.UUID) (identity.Account, error)
+	Account(ctx context.Context, id ids.AccountID) (identity.Account, error)
 }
 
 type Deps struct {
@@ -37,8 +38,8 @@ type Deps struct {
 	Now           func() time.Time
 	Logger        *slog.Logger
 	Accounts      Accounts
-	Erasable      func(ctx context.Context, accountID uuid.UUID) (bool, error)
-	StoreAccounts func(context.Context, []uuid.UUID) (map[uuid.UUID]uuid.UUID, error)
+	Erasable      func(ctx context.Context, accountID ids.AccountID) (bool, error)
+	StoreAccounts func(context.Context, []uuid.UUID) (map[uuid.UUID]ids.AccountID, error)
 	Preservation  *preservation.Module
 }
 
@@ -54,7 +55,7 @@ func New(d Deps) *Service {
 
 var expiryHolds = retention.Policy[expiredRow]{
 	Job:      "notification.retention_sweep",
-	Accounts: func(r expiredRow) []uuid.UUID { return retention.Optional(r.account) },
+	Accounts: func(r expiredRow) []ids.AccountID { return retention.Optional(r.account) },
 	Stores:   func(r expiredRow) []uuid.UUID { return retention.Optional(r.store) },
 }
 
@@ -62,7 +63,7 @@ type Swept struct{ Deliveries, Intents, InboxItems int64 }
 
 type expiredRow struct {
 	id      uuid.UUID
-	account *uuid.UUID
+	account *ids.AccountID
 	store   *uuid.UUID
 	at      time.Time
 }
@@ -88,11 +89,27 @@ func (s *Service) Sweep(ctx context.Context) (Swept, error) {
 		}, func(q *store.Queries, ids []uuid.UUID) (int64, error) { return q.DeleteDeliveriesByID(ctx, ids) }},
 		{"意圖", &out.Intents, func(q *store.Queries, cutoff, afterAt time.Time, afterID uuid.UUID) ([]expiredRow, error) {
 			rows, err := q.LockExpiredIntents(ctx, store.LockExpiredIntentsParams{Cutoff: cutoff, AfterAt: afterAt, AfterID: afterID, MaxRows: batchSize})
+			if err != nil || len(rows) == 0 {
+				return nil, err
+			}
+			locked := make([]uuid.UUID, len(rows))
+			for i, r := range rows {
+				locked[i] = r.ID
+			}
+			recipients, err := q.IntentInboxRecipients(ctx, locked)
+			if err != nil {
+				return nil, err
+			}
+			accounts := make(map[uuid.UUID]*ids.AccountID, len(recipients))
+			stores := make(map[uuid.UUID]*uuid.UUID, len(recipients))
+			for _, r := range recipients {
+				accounts[r.IntentID], stores[r.IntentID] = &r.AccountID, r.StoreID
+			}
 			list := make([]expiredRow, len(rows))
 			for i, r := range rows {
-				list[i] = expiredRow{r.ID, cmp.Or(r.AccountID, r.KeptAccountID), cmp.Or(r.StoreID, r.KeptStoreID), r.CreatedAt}
+				list[i] = expiredRow{r.ID, cmp.Or(accounts[r.ID], r.KeptAccountID), cmp.Or(stores[r.ID], r.KeptStoreID), r.CreatedAt}
 			}
-			return list, err
+			return list, nil
 		}, func(q *store.Queries, ids []uuid.UUID) (int64, error) { return q.DeleteIntentsByID(ctx, ids) }},
 		{"收件匣", &out.InboxItems, func(q *store.Queries, cutoff, afterAt time.Time, afterID uuid.UUID) ([]expiredRow, error) {
 			rows, err := q.LockExpiredInboxItems(ctx, store.LockExpiredInboxItemsParams{Cutoff: cutoff, AfterAt: afterAt, AfterID: afterID, MaxRows: batchSize})

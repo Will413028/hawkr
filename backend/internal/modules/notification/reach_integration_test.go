@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/reach"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -35,7 +36,7 @@ func (f *fixture) seedIntent(t *testing.T, typ string, created time.Time) uuid.U
 	return id
 }
 
-func (f *fixture) seedDelivery(t *testing.T, intent uuid.UUID, account uuid.UUID, channel, status, reason string, updated time.Time) uuid.UUID {
+func (f *fixture) seedDelivery(t *testing.T, intent uuid.UUID, account ids.AccountID, channel, status, reason string, updated time.Time) uuid.UUID {
 	t.Helper()
 	id := uuid.NewV7()
 	var r *string

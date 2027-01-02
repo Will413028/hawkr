@@ -59,10 +59,10 @@ func (f *offboardingFixture) openOrder(t *testing.T, buyerID ids.BuyerID, storeI
 	}
 }
 
-func (f *offboardingFixture) account(t *testing.T) (uuid.UUID, ids.BuyerID) {
+func (f *offboardingFixture) account(t *testing.T) (ids.AccountID, ids.BuyerID) {
 	t.Helper()
 	ctx := context.Background()
-	var id uuid.UUID
+	var id ids.AccountID
 	if err := f.db.Conn(ctx).QueryRow(ctx, "INSERT INTO identity.accounts (id) VALUES ($1) RETURNING id", uuid.NewV7()).Scan(&id); err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +76,7 @@ func (f *offboardingFixture) account(t *testing.T) (uuid.UUID, ids.BuyerID) {
 	return id, p.BuyerID
 }
 
-func (f *offboardingFixture) store(t *testing.T, accountID uuid.UUID) seller.Store {
+func (f *offboardingFixture) store(t *testing.T, accountID ids.AccountID) seller.Store {
 	t.Helper()
 	s, err := f.sellers.Apply(context.Background(), seller.ApplyInput{AcceptedAgreements: seller.CurrentApplyAcceptances(), AccountID: accountID, StoreName: "測試小店"})
 	if err != nil {
@@ -85,7 +85,7 @@ func (f *offboardingFixture) store(t *testing.T, accountID uuid.UUID) seller.Sto
 	return s
 }
 
-func (f *offboardingFixture) count(t *testing.T, accountID uuid.UUID) int {
+func (f *offboardingFixture) count(t *testing.T, accountID ids.AccountID) int {
 	t.Helper()
 	var n int
 	if err := f.db.Conn(context.Background()).QueryRow(context.Background(), "SELECT count(*) FROM offboarding.deletion_requests WHERE account_id=$1", accountID).Scan(&n); err != nil {
@@ -94,7 +94,7 @@ func (f *offboardingFixture) count(t *testing.T, accountID uuid.UUID) int {
 	return n
 }
 
-func offboardingAdminRequest(accountID uuid.UUID) offboarding.RequestInput {
+func offboardingAdminRequest(accountID ids.AccountID) offboarding.RequestInput {
 	adminID := idfixture.Admin(99)
 	return offboarding.RequestInput{AccountID: accountID, Requester: offboarding.Admin, OperatorAdminID: &adminID, Reason: "管理員刪除帳號"}
 }
@@ -281,7 +281,7 @@ func TestStoreRetiredLocksSellerBeforeCrmRows(t *testing.T) {
 	}
 }
 
-func (f *offboardingFixture) requestHeldOnStoreRow(t *testing.T, accountID uuid.UUID, buyerID ids.BuyerID, storeID uuid.UUID, upper string, touched func() bool) {
+func (f *offboardingFixture) requestHeldOnStoreRow(t *testing.T, accountID ids.AccountID, buyerID ids.BuyerID, storeID uuid.UUID, upper string, touched func() bool) {
 	t.Helper()
 	ctx := context.Background()
 	held, release, holdDone := make(chan struct{}), make(chan struct{}), make(chan error, 1)
@@ -370,7 +370,7 @@ func TestClosingABuyerWaitsForAHeldAccountLockBeforeTouchingTheBuyer(t *testing.
 	}
 }
 
-func (f *offboardingFixture) behindHeldAccountLock(t *testing.T, accountID uuid.UUID, buyerID ids.BuyerID, run func(context.Context) error) (waited, buyerLocked bool) {
+func (f *offboardingFixture) behindHeldAccountLock(t *testing.T, accountID ids.AccountID, buyerID ids.BuyerID, run func(context.Context) error) (waited, buyerLocked bool) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
@@ -567,16 +567,16 @@ func TestRequestOnDeletedAccountRecordsAttemptOnTheConcurrentlyCompletedRequest(
 
 func TestDeletionCompletesAndPurgesTheDeviceTokensInOneTransaction(t *testing.T) {
 	t.Parallel()
-	request := func(f *offboardingFixture, ctx context.Context, id uuid.UUID) (offboarding.State, error) {
+	request := func(f *offboardingFixture, ctx context.Context, id ids.AccountID) (offboarding.State, error) {
 		return f.deletion.Request(ctx, offboardingAdminRequest(id))
 	}
-	completePending := func(f *offboardingFixture, ctx context.Context, id uuid.UUID) (offboarding.State, error) {
+	completePending := func(f *offboardingFixture, ctx context.Context, id ids.AccountID) (offboarding.State, error) {
 		return f.deletion.CompletePending(ctx, id)
 	}
 	for _, c := range []struct {
 		name     string
 		pending  bool
-		complete func(*offboardingFixture, context.Context, uuid.UUID) (offboarding.State, error)
+		complete func(*offboardingFixture, context.Context, ids.AccountID) (offboarding.State, error)
 	}{
 		{"Request 立即完成", false, request},
 		{"Request 完成等待中的申請", true, request},

@@ -32,6 +32,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
@@ -164,16 +165,16 @@ func (o *owners) setEmail(storeID uuid.UUID, email string) {
 	o.emails[storeID] = email
 }
 
-func (o *owners) ContactEmail(_ context.Context, accountID uuid.UUID) (identity.ContactEmail, bool, error) {
+func (o *owners) ContactEmail(_ context.Context, accountID ids.AccountID) (identity.ContactEmail, bool, error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	email, ok := o.emails[idfixture.Store(idfixture.Number(accountID)-ownerAccountOffset)]
+	email, ok := o.emails[idfixture.Store(idfixture.Number(accountID.UUID())-ownerAccountOffset)]
 	return identity.ContactEmail{Address: email}, ok, nil
 }
 
 const ownerAccountOffset = 7000000
 
-func ownerAccountOf(storeID uuid.UUID) uuid.UUID {
+func ownerAccountOf(storeID uuid.UUID) ids.AccountID {
 	return idfixture.Account(idfixture.Number(idfixture.Offset(storeID, int64(ownerAccountOffset))))
 }
 
@@ -2806,7 +2807,7 @@ func TestRequestAccountRefusesAnotherOwnerAccount(t *testing.T) {
 	f := setup(t)
 	s := f.newStore(t)
 	err := f.db.InTx(ctx, func(ctx context.Context) error {
-		return f.module.RequestAccount(ctx, s, idfixture.Offset(ownerAccountOf(s), 1), f.now)
+		return f.module.RequestAccount(ctx, s, idfixture.OffsetAccount(ownerAccountOf(s), 1), f.now)
 	})
 	if err == nil {
 		t.Fatal("帳號與既有列不同沒有回錯")

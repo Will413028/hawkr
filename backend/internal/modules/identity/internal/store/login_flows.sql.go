@@ -9,7 +9,7 @@ import (
 	"context"
 	"time"
 
-	"uuid"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 const consumeLoginFlow = `-- name: ConsumeLoginFlow :one
@@ -58,7 +58,7 @@ type InsertLoginFlowParams struct {
 	Nonce         string
 	ReturnPath    string
 	BindingHash   []byte
-	LinkAccountID *uuid.UUID
+	LinkAccountID *ids.AccountID
 	Now           time.Time
 	ExpiresAt     time.Time
 }

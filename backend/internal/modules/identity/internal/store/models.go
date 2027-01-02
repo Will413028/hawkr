@@ -7,11 +7,12 @@ package store
 import (
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
 type IdentityAccount struct {
-	ID                uuid.UUID
+	ID                ids.AccountID
 	Email             *string
 	SelfEnteredEmail  *string
 	DeletedAt         *time.Time
@@ -25,7 +26,7 @@ type IdentityAccount struct {
 type IdentityAccountIdentity struct {
 	Provider         string
 	Subject          string
-	AccountID        uuid.UUID
+	AccountID        ids.AccountID
 	Email            *string
 	EmailVerified    bool
 	AutoLinkEligible bool
@@ -34,14 +35,14 @@ type IdentityAccountIdentity struct {
 }
 
 type IdentityAccountRole struct {
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	Role      string
 	GrantedAt time.Time
 }
 
 type IdentityAccountSuspension struct {
 	MeasureID   uuid.UUID
-	AccountID   uuid.UUID
+	AccountID   ids.AccountID
 	SuspendedAt time.Time
 	EndsAt      *time.Time
 	ReleasedAt  *time.Time
@@ -86,7 +87,7 @@ type IdentityLoginFlow struct {
 	Nonce         string
 	ReturnPath    string
 	BindingHash   []byte
-	LinkAccountID *uuid.UUID
+	LinkAccountID *ids.AccountID
 	CreatedAt     time.Time
 	ExpiresAt     time.Time
 }
@@ -94,7 +95,7 @@ type IdentityLoginFlow struct {
 type IdentitySession struct {
 	ID                uuid.UUID
 	TokenHash         []byte
-	AccountID         uuid.UUID
+	AccountID         ids.AccountID
 	Client            string
 	CreatedAt         time.Time
 	LastUsedAt        time.Time

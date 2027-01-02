@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -127,8 +128,8 @@ DELETE FROM delegation.admin_operation_audit_logs
 WHERE id = ANY ($1::uuid[])
 `
 
-func (q *Queries) DeleteAuditLogs(ctx context.Context, ids []uuid.UUID) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteAuditLogs, ids)
+func (q *Queries) DeleteAuditLogs(ctx context.Context, argIds []uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteAuditLogs, argIds)
 	if err != nil {
 		return 0, err
 	}
@@ -230,7 +231,7 @@ type InsertFailedAuditLogParams struct {
 	ActorAdminID          uuid.UUID
 	ActorDisplayName      string
 	TargetStoreID         uuid.UUID
-	TargetSellerAccountID uuid.UUID
+	TargetSellerAccountID ids.AccountID
 	TargetStoreName       string
 	Capability            string
 	Action                string
@@ -297,7 +298,7 @@ type InsertOperationAuditLogParams struct {
 	ActorAdminID          uuid.UUID
 	ActorDisplayName      string
 	TargetStoreID         uuid.UUID
-	TargetSellerAccountID uuid.UUID
+	TargetSellerAccountID ids.AccountID
 	TargetStoreName       string
 	Capability            string
 	Action                string
@@ -366,7 +367,7 @@ type InsertScheduledPublishAuditLogParams struct {
 	ActorAdminID          uuid.UUID
 	ActorDisplayName      string
 	TargetStoreID         uuid.UUID
-	TargetSellerAccountID uuid.UUID
+	TargetSellerAccountID ids.AccountID
 	TargetStoreName       string
 	ResourceID            string
 	ResourceName          *string
@@ -547,7 +548,7 @@ type ListExpiredAuditLogsRow struct {
 	ID                    uuid.UUID
 	CreatedAt             time.Time
 	TargetStoreID         uuid.UUID
-	TargetSellerAccountID uuid.UUID
+	TargetSellerAccountID ids.AccountID
 }
 
 func (q *Queries) ListExpiredAuditLogs(ctx context.Context, arg ListExpiredAuditLogsParams) ([]ListExpiredAuditLogsRow, error) {

@@ -14,7 +14,7 @@ import (
 type Policy[T any] struct {
 	Job      string
 	Buyers   func(T) []ids.BuyerID
-	Accounts func(T) []uuid.UUID
+	Accounts func(T) []ids.AccountID
 	Stores   func(T) []uuid.UUID
 }
 
@@ -58,13 +58,13 @@ func (p Policy[T]) Split(ctx context.Context, g Gate, rows []T) ([]T, []T, error
 	for _, id := range stores {
 		accounts = append(accounts, storeAccounts[id])
 	}
-	heldStores, heldAccounts, err := g.holds.HeldPartiesForClearing(ctx, stores, unique(accounts, uuid.UUID.Compare))
+	heldStores, heldAccounts, err := g.holds.HeldPartiesForClearing(ctx, stores, unique(accounts, ids.AccountID.Compare))
 	if err != nil {
 		return nil, nil, err
 	}
 	var free, held []T
 	for _, row := range rows {
-		if anyOf(row, p.Accounts, func(id uuid.UUID) bool { return heldAccounts[id] }) ||
+		if anyOf(row, p.Accounts, func(id ids.AccountID) bool { return heldAccounts[id] }) ||
 			anyOf(row, p.Buyers, func(id ids.BuyerID) bool { return heldAccounts[buyerAccounts[id]] }) ||
 			anyOf(row, p.Stores, func(id uuid.UUID) bool { return heldStores[id] || heldAccounts[storeAccounts[id]] }) {
 			held = append(held, row)
@@ -142,7 +142,7 @@ func unique[I comparable](ids []I, compare func(I, I) int) []I {
 	return slices.Compact(out)
 }
 
-func resolve[I comparable](ctx context.Context, lookup func(context.Context, []I) (map[I]uuid.UUID, error), in []I, compare func(I, I) int) ([]I, map[I]uuid.UUID, error) {
+func resolve[I comparable](ctx context.Context, lookup func(context.Context, []I) (map[I]ids.AccountID, error), in []I, compare func(I, I) int) ([]I, map[I]ids.AccountID, error) {
 	in = unique(in, compare)
 	if len(in) == 0 {
 		return nil, nil, nil

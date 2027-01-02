@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
@@ -34,7 +35,7 @@ type ports struct {
 	Events        *events.Bus
 	Identity      *identity.Module
 	Seller        sellerStores
-	StoreAccounts func(context.Context, []uuid.UUID) (map[uuid.UUID]uuid.UUID, error)
+	StoreAccounts func(context.Context, []uuid.UUID) (map[uuid.UUID]ids.AccountID, error)
 	Social        socialSchedules
 	Jobs          jobs.Enqueuer
 	NewID         func() uuid.UUID

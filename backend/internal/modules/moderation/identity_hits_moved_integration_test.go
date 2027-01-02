@@ -11,6 +11,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func TestFingerprintSyncedByTheSanctionedAccountAfterTheSanctionIsAHit(t *testing.T) {
@@ -20,7 +21,7 @@ func TestFingerprintSyncedByTheSanctionedAccountAfterTheSanctionIsAHit(t *testin
 			t.Parallel()
 			f := setupSanctions(t)
 			_, sS := f.approvedWithFingerprints(t, fpOther)
-			var accountO uuid.UUID
+			var accountO ids.AccountID
 			var sO seller.Store
 			if oFirst {
 				f.tick(time.Hour)
@@ -79,8 +80,8 @@ func TestTaxIDGainedByTheSanctionedAccountAfterTheSanctionListsAndBlocksTheSameA
 	f.copyTaxHashes(t, storeO.StoreID, storeS.StoreID)
 	f.tick(time.Hour)
 	listed := f.linkedAccountIDs(t, m.ID)
-	wantSet := []uuid.UUID{accountO, accountR}
-	slices.SortFunc(wantSet, uuid.UUID.Compare)
+	wantSet := []ids.AccountID{accountO, accountR}
+	slices.SortFunc(wantSet, ids.AccountID.Compare)
 	if !slices.Equal(listed, wantSet) {
 		t.Fatalf("關聯帳號 %v，預期 O 與 R %v", listed, wantSet)
 	}
@@ -108,8 +109,8 @@ func TestCurrentHashesStopHittingWhenTheSanctionIsRevoked(t *testing.T) {
 	t.Parallel()
 	f := setupSanctions(t)
 	m, accountO, accountR := f.gainedIdentities(t, func(storeID uuid.UUID) Measure { return f.suspend(t, storeID) })
-	want := []uuid.UUID{accountO, accountR}
-	slices.SortFunc(want, uuid.UUID.Compare)
+	want := []ids.AccountID{accountO, accountR}
+	slices.SortFunc(want, ids.AccountID.Compare)
 	if got := f.hitAccounts(t, m.ID, m.AccountID, f.now); !slices.Equal(got, want) {
 		t.Fatalf("前提：撤銷前命中 O 與 R：%v", got)
 	}
@@ -135,8 +136,8 @@ func TestHitsStopAtExpiryWithoutWaitingForTheSnapshotCleanup(t *testing.T) {
 	m, accountO, accountR := f.gainedIdentities(t, func(storeID uuid.UUID) Measure {
 		return f.violate(t, storeID, SeverityHigh, MeasureSuspension, &endsAt)
 	})
-	want := []uuid.UUID{accountO, accountR}
-	slices.SortFunc(want, uuid.UUID.Compare)
+	want := []ids.AccountID{accountO, accountR}
+	slices.SortFunc(want, ids.AccountID.Compare)
 	if got := f.hitAccounts(t, m.ID, m.AccountID, f.now); !slices.Equal(got, want) {
 		t.Fatalf("前提：到期前命中 O 與 R：%v", got)
 	}

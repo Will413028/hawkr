@@ -140,7 +140,7 @@ func (h *App) SubmitReport(ctx context.Context, req *connect.Request[pb.SubmitRe
 	}), nil
 }
 
-func (h *App) submit(ctx context.Context, accountID uuid.UUID, in moderation.SubmitInput) (moderation.SubmitResult, error) {
+func (h *App) submit(ctx context.Context, accountID ids.AccountID, in moderation.SubmitInput) (moderation.SubmitResult, error) {
 	if err := h.countReport(ctx, accountID, in); err != nil {
 		return moderation.SubmitResult{}, rpc.WithFieldPaths(err, submitPaths)
 	}
@@ -151,7 +151,7 @@ func (h *App) submit(ctx context.Context, accountID uuid.UUID, in moderation.Sub
 	return res, nil
 }
 
-func (h *App) countReport(ctx context.Context, accountID uuid.UUID, in moderation.SubmitInput) error {
+func (h *App) countReport(ctx context.Context, accountID ids.AccountID, in moderation.SubmitInput) error {
 	counts, err := h.reports.CountsTowardReportLimit(ctx, in)
 	if err != nil || !counts {
 		return err

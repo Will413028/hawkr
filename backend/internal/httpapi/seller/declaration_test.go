@@ -9,7 +9,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
@@ -20,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -74,7 +74,7 @@ type actingFake struct {
 	err   error
 }
 
-func (a *actingFake) ActingStore(_ context.Context, accountID uuid.UUID, c model.Capability) (model.Store, error) {
+func (a *actingFake) ActingStore(_ context.Context, accountID ids.AccountID, c model.Capability) (model.Store, error) {
 	a.calls = append(a.calls, c)
 	s := a.store
 	s.AccountID = accountID
@@ -129,7 +129,7 @@ func declaredView(ctx context.Context) context.Context {
 	return rpc.WithAccess(ctx, sellerv1connect.SellerPublicServiceRecordProductViewProcedure, rpc.Access{Identities: rpc.CallerAccount | rpc.CallerStoreOptional, ViewerReadable: true, Seller: SellerDeclarations()[sellerv1connect.SellerPublicServiceRecordProductViewProcedure]})
 }
 
-func accountContext(id uuid.UUID) context.Context {
+func accountContext(id ids.AccountID) context.Context {
 	return rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: id})
 }
 

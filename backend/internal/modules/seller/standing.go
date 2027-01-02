@@ -6,6 +6,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type StoreStanding = model.StoreStanding
@@ -25,11 +26,11 @@ func (m *Module) StoreStandings(ctx context.Context, storeIDs []uuid.UUID) (map[
 	return m.stores.Stores(ctx, storeIDs)
 }
 
-func (m *Module) CurrentStoreStanding(ctx context.Context, accountID uuid.UUID) (StoreStanding, error) {
+func (m *Module) CurrentStoreStanding(ctx context.Context, accountID ids.AccountID) (StoreStanding, error) {
 	return m.stores.CurrentStore(ctx, accountID)
 }
 
-func (m *Module) LatestStoreStanding(ctx context.Context, accountID uuid.UUID) (StoreStanding, error) {
+func (m *Module) LatestStoreStanding(ctx context.Context, accountID ids.AccountID) (StoreStanding, error) {
 	return m.stores.LatestStore(ctx, accountID)
 }
 
@@ -41,7 +42,7 @@ func (m *Module) LockStoreAccount(ctx context.Context, storeID uuid.UUID) (Store
 	return m.stores.LockStoreAccount(ctx, storeID)
 }
 
-func (m *Module) LockAccountStores(ctx context.Context, accountIDs []uuid.UUID) error {
+func (m *Module) LockAccountStores(ctx context.Context, accountIDs []ids.AccountID) error {
 	return m.stores.LockAccountStores(ctx, accountIDs)
 }
 
@@ -49,7 +50,7 @@ func (m *Module) ImposeRestriction(ctx context.Context, r Restriction) error {
 	return m.stores.Impose(ctx, r)
 }
 
-func (m *Module) RecordRestrictionIdentities(ctx context.Context, restrictionID uuid.UUID, accountID uuid.UUID) error {
+func (m *Module) RecordRestrictionIdentities(ctx context.Context, restrictionID uuid.UUID, accountID ids.AccountID) error {
 	return m.stores.RecordIdentities(ctx, restrictionID, accountID)
 }
 
@@ -57,7 +58,7 @@ func (m *Module) ScheduleRestrictionExpiry(ctx context.Context, restrictionID uu
 	return m.stores.ScheduleExpiry(ctx, restrictionID, endsAt)
 }
 
-func (m *Module) RecomputeSuspension(ctx context.Context, accountID uuid.UUID, now time.Time) error {
+func (m *Module) RecomputeSuspension(ctx context.Context, accountID ids.AccountID, now time.Time) error {
 	return m.stores.Recompute(ctx, accountID, now)
 }
 
@@ -65,19 +66,19 @@ func (m *Module) RestrictionInForce(ctx context.Context, restrictionID uuid.UUID
 	return m.stores.RestrictionInForce(ctx, restrictionID, at)
 }
 
-func (m *Module) EffectiveSanctions(ctx context.Context, now time.Time) (map[uuid.UUID]*Sanctions, error) {
+func (m *Module) EffectiveSanctions(ctx context.Context, now time.Time) (map[ids.AccountID]*Sanctions, error) {
 	return m.stores.EffectiveSanctions(ctx, now)
 }
 
-func (m *Module) EnterTerminationClosing(ctx context.Context, accountID uuid.UUID, restrictionID uuid.UUID, cancelUnshippedOrders bool) (bool, error) {
+func (m *Module) EnterTerminationClosing(ctx context.Context, accountID ids.AccountID, restrictionID uuid.UUID, cancelUnshippedOrders bool) (bool, error) {
 	return m.stores.EnterTermination(ctx, accountID, restrictionID, cancelUnshippedOrders)
 }
 
-func (m *Module) ReleaseTerminationClosing(ctx context.Context, accountID uuid.UUID, restrictionID uuid.UUID) error {
+func (m *Module) ReleaseTerminationClosing(ctx context.Context, accountID ids.AccountID, restrictionID uuid.UUID) error {
 	return m.stores.ReleaseTermination(ctx, accountID, restrictionID)
 }
 
-func (m *Module) LockReopenPlan(ctx context.Context, accountID uuid.UUID, revoking []uuid.UUID, now time.Time) (uuid.UUID, error) {
+func (m *Module) LockReopenPlan(ctx context.Context, accountID ids.AccountID, revoking []uuid.UUID, now time.Time) (uuid.UUID, error) {
 	return m.stores.LockReopenPlan(ctx, accountID, revoking, now)
 }
 
@@ -89,19 +90,19 @@ func (m *Module) ClosedByTermination(ctx context.Context, storeID uuid.UUID, res
 	return m.stores.ClosedByTermination(ctx, storeID, restrictionID)
 }
 
-func (m *Module) TerminationClosedStores(ctx context.Context, accountID uuid.UUID, now time.Time) ([]TerminationClosedStore, error) {
+func (m *Module) TerminationClosedStores(ctx context.Context, accountID ids.AccountID, now time.Time) ([]TerminationClosedStore, error) {
 	return m.stores.TerminationClosedStores(ctx, accountID, now)
 }
 
-func (m *Module) UnpurgedStoreIDs(ctx context.Context, accountIDs []uuid.UUID) ([]uuid.UUID, error) {
+func (m *Module) UnpurgedStoreIDs(ctx context.Context, accountIDs []ids.AccountID) ([]uuid.UUID, error) {
 	return m.stores.UnpurgedStoreIDs(ctx, accountIDs)
 }
 
-func (m *Module) HasOpenStore(ctx context.Context, accountID uuid.UUID) (bool, error) {
+func (m *Module) HasOpenStore(ctx context.Context, accountID ids.AccountID) (bool, error) {
 	return m.stores.HasOpenStore(ctx, accountID)
 }
 
-func (m *Module) LinkedAccountHits(ctx context.Context, at time.Time, measureID uuid.UUID, exceptAccountID uuid.UUID, accountID *uuid.UUID) ([]LinkedHit, error) {
+func (m *Module) LinkedAccountHits(ctx context.Context, at time.Time, measureID uuid.UUID, exceptAccountID ids.AccountID, accountID *ids.AccountID) ([]LinkedHit, error) {
 	return m.kyc.LinkedAccountHits(ctx, at, measureID, exceptAccountID, accountID)
 }
 

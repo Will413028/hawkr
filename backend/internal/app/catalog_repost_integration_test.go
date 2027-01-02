@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/pdq"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
@@ -26,7 +27,7 @@ import (
 type repostScreen struct {
 	*visibilityFixture
 	storeID   uuid.UUID
-	accountID uuid.UUID
+	accountID ids.AccountID
 	source    catalog.Product
 	hash      pdq.Hash
 }

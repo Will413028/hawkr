@@ -575,7 +575,7 @@ func (f *purgeFixture) hold(t *testing.T, subject preservation.Subject) (release
 	}
 }
 
-func (f *purgeFixture) storeAccount(t *testing.T, storeID uuid.UUID) uuid.UUID {
+func (f *purgeFixture) storeAccount(t *testing.T, storeID uuid.UUID) ids.AccountID {
 	t.Helper()
 	st, err := f.sellers.Store(context.Background(), storeID)
 	if err != nil {

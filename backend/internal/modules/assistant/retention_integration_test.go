@@ -48,7 +48,7 @@ func (c closedBuyers) RequireNotClosed(_ context.Context, id ids.BuyerID) error 
 
 type buyerAccounts struct{}
 
-func (buyerAccounts) AccountIDByBuyerID(_ context.Context, id ids.BuyerID) (uuid.UUID, error) {
+func (buyerAccounts) AccountIDByBuyerID(_ context.Context, id ids.BuyerID) (ids.AccountID, error) {
 	return idfixture.Account(idfixture.Number(idfixture.Offset(id.UUID(), int64(5000)))), nil
 }
 

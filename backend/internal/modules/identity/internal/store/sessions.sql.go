@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -21,7 +22,7 @@ WHERE account_id = $1
 `
 
 type DeleteExpiredSessionsOfAccountParams struct {
-	AccountID     uuid.UUID
+	AccountID     ids.AccountID
 	Now           time.Time
 	WebIdleBefore time.Time
 	AppIdleBefore time.Time
@@ -58,7 +59,7 @@ DELETE FROM identity.sessions WHERE id = $1 AND account_id = $2
 
 type DeleteSessionOfAccountParams struct {
 	ID        uuid.UUID
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 }
 
 func (q *Queries) DeleteSessionOfAccount(ctx context.Context, arg DeleteSessionOfAccountParams) (int64, error) {
@@ -73,7 +74,7 @@ const deleteSessionsOfAccount = `-- name: DeleteSessionsOfAccount :execrows
 DELETE FROM identity.sessions WHERE account_id = $1
 `
 
-func (q *Queries) DeleteSessionsOfAccount(ctx context.Context, accountID uuid.UUID) (int64, error) {
+func (q *Queries) DeleteSessionsOfAccount(ctx context.Context, accountID ids.AccountID) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteSessionsOfAccount, accountID)
 	if err != nil {
 		return 0, err
@@ -89,12 +90,12 @@ WHERE id = $1 AND account_id = $2
 
 type GetSessionOfAccountParams struct {
 	ID        uuid.UUID
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 }
 
 type GetSessionOfAccountRow struct {
 	ID                uuid.UUID
-	AccountID         uuid.UUID
+	AccountID         ids.AccountID
 	Client            string
 	CreatedAt         time.Time
 	LastUsedAt        time.Time
@@ -125,7 +126,7 @@ RETURNING id
 
 type InsertSessionParams struct {
 	TokenHash         []byte
-	AccountID         uuid.UUID
+	AccountID         ids.AccountID
 	Client            string
 	Now               time.Time
 	AbsoluteExpiresAt time.Time
@@ -153,7 +154,7 @@ ORDER BY created_at DESC, id DESC
 
 type ListSessionsOfAccountRow struct {
 	ID                uuid.UUID
-	AccountID         uuid.UUID
+	AccountID         ids.AccountID
 	Client            string
 	CreatedAt         time.Time
 	LastUsedAt        time.Time
@@ -161,7 +162,7 @@ type ListSessionsOfAccountRow struct {
 	AuthTime          time.Time
 }
 
-func (q *Queries) ListSessionsOfAccount(ctx context.Context, accountID uuid.UUID) ([]ListSessionsOfAccountRow, error) {
+func (q *Queries) ListSessionsOfAccount(ctx context.Context, accountID ids.AccountID) ([]ListSessionsOfAccountRow, error) {
 	rows, err := q.db.Query(ctx, listSessionsOfAccount, accountID)
 	if err != nil {
 		return nil, err
@@ -229,7 +230,7 @@ type ResolveSessionParams struct {
 
 type ResolveSessionRow struct {
 	ID                uuid.UUID
-	AccountID         uuid.UUID
+	AccountID         ids.AccountID
 	Client            string
 	LastUsedAt        time.Time
 	AbsoluteExpiresAt time.Time

@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -26,7 +27,7 @@ type ReturnLabelInput struct {
 
 type ApproveReturnInput struct {
 	StoreID   uuid.UUID
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	ReturnID  uuid.UUID
 	Address   model.ShippingRecipient
 	Payer     model.ReturnShippingPayer
@@ -35,7 +36,7 @@ type ApproveReturnInput struct {
 
 type ConfirmReturnInput struct {
 	StoreID        uuid.UUID
-	AccountID      uuid.UUID
+	AccountID      ids.AccountID
 	ReturnID       uuid.UUID
 	Currency       string
 	Amount         int64

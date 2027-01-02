@@ -12,19 +12,20 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
-func (f *fixture) sellerReply(t *testing.T, accountID uuid.UUID, inquiryID uuid.UUID, body string, names ...string) (SellerInquiry, error) {
+func (f *fixture) sellerReply(t *testing.T, accountID ids.AccountID, inquiryID uuid.UUID, body string, names ...string) (SellerInquiry, error) {
 	t.Helper()
 	return f.module.ReplyToInquiry(context.Background(), ReplyToInquiryInput{
 		AccountID: accountID, InquiryID: inquiryID, Body: body, EvidenceTokens: f.secureFiles(t, sellerfixture.Uploader{AccountID: accountID}, names...),
 	})
 }
 
-func (f *fixture) sellerList(t *testing.T, accountID uuid.UUID, state *InquiryState) SellerInquiryPage {
+func (f *fixture) sellerList(t *testing.T, accountID ids.AccountID, state *InquiryState) SellerInquiryPage {
 	t.Helper()
 	var out SellerInquiryPage
 	var after *InquiryCursor
@@ -70,7 +71,7 @@ func TestSellerCannotReadOrReplyToAnotherStoresInquiry(t *testing.T) {
 	if got.ID != i.ID || !got.CanReply || got.Message != i.Message {
 		t.Fatalf("get=%+v", got)
 	}
-	for _, id := range []uuid.UUID{uuid.Nil()} {
+	for _, id := range []ids.AccountID{ids.AccountID{}} {
 		if _, err := f.module.AccountInquiry(ctx, id, i.ID); err == nil {
 			t.Fatalf("帳號 %s 不該讀得到", id)
 		}

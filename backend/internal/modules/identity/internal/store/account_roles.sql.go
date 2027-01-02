@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -16,7 +17,7 @@ const deleteAccountRoles = `-- name: DeleteAccountRoles :exec
 DELETE FROM identity.account_roles WHERE account_id = $1
 `
 
-func (q *Queries) DeleteAccountRoles(ctx context.Context, accountID uuid.UUID) error {
+func (q *Queries) DeleteAccountRoles(ctx context.Context, accountID ids.AccountID) error {
 	_, err := q.db.Exec(ctx, deleteAccountRoles, accountID)
 	return err
 }
@@ -28,7 +29,7 @@ ON CONFLICT (account_id, role) DO NOTHING
 `
 
 type GrantAccountRoleParams struct {
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	Role      string
 	Now       time.Time
 }
@@ -45,7 +46,7 @@ ORDER BY account_id, role
 `
 
 type ListRolesOfAccountsRow struct {
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	Role      string
 }
 
@@ -75,7 +76,7 @@ WHERE account_id = $1 AND role = $2
 `
 
 type RevokeAccountRoleParams struct {
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	Role      string
 }
 

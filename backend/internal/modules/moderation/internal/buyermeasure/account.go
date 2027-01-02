@@ -12,24 +12,25 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
 type CloseDeletedArgs struct {
-	AccountID uuid.UUID `json:"account_id" river:"unique"`
+	AccountID ids.AccountID `json:"account_id" river:"unique"`
 }
 
 func (CloseDeletedArgs) Kind() string { return "moderation.close_deleted_account" }
 
 func (CloseDeletedArgs) InsertOpts() river.InsertOpts { return jobs.UniqueByArgs(25) }
 
-func (s *Service) EnqueueCloseDeletedAccount(ctx context.Context, accountID uuid.UUID) error {
+func (s *Service) EnqueueCloseDeletedAccount(ctx context.Context, accountID ids.AccountID) error {
 	args := CloseDeletedArgs{AccountID: accountID}
 	opts := args.InsertOpts()
 	return s.d.Jobs.Enqueue(ctx, args, &opts)
 }
 
-func (s *Service) CloseDeletedAccount(ctx context.Context, accountID uuid.UUID) error {
+func (s *Service) CloseDeletedAccount(ctx context.Context, accountID ids.AccountID) error {
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		deleted, err := s.d.Accounts.LockAccount(ctx, accountID)
 		if err != nil {
@@ -43,7 +44,7 @@ func (s *Service) CloseDeletedAccount(ctx context.Context, accountID uuid.UUID) 
 		if err != nil {
 			return err
 		}
-		pending, err := q.PendingBuyerAppealsOfAccount(ctx, accountID)
+		pending, err := q.PendingBuyerAppealsOfAccount(ctx, accountID.UUID())
 		if err != nil {
 			return err
 		}

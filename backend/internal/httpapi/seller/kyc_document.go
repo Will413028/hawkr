@@ -6,13 +6,13 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
-	"uuid"
 
 	"connectrpc.com/connect"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/adminfile"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
 )
 
@@ -55,21 +55,21 @@ func (h *OwnDocuments) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	adminfile.Write(w, r, h.log, adminfile.Content(content))
 }
 
-func (h *OwnDocuments) accountFile(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
+func (h *OwnDocuments) accountFile(w http.ResponseWriter, r *http.Request) (ids.AccountID, bool) {
 	w.Header().Set("Cache-Control", "private, no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	p, err := h.caller.Account(r.Context())
 	switch {
 	case errors.Is(err, rpc.ErrNoPrincipal):
 		http.Error(w, "unauthenticated", http.StatusUnauthorized)
-		return uuid.Nil(), false
+		return ids.AccountID{}, false
 	case err != nil && rpc.ConnectError(r.Context(), err).Code() == connect.CodePermissionDenied:
 		http.Error(w, "forbidden", http.StatusForbidden)
-		return uuid.Nil(), false
+		return ids.AccountID{}, false
 	case err != nil:
 		rpc.RecordFrom(r.Context()).Fail(err)
 		http.Error(w, "internal server error", http.StatusInternalServerError)
-		return uuid.Nil(), false
+		return ids.AccountID{}, false
 	}
 	return p.AccountID, true
 }

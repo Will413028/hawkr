@@ -20,15 +20,16 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type Identity interface {
-	LockAccount(context.Context, uuid.UUID) (bool, error)
+	LockAccount(context.Context, ids.AccountID) (bool, error)
 	RemoveRole(context.Context, identity.RemoveRoleInput) error
 	GrantRole(context.Context, identity.GrantRoleInput) error
-	Account(context.Context, uuid.UUID) (identity.Account, error)
+	Account(context.Context, ids.AccountID) (identity.Account, error)
 }
 
 type Payment interface {
@@ -181,7 +182,7 @@ func (s *Service) CloseIfClosing(ctx context.Context, storeID uuid.UUID) (bool, 
 	return true, s.close(ctx, q, current)
 }
 
-func (s *Service) CloseCurrent(ctx context.Context, accountID uuid.UUID) (model.Store, error) {
+func (s *Service) CloseCurrent(ctx context.Context, accountID ids.AccountID) (model.Store, error) {
 	return s.changeOwnStore(ctx, accountID, func(ctx context.Context, q *store.Queries, current store.SellerStore, now time.Time) error {
 		loaded, err := stint.Load(ctx, q, current, now)
 		if err != nil {
@@ -195,13 +196,13 @@ func (s *Service) CloseCurrent(ctx context.Context, accountID uuid.UUID) (model.
 	})
 }
 
-func (s *Service) CancelClosing(ctx context.Context, accountID uuid.UUID) (model.Store, error) {
+func (s *Service) CancelClosing(ctx context.Context, accountID ids.AccountID) (model.Store, error) {
 	return s.changeOwnStore(ctx, accountID, func(ctx context.Context, q *store.Queries, current store.SellerStore, _ time.Time) error {
 		return s.release(ctx, q, current, model.OwnerClosing())
 	})
 }
 
-func (s *Service) changeOwnStore(ctx context.Context, accountID uuid.UUID, change func(context.Context, *store.Queries, store.SellerStore, time.Time) error) (model.Store, error) {
+func (s *Service) changeOwnStore(ctx context.Context, accountID ids.AccountID, change func(context.Context, *store.Queries, store.SellerStore, time.Time) error) (model.Store, error) {
 	if err := model.NonNil(accountID); err != nil {
 		return model.Store{}, err
 	}
@@ -286,8 +287,8 @@ func (s *Service) EnterTermination(ctx context.Context, q *store.Queries, curren
 	return s.enter(ctx, q, current, reason)
 }
 
-func (s *Service) ReleaseTermination(ctx context.Context, q *store.Queries, accountID uuid.UUID, measureID uuid.UUID) error {
-	if err := q.ReleaseClosureReasons(ctx, store.ReleaseClosureReasonsParams{AccountID: accountID, SourceID: measureID, Now: s.now()}); err != nil {
+func (s *Service) ReleaseTermination(ctx context.Context, q *store.Queries, accountID ids.AccountID, measureID uuid.UUID) error {
+	if err := q.ReleaseClosureReasons(ctx, store.ReleaseClosureReasonsParams{AccountID: accountID.UUID(), SourceID: measureID, Now: s.now()}); err != nil {
 		return err
 	}
 	current, err := q.CurrentStore(ctx, accountID)
@@ -364,7 +365,7 @@ func (s *Service) close(ctx context.Context, q *store.Queries, current store.Sel
 	return stint.Invalidate(ctx, s.d.Jobs, current)
 }
 
-func (s *Service) LockReopenPlan(ctx context.Context, q *store.Queries, accountID uuid.UUID, revoking []uuid.UUID, now time.Time) (uuid.UUID, error) {
+func (s *Service) LockReopenPlan(ctx context.Context, q *store.Queries, accountID ids.AccountID, revoking []uuid.UUID, now time.Time) (uuid.UUID, error) {
 	target, err := q.LatestStoreOfAccount(ctx, accountID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return uuid.Nil(), nil

@@ -245,7 +245,7 @@ type hookedBuyers struct {
 	onAccountLookup atomic.Pointer[func()]
 }
 
-func (h *hookedBuyers) AccountIDByBuyerID(ctx context.Context, buyerID ids.BuyerID) (uuid.UUID, error) {
+func (h *hookedBuyers) AccountIDByBuyerID(ctx context.Context, buyerID ids.BuyerID) (ids.AccountID, error) {
 	if hook := h.onAccountLookup.Swap(nil); hook != nil {
 		(*hook)()
 	}

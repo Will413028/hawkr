@@ -70,7 +70,7 @@ func TestNewRequiresEveryMatchDependency(t *testing.T) {
 	}
 }
 
-func noBuyerAccounts(context.Context, []ids.BuyerID) (map[ids.BuyerID]uuid.UUID, error) {
+func noBuyerAccounts(context.Context, []ids.BuyerID) (map[ids.BuyerID]ids.AccountID, error) {
 	return nil, nil
 }
 

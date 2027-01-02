@@ -13,16 +13,17 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type Accounts interface {
-	ShareLockAccount(ctx context.Context, id uuid.UUID) (deleted bool, err error)
+	ShareLockAccount(ctx context.Context, id ids.AccountID) (deleted bool, err error)
 
-	Account(ctx context.Context, id uuid.UUID) (identity.Account, error)
+	Account(ctx context.Context, id ids.AccountID) (identity.Account, error)
 
-	SetPreferredLocale(ctx context.Context, id uuid.UUID, locale uitext.Locale) (bool, error)
+	SetPreferredLocale(ctx context.Context, id ids.AccountID, locale uitext.Locale) (bool, error)
 }
 
 type Registry interface {
@@ -31,7 +32,7 @@ type Registry interface {
 }
 
 type Signals interface {
-	InboxChanged(ctx context.Context, accountID uuid.UUID, audience model.Audience, storeID uuid.UUID, hint model.StateHint, itemID uuid.UUID) error
+	InboxChanged(ctx context.Context, accountID ids.AccountID, audience model.Audience, storeID uuid.UUID, hint model.StateHint, itemID uuid.UUID) error
 }
 
 type Deps struct {
@@ -57,14 +58,14 @@ func New(d Deps) *Service {
 }
 
 type Recipient struct {
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	Audience  model.Audience
 	StoreID   uuid.UUID
 }
 
 func (r Recipient) validate() error {
 	switch {
-	case r.AccountID == uuid.Nil():
+	case r.AccountID.IsZero():
 		return fmt.Errorf("收件人的帳號 %s 不合法", r.AccountID)
 	case r.Audience == model.AudienceBuyer && r.StoreID == uuid.Nil():
 		return nil
@@ -92,7 +93,7 @@ func (s *Service) ValidateAudience(ctx context.Context, a model.Audience) error 
 	return nil
 }
 
-func (s *Service) inboxChanged(ctx context.Context, accountID uuid.UUID, audience string, storeID *uuid.UUID) error {
+func (s *Service) inboxChanged(ctx context.Context, accountID ids.AccountID, audience string, storeID *uuid.UUID) error {
 	if s.d.Signals == nil {
 		return nil
 	}

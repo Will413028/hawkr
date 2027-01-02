@@ -6,6 +6,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/app"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -54,7 +55,7 @@ func (m *Module) UnreadCount(ctx context.Context, r Recipient) (int64, error) {
 	return m.app.UnreadCount(ctx, r)
 }
 
-func (m *Module) MarkInboxItemRead(ctx context.Context, accountID uuid.UUID, id uuid.UUID) error {
+func (m *Module) MarkInboxItemRead(ctx context.Context, accountID ids.AccountID, id uuid.UUID) error {
 	return m.app.MarkRead(ctx, accountID, id)
 }
 
@@ -62,7 +63,7 @@ func (m *Module) MarkAllInboxItemsRead(ctx context.Context, r Recipient) (int64,
 	return m.app.MarkAllRead(ctx, r)
 }
 
-func (m *Module) BatchDeleteInboxItems(ctx context.Context, accountID uuid.UUID, ids []uuid.UUID) error {
+func (m *Module) BatchDeleteInboxItems(ctx context.Context, accountID ids.AccountID, ids []uuid.UUID) error {
 	return m.app.BatchDelete(ctx, accountID, ids)
 }
 
@@ -74,11 +75,11 @@ func (m *Module) UpdateNotificationPreference(ctx context.Context, r Recipient, 
 	return m.app.UpdatePreference(ctx, r, c, ch, enabled)
 }
 
-func (m *Module) RegisterDeviceToken(ctx context.Context, accountID uuid.UUID, deviceApp DeviceApp, token string) error {
+func (m *Module) RegisterDeviceToken(ctx context.Context, accountID ids.AccountID, deviceApp DeviceApp, token string) error {
 	return m.app.RegisterDeviceToken(ctx, accountID, deviceApp, token)
 }
 
-func (m *Module) DeleteDeviceToken(ctx context.Context, accountID uuid.UUID, token string) error {
+func (m *Module) DeleteDeviceToken(ctx context.Context, accountID ids.AccountID, token string) error {
 	return m.app.DeleteDeviceToken(ctx, accountID, token)
 }
 

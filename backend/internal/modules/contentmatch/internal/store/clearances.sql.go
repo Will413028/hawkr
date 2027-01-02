@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -52,7 +53,7 @@ VALUES ($1, $2, $3, $4, $5)
 type InsertImageClearanceParams struct {
 	ID         uuid.UUID
 	PdqHash    []byte
-	AccountIds []uuid.UUID
+	AccountIds []ids.AccountID
 	AdminID    uuid.UUID
 	CreatedAt  time.Time
 }

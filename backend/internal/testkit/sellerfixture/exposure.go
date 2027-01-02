@@ -85,7 +85,7 @@ func newModuleWithSetup(d *db.DB, bus *events.Bus, now func() time.Time, setup [
 	return module, nil
 }
 
-func stageLogo(ctx context.Context, d *db.DB, accountID uuid.UUID, now func() time.Time) (string, error) {
+func stageLogo(ctx context.Context, d *db.DB, accountID ids.AccountID, now func() time.Time) (string, error) {
 	assets, err := NewMedia(d, jobs.NewDiscard(), NewMemoryStore(), now, discardLogger())
 	if err != nil {
 		return "", err
@@ -114,11 +114,11 @@ func fillSubscriber[E any](bus *events.Bus, name string) {
 	}
 }
 
-func ExposableStore(ctx context.Context, d *db.DB, accountID uuid.UUID, now time.Time, setup ...func(*events.Bus, *seller.Module)) (uuid.UUID, error) {
+func ExposableStore(ctx context.Context, d *db.DB, accountID ids.AccountID, now time.Time, setup ...func(*events.Bus, *seller.Module)) (uuid.UUID, error) {
 	return ExposableStoreNamed(ctx, d, accountID, now, "測試店", setup...)
 }
 
-func NewAccount(ctx context.Context, d *db.DB, now time.Time) (uuid.UUID, error) {
+func NewAccount(ctx context.Context, d *db.DB, now time.Time) (ids.AccountID, error) {
 	bus := events.NewBus()
 	events.Subscribe(bus, enrollment(d, func() time.Time { return now }).OnAccountCreated)
 	module := identity.New(identity.Deps{NewID: uuid.NewV7, Preservation: preservation.New(preservation.Deps{DB: d, Now: func() time.Time { return now }}), Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: func() time.Time { return now }, Logger: discardLogger()})
@@ -128,12 +128,12 @@ func NewAccount(ctx context.Context, d *db.DB, now time.Time) (uuid.UUID, error)
 		Client:   identity.ClientApp,
 	})
 	if err != nil {
-		return uuid.Nil(), err
+		return ids.AccountID{}, err
 	}
 	return login.AccountID, nil
 }
 
-func ExposableStoreNamed(ctx context.Context, d *db.DB, accountID uuid.UUID, now time.Time, name string, setup ...func(*events.Bus, *seller.Module)) (uuid.UUID, error) {
+func ExposableStoreNamed(ctx context.Context, d *db.DB, accountID ids.AccountID, now time.Time, name string, setup ...func(*events.Bus, *seller.Module)) (uuid.UUID, error) {
 	clock := func() time.Time { return now }
 	module, err := newModuleWithSetup(d, events.NewBus(), clock, setup)
 	if err != nil {

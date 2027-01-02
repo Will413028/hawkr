@@ -33,11 +33,11 @@ import (
 
 type feedModule struct {
 	httpbuyer.Module
-	account uuid.UUID
+	account ids.AccountID
 	buyerID ids.BuyerID
 }
 
-func (m feedModule) CurrentBuyerID(_ context.Context, accountID uuid.UUID) (ids.BuyerID, error) {
+func (m feedModule) CurrentBuyerID(_ context.Context, accountID ids.AccountID) (ids.BuyerID, error) {
 	if accountID != m.account {
 		return ids.BuyerID{}, connect.NewError(connect.CodeNotFound, nil)
 	}

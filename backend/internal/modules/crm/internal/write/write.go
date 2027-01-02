@@ -25,7 +25,7 @@ import (
 
 type Buyers interface {
 	RequireNotClosed(ctx context.Context, buyerID ids.BuyerID) error
-	AccountIDByBuyerID(ctx context.Context, buyerID ids.BuyerID) (uuid.UUID, error)
+	AccountIDByBuyerID(ctx context.Context, buyerID ids.BuyerID) (ids.AccountID, error)
 }
 
 type Stores interface {

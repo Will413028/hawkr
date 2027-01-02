@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -105,7 +106,7 @@ type ListUnreachedNotificationsRow struct {
 	IntentID        uuid.UUID
 	Type            string
 	IntentCreatedAt time.Time
-	AccountID       uuid.UUID
+	AccountID       ids.AccountID
 	Audience        string
 	StoreID         *uuid.UUID
 	RefID           uuid.UUID

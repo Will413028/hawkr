@@ -20,17 +20,17 @@ func DB(d *db.DB) retention.PartyAccounts {
 	}
 }
 
-func Each(buyer func(context.Context, ids.BuyerID) (uuid.UUID, error), store func(context.Context, uuid.UUID) (uuid.UUID, error)) retention.PartyAccounts {
+func Each(buyer func(context.Context, ids.BuyerID) (ids.AccountID, error), store func(context.Context, uuid.UUID) (ids.AccountID, error)) retention.PartyAccounts {
 	return retention.PartyAccounts{Buyers: batched(buyer), Stores: batched(store)}
 }
 
-func buyerKeyed(accounts func(context.Context, []uuid.UUID) (map[uuid.UUID]uuid.UUID, error)) func(context.Context, []ids.BuyerID) (map[ids.BuyerID]uuid.UUID, error) {
-	return func(ctx context.Context, buyerIDs []ids.BuyerID) (map[ids.BuyerID]uuid.UUID, error) {
+func buyerKeyed(accounts func(context.Context, []uuid.UUID) (map[uuid.UUID]ids.AccountID, error)) func(context.Context, []ids.BuyerID) (map[ids.BuyerID]ids.AccountID, error) {
+	return func(ctx context.Context, buyerIDs []ids.BuyerID) (map[ids.BuyerID]ids.AccountID, error) {
 		found, err := accounts(ctx, ids.UUIDs(buyerIDs))
 		if err != nil {
 			return nil, err
 		}
-		out := make(map[ids.BuyerID]uuid.UUID, len(found))
+		out := make(map[ids.BuyerID]ids.AccountID, len(found))
 		for id, account := range found {
 			out[ids.From[ids.BuyerID](id)] = account
 		}
@@ -38,15 +38,15 @@ func buyerKeyed(accounts func(context.Context, []uuid.UUID) (map[uuid.UUID]uuid.
 	}
 }
 
-func lookup(d *db.DB, query string) func(context.Context, []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
-	return func(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
-		rows, err := d.Conn(ctx).Query(ctx, query, ids)
+func lookup(d *db.DB, query string) func(context.Context, []uuid.UUID) (map[uuid.UUID]ids.AccountID, error) {
+	return func(ctx context.Context, parties []uuid.UUID) (map[uuid.UUID]ids.AccountID, error) {
+		rows, err := d.Conn(ctx).Query(ctx, query, parties)
 		if err != nil {
 			return nil, err
 		}
-		out := make(map[uuid.UUID]uuid.UUID, len(ids))
+		out := make(map[uuid.UUID]ids.AccountID, len(parties))
 		var id uuid.UUID
-		var account uuid.UUID
+		var account ids.AccountID
 		_, err = pgx.ForEachRow(rows, []any{&id, &account}, func() error {
 			out[id] = account
 			return nil
@@ -55,9 +55,9 @@ func lookup(d *db.DB, query string) func(context.Context, []uuid.UUID) (map[uuid
 	}
 }
 
-func batched[I comparable](one func(context.Context, I) (uuid.UUID, error)) func(context.Context, []I) (map[I]uuid.UUID, error) {
-	return func(ctx context.Context, subjects []I) (map[I]uuid.UUID, error) {
-		out := make(map[I]uuid.UUID, len(subjects))
+func batched[I comparable](one func(context.Context, I) (ids.AccountID, error)) func(context.Context, []I) (map[I]ids.AccountID, error) {
+	return func(ctx context.Context, subjects []I) (map[I]ids.AccountID, error) {
+		out := make(map[I]ids.AccountID, len(subjects))
 		for _, id := range subjects {
 			account, err := one(ctx, id)
 			if err != nil {

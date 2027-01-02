@@ -30,6 +30,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
@@ -97,7 +98,7 @@ func (f *fixture) count(t *testing.T, query string, args ...any) int64 {
 	return n
 }
 
-func (f *fixture) open(t *testing.T) (uuid.UUID, seller.Store) {
+func (f *fixture) open(t *testing.T) (ids.AccountID, seller.Store) {
 	t.Helper()
 	ctx := context.Background()
 	accountID := sellerfixture.NewSellerAccount(t, f.db)
@@ -106,7 +107,7 @@ func (f *fixture) open(t *testing.T) (uuid.UUID, seller.Store) {
 	return accountID, s
 }
 
-func validApply(accountID uuid.UUID) seller.ApplyInput {
+func validApply(accountID ids.AccountID) seller.ApplyInput {
 	return seller.ApplyInput{
 		AccountID: accountID, StoreName: " 範例小農 ", ContactPhone: "+886 912-345-678",
 		Address: &postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050", Lines: []string{"測試路一號"}}, AcceptedAgreements: seller.CurrentApplyAcceptances(),

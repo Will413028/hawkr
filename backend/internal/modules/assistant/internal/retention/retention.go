@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log/slog"
 	"time"
-	"uuid"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
@@ -53,7 +52,7 @@ LIMIT $2`
 type Deps struct {
 	DB            *db.DB
 	Jobs          jobs.Enqueuer
-	BuyerAccounts func(context.Context, []ids.BuyerID) (map[ids.BuyerID]uuid.UUID, error)
+	BuyerAccounts func(context.Context, []ids.BuyerID) (map[ids.BuyerID]ids.AccountID, error)
 	Now           func() time.Time
 	Logger        *slog.Logger
 	Preservation  *preservation.Module

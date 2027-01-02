@@ -82,16 +82,16 @@ func (f *messagesFake) MessageParties(_ context.Context, id uuid.UUID) (im.Conve
 	return f.parties, f.err
 }
 
-type accountsOf map[uuid.UUID]uuid.UUID
+type accountsOf map[uuid.UUID]ids.AccountID
 
-func (a accountsOf) AccountIDByBuyerID(_ context.Context, id ids.BuyerID) (uuid.UUID, error) {
+func (a accountsOf) AccountIDByBuyerID(_ context.Context, id ids.BuyerID) (ids.AccountID, error) {
 	if v, ok := a[id.UUID()]; ok {
 		return v, nil
 	}
-	return uuid.Nil(), apperr.DeveloperOnly(apperr.KindNotFound, "no buyer")
+	return ids.AccountID{}, apperr.DeveloperOnly(apperr.KindNotFound, "no buyer")
 }
 
-type storesOf map[uuid.UUID]uuid.UUID
+type storesOf map[uuid.UUID]ids.AccountID
 
 func (s storesOf) Store(_ context.Context, id uuid.UUID) (model.Store, error) {
 	if v, ok := s[id]; ok {

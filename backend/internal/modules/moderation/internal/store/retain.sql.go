@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -159,7 +160,7 @@ WHERE tm.account_id = $1 AND tm.kind = 'TERMINATION' AND tm.status = 'ENFORCED'
 ORDER BY r.id
 `
 
-func (q *Queries) PendingAppealsCoveringAccount(ctx context.Context, accountID uuid.UUID) ([]uuid.UUID, error) {
+func (q *Queries) PendingAppealsCoveringAccount(ctx context.Context, accountID ids.AccountID) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, pendingAppealsCoveringAccount, accountID)
 	if err != nil {
 		return nil, err

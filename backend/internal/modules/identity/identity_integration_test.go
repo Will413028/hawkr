@@ -23,6 +23,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
@@ -157,13 +158,13 @@ func wantReason(t *testing.T, err error, want apperr.Reason) {
 	}
 }
 
-func (f *fixture) account(t *testing.T, user string) uuid.UUID {
+func (f *fixture) account(t *testing.T, user string) ids.AccountID {
 	t.Helper()
 	var email *string
 	if e := f.emails[user]; e != "" {
 		email = &e
 	}
-	var id uuid.UUID
+	var id ids.AccountID
 	if err := f.db.Pool().QueryRow(context.Background(),
 		`INSERT INTO identity.accounts (id, email, created_at, updated_at) VALUES ($3, $1, $2, $2) RETURNING id`, email, f.now, uuid.NewV7()).Scan(&id); err != nil {
 		t.Fatal(err)
@@ -176,7 +177,7 @@ func (f *fixture) account(t *testing.T, user string) uuid.UUID {
 	return id
 }
 
-func (f *fixture) sessionToken(t *testing.T, accountID uuid.UUID) string {
+func (f *fixture) sessionToken(t *testing.T, accountID ids.AccountID) string {
 	t.Helper()
 	tok := fmt.Sprintf("%043d", f.sessionSeq.Add(1))
 	hash := sha256.Sum256([]byte(tok))
@@ -190,7 +191,7 @@ func (f *fixture) sessionToken(t *testing.T, accountID uuid.UUID) string {
 
 func (f *fixture) authenticate(t *testing.T, user string) (Authenticated, error) {
 	t.Helper()
-	var id uuid.UUID
+	var id ids.AccountID
 	err := f.db.Pool().QueryRow(context.Background(), `SELECT account_id FROM identity.account_identities WHERE provider = 'GOOGLE' AND subject = $1`, user).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		id = f.account(t, user)
@@ -486,7 +487,7 @@ func TestListAccounts(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	var ids []uuid.UUID
+	var ids []ids.AccountID
 	for i, email := range []string{"a_1@example.com", "b@example.com", "c@example.com"} {
 		user := "user_" + strconv.Itoa(i)
 		f.emails[user] = email
@@ -527,7 +528,7 @@ func TestListAccountsByExactEmail(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	var ids []uuid.UUID
+	var ids []ids.AccountID
 	for i, email := range []string{"Shop@Example.com", "myshop@example.com", "x_y@example.com", "xzy@example.com"} {
 		user := "user_" + strconv.Itoa(i)
 		f.emails[user] = email
@@ -589,7 +590,7 @@ func TestListAccountsOfABuyerOwnerIncludesADeletedAccount(t *testing.T) {
 	if err := f.m.DeleteAccount(ctx, gone); err != nil {
 		t.Fatal(err)
 	}
-	for _, owner := range []uuid.UUID{gone, other} {
+	for _, owner := range []ids.AccountID{gone, other} {
 		page, err := f.m.ListAccounts(ctx, ListAccountsInput{Filter: AccountFilter{Owner: owner}})
 		if err != nil || len(page.Accounts) != 1 || page.Accounts[0].ID != owner || page.Total != 1 {
 			t.Fatalf("owner %s = %+v, %v", owner, page, err)
@@ -680,7 +681,7 @@ func TestDevAuth(t *testing.T) {
 	if n := f.count(t, `SELECT count(*) FROM identity.account_identities`); n != 0 {
 		t.Fatalf("dev 帳號不該有登入身分：%d 列", n)
 	}
-	_, err = f.m.DevSession(ctx, idfixture.Offset(id, 1000))
+	_, err = f.m.DevSession(ctx, idfixture.OffsetAccount(id, 1000))
 	wantKind(t, err, apperr.KindNotFound)
 	admin, _ := dev.AdminToken("dev_ops")
 	if adm, err := f.m.Authenticate(ctx, admin); err != nil || adm.Principal.Kind != PrincipalAdmin {

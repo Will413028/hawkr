@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
@@ -34,7 +35,7 @@ func ScheduleExpiry(ctx context.Context, enqueuer jobs.Enqueuer, measureID uuid.
 
 var reconcileIdentityHolds = retention.Policy[identitySnapshots]{
 	Job:      "seller.reconcile_suspensions",
-	Accounts: func(o identitySnapshots) []uuid.UUID { return retention.Self(o.accountID) },
+	Accounts: func(o identitySnapshots) []ids.AccountID { return retention.Self(o.accountID) },
 	Stores:   func(o identitySnapshots) []uuid.UUID { return o.storeIDs },
 }
 
@@ -48,7 +49,7 @@ func (s *Service) Expire(ctx context.Context, measureID uuid.UUID, endsAt time.T
 	}
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
-		if err := stint.LockAccounts(ctx, q, []uuid.UUID{accountID}); err != nil {
+		if err := stint.LockAccounts(ctx, q, []ids.AccountID{accountID}); err != nil {
 			return err
 		}
 		at := s.d.Now().UTC()
@@ -79,7 +80,7 @@ func (s *Service) Reconcile(ctx context.Context) (int, error) {
 		return 0, errors.Join(append(errs, err)...)
 	}
 	scanned := 0
-	var after uuid.UUID
+	var after ids.AccountID
 	for {
 		ids, err := s.accountsToReconcile(ctx, effective, after)
 		if err != nil {
@@ -102,18 +103,18 @@ func (s *Service) Reconcile(ctx context.Context) (int, error) {
 	}
 }
 
-func (s *Service) accountsToReconcile(ctx context.Context, effective []uuid.UUID, after uuid.UUID) ([]uuid.UUID, error) {
+func (s *Service) accountsToReconcile(ctx context.Context, effective []ids.AccountID, after ids.AccountID) ([]ids.AccountID, error) {
 	q := store.New(s.d.DB.Conn(ctx))
 	marked, err := q.AccountsWithSuspension(ctx, store.AccountsWithSuspensionParams{AfterAccountID: after, BatchSize: reconcileBatch})
 	if err != nil {
 		return nil, err
 	}
-	start, found := slices.BinarySearchFunc(effective, after, uuid.UUID.Compare)
+	start, found := slices.BinarySearchFunc(effective, after, ids.AccountID.Compare)
 	if found {
 		start++
 	}
 	merged := slices.Concat(marked, effective[start:min(start+reconcileBatch, len(effective))])
-	slices.SortFunc(merged, uuid.UUID.Compare)
+	slices.SortFunc(merged, ids.AccountID.Compare)
 	merged = slices.Compact(merged)
 	if len(merged) > reconcileBatch {
 		merged = merged[:reconcileBatch]

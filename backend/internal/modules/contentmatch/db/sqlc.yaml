@@ -11,6 +11,28 @@ sql:
         emit_empty_slices: true
         emit_pointers_for_null_types: true
         overrides:
+          - column: "contentmatch.bank_entries.linked_account_ids"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AccountID"
+              slice: true
+          - column: "contentmatch.bank_entries.owner_account_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AccountID"
+          - column: "contentmatch.image_clearances.account_ids"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AccountID"
+              slice: true
+          - column: "contentmatch.match_events.owner_account_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AccountID"
+          - column: "contentmatch.match_releases.owner_account_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AccountID"
           - db_type: "uuid"
             go_type:
               import: "uuid"

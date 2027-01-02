@@ -11,6 +11,7 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
@@ -19,7 +20,7 @@ const pendingBatchSize int32 = 100
 const advanceMaxAttempts = 5
 
 func (s *Service) EnqueuePendingAccounts(ctx context.Context) error {
-	var cursor uuid.UUID
+	var cursor ids.AccountID
 	var failures []error
 	for {
 		accounts, err := store.New(s.d.DB.Conn(ctx)).PendingBatch(ctx, store.PendingBatchParams{AccountID: cursor, Limit: pendingBatchSize})
@@ -40,7 +41,7 @@ func (s *Service) EnqueuePendingAccounts(ctx context.Context) error {
 	}
 }
 
-func (s *Service) CompletePendingAccount(ctx context.Context, accountID uuid.UUID) error {
+func (s *Service) CompletePendingAccount(ctx context.Context, accountID ids.AccountID) error {
 	_, err := store.New(s.d.DB.Conn(ctx)).PendingRequest(ctx, accountID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
@@ -61,7 +62,7 @@ func (ReconcileArgs) InsertOpts() river.InsertOpts {
 }
 
 type CompleteAccountArgs struct {
-	AccountID uuid.UUID `json:"account_id" river:"unique"`
+	AccountID ids.AccountID `json:"account_id" river:"unique"`
 }
 
 func (CompleteAccountArgs) Kind() string { return "offboarding.complete_account" }

@@ -84,7 +84,7 @@ type Deps struct {
 
 type Service struct {
 	d         Deps
-	accountOf func(ctx context.Context, in model.SubmitInput) (uuid.UUID, error)
+	accountOf func(ctx context.Context, in model.SubmitInput) (ids.AccountID, error)
 }
 
 func New(d Deps) *Service {
@@ -150,11 +150,11 @@ func (s *Service) Submit(ctx context.Context, in model.SubmitInput) (model.Submi
 	return model.SubmitResult{}, fmt.Errorf("moderation：送出檢舉連續 %d 次遇到並行競爭", maxAttempts)
 }
 
-func (s *Service) reporterAccountID(ctx context.Context, in model.SubmitInput) (uuid.UUID, error) {
+func (s *Service) reporterAccountID(ctx context.Context, in model.SubmitInput) (ids.AccountID, error) {
 	if in.ReporterStoreID != uuid.Nil() {
 		st, err := s.d.Seller.Store(ctx, in.ReporterStoreID)
 		if err != nil {
-			return uuid.Nil(), err
+			return ids.AccountID{}, err
 		}
 		return st.AccountID, nil
 	}

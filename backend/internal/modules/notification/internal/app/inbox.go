@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -179,7 +180,7 @@ func (s *Service) LatestInboxItemID(ctx context.Context, r Recipient) (*uuid.UUI
 	return &id, nil
 }
 
-func (s *Service) MarkRead(ctx context.Context, accountID uuid.UUID, id uuid.UUID) error {
+func (s *Service) MarkRead(ctx context.Context, accountID ids.AccountID, id uuid.UUID) error {
 	now := s.d.Now()
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		row, err := store.New(s.d.DB.Conn(ctx)).MarkInboxItemRead(ctx, store.MarkInboxItemReadParams{Now: now, ID: id, AccountID: accountID})
@@ -215,7 +216,7 @@ func (s *Service) MarkAllRead(ctx context.Context, r Recipient) (int64, error) {
 	return n, nil
 }
 
-func (s *Service) BatchDelete(ctx context.Context, accountID uuid.UUID, ids []uuid.UUID) error {
+func (s *Service) BatchDelete(ctx context.Context, accountID ids.AccountID, ids []uuid.UUID) error {
 	if len(ids) == 0 || len(ids) > MaxBatchDelete {
 		return apperr.ForUser(apperr.KindInvalidInput, text.InboxItemBatchInvalid(uitext.LocaleFrom(ctx))).On("Ids")
 	}

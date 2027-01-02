@@ -73,12 +73,12 @@ func (c *fakeCatalog) SkuCartInfo(_ context.Context, skuIDs []ids.SkuID) (map[id
 type fakeBuyers struct {
 	mu       sync.Mutex
 	defaults map[ids.BuyerID]buyer.Address
-	accounts map[uuid.UUID]uuid.UUID
+	accounts map[uuid.UUID]ids.AccountID
 	closed   map[uuid.UUID]bool
 	after    func()
 }
 
-func (b *fakeBuyers) AccountIDByBuyerID(_ context.Context, buyerID ids.BuyerID) (uuid.UUID, error) {
+func (b *fakeBuyers) AccountIDByBuyerID(_ context.Context, buyerID ids.BuyerID) (ids.AccountID, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if account, ok := b.accounts[buyerID.UUID()]; ok {
@@ -141,12 +141,12 @@ type fakeOption struct {
 }
 
 type fakeStores struct {
-	own    map[uuid.UUID][]uuid.UUID
+	own    map[ids.AccountID][]uuid.UUID
 	fees   map[uuid.UUID][]fakeOption
 	served map[uuid.UUID]string
 }
 
-func (s *fakeStores) StoreIDsByAccount(_ context.Context, accountID uuid.UUID) ([]uuid.UUID, error) {
+func (s *fakeStores) StoreIDsByAccount(_ context.Context, accountID ids.AccountID) ([]uuid.UUID, error) {
 	return s.own[accountID], nil
 }
 
@@ -199,10 +199,10 @@ func setup(t *testing.T) *fixture {
 		db:      d,
 		catalog: &fakeCatalog{skus: map[ids.SkuID]catalog.SkuSnapshot{}},
 		stores: &fakeStores{
-			own:  map[uuid.UUID][]uuid.UUID{accountA: {storeOwn}},
+			own:  map[ids.AccountID][]uuid.UUID{accountA: {storeOwn}},
 			fees: map[uuid.UUID][]fakeOption{storeX: {{handle: handleOf(4), name: "標準運費", rate: shipping.Rate{Kind: shipping.RateFlat, Currency: "TWD", Amount: 60, FreeShippingThreshold: ptr(int64(500))}}}},
 		},
-		buyers: &fakeBuyers{defaults: map[ids.BuyerID]buyer.Address{buyerA: *townAddress("63000010")}, accounts: map[uuid.UUID]uuid.UUID{}, closed: map[uuid.UUID]bool{}},
+		buyers: &fakeBuyers{defaults: map[ids.BuyerID]buyer.Address{buyerA: *townAddress("63000010")}, accounts: map[uuid.UUID]ids.AccountID{}, closed: map[uuid.UUID]bool{}},
 		jobs:   &recorder{},
 		clock:  time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC),
 	}
@@ -808,7 +808,7 @@ func TestExpireDeletesWholeCartsUntouchedForNinetyDaysOnly(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	old, fresh, touched := f.sku(storeX, 10, 50), f.sku(storeX, 10, 50), f.sku(storeY, 10, 50)
-	ownerB := cart.Owner{BuyerID: buyerB, AccountID: idfixture.Offset(accountA, 1)}
+	ownerB := cart.Owner{BuyerID: buyerB, AccountID: idfixture.OffsetAccount(accountA, 1)}
 	f.add(ownerA, old, 1)
 	f.add(ownerB, touched, 1)
 	f.clock = f.clock.Add(cart.ExpireAfter - time.Hour)
@@ -890,7 +890,7 @@ func TestAnEmptiedCartIsKeptUntilItExpires(t *testing.T) {
 func TestRemovalsCountAsChangesForExpiry(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
-	ownerB := cart.Owner{BuyerID: buyerB, AccountID: idfixture.Offset(accountA, 1)}
+	ownerB := cart.Owner{BuyerID: buyerB, AccountID: idfixture.OffsetAccount(accountA, 1)}
 	removed, kept, bought, left := f.sku(storeX, 10, 50), f.sku(storeX, 10, 50), f.sku(storeY, 10, 50), f.sku(storeY, 10, 50)
 	f.add(ownerA, removed, 1)
 	f.add(ownerA, kept, 1)
@@ -1082,7 +1082,7 @@ func TestShippingSelectionsBelongToTheBuyerAndGoWithTheCart(t *testing.T) {
 	f.twoOptions()
 	sku := f.sku(storeX, 200, 50)
 	f.add(ownerA, sku, 1)
-	other := cart.Owner{BuyerID: ids.From[ids.BuyerID](idfixture.Offset(buyerA.UUID(), int64(1))), AccountID: idfixture.Offset(accountA, 1)}
+	other := cart.Owner{BuyerID: ids.From[ids.BuyerID](idfixture.Offset(buyerA.UUID(), int64(1))), AccountID: idfixture.OffsetAccount(accountA, 1)}
 	f.add(other, sku, 1)
 	selected := []ids.SkuID{sku}
 	if _, err := f.m.SetShippingSelection(context.Background(), buyerA, storeX, handleOf(6), selected); err != nil {
@@ -1101,8 +1101,8 @@ func TestShippingSelectionsBelongToTheBuyerAndGoWithTheCart(t *testing.T) {
 	}
 }
 
-func noStoreAccount(_ context.Context, storeID uuid.UUID) (uuid.UUID, error) {
-	return uuid.Nil(), fmt.Errorf("cart 不查店家帳號，卻查了 %s", storeID)
+func noStoreAccount(_ context.Context, storeID uuid.UUID) (ids.AccountID, error) {
+	return ids.AccountID{}, fmt.Errorf("cart 不查店家帳號，卻查了 %s", storeID)
 }
 
 func handleOf(n int) string { return uuid.UUID{0: 0xab, 6: 0x70, 8: 0x80, 15: byte(n)}.String() }

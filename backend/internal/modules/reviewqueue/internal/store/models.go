@@ -7,12 +7,13 @@ package store
 import (
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
 type ModerationPubPendingLinkedAccount struct {
 	MeasureID uuid.UUID
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	StartAt   time.Time
 	DueAt     time.Time
 }
@@ -25,7 +26,7 @@ type ModerationPubReviewItem struct {
 	InquiryID        *uuid.UUID
 	AuthorityOrderID *uuid.UUID
 	TargetPosition   *int16
-	AccountID        *uuid.UUID
+	AccountID        *ids.AccountID
 	MeasureID        *uuid.UUID
 	RequestID        *uuid.UUID
 	MatchReviewID    *uuid.UUID
@@ -45,7 +46,7 @@ type PaymentPubReviewItem struct {
 
 type SellerPubBankAccountHit struct {
 	SourceID   uuid.UUID
-	AccountID  uuid.UUID
+	AccountID  ids.AccountID
 	FirstHitAt time.Time
 	StoreID    uuid.UUID
 	Restricted bool
@@ -67,7 +68,7 @@ type SellerPubReviewItem struct {
 	InquiryID        *uuid.UUID
 	AuthorityOrderID *uuid.UUID
 	TargetPosition   *int16
-	AccountID        *uuid.UUID
+	AccountID        *ids.AccountID
 	MeasureID        *uuid.UUID
 	RequestID        *uuid.UUID
 	KycApplicationID *uuid.UUID
@@ -80,7 +81,7 @@ type SellerPubReviewItem struct {
 
 type SellerPubStoreStanding struct {
 	StoreID     uuid.UUID
-	AccountID   uuid.UUID
+	AccountID   ids.AccountID
 	StoreName   *string
 	Closed      bool
 	PiiPurgedAt *time.Time

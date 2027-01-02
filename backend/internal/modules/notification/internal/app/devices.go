@@ -3,11 +3,11 @@ package app
 import (
 	"context"
 	"fmt"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -24,7 +24,7 @@ func validToken(token string) bool { return token != "" && len(token) <= MaxToke
 
 func (a App) valid() bool { return a == AppBuyer || a == AppSeller }
 
-func (s *Service) lockAccount(ctx context.Context, accountID uuid.UUID) error {
+func (s *Service) lockAccount(ctx context.Context, accountID ids.AccountID) error {
 	deleted, err := s.d.Accounts.ShareLockAccount(ctx, accountID)
 	if err != nil {
 		return fmt.Errorf("鎖定帳號：%w", err)
@@ -35,7 +35,7 @@ func (s *Service) lockAccount(ctx context.Context, accountID uuid.UUID) error {
 	return nil
 }
 
-func (s *Service) refuseSuspended(ctx context.Context, accountID uuid.UUID) error {
+func (s *Service) refuseSuspended(ctx context.Context, accountID ids.AccountID) error {
 	account, err := s.d.Accounts.Account(ctx, accountID)
 	if err != nil {
 		return fmt.Errorf("讀取帳號：%w", err)
@@ -46,7 +46,7 @@ func (s *Service) refuseSuspended(ctx context.Context, accountID uuid.UUID) erro
 	return nil
 }
 
-func (s *Service) RegisterDeviceToken(ctx context.Context, accountID uuid.UUID, app App, token string) error {
+func (s *Service) RegisterDeviceToken(ctx context.Context, accountID ids.AccountID, app App, token string) error {
 	l := uitext.LocaleFrom(ctx)
 	switch {
 	case !validToken(token):
@@ -74,7 +74,7 @@ func (s *Service) RegisterDeviceToken(ctx context.Context, accountID uuid.UUID, 
 	return nil
 }
 
-func (s *Service) DeleteDeviceToken(ctx context.Context, accountID uuid.UUID, token string) error {
+func (s *Service) DeleteDeviceToken(ctx context.Context, accountID ids.AccountID, token string) error {
 	if !validToken(token) {
 		return apperr.ForUser(apperr.KindInvalidInput, text.DeviceTokenInvalid(uitext.LocaleFrom(ctx))).On("Token")
 	}

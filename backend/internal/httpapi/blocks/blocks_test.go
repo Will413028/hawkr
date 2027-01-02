@@ -18,16 +18,16 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-type fakeBuyers map[uuid.UUID]uuid.UUID
+type fakeBuyers map[uuid.UUID]ids.AccountID
 
-func (f fakeBuyers) AccountIDByBuyerID(_ context.Context, id ids.BuyerID) (uuid.UUID, error) {
+func (f fakeBuyers) AccountIDByBuyerID(_ context.Context, id ids.BuyerID) (ids.AccountID, error) {
 	if a, ok := f[id.UUID()]; ok {
 		return a, nil
 	}
-	return uuid.Nil(), apperr.DeveloperOnly(apperr.KindNotFound, "no buyer")
+	return ids.AccountID{}, apperr.DeveloperOnly(apperr.KindNotFound, "no buyer")
 }
 
-type fakeStores map[uuid.UUID]uuid.UUID
+type fakeStores map[uuid.UUID]ids.AccountID
 
 func (f fakeStores) Store(_ context.Context, id uuid.UUID) (seller.Store, error) {
 	if a, ok := f[id]; ok {

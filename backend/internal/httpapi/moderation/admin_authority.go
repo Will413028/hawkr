@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 var (
@@ -140,7 +141,7 @@ func (h *Admin) CreateAuthorityOrder(ctx context.Context, req *connect.Request[a
 		Kind: rpc.EnumFromProto[moderation.AuthorityOrderKind](msg.GetKind()), Summary: msg.GetSummary(), DueAt: rpc.OptionalTime(msg.GetDueTime()),
 	}
 	for i, t := range msg.GetTargets() {
-		account, err := rpc.ParseID("targets["+strconv.Itoa(i)+"].account_id", t.GetAccountId())
+		account, err := rpc.ParseEntityID[ids.AccountID]("targets["+strconv.Itoa(i)+"].account_id", t.GetAccountId())
 		if err != nil {
 			return nil, err
 		}
@@ -203,7 +204,7 @@ func (h *Admin) ListAuthorityOrders(ctx context.Context, req *connect.Request[ad
 		in.State = &state
 	}
 	if msg.GetAccountId() != "" {
-		id, err := rpc.ParseID("account_id", msg.GetAccountId())
+		id, err := rpc.ParseEntityID[ids.AccountID]("account_id", msg.GetAccountId())
 		if err != nil {
 			return nil, err
 		}

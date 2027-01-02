@@ -23,6 +23,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/shippingfixture"
 )
@@ -39,7 +40,7 @@ type delegatedShipping struct {
 	*quoteWorld
 	delegation *delegation.Module
 	admin      uuid.UUID
-	owner      uuid.UUID
+	owner      ids.AccountID
 	client     orderingv1connect.OrderingAppServiceClient
 }
 

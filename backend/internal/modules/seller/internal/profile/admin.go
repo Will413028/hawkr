@@ -11,6 +11,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 )
@@ -45,7 +46,8 @@ func (s *Service) AdminList(ctx context.Context, in model.StoreListInput) (model
 		if err := model.NonNil(*in.AccountID); err != nil {
 			return model.StorePage{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "account ID is invalid").On("AccountID")
 		}
-		params.AccountID = in.AccountID
+		accountID := in.AccountID.UUID()
+		params.AccountID = &accountID
 	}
 	params.SuspendedAccounts = []uuid.UUID{}
 	if in.Suspended != nil {
@@ -54,7 +56,7 @@ func (s *Service) AdminList(ctx context.Context, in model.StoreListInput) (model
 		if err != nil {
 			return model.StorePage{}, err
 		}
-		params.SuspendedAccounts = accounts
+		params.SuspendedAccounts = ids.UUIDs(accounts)
 	}
 	if in.After != nil {
 		params.AfterCreatedAt, params.AfterID = &in.After.CreatedAt, &in.After.StoreID
@@ -72,7 +74,7 @@ func (s *Service) AdminList(ctx context.Context, in model.StoreListInput) (model
 	if len(rows) == 0 {
 		return page, nil
 	}
-	storeIDs, accountIDs := make([]uuid.UUID, len(rows)), make([]uuid.UUID, len(rows))
+	storeIDs, accountIDs := make([]uuid.UUID, len(rows)), make([]ids.AccountID, len(rows))
 	for i, row := range rows {
 		storeIDs[i], accountIDs[i] = row.StoreID, row.AccountID
 	}

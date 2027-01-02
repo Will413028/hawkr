@@ -16,7 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-func SeedBuyer(t testing.TB, d *db.DB, accountID uuid.UUID, buyerID ids.BuyerID) {
+func SeedBuyer(t testing.TB, d *db.DB, accountID ids.AccountID, buyerID ids.BuyerID) {
 	t.Helper()
 	ctx := context.Background()
 	if _, err := d.Pool().Exec(ctx, `INSERT INTO identity.accounts (id) VALUES ($1)`, accountID); err != nil {

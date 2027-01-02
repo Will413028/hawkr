@@ -30,7 +30,7 @@ func (unusedBlocking) GetReview(context.Context, uuid.UUID, ids.BuyerID) (review
 func (unusedBlocking) MessageParties(context.Context, uuid.UUID) (im.ConversationParties, error) {
 	panic("unused")
 }
-func (unusedBlocking) AccountIDByBuyerID(context.Context, ids.BuyerID) (uuid.UUID, error) {
+func (unusedBlocking) AccountIDByBuyerID(context.Context, ids.BuyerID) (ids.AccountID, error) {
 	panic("unused")
 }
 func (unusedBlocking) Store(context.Context, uuid.UUID) (model.Store, error) { panic("unused") }

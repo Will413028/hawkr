@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type listRow struct {
@@ -51,7 +52,7 @@ func validState(state *sanction.MeasureState) (*string, error) {
 	return (*string)(state), nil
 }
 
-func (s *Service) stateIDs(ctx context.Context, q *store.Queries, accountID uuid.UUID, state *string, force bool, now time.Time) (active, scheduled []uuid.UUID, err error) {
+func (s *Service) stateIDs(ctx context.Context, q *store.Queries, accountID ids.AccountID, state *string, force bool, now time.Time) (active, scheduled []uuid.UUID, err error) {
 	if !force && (state == nil || (*state != string(sanction.StateActive) && *state != string(sanction.StateScheduled) && *state != string(sanction.StateEnded))) {
 		return []uuid.UUID{}, []uuid.UUID{}, nil
 	}
@@ -135,11 +136,11 @@ func (s *Service) AdminMeasures(ctx context.Context, in sanction.AdminMeasureLis
 		requestKind = (*string)(in.RequestKind)
 	}
 	var storeID *uuid.UUID
-	var accountID *uuid.UUID
+	var accountID *ids.AccountID
 	if in.StoreID != uuid.Nil() {
 		storeID = &in.StoreID
 	}
-	if in.AccountID != uuid.Nil() {
+	if !in.AccountID.IsZero() {
 		accountID = &in.AccountID
 	}
 	inbox := requestState != nil && *requestState == string(sanction.RequestPending)
@@ -160,7 +161,7 @@ func (s *Service) AdminMeasures(ctx context.Context, in sanction.AdminMeasureLis
 		switch {
 		case in.ReviewDue:
 			rows, err := q.AdminMeasuresReviewDue(ctx, store.AdminMeasuresReviewDueParams{
-				ActiveIds: active, ScheduledIds: scheduled, Now: now, StoreID: storeID, AccountID: accountID, BuyerID: db.NullID(in.BuyerID.UUID()), SubjectKind: subject, Basis: basis, RequestState: requestState, RequestKind: requestKind, State: state,
+				ActiveIds: active, ScheduledIds: scheduled, Now: now, StoreID: storeID, AccountID: ids.UUIDPtr(accountID), BuyerID: db.NullID(in.BuyerID.UUID()), SubjectKind: subject, Basis: basis, RequestState: requestState, RequestKind: requestKind, State: state,
 				SourceAuthorityOrderID: in.SourceAuthorityOrderID, AfterAt: after, AfterID: afterID, PageSize: size + 1,
 			})
 			if err != nil {
@@ -171,7 +172,7 @@ func (s *Service) AdminMeasures(ctx context.Context, in sanction.AdminMeasureLis
 			}
 		case inbox:
 			rows, err := q.AdminMeasuresPendingRequests(ctx, store.AdminMeasuresPendingRequestsParams{
-				StoreID: storeID, AccountID: accountID, BuyerID: db.NullID(in.BuyerID.UUID()), SubjectKind: subject, Now: now, Basis: basis, RequestKind: requestKind, State: state, ActiveIds: active, ScheduledIds: scheduled,
+				StoreID: storeID, AccountID: ids.UUIDPtr(accountID), BuyerID: db.NullID(in.BuyerID.UUID()), SubjectKind: subject, Now: now, Basis: basis, RequestKind: requestKind, State: state, ActiveIds: active, ScheduledIds: scheduled,
 				SourceAuthorityOrderID: in.SourceAuthorityOrderID, AfterAt: after, AfterID: afterID, PageSize: size + 1,
 			})
 			if err != nil {
@@ -182,7 +183,7 @@ func (s *Service) AdminMeasures(ctx context.Context, in sanction.AdminMeasureLis
 			}
 		default:
 			rows, err := q.AdminMeasures(ctx, store.AdminMeasuresParams{
-				StoreID: storeID, AccountID: accountID, BuyerID: db.NullID(in.BuyerID.UUID()), SubjectKind: subject, Now: now, Basis: basis, RequestState: requestState, RequestKind: requestKind, State: state, ActiveIds: active, ScheduledIds: scheduled,
+				StoreID: storeID, AccountID: ids.UUIDPtr(accountID), BuyerID: db.NullID(in.BuyerID.UUID()), SubjectKind: subject, Now: now, Basis: basis, RequestState: requestState, RequestKind: requestKind, State: state, ActiveIds: active, ScheduledIds: scheduled,
 				SourceAuthorityOrderID: in.SourceAuthorityOrderID, AfterAt: after, AfterID: afterID, PageSize: size + 1,
 			})
 			if err != nil {
@@ -210,11 +211,11 @@ func (s *Service) StoreWithActive(ctx context.Context, storeID uuid.UUID) (sanct
 		if result.Store, err = s.d.Stores.StoreView(ctx, storeID, now); err != nil {
 			return err
 		}
-		ids := make([]uuid.UUID, len(result.Store.EffectiveRestrictions()))
+		idList := make([]uuid.UUID, len(result.Store.EffectiveRestrictions()))
 		for i, m := range result.Store.EffectiveRestrictions() {
-			ids[i] = m.SourceID
+			idList[i] = m.SourceID
 		}
-		rows, err := q.MeasuresByIDs(ctx, ids)
+		rows, err := q.MeasuresByIDs(ctx, idList)
 		if err != nil {
 			return err
 		}

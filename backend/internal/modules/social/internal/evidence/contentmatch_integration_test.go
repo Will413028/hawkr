@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/pdq"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
@@ -52,7 +53,7 @@ func TestPostImagesAreHandedOverWithTheirSnapshot(t *testing.T) {
 	matcher := &socialContentMatcher{}
 	service := &Service{
 		db: database, contentmatch: matcher,
-		linkedIDs: func(context.Context, db.DBTX, uuid.UUID) ([]uuid.UUID, error) { return nil, nil }, newID: uuid.NewV7,
+		linkedIDs: func(context.Context, db.DBTX, ids.AccountID) ([]ids.AccountID, error) { return nil, nil }, newID: uuid.NewV7,
 	}
 	digest := sha256.Sum256(content)
 	in := contentaction.SampleRegistration{

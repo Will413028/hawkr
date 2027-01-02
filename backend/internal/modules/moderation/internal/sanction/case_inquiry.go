@@ -5,6 +5,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/text"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -93,7 +94,7 @@ type CaseInquiryCreated struct {
 	InquiryID  uuid.UUID
 	CaseID     uuid.UUID
 	StoreID    uuid.UUID
-	AccountID  uuid.UUID
+	AccountID  ids.AccountID
 	Kind       InquiryKind
 	DueAt      time.Time
 }
@@ -104,7 +105,7 @@ type InquiryReply struct {
 	ReceivedAt         time.Time
 	RecordedAt         time.Time
 	RecordedByAdminID  uuid.UUID
-	RepliedByAccountID uuid.UUID
+	RepliedByAccountID ids.AccountID
 
 	Evidence []Evidence
 }
@@ -174,7 +175,7 @@ type SellerInquiry struct {
 }
 
 type AccountInquiryListInput struct {
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	PageSize  int32
 	State     *InquiryState
 	After     *InquiryCursor
@@ -187,7 +188,7 @@ type SellerInquiryPage struct {
 }
 
 type ReplyToInquiryInput struct {
-	AccountID      uuid.UUID
+	AccountID      ids.AccountID
 	InquiryID      uuid.UUID
 	Body           string
 	EvidenceTokens []string

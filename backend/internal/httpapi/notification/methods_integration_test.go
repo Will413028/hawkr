@@ -13,6 +13,7 @@ import (
 
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/notification/v1"
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -21,7 +22,7 @@ const (
 	store = pb.NotificationAudience_NOTIFICATION_AUDIENCE_STORE
 )
 
-func listAll(t *testing.T, s *stack, account uuid.UUID, audience pb.NotificationAudience, category *pb.NotificationCategory, size int32, lang ...string) (ids []string, totals []int32) {
+func listAll(t *testing.T, s *stack, account ids.AccountID, audience pb.NotificationAudience, category *pb.NotificationCategory, size int32, lang ...string) (ids []string, totals []int32) {
 	t.Helper()
 	token := ""
 	for range 20 {
@@ -112,7 +113,7 @@ func TestListInboxItemsRejectsBadRequests(t *testing.T) {
 	account := pb.NotificationCategory_NOTIFICATION_CATEGORY_ACCOUNT
 	token := first.Msg.GetNextPageToken()
 	for name, c := range map[string]struct {
-		account uuid.UUID
+		account ids.AccountID
 		req     *pb.ListInboxItemsRequest
 	}{
 		"換受眾": {idfixture.Account(9), &pb.ListInboxItemsRequest{Audience: store, PageSize: 1, PageToken: token}},
@@ -192,7 +193,7 @@ func TestMarkInboxItemReadIsOwnerOnlyAndIdempotent(t *testing.T) {
 	s := setup(t)
 	mine := s.item(t, idfixture.Account(7), "BUYER", uuid.Nil(), "buyer_measure_issued", paramsSusp, 1, nil)
 	theirs := s.item(t, idfixture.Account(8), "BUYER", uuid.Nil(), "buyer_measure_issued", paramsSusp, 1, nil)
-	read := func(account uuid.UUID, id string) error {
+	read := func(account ids.AccountID, id string) error {
 		_, err := s.client.MarkInboxItemRead(t.Context(), as(connect.NewRequest(&pb.MarkInboxItemReadRequest{Id: id}), account))
 		return err
 	}
@@ -373,7 +374,7 @@ func TestPreferencesListOnlyTheDeliveredPairs(t *testing.T) {
 		}
 		return out
 	}
-	get := func(account uuid.UUID, aud pb.NotificationAudience) map[pair]*pb.PreferenceEntry {
+	get := func(account ids.AccountID, aud pb.NotificationAudience) map[pair]*pb.PreferenceEntry {
 		resp, err := s.client.GetNotificationPreferences(t.Context(), as(connect.NewRequest(&pb.GetNotificationPreferencesRequest{Audience: aud}), account))
 		if err != nil {
 			t.Fatal(err)
@@ -469,16 +470,16 @@ func TestDeviceTokensRebindToTheCallerAndDeleteOnlyOwn(t *testing.T) {
 	t.Parallel()
 	s := setup(t)
 	ctx := t.Context()
-	register := func(account uuid.UUID, token string, app pb.NotificationApp) error {
+	register := func(account ids.AccountID, token string, app pb.NotificationApp) error {
 		_, err := s.client.RegisterDeviceToken(ctx, as(connect.NewRequest(&pb.RegisterDeviceTokenRequest{Token: token, App: app}), account))
 		return err
 	}
-	del := func(account uuid.UUID, token string) error {
+	del := func(account ids.AccountID, token string) error {
 		_, err := s.client.DeleteDeviceToken(ctx, as(connect.NewRequest(&pb.DeleteDeviceTokenRequest{Token: token}), account))
 		return err
 	}
 	const buyerApp, sellerApp = pb.NotificationApp_NOTIFICATION_APP_BUYER_APP, pb.NotificationApp_NOTIFICATION_APP_SELLER_APP
-	owner := func(token string) (account uuid.UUID, app string, at time.Time) {
+	owner := func(token string) (account ids.AccountID, app string, at time.Time) {
 		if err := s.db.Pool().QueryRow(ctx, `SELECT account_id, app, last_registered_at FROM notification.device_tokens WHERE token = $1`, token).Scan(&account, &app, &at); err != nil {
 			t.Fatal(err)
 		}

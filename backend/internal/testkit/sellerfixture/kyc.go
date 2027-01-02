@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
@@ -39,12 +40,12 @@ const (
 
 var EnabledSnapshot = payment.Snapshot{Transfers: payment.CapabilityActive, PayoutsActive: true}
 
-func KYCDraft(accountID uuid.UUID) seller.KYCDraftInput {
+func KYCDraft(accountID ids.AccountID) seller.KYCDraftInput {
 	sellerType, productType := seller.KYCIndividual, "蔬果"
 	return seller.KYCDraftInput{AccountID: accountID, SellerType: &sellerType, ProductType: &productType}
 }
 
-func CompanyDraft(accountID uuid.UUID, taxID string) seller.KYCDraftInput {
+func CompanyDraft(accountID ids.AccountID, taxID string) seller.KYCDraftInput {
 	sellerType, companyName, productType := seller.KYCCompany, "範例小農有限公司", "蔬果"
 	return seller.KYCDraftInput{AccountID: accountID, SellerType: &sellerType, CompanyName: &companyName, TaxID: &taxID, ProductType: &productType}
 }

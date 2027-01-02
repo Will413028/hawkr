@@ -6,12 +6,12 @@ import (
 	"log/slog"
 	"slices"
 	"testing"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
@@ -45,7 +45,7 @@ type fakeIdentity struct {
 	err   error
 }
 
-func (f fakeIdentity) ContactEmail(context.Context, uuid.UUID) (identity.ContactEmail, bool, error) {
+func (f fakeIdentity) ContactEmail(context.Context, ids.AccountID) (identity.ContactEmail, bool, error) {
 	return f.email, f.ok, f.err
 }
 

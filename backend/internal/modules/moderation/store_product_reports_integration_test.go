@@ -24,7 +24,7 @@ import (
 
 type shop struct {
 	storeID uuid.UUID
-	account uuid.UUID
+	account ids.AccountID
 	product uuid.UUID
 }
 
@@ -58,7 +58,7 @@ func (f *fixture) send(t *testing.T, in SubmitInput) SubmitResult {
 	return mustV[SubmitResult](t)(f.module.SubmitReport(context.Background(), in))
 }
 
-func (f *fixture) attachments(t *testing.T, accountID uuid.UUID, n int) ([]string, []uuid.UUID) {
+func (f *fixture) attachments(t *testing.T, accountID ids.AccountID, n int) ([]string, []uuid.UUID) {
 	t.Helper()
 	tokens, assets := make([]string, n), make([]uuid.UUID, n)
 	for i := range n {
@@ -70,7 +70,7 @@ func (f *fixture) attachments(t *testing.T, accountID uuid.UUID, n int) ([]strin
 	return tokens, assets
 }
 
-func (f *fixture) accountOfBuyer(t *testing.T, buyerID ids.BuyerID) uuid.UUID {
+func (f *fixture) accountOfBuyer(t *testing.T, buyerID ids.BuyerID) ids.AccountID {
 	t.Helper()
 	id, err := f.buyer.AccountIDByBuyerID(context.Background(), buyerID)
 	must(t, err)

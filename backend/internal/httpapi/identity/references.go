@@ -29,10 +29,10 @@ func parseIDs(path string, raw []string) ([]uuid.UUID, error) {
 	return out, nil
 }
 
-func parseBuyerIDs(path string, raw []string) ([]ids.BuyerID, error) {
-	out := make([]ids.BuyerID, len(raw))
+func parseEntityIDs[I any, P ids.Pointer[I]](path string, raw []string) ([]I, error) {
+	out := make([]I, len(raw))
 	for i, s := range raw {
-		id, err := rpc.ParseEntityID[ids.BuyerID](path, s)
+		id, err := rpc.ParseEntityID[I, P](path, s)
 		if err != nil {
 			return nil, err
 		}
@@ -78,11 +78,11 @@ func (h *Admin) BatchGetAccountReferences(ctx context.Context, req *connect.Requ
 	if total > maxBatchReferences {
 		return nil, rpc.DeveloperFieldError("account_ids", "account_ids and buyer_ids accept at most "+strconv.Itoa(maxBatchReferences)+" ids between them")
 	}
-	accountIDs, err := parseIDs("account_ids", rawAccounts)
+	accountIDs, err := parseEntityIDs[ids.AccountID]("account_ids", rawAccounts)
 	if err != nil {
 		return nil, err
 	}
-	buyerIDs, err := parseBuyerIDs("buyer_ids", rawBuyers)
+	buyerIDs, err := parseEntityIDs[ids.BuyerID]("buyer_ids", rawBuyers)
 	if err != nil {
 		return nil, err
 	}
@@ -90,8 +90,8 @@ func (h *Admin) BatchGetAccountReferences(ctx context.Context, req *connect.Requ
 	if err != nil {
 		return nil, err
 	}
-	byAccount := make(map[uuid.UUID]buyer.Reference, len(refs))
-	byBuyer := make(map[ids.BuyerID]uuid.UUID, len(refs))
+	byAccount := make(map[ids.AccountID]buyer.Reference, len(refs))
+	byBuyer := make(map[ids.BuyerID]ids.AccountID, len(refs))
 	for _, r := range refs {
 		byAccount[r.AccountID], byBuyer[r.BuyerID] = r, r.AccountID
 	}
@@ -108,7 +108,7 @@ func (h *Admin) BatchGetAccountReferences(ctx context.Context, req *connect.Requ
 	if err != nil {
 		return nil, err
 	}
-	found := make(map[uuid.UUID]identity.Account, len(accounts))
+	found := make(map[ids.AccountID]identity.Account, len(accounts))
 	for _, a := range accounts {
 		found[a.ID] = a
 	}

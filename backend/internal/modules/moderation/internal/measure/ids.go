@@ -6,28 +6,29 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
-func ActiveMeasureIDs(ctx context.Context, q *store.Queries, accountID uuid.UUID, now time.Time) ([]uuid.UUID, error) {
-	var account *uuid.UUID
-	if accountID != uuid.Nil() {
+func ActiveMeasureIDs(ctx context.Context, q *store.Queries, accountID ids.AccountID, now time.Time) ([]uuid.UUID, error) {
+	var account *ids.AccountID
+	if !accountID.IsZero() {
 		account = &accountID
 	}
-	ids, err := q.ActiveMeasureIDs(ctx, store.ActiveMeasureIDsParams{Now: now, AccountID: account})
-	if ids == nil {
-		ids = []uuid.UUID{}
+	idList, err := q.ActiveMeasureIDs(ctx, store.ActiveMeasureIDsParams{Now: now, AccountID: ids.UUIDPtr(account)})
+	if idList == nil {
+		idList = []uuid.UUID{}
 	}
-	return ids, err
+	return idList, err
 }
 
-func ScheduledMeasureIDs(ctx context.Context, q *store.Queries, accountID uuid.UUID, now time.Time) ([]uuid.UUID, error) {
-	var account *uuid.UUID
-	if accountID != uuid.Nil() {
+func ScheduledMeasureIDs(ctx context.Context, q *store.Queries, accountID ids.AccountID, now time.Time) ([]uuid.UUID, error) {
+	var account *ids.AccountID
+	if !accountID.IsZero() {
 		account = &accountID
 	}
-	ids, err := q.ScheduledMeasureIDs(ctx, store.ScheduledMeasureIDsParams{Now: now, AccountID: account})
-	if ids == nil {
-		ids = []uuid.UUID{}
+	idList, err := q.ScheduledMeasureIDs(ctx, store.ScheduledMeasureIDsParams{Now: now, AccountID: ids.UUIDPtr(account)})
+	if idList == nil {
+		idList = []uuid.UUID{}
 	}
-	return ids, err
+	return idList, err
 }

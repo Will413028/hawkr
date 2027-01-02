@@ -200,19 +200,21 @@ FROM generate_series('2026-01-01'::date, '2026-12-31'::date, '1 day'::interval) 
 	return f
 }
 
-func (f *fixture) account(t *testing.T) uuid.UUID {
+func (f *fixture) account(t *testing.T) ids.AccountID {
 	t.Helper()
 	return sellerfixture.NewSellerAccount(t, f.db)
 }
 
-func validApply(accountID uuid.UUID) seller.ApplyInput { return sellerfixture.ValidApply(accountID) }
+func validApply(accountID ids.AccountID) seller.ApplyInput {
+	return sellerfixture.ValidApply(accountID)
+}
 
 func (f *fixture) setContact(t *testing.T, storeID uuid.UUID) {
 	t.Helper()
 	sellerfixture.SetContact(t, f.db, storeID)
 }
 
-func (f *fixture) open(t *testing.T) (uuid.UUID, seller.Store) {
+func (f *fixture) open(t *testing.T) (ids.AccountID, seller.Store) {
 	t.Helper()
 	accountID := f.account(t)
 	s, err := f.seller.Apply(context.Background(), validApply(accountID))
@@ -223,7 +225,7 @@ func (f *fixture) open(t *testing.T) (uuid.UUID, seller.Store) {
 	return accountID, s
 }
 
-func (f *fixture) isSeller(t *testing.T, accountID uuid.UUID) bool {
+func (f *fixture) isSeller(t *testing.T, accountID ids.AccountID) bool {
 	t.Helper()
 	a, err := f.identity.Account(context.Background(), accountID)
 	must(t, err)
@@ -362,7 +364,7 @@ func (f *fixture) newModulesAt(t *testing.T, mac *seal.MAC, clock func() time.Ti
 	})
 	return sellers, newModule(ports{
 		Preservation: preservation.New(preservation.Deps{DB: d, Now: clock}),
-		Parties: retention.PartyAccounts{Buyers: partyfixture.Each(func(_ context.Context, buyerID ids.BuyerID) (uuid.UUID, error) {
+		Parties: retention.PartyAccounts{Buyers: partyfixture.Each(func(_ context.Context, buyerID ids.BuyerID) (ids.AccountID, error) {
 			return idfixture.Account(idfixture.Number(buyerID.UUID()) + 900000), nil
 		}, nil).Buyers, Stores: partyfixture.DB(d).Stores},
 		DB: d, Events: f.bus, Jobs: jobsfixture.Transactional{Queue: river}, Seller: sellers, Buyer: buyers, NewID: uuid.NewV7, Now: clock, Logger: log,

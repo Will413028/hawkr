@@ -15,6 +15,7 @@ import (
 	"time"
 
 	modsharedpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	adminmoderationconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1/moderationv1connect"
 
@@ -96,7 +97,7 @@ type adminFixture struct {
 	bus                *events.Bus
 	dev                *identity.DevAuth
 	adminID            uuid.UUID
-	customerID         uuid.UUID
+	customerID         ids.AccountID
 	users              int
 	server             *httptest.Server
 	adminToken         string
@@ -186,7 +187,7 @@ FROM generate_series($1::date, $2::date, '1 day'::interval) AS d`, calendarStart
 	return f
 }
 
-func (f *adminFixture) newSeller(t *testing.T, name string) (uuid.UUID, seller.Store) {
+func (f *adminFixture) newSeller(t *testing.T, name string) (ids.AccountID, seller.Store) {
 	t.Helper()
 	f.users++
 	_, token, err := f.id.DevNewSession(context.Background())
@@ -499,7 +500,7 @@ type deletionState struct {
 	attempts       int64
 }
 
-func (f *adminFixture) deletionState(t *testing.T, accountID uuid.UUID, storeID uuid.UUID) deletionState {
+func (f *adminFixture) deletionState(t *testing.T, accountID ids.AccountID, storeID uuid.UUID) deletionState {
 	t.Helper()
 	ctx := context.Background()
 	account, err := f.id.Account(ctx, accountID)
@@ -844,7 +845,7 @@ func TestGetMeasureLinkedAccountCarriesTheLinkedTerminationOption(t *testing.T) 
 func (f *adminFixture) submitKYC(t *testing.T, storeID uuid.UUID, taxID string) {
 	t.Helper()
 	ctx := context.Background()
-	var accountID uuid.UUID
+	var accountID ids.AccountID
 	f.scan(t, &accountID, "SELECT account_id FROM seller.stores WHERE store_id=$1", storeID)
 	draft, err := f.module.SaveKYCDraft(ctx, seller.KYCDraftInput{
 		AccountID: accountID, SellerType: ptr(seller.KYCCompany), CompanyName: ptr("範例小農有限公司"), TaxID: ptr(taxID), ProductType: ptr("蔬果"),

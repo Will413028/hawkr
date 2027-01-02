@@ -2,10 +2,10 @@ package offboarding
 
 import (
 	"context"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding/internal/request"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type Reader struct{ d *db.DB }
@@ -17,6 +17,6 @@ func NewReader(d *db.DB) *Reader {
 	return &Reader{d: d}
 }
 
-func (r *Reader) AccountsWithOpenRequest(ctx context.Context, accountIDs []uuid.UUID) ([]uuid.UUID, error) {
+func (r *Reader) AccountsWithOpenRequest(ctx context.Context, accountIDs []ids.AccountID) ([]ids.AccountID, error) {
 	return request.AccountsWithOpenRequest(ctx, r.d, accountIDs)
 }

@@ -9,18 +9,19 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type ReportInput struct {
 	ProductID  uuid.UUID
-	AccountID  uuid.UUID
+	AccountID  ids.AccountID
 	CapturedAt time.Time
 }
 
 type Target struct {
 	tx         db.DBTX
 	product    model.Product
-	accountID  uuid.UUID
+	accountID  ids.AccountID
 	capturedAt time.Time
 }
 
@@ -31,7 +32,7 @@ func (s *Service) LockReportTarget(ctx context.Context, in ReportInput) (Target,
 	if !ok {
 		return Target{}, errors.New("catalog: report evidence target lock requires the caller's transaction")
 	}
-	if in.AccountID == uuid.Nil() || in.CapturedAt.IsZero() {
+	if in.AccountID.IsZero() || in.CapturedAt.IsZero() {
 		return Target{}, errors.New("catalog: invalid report evidence freeze input")
 	}
 	product, err := s.products.LockForReport(ctx, in.ProductID)

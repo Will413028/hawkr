@@ -23,7 +23,7 @@ import (
 )
 
 type SubmitAppealInput struct {
-	AccountID     uuid.UUID
+	AccountID     ids.AccountID
 	BuyerID       ids.BuyerID
 	EnforcementID uuid.UUID
 	Reason        string

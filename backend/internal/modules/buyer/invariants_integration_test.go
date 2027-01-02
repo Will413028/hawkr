@@ -277,7 +277,7 @@ func TestEventsUseInjectedOccurrenceTime(t *testing.T) {
 	}
 }
 
-func holdAccount(t *testing.T, fixture *fixture, accountID uuid.UUID) (lift func()) {
+func holdAccount(t *testing.T, fixture *fixture, accountID ids.AccountID) (lift func()) {
 	t.Helper()
 	ctx := context.Background()
 	registry := preservation.New(preservation.Deps{DB: fixture.database, Now: time.Now})

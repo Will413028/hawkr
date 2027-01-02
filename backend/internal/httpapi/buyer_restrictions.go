@@ -2,12 +2,12 @@ package httpapi
 
 import (
 	"context"
-	"uuid"
 
 	"connectrpc.com/connect"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type buyerRestrictionRule int
@@ -25,7 +25,7 @@ func (r buyerRestrictionRule) valid() bool {
 }
 
 type buyerRestrictions interface {
-	RequireAccountUnrestricted(ctx context.Context, accountID uuid.UUID) error
+	RequireAccountUnrestricted(ctx context.Context, accountID ids.AccountID) error
 }
 
 type buyerRestrictionInterceptor struct {

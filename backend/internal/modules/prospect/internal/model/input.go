@@ -31,9 +31,10 @@ func Positive[I comparable](ids ...I) error {
 	return nil
 }
 
-func NonNil(ids ...uuid.UUID) error {
+func NonNil[I comparable](ids ...I) error {
+	var zero I
 	for _, id := range ids {
-		if id == uuid.Nil() {
+		if id == zero {
 			return apperr.DeveloperOnly(apperr.KindInvalidInput, "ID is required")
 		}
 	}

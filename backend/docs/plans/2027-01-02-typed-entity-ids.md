@@ -7,7 +7,7 @@
 ## 前提（2027-01-02）
 
 - 會改到的既有部署是否在線：不在線，系統從未上線。
-- 只改 Go 型別（少數可為 NULL 的查詢值加明確轉型，ADR D4）：schema、migration、查詢結果、`api/` 與 client 都不變。
+- 只改 Go 型別（少數可為 NULL 的參數加明確轉型、LEFT JOIN 帶出的 ID 拆成第二支查詢，ADR D4）：schema、migration、查詢結果、`api/` 與 client 都不變。
 - 泛型 `ID[T]` 在 pgx 的預設執行模式下，單值、NULL 指標、陣列、`array_agg`、`CopyFrom`、JSON（含 map key）、slog 都正確；傳反編譯失敗（已確認，本機 PostgreSQL 19 實測）。`exec` 與 `simple protocol` 模式不能編碼陣列；後端沒有使用這兩種模式（搜尋 `QueryExecMode` 無結果）。
 - sqlc 1.31.1 的欄位 override 要寫三段（`*.*.buyer_id`），兩段的萬用寫法不生效；同一欄寫兩筆時第一筆生效，所以每欄只寫一筆，可為 NULL 的帶 `pointer: true`，陣列帶 `slice: true`（已確認，購物車模組實測：33 處變成新型別，剩下的都是 `::uuid` 轉型的參數與 `blocker_buyer_id` 這類要自己列的欄名）。
 
@@ -27,7 +27,7 @@
 
 ## 步驟
 
-依 ID 種類切，不依模組切：一種 ID 一次換完全庫，中間不留暫時的轉換。每一步的共同驗收：本機 lint、vet（含 integration）、單元測試、mutation 清單驗證；CI 的 integration；`schema.sql`、migration 沒有差異；`queries/` 的差異只有 ADR D4 的明確轉型；生成碼的指標與切片形狀和改前相同（以腳本比對）；步驟 1 建立的固定輸出測試不變。
+依 ID 種類切，不依模組切：一種 ID 一次換完全庫，中間不留暫時的轉換。每一步的共同驗收：本機 lint、vet（含 integration）、單元測試、mutation 清單驗證；CI 的 integration；`schema.sql`、migration 沒有差異；`queries/` 的差異只有 ADR D4 的明確轉型與拆查詢；生成碼的指標與切片形狀和改前相同（以腳本比對）；步驟 1 建立的固定輸出測試不變。
 
 步驟 2–5 每步牽動 17–25 個模組，超過「一步 5 個模組」的派工上限，是刻意的例外：依模組再拆會編譯不過，或要加暫時轉換。每一步由一個實作者完成，同時只進行一步。
 
@@ -41,6 +41,7 @@
 - [ ] **3. `AccountID`**（被擋於：2）
 - [ ] **4. `StoreID`**（被擋於：3）；含 `social` 的 go-jet 條件與 `cmd/new-module` 樣板的 `StatusCounts`。
 - [ ] **5. `AdminID`、`AssetID`、`ProductID`、`OrderID`**（被擋於：4）：四種各自一個 commit；`AssetID` 連同 `internal/arch/deptypes.go` 的 `media.Published.Repoint` 例外。
+  - `moderation` 的 `match_corrections.sql` 三支查詢以 LEFT JOIN 帶出 `reactivated_by_admin_id`（`r.admin_id`），照 ADR D4 拆成第二支查詢。
 - [ ] **6. 其他跨模組的 ID**（被擋於：5）：對照表中出現在兩個以上模組的，例如貼文、留言、處分；依種類逐一換，含 `social` 的 go-jet 條件。
 - [ ] **7. 只在一個模組出現的 ID**（被擋於：6）：依模組平行派工。
 - [ ] **8. 收尾**（被擋於：7）：已換種類的名單涵蓋全部；刪掉固定輸出測試與 `internal/platform/goldentest`（只為證明這次換型別不改輸出；上線前格式可以自由改）；開發規範與 `cmd/new-module` 樣板的 sqlc 設定改成現行寫法（`NewID func() uuid.UUID` 保留）；獨立設計審查；上層計畫標完成；刪除本計畫。
@@ -55,8 +56,8 @@
 |---|---|---|---|---|
 | 1 型別、守門與試做 | 完成 | lint、vet、單元測試、integration 編譯、`make sqlc` 兩次無差異、指標與切片形狀相同、守門與對照表的反例變紅；`SkuID` 的邊界轉換 13/440（3%，上限四分之一）；固定輸出一字未變；CI 含 integration 通過；`/code-review` 1 個發現（blocking 0），已修正 | 無 | PR #707 |
 | 2 買家 | 程式完成待驗收 | lint、vet、單元測試、integration 編譯、`make sqlc` 無差異、生成碼形狀相同、golden 未變、反例變紅；轉換 189/3685（5.1%）；多型的值改由 `Buyer()` 檢查種類後轉換，守門例外由 9 筆減為 3 筆 | 最後一版的 integration（等 CI） | PR #708 |
-| 3 帳號 | 未開始 | | | |
-| 4 店家 | 未開始 | | | |
+| 3 帳號 | 程式完成待驗收 | lint、vet、單元測試、integration 編譯、`make sqlc` 兩次無差異、golden 未變、反例變紅；轉換 47/2565（1.8%）；`LockExpiredIntents` 拆成兩支查詢 | integration 與 `mutation/typed-ids-account.json`（等 CI） | 本列所在的 commit |
+| 4 店家 | 進行中 | | | |
 | 5 管理員、媒體、商品、訂單 | 未開始 | | | |
 | 6 其他跨模組 | 未開始 | | | |
 | 7 單一模組 | 未開始 | | | |

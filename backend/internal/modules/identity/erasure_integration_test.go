@@ -13,10 +13,11 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/reveal"
 )
 
-func (f *fixture) hold(t *testing.T, accountID uuid.UUID) preservation.Holder {
+func (f *fixture) hold(t *testing.T, accountID ids.AccountID) preservation.Holder {
 	t.Helper()
 	registry := preservation.New(preservation.Deps{DB: f.db, Now: func() time.Time { return f.now }})
 	holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}
@@ -49,12 +50,12 @@ func (f *fixture) waitForLockWaiter(t *testing.T) {
 	}
 }
 
-func (f *fixture) erasableRows(t *testing.T, accountID uuid.UUID) int {
+func (f *fixture) erasableRows(t *testing.T, accountID ids.AccountID) int {
 	t.Helper()
 	return f.count(t, `SELECT count(*) FROM identity.accounts WHERE id = $1 AND erasable_at IS NOT NULL`, accountID)
 }
 
-func (f *fixture) deletedWithEmails(t *testing.T, subject, email string) uuid.UUID {
+func (f *fixture) deletedWithEmails(t *testing.T, subject, email string) ids.AccountID {
 	t.Helper()
 	f.emails[subject] = email
 	id := f.account(t, subject)

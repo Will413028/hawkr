@@ -84,7 +84,7 @@ type adminStack struct {
 	sellers         *seller.Reader
 	sellerMod       *seller.Module
 	moderation      *moderation.Module
-	customerAccount uuid.UUID
+	customerAccount ids.AccountID
 	app             appconnect.ModerationAppServiceClient
 	admin           moderationv1connect.ModerationAdminServiceClient
 	noRole          moderationv1connect.ModerationAdminServiceClient
@@ -172,7 +172,7 @@ func (s *adminStack) count(t *testing.T, sql string, args ...any) int {
 
 func (s *adminStack) newBuyer(t *testing.T) ids.BuyerID {
 	t.Helper()
-	var accountID uuid.UUID
+	var accountID ids.AccountID
 	if err := s.db.Conn(t.Context()).QueryRow(t.Context(), "INSERT INTO identity.accounts (id) VALUES ($1) RETURNING id", uuid.NewV7()).Scan(&accountID); err != nil {
 		t.Fatal(err)
 	}

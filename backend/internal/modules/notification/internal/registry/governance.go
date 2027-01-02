@@ -453,10 +453,10 @@ var storeDeletionRequested = Define(withStore(Definition[StoreDeletionRequestedP
 }, emailOnly))
 
 type StoreClosedParams struct {
-	AccountID  uuid.UUID `json:"account_id"`
-	StoreID    uuid.UUID `json:"store_id"`
-	EventID    uuid.UUID `json:"event_id"`
-	OccurredAt time.Time `json:"occurred_at"`
+	AccountID  ids.AccountID `json:"account_id"`
+	StoreID    uuid.UUID     `json:"store_id"`
+	EventID    uuid.UUID     `json:"event_id"`
+	OccurredAt time.Time     `json:"occurred_at"`
 }
 
 var storeClosed = Define(withStore(Definition[StoreClosedParams]{

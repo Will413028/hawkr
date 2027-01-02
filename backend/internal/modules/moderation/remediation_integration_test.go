@@ -14,6 +14,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"github.com/jackc/pgx/v5/pgconn"
 
@@ -38,20 +39,20 @@ func (f *fixture) riskMeasure(t *testing.T, storeID uuid.UUID, ends *time.Time) 
 	return r.Measure
 }
 
-func (f *fixture) remediable(t *testing.T) (uuid.UUID, seller.Store, Measure) {
+func (f *fixture) remediable(t *testing.T) (ids.AccountID, seller.Store, Measure) {
 	t.Helper()
 	accountID, s := f.open(t)
 	return accountID, s, f.riskMeasure(t, s.StoreID, nil)
 }
 
-func (f *fixture) sellerView(t *testing.T, accountID uuid.UUID, id uuid.UUID) Measure {
+func (f *fixture) sellerView(t *testing.T, accountID ids.AccountID, id uuid.UUID) Measure {
 	t.Helper()
 	m, err := f.module.AccountMeasure(context.Background(), accountID, id)
 	must(t, err)
 	return m
 }
 
-func (f *fixture) remediationInput(t *testing.T, accountID uuid.UUID, id uuid.UUID, reason string, names ...string) RequestRemediationInput {
+func (f *fixture) remediationInput(t *testing.T, accountID ids.AccountID, id uuid.UUID, reason string, names ...string) RequestRemediationInput {
 	t.Helper()
 	return RequestRemediationInput{
 		AccountID: accountID, MeasureID: id, ExpectedVersion: f.sellerView(t, accountID, id).SellerVersion(), Reason: reason,
@@ -59,7 +60,7 @@ func (f *fixture) remediationInput(t *testing.T, accountID uuid.UUID, id uuid.UU
 	}
 }
 
-func (f *fixture) remediate(t *testing.T, accountID uuid.UUID, id uuid.UUID, reason string, names ...string) Measure {
+func (f *fixture) remediate(t *testing.T, accountID ids.AccountID, id uuid.UUID, reason string, names ...string) Measure {
 	t.Helper()
 	_, err := f.module.RequestRemediation(context.Background(), f.remediationInput(t, accountID, id, reason, names...))
 	must(t, err)
@@ -663,7 +664,7 @@ func TestListMeasuresByRequestState(t *testing.T) {
 	t.Parallel()
 	f := setupSanctions(t)
 	ctx := context.Background()
-	mk := func() (uuid.UUID, Measure) {
+	mk := func() (ids.AccountID, Measure) {
 		f.now = f.now.Add(time.Minute)
 		accountID, s := f.open(t)
 		return accountID, f.riskMeasure(t, s.StoreID, nil)
@@ -743,7 +744,7 @@ func TestListMeasuresByRequestStateAgreesWithEffectiveRequest(t *testing.T) {
 	t.Parallel()
 	f := setupSanctions(t)
 	ctx := context.Background()
-	mk := func(end *time.Time) (uuid.UUID, Measure) {
+	mk := func(end *time.Time) (ids.AccountID, Measure) {
 		f.now = f.now.Add(time.Minute)
 		accountID, s := f.open(t)
 		return accountID, f.riskMeasure(t, s.StoreID, end)

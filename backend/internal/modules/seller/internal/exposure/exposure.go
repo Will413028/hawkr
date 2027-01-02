@@ -9,6 +9,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type Service struct{}
@@ -28,7 +29,7 @@ func (s *Service) Classify(ctx context.Context, q *store.Queries, at time.Time, 
 	}
 	at = at.UTC()
 	storeIDs := make([]uuid.UUID, len(rows))
-	accountIDs := make([]uuid.UUID, len(rows))
+	accountIDs := make([]ids.AccountID, len(rows))
 	for i, row := range rows {
 		storeIDs[i], accountIDs[i] = row.StoreID, row.AccountID
 	}

@@ -15,7 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/pgtree"
 )
 
-var holdModulePlatformImports = []string{"apperr", "db", "required"}
+var holdModulePlatformImports = []string{"apperr", "db", "ids", "required"}
 
 var rawSQLCalls = []string{"Exec", "Query", "QueryRow", "SendBatch", "CopyFrom"}
 

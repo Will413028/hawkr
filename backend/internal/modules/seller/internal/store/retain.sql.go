@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -28,7 +29,7 @@ ORDER BY s.store_id, r.source_id
 
 type TerminationClosedStoresParams struct {
 	Now       time.Time
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 }
 
 type TerminationClosedStoresRow struct {

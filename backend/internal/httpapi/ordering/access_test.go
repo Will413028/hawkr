@@ -3,10 +3,10 @@ package ordering
 import (
 	"context"
 	"strings"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 var testAccess = withDeclaredCapabilities(map[string]rpc.Access{
@@ -59,7 +59,7 @@ func accessCtx(method string, ctx context.Context) context.Context {
 	panic("no access declaration for " + method)
 }
 
-func evidenceCtx(accountID uuid.UUID) context.Context {
+func evidenceCtx(accountID ids.AccountID) context.Context {
 	return rpc.WithAccess(accountCtx(accountID), EvidenceRoute, rpc.Access{
 		Identities: rpc.CallerBuyer | rpc.CallerStoreOptional, Seller: rpc.AtResolver(seller.CapOrderFulfill),
 	})

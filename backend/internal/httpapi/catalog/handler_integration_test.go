@@ -19,6 +19,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 
@@ -70,7 +71,7 @@ func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
 type acting struct{ w *httpapitest.CatalogWorld }
 
-func (a acting) ActingStore(ctx context.Context, accountID uuid.UUID, _ seller.Capability) (seller.Store, error) {
+func (a acting) ActingStore(ctx context.Context, accountID ids.AccountID, _ seller.Capability) (seller.Store, error) {
 	var id uuid.UUID
 	if err := a.w.DB.Pool().QueryRow(ctx, `SELECT store_id FROM seller.stores WHERE account_id = $1`, accountID).Scan(&id); err != nil {
 		return seller.Store{}, apperr.DeveloperOnly(apperr.KindNotFound, "no store")
@@ -78,7 +79,7 @@ func (a acting) ActingStore(ctx context.Context, accountID uuid.UUID, _ seller.C
 	return seller.Store{StoreID: id, AccountID: accountID}, nil
 }
 
-func (a acting) CurrentStore(context.Context, uuid.UUID) (seller.Store, error) {
+func (a acting) CurrentStore(context.Context, ids.AccountID) (seller.Store, error) {
 	return seller.Store{}, errors.New("賣家方法要以能力取店家")
 }
 
@@ -139,7 +140,7 @@ func setup(t *testing.T) *env {
 	mux.Handle(path, h)
 	srv := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 		if v := r.Header.Get(accountHeader); v != "" {
-			id := uuid.MustParse(v)
+			id := ids.From[ids.AccountID](uuid.MustParse(v))
 			r = r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: id}))
 		}
 		mux.ServeHTTP(rw, r)
@@ -148,7 +149,7 @@ func setup(t *testing.T) *env {
 	return &env{w: w, url: srv.URL, public: catalogv1connect.NewCatalogPublicServiceClient(srv.Client(), srv.URL)}
 }
 
-func (e *env) seller(account uuid.UUID) catalogv1connect.SellerCatalogAppServiceClient {
+func (e *env) seller(account ids.AccountID) catalogv1connect.SellerCatalogAppServiceClient {
 	as := connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
 		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
 			req.Header().Set(accountHeader, account.String())

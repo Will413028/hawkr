@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -21,19 +22,19 @@ LIMIT $2
 `
 
 type AccountsWithSuspensionParams struct {
-	AfterAccountID uuid.UUID
+	AfterAccountID ids.AccountID
 	BatchSize      int32
 }
 
-func (q *Queries) AccountsWithSuspension(ctx context.Context, arg AccountsWithSuspensionParams) ([]uuid.UUID, error) {
+func (q *Queries) AccountsWithSuspension(ctx context.Context, arg AccountsWithSuspensionParams) ([]ids.AccountID, error) {
 	rows, err := q.db.Query(ctx, accountsWithSuspension, arg.AfterAccountID, arg.BatchSize)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.AccountID{}
 	for rows.Next() {
-		var account_id uuid.UUID
+		var account_id ids.AccountID
 		if err := rows.Scan(&account_id); err != nil {
 			return nil, err
 		}
@@ -61,7 +62,7 @@ type EffectiveRestrictionsParams struct {
 }
 
 type EffectiveRestrictionsRow struct {
-	AccountID         uuid.UUID
+	AccountID         ids.AccountID
 	MeasureID         uuid.UUID
 	Kind              string
 	TerminationGround *string
@@ -104,7 +105,7 @@ ORDER BY r.account_id, r.id DESC
 `
 
 type EffectiveRestrictionsAllRow struct {
-	AccountID         uuid.UUID
+	AccountID         ids.AccountID
 	MeasureID         uuid.UUID
 	Kind              string
 	TerminationGround *string
@@ -169,9 +170,9 @@ type RestrictionAccountParams struct {
 	SourceID   string
 }
 
-func (q *Queries) RestrictionAccount(ctx context.Context, arg RestrictionAccountParams) (uuid.UUID, error) {
+func (q *Queries) RestrictionAccount(ctx context.Context, arg RestrictionAccountParams) (ids.AccountID, error) {
 	row := q.db.QueryRow(ctx, restrictionAccount, arg.SourceKind, arg.SourceID)
-	var account_id uuid.UUID
+	var account_id ids.AccountID
 	err := row.Scan(&account_id)
 	return account_id, err
 }
@@ -207,7 +208,7 @@ SET starts_at = EXCLUDED.starts_at, ends_at = EXCLUDED.ends_at, lifted_at = EXCL
 
 type WriteRestrictionParams struct {
 	ID                uuid.UUID
-	AccountID         uuid.UUID
+	AccountID         ids.AccountID
 	Kind              string
 	SourceKind        string
 	SourceID          string

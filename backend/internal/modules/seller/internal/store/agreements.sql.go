@@ -10,6 +10,7 @@ import (
 	"net/netip"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -24,7 +25,7 @@ type InsertAgreementAcceptanceParams struct {
 	StoreID            uuid.UUID
 	Kind               string
 	Version            string
-	AccountID          uuid.UUID
+	AccountID          ids.AccountID
 	AcceptedAt         time.Time
 	SubmissionReviewID *uuid.UUID
 	ClientIp           *netip.Addr

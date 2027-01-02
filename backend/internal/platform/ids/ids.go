@@ -69,6 +69,14 @@ func UUIDs[I interface{ UUID() uuid.UUID }](in []I) []uuid.UUID {
 	return out
 }
 
+func UUIDPtr[I interface{ UUID() uuid.UUID }](in *I) *uuid.UUID {
+	if in == nil {
+		return nil
+	}
+	u := (*in).UUID()
+	return &u
+}
+
 func (id *ID[T]) set(u uuid.UUID) { id.u = u }
 
 func (id ID[T]) UUID() uuid.UUID { return id.u }

@@ -10,7 +10,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"uuid"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -18,6 +17,7 @@ import (
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -195,9 +195,9 @@ func TestEffectiveRestrictionsPerAccountAndAllAccountsAgreeOnADataset(t *testing
 		{"同帳號：已結束", 14, susp, vio, false, past, []*time.Time{at(-time.Hour)}, false},
 		{"同帳號：已撤銷的開放式 RISK", 14, susp, risk, true, past, []*time.Time{nil}, false},
 	}
-	ids := make([]string, len(cases))
+	idList := make([]string, len(cases))
 	for i := range cases {
-		ids[i] = fmt.Sprintf("00000000-0000-4000-8000-%012d", i+1)
+		idList[i] = fmt.Sprintf("00000000-0000-4000-8000-%012d", i+1)
 	}
 	for a := 1; a <= 14; a++ {
 		_, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO seller.stores (store_id, store_code, account_id, store_name, currency, created_at, updated_at) VALUES (uuidv7(), $1, $2, 'x', 'TWD', $3, $3)`, 2900000000+a, idfixture.Account(int64(100000+a)), now)
@@ -208,7 +208,7 @@ func TestEffectiveRestrictionsPerAccountAndAllAccountsAgreeOnADataset(t *testing
 			continue
 		}
 		r := Restriction{
-			AccountID: idfixture.Account(int64(100000 + m.account)), SourceKind: RestrictionFromMeasure, SourceID: ids[i], Kind: RestrictionSuspended, AffectsIdentity: true,
+			AccountID: idfixture.Account(int64(100000 + m.account)), SourceKind: RestrictionFromMeasure, SourceID: idList[i], Kind: RestrictionSuspended, AffectsIdentity: true,
 			StartsAt: m.createdAt, EndsAt: m.revisions[len(m.revisions)-1], Basis: &m.basis,
 		}
 		if m.basis == risk {
@@ -222,7 +222,7 @@ func TestEffectiveRestrictionsPerAccountAndAllAccountsAgreeOnADataset(t *testing
 		must(t, f.module.ImposeRestriction(ctx, r))
 	}
 
-	var accounts []uuid.UUID
+	var accounts []ids.AccountID
 	for a := 1; a <= 14; a++ {
 		accounts = append(accounts, idfixture.Account(int64(100000+a)))
 	}
@@ -247,7 +247,7 @@ func TestEffectiveRestrictionsPerAccountAndAllAccountsAgreeOnADataset(t *testing
 	want := map[string]bool{}
 	for i, m := range cases {
 		if m.want {
-			want[ids[i]] = true
+			want[idList[i]] = true
 		}
 	}
 	keys := func(set map[string]bool) []string {
@@ -260,15 +260,15 @@ func TestEffectiveRestrictionsPerAccountAndAllAccountsAgreeOnADataset(t *testing
 	}
 	for name, got := range map[string]map[string]bool{"逐帳號 EffectiveRestrictions": perAccount, "EffectiveRestrictionsAll": allAccounts} {
 		if !slices.Equal(keys(got), keys(want)) {
-			t.Errorf("%s 的生效中集合與預期不同\n實際 %v\n預期 %v", name, labelled(cases, ids, got), labelled(cases, ids, want))
+			t.Errorf("%s 的生效中集合與預期不同\n實際 %v\n預期 %v", name, labelled(cases, idList, got), labelled(cases, idList, want))
 		}
 	}
 }
 
-func labelled(cases []shapedRestriction, ids []string, set map[string]bool) []string {
+func labelled(cases []shapedRestriction, idList []string, set map[string]bool) []string {
 	var out []string
 	for i, c := range cases {
-		if set[ids[i]] {
+		if set[idList[i]] {
 			out = append(out, c.name)
 		}
 	}

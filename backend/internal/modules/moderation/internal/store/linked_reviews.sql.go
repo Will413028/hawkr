@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -20,7 +21,7 @@ ON CONFLICT DO NOTHING
 
 type MarkLinkedAccountReviewedParams struct {
 	MeasureID uuid.UUID
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	Now       time.Time
 	AdminID   uuid.UUID
 }
@@ -46,7 +47,7 @@ ORDER BY account_id
 `
 
 type MeasureLinkedReviewsRow struct {
-	AccountID  uuid.UUID
+	AccountID  ids.AccountID
 	ReviewedAt time.Time
 }
 

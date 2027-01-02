@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/notification/v1/notificationv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -23,13 +24,13 @@ type Notifications interface {
 	ValidateAudience(ctx context.Context, a notification.Audience) error
 	ListInbox(ctx context.Context, r notification.Recipient, category *notification.Category, l uitext.Locale, after *notification.InboxCursor, size int32) (notification.InboxPage, error)
 	UnreadCount(ctx context.Context, r notification.Recipient) (int64, error)
-	MarkInboxItemRead(ctx context.Context, accountID uuid.UUID, id uuid.UUID) error
+	MarkInboxItemRead(ctx context.Context, accountID ids.AccountID, id uuid.UUID) error
 	MarkAllInboxItemsRead(ctx context.Context, r notification.Recipient) (int64, error)
-	BatchDeleteInboxItems(ctx context.Context, accountID uuid.UUID, ids []uuid.UUID) error
+	BatchDeleteInboxItems(ctx context.Context, accountID ids.AccountID, ids []uuid.UUID) error
 	NotificationPreferences(ctx context.Context, r notification.Recipient) ([]notification.Preference, error)
 	UpdateNotificationPreference(ctx context.Context, r notification.Recipient, c notification.Category, ch notification.Channel, enabled bool) (notification.Preference, error)
-	RegisterDeviceToken(ctx context.Context, accountID uuid.UUID, app notification.DeviceApp, token string) error
-	DeleteDeviceToken(ctx context.Context, accountID uuid.UUID, token string) error
+	RegisterDeviceToken(ctx context.Context, accountID ids.AccountID, app notification.DeviceApp, token string) error
+	DeleteDeviceToken(ctx context.Context, accountID ids.AccountID, token string) error
 
 	Watch(ctx context.Context, p notification.WatchParams) (notification.Watcher, error)
 }

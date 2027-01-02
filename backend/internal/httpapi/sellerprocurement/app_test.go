@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 
 	"uuid"
@@ -77,14 +78,14 @@ func (f *fakeModule) DeclineRfqPublication(_ context.Context, storeID uuid.UUID,
 
 type fakeStores struct{ own bool }
 
-func (f fakeStores) CurrentStore(_ context.Context, accountID uuid.UUID) (seller.Store, error) {
+func (f fakeStores) CurrentStore(_ context.Context, accountID ids.AccountID) (seller.Store, error) {
 	if accountID != callerAccount || !f.own {
 		return seller.Store{}, apperr.DeveloperOnly(apperr.KindNotFound, "no store")
 	}
 	return seller.Store{StoreID: callerStore}, nil
 }
 
-func (f fakeStores) ActingStore(context.Context, uuid.UUID, seller.Capability) (seller.Store, error) {
+func (f fakeStores) ActingStore(context.Context, ids.AccountID, seller.Capability) (seller.Store, error) {
 	return seller.Store{}, errors.New("這組方法只要求呼叫者有店家，不能要求能力")
 }
 

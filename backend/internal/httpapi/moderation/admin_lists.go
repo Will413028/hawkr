@@ -17,6 +17,7 @@ import (
 	httpidentity "github.com/Will413028/hawkr/backend/internal/httpapi/identity"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
@@ -44,14 +45,14 @@ func (h *Admin) summaries(ctx context.Context, refs []snapshotRef) (map[uuid.UUI
 		}
 	}
 	found := map[uuid.UUID]string{}
-	for owner, ids := range byOwner {
-		if err := h.ownerSummaries(ctx, owner, ids, found); err != nil {
+	for owner, idList := range byOwner {
+		if err := h.ownerSummaries(ctx, owner, idList, found); err != nil {
 			return nil, err
 		}
 	}
 	out := map[uuid.UUID]summary{}
-	for _, ids := range byOwner {
-		for _, id := range ids {
+	for _, idList := range byOwner {
+		for _, id := range idList {
 			text, ok := found[id]
 			out[id] = summary{text: excerpt(text), cleared: !ok}
 		}
@@ -59,10 +60,10 @@ func (h *Admin) summaries(ctx context.Context, refs []snapshotRef) (map[uuid.UUI
 	return out, nil
 }
 
-func (h *Admin) ownerSummaries(ctx context.Context, owner string, ids []uuid.UUID, out map[uuid.UUID]string) error {
+func (h *Admin) ownerSummaries(ctx context.Context, owner string, idList []uuid.UUID, out map[uuid.UUID]string) error {
 	switch owner {
 	case "SOCIAL":
-		rows, err := h.owners.Social.EvidenceSnapshotsByIDs(ctx, ids)
+		rows, err := h.owners.Social.EvidenceSnapshotsByIDs(ctx, idList)
 		if err != nil {
 			return err
 		}
@@ -70,7 +71,7 @@ func (h *Admin) ownerSummaries(ctx context.Context, owner string, ids []uuid.UUI
 			out[x.ID] = x.Content.Body
 		}
 	case "BUYER":
-		rows, err := h.owners.Buyer.EvidenceSnapshotsByIDs(ctx, ids)
+		rows, err := h.owners.Buyer.EvidenceSnapshotsByIDs(ctx, idList)
 		if err != nil {
 			return err
 		}
@@ -78,7 +79,7 @@ func (h *Admin) ownerSummaries(ctx context.Context, owner string, ids []uuid.UUI
 			out[x.ID] = x.Content.DisplayName
 		}
 	case "REVIEW":
-		rows, err := h.owners.Review.EvidenceSnapshotsByIDs(ctx, ids)
+		rows, err := h.owners.Review.EvidenceSnapshotsByIDs(ctx, idList)
 		if err != nil {
 			return err
 		}
@@ -86,7 +87,7 @@ func (h *Admin) ownerSummaries(ctx context.Context, owner string, ids []uuid.UUI
 			out[x.ID] = x.Content.Body
 		}
 	case "IM":
-		rows, err := h.owners.IM.EvidenceSnapshotsByIDs(ctx, ids)
+		rows, err := h.owners.IM.EvidenceSnapshotsByIDs(ctx, idList)
 		if err != nil {
 			return err
 		}
@@ -94,7 +95,7 @@ func (h *Admin) ownerSummaries(ctx context.Context, owner string, ids []uuid.UUI
 			out[x.ID] = x.Content.Body
 		}
 	case "CATALOG":
-		rows, err := h.owners.Catalog.EvidenceSnapshotsByIDs(ctx, ids)
+		rows, err := h.owners.Catalog.EvidenceSnapshotsByIDs(ctx, idList)
 		if err != nil {
 			return err
 		}
@@ -102,7 +103,7 @@ func (h *Admin) ownerSummaries(ctx context.Context, owner string, ids []uuid.UUI
 			out[x.ID] = x.Content.Title
 		}
 	case "SELLER":
-		rows, err := h.owners.Seller.EvidenceSnapshotsByIDs(ctx, ids)
+		rows, err := h.owners.Seller.EvidenceSnapshotsByIDs(ctx, idList)
 		if err != nil {
 			return err
 		}
@@ -223,15 +224,15 @@ func (h *Admin) ListEnforcedBuyers(ctx context.Context, req *connect.Request[adm
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, enforcedPaths)
 	}
-	ids := make([]uuid.UUID, len(page.Items))
+	accountIDs := make([]ids.AccountID, len(page.Items))
 	for i, b := range page.Items {
-		ids[i] = b.AccountID
+		accountIDs[i] = b.AccountID
 	}
-	accounts, err := h.accounts.Accounts(ctx, ids)
+	accounts, err := h.accounts.Accounts(ctx, accountIDs)
 	if err != nil {
 		return nil, err
 	}
-	byID := make(map[uuid.UUID]*adminpb.EnforcedBuyer, len(page.Items))
+	byID := make(map[ids.AccountID]*adminpb.EnforcedBuyer, len(page.Items))
 	out := &adminpb.ListEnforcedBuyersResponse{Buyers: make([]*adminpb.EnforcedBuyer, len(page.Items)), TotalSize: int32(min(page.Total, math.MaxInt32))} //nolint:gosec
 	for i, b := range page.Items {
 		entry := &adminpb.EnforcedBuyer{BuyerId: b.BuyerID.String(), Measures: make([]*adminpb.EnforcedMeasure, len(b.Measures))}

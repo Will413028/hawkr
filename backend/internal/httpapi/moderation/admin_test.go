@@ -37,7 +37,7 @@ import (
 )
 
 type fakeCases struct {
-	accountID uuid.UUID
+	accountID ids.AccountID
 	page      moderation.CasePage
 	detail    moderation.CaseDetail
 	err       error
@@ -72,7 +72,7 @@ func (f *fakeCases) ActiveTakedownOfContent(context.Context, contentkind.Content
 	return nil, nil
 }
 
-func (f *fakeCases) LiveBuyerAccountID(context.Context, ids.BuyerID) (uuid.UUID, error) {
+func (f *fakeCases) LiveBuyerAccountID(context.Context, ids.BuyerID) (ids.AccountID, error) {
 	f.called("LiveBuyerAccountID")
 	return f.accountID, nil
 }

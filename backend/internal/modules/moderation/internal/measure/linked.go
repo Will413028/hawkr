@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func (s *Service) linkedAccounts(ctx context.Context, q *store.Queries, m store.ModerationMeasure) ([]sanction.LinkedAccount, error) {
@@ -22,9 +23,9 @@ func (s *Service) linkedAccounts(ctx context.Context, q *store.Queries, m store.
 	if err != nil || len(hits) == 0 {
 		return nil, err
 	}
-	matched := map[uuid.UUID][]seller.LinkedIdentity{}
-	ground := map[uuid.UUID]bool{}
-	var accounts []uuid.UUID
+	matched := map[ids.AccountID][]seller.LinkedIdentity{}
+	ground := map[ids.AccountID]bool{}
+	var accounts []ids.AccountID
 	for _, h := range hits {
 		if _, ok := matched[h.AccountID]; !ok {
 			accounts = append(accounts, h.AccountID)
@@ -36,7 +37,7 @@ func (s *Service) linkedAccounts(ctx context.Context, q *store.Queries, m store.
 	if err != nil {
 		return nil, err
 	}
-	linkedMeasure := make(map[uuid.UUID]uuid.UUID, len(linked))
+	linkedMeasure := make(map[ids.AccountID]uuid.UUID, len(linked))
 	for _, l := range linked {
 		linkedMeasure[l.AccountID] = l.ID
 	}
@@ -44,19 +45,19 @@ func (s *Service) linkedAccounts(ctx context.Context, q *store.Queries, m store.
 	if err != nil {
 		return nil, err
 	}
-	pending := make(map[uuid.UUID]bool, len(pendingRows))
+	pending := make(map[ids.AccountID]bool, len(pendingRows))
 	for _, id := range pendingRows {
-		pending[id] = true
+		pending[ids.From[ids.AccountID](id)] = true
 	}
 	reviewRows, err := q.MeasureLinkedReviews(ctx, m.ID)
 	if err != nil {
 		return nil, err
 	}
-	reviewedAt := make(map[uuid.UUID]time.Time, len(reviewRows))
+	reviewedAt := make(map[ids.AccountID]time.Time, len(reviewRows))
 	for _, r := range reviewRows {
 		reviewedAt[r.AccountID] = r.ReviewedAt
 	}
-	slices.SortFunc(accounts, uuid.UUID.Compare)
+	slices.SortFunc(accounts, ids.AccountID.Compare)
 	out := make([]sanction.LinkedAccount, 0, len(accounts))
 	for _, accountID := range accounts {
 		target, err := s.d.Stores.CurrentStoreStanding(ctx, accountID)

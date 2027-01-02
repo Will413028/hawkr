@@ -32,7 +32,7 @@ type Catalog interface {
 }
 
 type Stores interface {
-	StoreIDsByAccount(ctx context.Context, accountID uuid.UUID) ([]uuid.UUID, error)
+	StoreIDsByAccount(ctx context.Context, accountID ids.AccountID) ([]uuid.UUID, error)
 }
 
 type Shipping interface {
@@ -41,7 +41,7 @@ type Shipping interface {
 
 type Buyers interface {
 	DefaultAddress(ctx context.Context, buyerID ids.BuyerID) (buyer.Address, bool, error)
-	AccountIDByBuyerID(ctx context.Context, buyerID ids.BuyerID) (uuid.UUID, error)
+	AccountIDByBuyerID(ctx context.Context, buyerID ids.BuyerID) (ids.AccountID, error)
 	RequireNotClosed(ctx context.Context, buyerID ids.BuyerID) error
 }
 
@@ -51,7 +51,7 @@ type Deps struct {
 	Stores        Stores
 	Shipping      Shipping
 	Buyers        Buyers
-	BuyerAccounts func(context.Context, []ids.BuyerID) (map[ids.BuyerID]uuid.UUID, error)
+	BuyerAccounts func(context.Context, []ids.BuyerID) (map[ids.BuyerID]ids.AccountID, error)
 	Jobs          jobs.Enqueuer
 	Now           func() time.Time
 	Preservation  *preservation.Module
@@ -334,7 +334,7 @@ func skuNotFound(ctx context.Context) error {
 	return apperr.ForUser(apperr.KindNotFound, text.CartSkuNotFound(uitext.LocaleFrom(ctx)))
 }
 
-func (s *Service) checkNotOwnStore(ctx context.Context, accountID uuid.UUID, storeID uuid.UUID) error {
+func (s *Service) checkNotOwnStore(ctx context.Context, accountID ids.AccountID, storeID uuid.UUID) error {
 	own, err := s.d.Stores.StoreIDsByAccount(ctx, accountID)
 	if err != nil {
 		return err

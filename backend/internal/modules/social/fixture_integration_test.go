@@ -361,7 +361,7 @@ func setup(t *testing.T) *fixture {
 	socialPorts.StoreBlocks = storeBlocksFromTable{database}
 	socialPorts.Products = f.products
 	socialPorts.StoreIDsByAccount = f.sellerMod.StoreIDsByAccount
-	socialPorts.StoreAccount = func(ctx context.Context, storeID uuid.UUID) (uuid.UUID, error) {
+	socialPorts.StoreAccount = func(ctx context.Context, storeID uuid.UUID) (ids.AccountID, error) {
 		st, err := f.sellerMod.Store(ctx, storeID)
 		return st.AccountID, err
 	}
@@ -410,7 +410,7 @@ func (f *fixture) scalar(t *testing.T, sql string, args ...any) int64 {
 
 func (f *fixture) next() int64 { return f.ids.Add(1) + 100 }
 
-func (f *fixture) exposableStore(t *testing.T) (storeID uuid.UUID, accountID uuid.UUID) {
+func (f *fixture) exposableStore(t *testing.T) (storeID uuid.UUID, accountID ids.AccountID) {
 	t.Helper()
 	ctx := context.Background()
 	var err error
@@ -430,7 +430,7 @@ func (f *fixture) setExposable(t *testing.T, storeID uuid.UUID, ok bool) {
 	}
 }
 
-func (f *fixture) beginAccountDeletion(t *testing.T, accountID uuid.UUID) {
+func (f *fixture) beginAccountDeletion(t *testing.T, accountID ids.AccountID) {
 	t.Helper()
 	ctx := context.Background()
 	must(t, sellerfixture.RequestDeletion(ctx, f.db, f.accounts, f.buyers, f.sellerMod, accountID, true))

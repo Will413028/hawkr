@@ -7,6 +7,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 
 	"github.com/riverqueue/river"
@@ -17,9 +18,9 @@ import (
 )
 
 type RecipientArgs struct {
-	AccountID uuid.UUID `json:"account_id"`
-	Audience  string    `json:"audience,omitempty"`
-	StoreID   uuid.UUID `json:"store_id,omitzero"`
+	AccountID ids.AccountID `json:"account_id"`
+	Audience  string        `json:"audience,omitempty"`
+	StoreID   uuid.UUID     `json:"store_id,omitzero"`
 }
 
 func (RecipientArgs) Kind() string { return "notification.purge_recipient" }
@@ -28,7 +29,7 @@ func (RecipientArgs) InsertOpts() river.InsertOpts { return jobs.UniqueByArgs(10
 
 func (a RecipientArgs) validate() error {
 	switch {
-	case a.AccountID == uuid.Nil():
+	case a.AccountID.IsZero():
 		return fmt.Errorf("清除範圍的帳號 %s 不合法", a.AccountID)
 	case a.Audience != "" && a.Audience != string(model.AudienceBuyer) && a.Audience != string(model.AudienceStore):
 		return fmt.Errorf("清除範圍的受眾 %q 不合法", a.Audience)
@@ -50,14 +51,14 @@ func (a RecipientArgs) scope() (audience *string, storeID *uuid.UUID) {
 
 type ownedRow struct {
 	id        uuid.UUID
-	accounts  []uuid.UUID
+	accounts  []ids.AccountID
 	stores    []uuid.UUID
 	keepsLink bool
 }
 
 var recipientHolds = retention.Policy[ownedRow]{
 	Job:      "notification.purge_recipient",
-	Accounts: func(r ownedRow) []uuid.UUID { return r.accounts },
+	Accounts: func(r ownedRow) []ids.AccountID { return r.accounts },
 	Stores:   func(r ownedRow) []uuid.UUID { return r.stores },
 }
 
@@ -79,7 +80,7 @@ func (s *Service) Recipient(ctx context.Context, a RecipientArgs) error {
 			rows, err := q.LockRecipientIntents(ctx, store.LockRecipientIntentsParams{AfterID: after, AccountID: a.AccountID, Audience: audience, StoreID: storeID, MaxRows: batchSize})
 			list := make([]ownedRow, len(rows))
 			for i, r := range rows {
-				list[i] = ownedRow{id: r.ID, accounts: r.AccountIds, stores: r.StoreIds}
+				list[i] = ownedRow{id: r.ID, accounts: ids.FromSlice[ids.AccountID](r.AccountIds), stores: r.StoreIds}
 			}
 			return list, err
 		}, func(q *store.Queries, rows []ownedRow) error { return q.ScrubIntentsParams(ctx, rowIDs(rows)) }},
@@ -125,7 +126,7 @@ func (s *Service) Recipient(ctx context.Context, a RecipientArgs) error {
 				}
 				scoped := make([]ownedRow, len(rows))
 				for i, r := range rows {
-					scoped[i] = ownedRow{id: r.id, keepsLink: r.keepsLink, accounts: append([]uuid.UUID{a.AccountID}, r.accounts...), stores: append(slices.Clone(scopeStores), r.stores...)}
+					scoped[i] = ownedRow{id: r.id, keepsLink: r.keepsLink, accounts: append([]ids.AccountID{a.AccountID}, r.accounts...), stores: append(slices.Clone(scopeStores), r.stores...)}
 				}
 				return scoped, nil
 			},
@@ -149,7 +150,7 @@ func (s *Service) Recipient(ctx context.Context, a RecipientArgs) error {
 		if err != nil || len(rows) == 0 {
 			return err
 		}
-		releasable, err := recipientHolds.Releasable(ctx, s.gate, ownedRow{accounts: []uuid.UUID{a.AccountID}})
+		releasable, err := recipientHolds.Releasable(ctx, s.gate, ownedRow{accounts: []ids.AccountID{a.AccountID}})
 		if err != nil || !releasable {
 			return err
 		}

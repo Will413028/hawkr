@@ -3,7 +3,6 @@ package rpc
 import (
 	"context"
 	"fmt"
-	"uuid"
 
 	"connectrpc.com/connect"
 
@@ -62,8 +61,8 @@ func requireDeclared(ctx context.Context, want CallerIdentity, name string) (dec
 }
 
 type CallerStores interface {
-	CurrentStore(ctx context.Context, accountID uuid.UUID) (seller.Store, error)
-	ActingStore(ctx context.Context, accountID uuid.UUID, c seller.Capability) (seller.Store, error)
+	CurrentStore(ctx context.Context, accountID ids.AccountID) (seller.Store, error)
+	ActingStore(ctx context.Context, accountID ids.AccountID, c seller.Capability) (seller.Store, error)
 }
 
 type Caller struct {
@@ -120,7 +119,7 @@ func (c Caller) Buyer(ctx context.Context) (ids.BuyerID, error) {
 	return c.BuyerOf(ctx, p.AccountID)
 }
 
-func (c Caller) BuyerOf(ctx context.Context, accountID uuid.UUID) (ids.BuyerID, error) {
+func (c Caller) BuyerOf(ctx context.Context, accountID ids.AccountID) (ids.BuyerID, error) {
 	if _, err := requireDeclared(ctx, CallerBuyer, "買家"); err != nil {
 		return ids.BuyerID{}, err
 	}
@@ -142,7 +141,7 @@ func (c Caller) Store(ctx context.Context) (seller.Store, error) {
 	return c.StoreOf(ctx, p.AccountID)
 }
 
-func (c Caller) StoreOf(ctx context.Context, accountID uuid.UUID) (seller.Store, error) {
+func (c Caller) StoreOf(ctx context.Context, accountID ids.AccountID) (seller.Store, error) {
 	d, err := requireDeclared(ctx, CallerStore, "店家")
 	if err != nil {
 		return seller.Store{}, err
@@ -161,7 +160,7 @@ func (c Caller) OptionalStore(ctx context.Context) (seller.Store, bool, error) {
 	return c.OptionalStoreOf(ctx, p.AccountID)
 }
 
-func (c Caller) OptionalStoreOf(ctx context.Context, accountID uuid.UUID) (seller.Store, bool, error) {
+func (c Caller) OptionalStoreOf(ctx context.Context, accountID ids.AccountID) (seller.Store, bool, error) {
 	d, err := requireDeclared(ctx, CallerStoreOptional, "可以沒有的店家")
 	if err != nil {
 		return seller.Store{}, false, err
@@ -176,7 +175,7 @@ func (c Caller) OptionalStoreOf(ctx context.Context, accountID uuid.UUID) (selle
 	return st, true, nil
 }
 
-func (c Caller) lookupStore(ctx context.Context, accountID uuid.UUID, d declaredAccess) (seller.Store, error) {
+func (c Caller) lookupStore(ctx context.Context, accountID ids.AccountID, d declaredAccess) (seller.Store, error) {
 	a := d.access.Seller
 	if !a.Declared() {
 		return seller.Store{}, fmt.Errorf("httpapi/rpc：%s 查了店家，卻沒有賣家能力宣告或豁免", d.procedure)

@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
@@ -56,10 +57,10 @@ func NewFakeMedia() *mediatest.Fake {
 	return mediatest.NewFake()
 }
 
-func AccountCreated(accountID uuid.UUID, name string) identity.AccountCreated {
+func AccountCreated(accountID ids.AccountID, name string) identity.AccountCreated {
 	return identity.AccountCreated{AccountID: accountID, Name: name}
 }
 
-func AccountErasable(accountID uuid.UUID) identity.AccountErasable {
+func AccountErasable(accountID ids.AccountID) identity.AccountErasable {
 	return identity.AccountErasable{AccountID: accountID}
 }

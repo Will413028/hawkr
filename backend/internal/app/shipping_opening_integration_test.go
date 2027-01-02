@@ -9,6 +9,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
@@ -33,7 +34,7 @@ func TestOpeningAStoreCreatesOneDefaultShippingOptionInTheSameTransaction(t *tes
 			if c.subscribe {
 				subscribeShippingStoreOpened(bus, r.modules.Shipping)
 			}
-			var accountID uuid.UUID
+			var accountID ids.AccountID
 			if err := d.Pool().QueryRow(ctx, "INSERT INTO identity.accounts (id) VALUES ($1) RETURNING id", uuid.NewV7()).Scan(&accountID); err != nil {
 				t.Fatal(err)
 			}

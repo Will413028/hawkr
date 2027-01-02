@@ -33,6 +33,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/config"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
@@ -78,13 +79,13 @@ func devSeedEnv(t *testing.T) *db.DB {
 		t.Fatal(err)
 	}
 	t.Cleanup(d.Close)
-	for id, email := range map[uuid.UUID]string{devSeedSellerAccountA: "seller1@hawkr.test", devSeedSellerAccountB: "seller2@hawkr.test"} {
+	for id, email := range map[ids.AccountID]string{devSeedSellerAccountA: "seller1@hawkr.test", devSeedSellerAccountB: "seller2@hawkr.test"} {
 		if _, err := d.Pool().Exec(ctx, `INSERT INTO identity.accounts (id, email) VALUES ($1, $2)`, id, email); err != nil {
 			t.Fatal(err)
 		}
 	}
 	identityModule := identity.New(identity.Deps{NewID: uuid.NewV7, Logger: slog.New(slog.DiscardHandler), Preservation: preservation.New(preservation.Deps{DB: d, Now: time.Now}), Jobs: jobs.NewDiscard(), DB: d, Events: events.NewBus(), Now: time.Now})
-	for _, id := range []uuid.UUID{devSeedSellerAccountA, devSeedSellerAccountB} {
+	for _, id := range []ids.AccountID{devSeedSellerAccountA, devSeedSellerAccountB} {
 		if err := identityModule.GrantRole(ctx, identity.GrantRoleInput{AccountID: id, Role: identity.RoleSeller}); err != nil {
 			t.Fatal(err)
 		}
@@ -101,7 +102,7 @@ func count(t *testing.T, d *db.DB, query string, args ...any) int {
 	return n
 }
 
-func requestPendingDeletion(t *testing.T, d *db.DB, accountID uuid.UUID) {
+func requestPendingDeletion(t *testing.T, d *db.DB, accountID ids.AccountID) {
 	t.Helper()
 	ctx := context.Background()
 	bus := events.NewBus()
@@ -342,14 +343,14 @@ func TestDevSeedRerunLeavesNoOrphanedViewRows(t *testing.T) {
 	}
 }
 
-func newAccount(t *testing.T, d *db.DB, id uuid.UUID) {
+func newAccount(t *testing.T, d *db.DB, id ids.AccountID) {
 	t.Helper()
 	if _, err := d.Pool().Exec(context.Background(), `INSERT INTO identity.accounts (id) VALUES ($1)`, id); err != nil {
 		t.Fatal(err)
 	}
 }
 
-func openStore(t *testing.T, accountID uuid.UUID, name string) uuid.UUID {
+func openStore(t *testing.T, accountID ids.AccountID, name string) uuid.UUID {
 	t.Helper()
 	c, err := openSeller(context.Background(), nil, media.OpenStore)
 	if err != nil {
@@ -577,7 +578,7 @@ func insertTermination(t *testing.T, d *db.DB, storeID uuid.UUID) {
 	}
 }
 
-func stagedEvidence(t *testing.T, d *db.DB, accountID uuid.UUID) string {
+func stagedEvidence(t *testing.T, d *db.DB, accountID ids.AccountID) string {
 	t.Helper()
 	evidence := "%PDF-1.4\ndev seed evidence"
 	staged, err := assembly.New(testResources(t, d, events.NewBus())).Media.PutSecure(t.Context(), media.Uploader{AccountID: accountID}, strings.NewReader(evidence), int64(len(evidence)))

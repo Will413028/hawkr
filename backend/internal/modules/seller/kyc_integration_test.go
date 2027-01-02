@@ -18,6 +18,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
 	"github.com/jackc/pgx/v5/pgconn"
@@ -44,9 +45,9 @@ const (
 
 func individual() *KYCSellerType { return ptr(KYCIndividual) }
 
-func kycDraft(accountID uuid.UUID) KYCDraftInput { return sellerfixture.KYCDraft(accountID) }
+func kycDraft(accountID ids.AccountID) KYCDraftInput { return sellerfixture.KYCDraft(accountID) }
 
-func companyDraft(accountID uuid.UUID, taxID string) KYCDraftInput {
+func companyDraft(accountID ids.AccountID, taxID string) KYCDraftInput {
 	return sellerfixture.CompanyDraft(accountID, taxID)
 }
 
@@ -55,13 +56,13 @@ func (f *fixture) savedDraft(t *testing.T, in KYCDraftInput) KYCApplication {
 	return sellerfixture.SaveDraft(t, f.module, in)
 }
 
-func (f *fixture) submitted(t *testing.T) (uuid.UUID, Store, KYCApplication) {
+func (f *fixture) submitted(t *testing.T) (ids.AccountID, Store, KYCApplication) {
 	t.Helper()
 	accountID, s := f.open(t)
 	return accountID, s, sellerfixture.Submit(t, f.module, kycDraft(accountID))
 }
 
-func (f *fixture) submittedCompany(t *testing.T, taxID string) (uuid.UUID, Store, KYCApplication) {
+func (f *fixture) submittedCompany(t *testing.T, taxID string) (ids.AccountID, Store, KYCApplication) {
 	t.Helper()
 	accountID, s := f.open(t)
 	return accountID, s, sellerfixture.Submit(t, f.module, companyDraft(accountID, taxID))
@@ -429,9 +430,9 @@ func TestKYCIdentityMatchBlocksAcrossAccounts(t *testing.T) {
 	if m := err.Error() + errsentence.Of(err); strings.Contains(m, "統") || strings.Contains(m, "停權") {
 		t.Fatalf("錯誤不能透露命中的欄位或原因：%q", m)
 	}
-	for name, draft := range map[string]func(uuid.UUID) KYCDraftInput{
-		"不相干的統編": func(a uuid.UUID) KYCDraftInput { return companyDraft(a, taxIDTwo) },
-		"個人賣家":   func(a uuid.UUID) KYCDraftInput { return kycDraft(a) },
+	for name, draft := range map[string]func(ids.AccountID) KYCDraftInput{
+		"不相干的統編": func(a ids.AccountID) KYCDraftInput { return companyDraft(a, taxIDTwo) },
+		"個人賣家":   func(a ids.AccountID) KYCDraftInput { return kycDraft(a) },
 	} {
 		accountID, _ := f.open(t)
 		d := f.savedDraft(t, draft(accountID))
@@ -816,7 +817,7 @@ func TestAdminKYCQueueIsOrderedBySubmitTime(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	var drafts []KYCApplication
-	var accounts []uuid.UUID
+	var accounts []ids.AccountID
 	for range 4 {
 		accountID, _ := f.open(t)
 		drafts = append(drafts, f.savedDraft(t, kycDraft(accountID)))
@@ -941,13 +942,13 @@ func TestKYCSubmitAndCancelRecheckTheCapabilityInsideTheLock(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name string
-		run  func(f *fixture, accountID uuid.UUID, a KYCApplication) error
+		run  func(f *fixture, accountID ids.AccountID, a KYCApplication) error
 	}{
-		{"submit", func(f *fixture, accountID uuid.UUID, a KYCApplication) error {
+		{"submit", func(f *fixture, accountID ids.AccountID, a KYCApplication) error {
 			_, err := f.module.SubmitKYC(context.Background(), SubmitKYCInput{AcceptedAgreements: CurrentKYCAcceptances(), AccountID: accountID, ExpectedVersion: a.Version})
 			return err
 		}},
-		{"cancel", func(f *fixture, accountID uuid.UUID, a KYCApplication) error {
+		{"cancel", func(f *fixture, accountID ids.AccountID, a KYCApplication) error {
 			_, err := f.module.CancelKYC(context.Background(), CancelKYCInput{AccountID: accountID, ExpectedVersion: a.Version})
 			return err
 		}},
@@ -1134,11 +1135,11 @@ func TestSubmitAndApproveWithoutIdentityBankOrDocuments(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	for name, draft := range map[string]func(accountID uuid.UUID) KYCDraftInput{
-		"個人": func(accountID uuid.UUID) KYCDraftInput {
+	for name, draft := range map[string]func(accountID ids.AccountID) KYCDraftInput{
+		"個人": func(accountID ids.AccountID) KYCDraftInput {
 			return KYCDraftInput{AccountID: accountID, SellerType: individual(), ProductType: ptr("蔬果")}
 		},
-		"企業": func(accountID uuid.UUID) KYCDraftInput {
+		"企業": func(accountID ids.AccountID) KYCDraftInput {
 			return KYCDraftInput{
 				AccountID: accountID, SellerType: ptr(KYCCompany), ProductType: ptr("蔬果"),
 				CompanyName: ptr("範例小農有限公司"), TaxID: ptr(taxIDOne),
@@ -1246,7 +1247,7 @@ func TestApproveCommentIsValidatedBeforeTheDatabaseSeesIt(t *testing.T) {
 	}
 }
 
-func (f *fixture) submittedWithDocuments(t *testing.T) (uuid.UUID, Store, KYCApplication) {
+func (f *fixture) submittedWithDocuments(t *testing.T) (ids.AccountID, Store, KYCApplication) {
 	t.Helper()
 	return f.companySubmission(t, func(in *KYCDraftInput) {
 		tokens, _ := f.stageDocs(t, in.AccountID, 2)

@@ -102,10 +102,10 @@ func TestSecureChunkCountAndLength(t *testing.T) {
 }
 
 func TestOwnedBy_BindsDelegatedStore(t *testing.T) {
-	admin := model.Uploader{AdminID: idfixture.Account(7)}
+	admin := model.Uploader{AdminID: idfixture.Account(7).UUID()}
 	account := model.Uploader{AccountID: idfixture.Account(7)}
 	delegated := func(store uuid.UUID) model.Uploader {
-		return model.Uploader{AdminID: idfixture.Account(7), Store: store}
+		return model.Uploader{AdminID: idfixture.Account(7).UUID(), Store: store}
 	}
 	row := func(u model.Uploader) store.MediaStagedUpload {
 		return store.MediaStagedUpload{UploaderAccountID: uploaderAccount(u), UploaderAdminID: uploaderAdmin(u), DelegatedStoreID: delegatedStore(u)}

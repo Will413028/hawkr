@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -194,7 +195,7 @@ FROM media.staged_uploads AS u WHERE u.id = $1
 type GetUploadViewRow struct {
 	ID                  uuid.UUID
 	TokenHash           []byte
-	UploaderAccountID   *uuid.UUID
+	UploaderAccountID   *ids.AccountID
 	UploaderAdminID     *uuid.UUID
 	DelegatedStoreID    *uuid.UUID
 	Visibility          string
@@ -277,7 +278,7 @@ VALUES (
 type InsertCopyUploadParams struct {
 	ID                  uuid.UUID
 	TokenHash           []byte
-	UploaderAccountID   *uuid.UUID
+	UploaderAccountID   *ids.AccountID
 	UploaderAdminID     *uuid.UUID
 	DelegatedStoreID    *uuid.UUID
 	DeclaredSize        int64
@@ -356,7 +357,7 @@ VALUES (
 type InsertSecureUploadParams struct {
 	ID                uuid.UUID
 	TokenHash         []byte
-	UploaderAccountID *uuid.UUID
+	UploaderAccountID *ids.AccountID
 	UploaderAdminID   *uuid.UUID
 	DelegatedStoreID  *uuid.UUID
 	DeclaredSize      int64
@@ -399,7 +400,7 @@ VALUES (
 type InsertUploadParams struct {
 	ID                  uuid.UUID
 	TokenHash           []byte
-	UploaderAccountID   *uuid.UUID
+	UploaderAccountID   *ids.AccountID
 	UploaderAdminID     *uuid.UUID
 	DelegatedStoreID    *uuid.UUID
 	Visibility          string

@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/auditreason"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -289,7 +290,7 @@ type StoreState struct {
 	Found bool
 
 	StoreID         uuid.UUID
-	SellerAccountID uuid.UUID
+	SellerAccountID ids.AccountID
 	Name            string
 
 	Operable bool

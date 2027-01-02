@@ -41,14 +41,14 @@ type Ref struct {
 type FreezeInput struct {
 	CaptureID  uuid.UUID
 	Holder     preservation.Holder
-	AccountID  uuid.UUID
+	AccountID  ids.AccountID
 	CapturedAt time.Time
 	Refs       []Ref
 }
 
 type Target struct {
 	tx         db.DBTX
-	accountID  uuid.UUID
+	accountID  ids.AccountID
 	capturedAt time.Time
 	reported   model.ReportedMessage
 }
@@ -147,8 +147,8 @@ func (s *Service) LockReportTarget(ctx context.Context, id uuid.UUID) (Target, e
 	return Target{tx: tx}, nil
 }
 
-func (t Target) Capturing(reported model.ReportedMessage, accountID uuid.UUID, capturedAt time.Time) (Target, error) {
-	if accountID == uuid.Nil() || capturedAt.IsZero() {
+func (t Target) Capturing(reported model.ReportedMessage, accountID ids.AccountID, capturedAt time.Time) (Target, error) {
+	if accountID.IsZero() || capturedAt.IsZero() {
 		return Target{}, errors.New("im: invalid report evidence freeze input")
 	}
 	t.reported, t.accountID, t.capturedAt = reported, accountID, capturedAt

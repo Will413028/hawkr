@@ -269,7 +269,7 @@ FOR UPDATE OF k
 
 type LockBlocksAgainstBuyerRow struct {
 	BlockerBuyerID   ids.BuyerID
-	BlockerAccountID uuid.UUID
+	BlockerAccountID ids.AccountID
 }
 
 func (q *Queries) LockBlocksAgainstBuyer(ctx context.Context, buyerID ids.BuyerID) ([]LockBlocksAgainstBuyerRow, error) {

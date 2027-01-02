@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -203,7 +204,7 @@ WHERE m.store_id IS NOT NULL AND (m.source_authority_order_id = $1 OR EXISTS (
 `
 
 type AuthorityOrderMeasureTargetsRow struct {
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	StoreID   *uuid.UUID
 }
 
@@ -267,7 +268,7 @@ ORDER BY t.order_id, t.position
 type AuthorityOrderTargetsRow struct {
 	OrderID                 uuid.UUID
 	Position                int16
-	AccountID               uuid.UUID
+	AccountID               ids.AccountID
 	StoreID                 *uuid.UUID
 	ProductIds              []uuid.UUID
 	Notice                  *string
@@ -683,7 +684,7 @@ VALUES ($1, $2, $3, $4, $5::uuid[])
 type InsertAuthorityOrderTargetParams struct {
 	OrderID    uuid.UUID
 	Position   int16
-	AccountID  uuid.UUID
+	AccountID  ids.AccountID
 	StoreID    *uuid.UUID
 	ProductIds []uuid.UUID
 }
@@ -787,7 +788,7 @@ ORDER BY o.id
 
 type OrdersNamingMeasureTargetParams struct {
 	OrderIds  []uuid.UUID
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	StoreID   *uuid.UUID
 }
 

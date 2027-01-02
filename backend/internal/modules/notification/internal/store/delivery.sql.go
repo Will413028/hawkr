@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -16,7 +17,7 @@ const deleteDeviceTokensByAccount = `-- name: DeleteDeviceTokensByAccount :execr
 DELETE FROM notification.device_tokens WHERE account_id = $1
 `
 
-func (q *Queries) DeleteDeviceTokensByAccount(ctx context.Context, accountID uuid.UUID) (int64, error) {
+func (q *Queries) DeleteDeviceTokensByAccount(ctx context.Context, accountID ids.AccountID) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteDeviceTokensByAccount, accountID)
 	if err != nil {
 		return 0, err
@@ -42,7 +43,7 @@ WHERE account_id = $1 AND last_registered_at <= $2
 `
 
 type DeleteDeviceTokensRegisteredByParams struct {
-	AccountID    uuid.UUID
+	AccountID    ids.AccountID
 	RegisteredBy time.Time
 }
 
@@ -97,7 +98,7 @@ FROM notification.deliveries WHERE id = $1
 type DeliveryByIDRow struct {
 	ID        uuid.UUID
 	IntentID  uuid.UUID
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	Audience  string
 	StoreID   *uuid.UUID
 	Channel   string
@@ -127,7 +128,7 @@ FROM notification.deliveries WHERE id = $1 FOR UPDATE
 type DeliveryForUpdateRow struct {
 	ID        uuid.UUID
 	IntentID  uuid.UUID
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	Audience  string
 	StoreID   *uuid.UUID
 	Channel   string
@@ -156,7 +157,7 @@ ORDER BY token
 `
 
 type DeviceTokensForRecipientParams struct {
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	App       string
 }
 
@@ -224,7 +225,7 @@ LIMIT 1
 `
 
 type InboxItemForDeliveryParams struct {
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	Audience  string
 	StoreID   *uuid.UUID
 	IntentID  uuid.UUID

@@ -10,6 +10,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 	"github.com/Will413028/hawkr/backend/internal/platform/viewerkey"
@@ -21,7 +22,7 @@ const (
 )
 
 type Visitor struct {
-	AccountID  uuid.UUID
+	AccountID  ids.AccountID
 	IP         string
 	UserAgent  string
 	OwnStoreID uuid.UUID
@@ -43,7 +44,7 @@ func (s *Service) Record(ctx context.Context, productID uuid.UUID, v Visitor) er
 	if productID == (uuid.UUID{}) {
 		return apperr.DeveloperOnly(apperr.KindInvalidInput, "product ID is required")
 	}
-	if (v.AccountID == uuid.Nil() && v.IP == "") || viewerkey.DeclaredBot(v.UserAgent) {
+	if (v.AccountID.IsZero() && v.IP == "") || viewerkey.DeclaredBot(v.UserAgent) {
 		return nil
 	}
 	key, err := s.d.Viewers.Key(ctx, viewerkey.PurposeProductView, productID.String(), viewerkey.Visitor{AccountID: v.AccountID, IP: v.IP, UserAgent: v.UserAgent})

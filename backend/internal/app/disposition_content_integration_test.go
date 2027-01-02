@@ -21,6 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/pdq"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
@@ -57,7 +58,7 @@ ON CONFLICT DO NOTHING`); err != nil {
 	return f
 }
 
-func (f *dispositionFixture) store() (accountID uuid.UUID, storeID uuid.UUID) {
+func (f *dispositionFixture) store() (accountID ids.AccountID, storeID uuid.UUID) {
 	f.t.Helper()
 	ctx := context.Background()
 	if err := f.d.Conn(ctx).QueryRow(ctx, "INSERT INTO identity.accounts (id) VALUES ($1) RETURNING id", uuid.NewV7()).Scan(&accountID); err != nil {
@@ -73,7 +74,7 @@ func (f *dispositionFixture) store() (accountID uuid.UUID, storeID uuid.UUID) {
 	return accountID, storeID
 }
 
-func (f *dispositionFixture) post(accountID uuid.UUID, storeID uuid.UUID) contentkind.ContentRef {
+func (f *dispositionFixture) post(accountID ids.AccountID, storeID uuid.UUID) contentkind.ContentRef {
 	f.t.Helper()
 	ctx := context.Background()
 	st, err := f.m.Seller.Store(ctx, storeID)
@@ -87,7 +88,7 @@ func (f *dispositionFixture) post(accountID uuid.UUID, storeID uuid.UUID) conten
 	return contentkind.ContentRef{Kind: contentkind.Post, ID: p.ID}
 }
 
-func (f *dispositionFixture) product(accountID uuid.UUID, storeID uuid.UUID) contentkind.ContentRef {
+func (f *dispositionFixture) product(accountID ids.AccountID, storeID uuid.UUID) contentkind.ContentRef {
 	f.t.Helper()
 	return contentkind.ContentRef{Kind: contentkind.Product, ID: f.seed.product(storeID, accountID, catalog.StatusDraft, 1).ID}
 }

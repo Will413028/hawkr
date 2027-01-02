@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/money"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
@@ -24,7 +25,7 @@ import (
 type Store struct {
 	StoreID                                  uuid.UUID
 	StoreCode                                int64
-	AccountID                                uuid.UUID
+	AccountID                                ids.AccountID
 	Name, Description, ContactPhone          string
 	Address                                  postaladdr.Address
 	ContactName, ContactMobile, SupportEmail string
@@ -138,7 +139,7 @@ ORDER BY 1, 2`
 
 const seedAccountsSQL = `SELECT DISTINCT account_id FROM seller.stores WHERE store_id = ANY($1) ORDER BY 1`
 
-func effectiveLines(ctx context.Context, conn db.DBTX, storeIDs []uuid.UUID, seedAccounts []uuid.UUID, now time.Time) ([]string, error) {
+func effectiveLines(ctx context.Context, conn db.DBTX, storeIDs []uuid.UUID, seedAccounts []ids.AccountID, now time.Time) ([]string, error) {
 	owned, err := lines(ctx, conn, seedAccountsSQL, func(rows scanner) (string, error) {
 		var id uuid.UUID
 		err := rows.Scan(&id)
@@ -149,13 +150,13 @@ func effectiveLines(ctx context.Context, conn db.DBTX, storeIDs []uuid.UUID, see
 	}
 	accounts := slices.Clone(seedAccounts)
 	for _, raw := range owned {
-		id, err := uuid.Parse(raw)
+		id, err := ids.Parse[ids.AccountID](raw)
 		if err != nil {
 			return nil, err
 		}
 		accounts = append(accounts, id)
 	}
-	slices.SortFunc(accounts, uuid.UUID.Compare)
+	slices.SortFunc(accounts, ids.AccountID.Compare)
 	accounts = slices.Compact(accounts)
 	byAccount, err := stint.EffectiveMany(ctx, store.New(conn), accounts, now)
 	if err != nil {
@@ -174,15 +175,15 @@ func effectiveLines(ctx context.Context, conn db.DBTX, storeIDs []uuid.UUID, see
 	return out, nil
 }
 
-func (s *Service) Check(ctx context.Context, stores []Store, seedAccountIDs []uuid.UUID, sanctions Sanctions) error {
+func (s *Service) Check(ctx context.Context, stores []Store, seedAccountIDs []ids.AccountID, sanctions Sanctions) error {
 	return check(ctx, s.d.DB.Conn(ctx), stores, seedAccountIDs, s.d.Now().UTC(), sanctions)
 }
 
-func check(ctx context.Context, conn db.DBTX, stores []Store, seedAccountIDs []uuid.UUID, now time.Time, sanctions Sanctions) error {
+func check(ctx context.Context, conn db.DBTX, stores []Store, seedAccountIDs []ids.AccountID, now time.Time, sanctions Sanctions) error {
 	if err := validate(stores); err != nil {
 		return err
 	}
-	ids, codes, owners := make([]uuid.UUID, len(stores)), make([]int64, len(stores)), make([]uuid.UUID, len(stores))
+	idList, codes, owners := make([]uuid.UUID, len(stores)), make([]int64, len(stores)), make([]ids.AccountID, len(stores))
 	for _, st := range stores {
 		if !slices.Contains(seedAccountIDs, st.AccountID) {
 			return fmt.Errorf("seller：種子店家 %s 的擁有者帳號 %s 不在種子帳號清單內", st.StoreID, st.AccountID)
@@ -190,7 +191,7 @@ func check(ctx context.Context, conn db.DBTX, stores []Store, seedAccountIDs []u
 	}
 	accountIDs := seedAccountIDs
 	for i, st := range stores {
-		ids[i], codes[i], owners[i] = st.StoreID, st.StoreCode, st.AccountID
+		idList[i], codes[i], owners[i] = st.StoreID, st.StoreCode, st.AccountID
 	}
 	conflicts, err := lines(ctx, conn, conflictingStoresSQL, func(rows scanner) (string, error) {
 		var id, account uuid.UUID
@@ -199,7 +200,7 @@ func check(ctx context.Context, conn db.DBTX, stores []Store, seedAccountIDs []u
 			return "", err
 		}
 		return fmt.Sprintf("  店家 %s（帳號 %s、store_code %d）", id, account, code), nil
-	}, ids, codes, accountIDs)
+	}, idList, codes, accountIDs)
 	if err != nil {
 		return err
 	}
@@ -209,7 +210,7 @@ func check(ctx context.Context, conn db.DBTX, stores []Store, seedAccountIDs []u
 			return "", err
 		}
 		return fmt.Sprintf("  種子店家 %s：資料庫裡屬於帳號 %s，種子要的是帳號 %s", id, current, want), nil
-	}, ids, owners)
+	}, idList, owners)
 	if err != nil {
 		return err
 	}
@@ -220,11 +221,11 @@ func check(ctx context.Context, conn db.DBTX, stores []Store, seedAccountIDs []u
 			return "", err
 		}
 		return fmt.Sprintf("  種子帳號名下的店家 %s：%s", id, what), nil
-	}, ids, accountIDs)
+	}, idList, accountIDs)
 	if err != nil {
 		return err
 	}
-	measures, err := effectiveLines(ctx, conn, ids, accountIDs, now)
+	measures, err := effectiveLines(ctx, conn, idList, accountIDs, now)
 	if err != nil {
 		return err
 	}
@@ -283,14 +284,14 @@ func (s *Service) Lock(ctx context.Context, stores []Store) error {
 }
 
 func storeIDs(stores []Store) []uuid.UUID {
-	ids := make([]uuid.UUID, len(stores))
+	idList := make([]uuid.UUID, len(stores))
 	for i, st := range stores {
-		ids[i] = st.StoreID
+		idList[i] = st.StoreID
 	}
-	return ids
+	return idList
 }
 
-func (s *Service) Seed(ctx context.Context, stores []Store, seedAccountIDs []uuid.UUID, sanctions Sanctions) error {
+func (s *Service) Seed(ctx context.Context, stores []Store, seedAccountIDs []ids.AccountID, sanctions Sanctions) error {
 	if _, ok := db.TxFrom(ctx); !ok {
 		return errors.New("seller：種子必須在 transaction 內，讓處分的清除跟著一起提交")
 	}
@@ -300,22 +301,22 @@ func (s *Service) Seed(ctx context.Context, stores []Store, seedAccountIDs []uui
 	if err := validate(stores); err != nil {
 		return err
 	}
-	ids := storeIDs(stores)
+	idList := storeIDs(stores)
 	now := s.d.Now().UTC()
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		conn := s.d.DB.Conn(ctx)
-		before, err := snapshots(ctx, conn, lockStoresSQL, ids)
+		before, err := snapshots(ctx, conn, lockStoresSQL, idList)
 		if err != nil {
 			return fmt.Errorf("seller：鎖住種子店家：%w", err)
 		}
 		if err := check(ctx, conn, stores, seedAccountIDs, now, sanctions); err != nil {
 			return err
 		}
-		if err := lockApplications(ctx, conn, ids); err != nil {
+		if err := lockApplications(ctx, conn, idList); err != nil {
 			return fmt.Errorf("seller：鎖住種子店家的申請：%w", err)
 		}
 		q := store.New(conn)
-		if err := s.retireDocuments(ctx, conn, ids); err != nil {
+		if err := s.retireDocuments(ctx, conn, idList); err != nil {
 			return err
 		}
 		for _, stmt := range clearMeasureRestrictionsSQL {
@@ -324,7 +325,7 @@ func (s *Service) Seed(ctx context.Context, stores []Store, seedAccountIDs []uui
 			}
 		}
 		for _, stmt := range clearChildrenSQL {
-			if _, err := conn.Exec(ctx, stmt, ids); err != nil {
+			if _, err := conn.Exec(ctx, stmt, idList); err != nil {
 				return fmt.Errorf("seller：清除種子店家的使用痕跡：%w", err)
 			}
 		}
@@ -333,15 +334,15 @@ func (s *Service) Seed(ctx context.Context, stores []Store, seedAccountIDs []uui
 				return fmt.Errorf("seller：種子店家 %s：%w", st.StoreID, err)
 			}
 		}
-		if err := s.revalidateChangedProfiles(ctx, conn, q, stores, ids, before); err != nil {
+		if err := s.revalidateChangedProfiles(ctx, conn, q, stores, idList, before); err != nil {
 			return err
 		}
 		return nil
 	})
 }
 
-func snapshots(ctx context.Context, conn db.DBTX, query string, ids []uuid.UUID) (map[uuid.UUID]string, error) {
-	rows, err := conn.Query(ctx, query, ids)
+func snapshots(ctx context.Context, conn db.DBTX, query string, idList []uuid.UUID) (map[uuid.UUID]string, error) {
+	rows, err := conn.Query(ctx, query, idList)
 	if err != nil {
 		return nil, err
 	}
@@ -358,8 +359,8 @@ func snapshots(ctx context.Context, conn db.DBTX, query string, ids []uuid.UUID)
 	return out, rows.Err()
 }
 
-func lockApplications(ctx context.Context, conn db.DBTX, ids []uuid.UUID) error {
-	rows, err := conn.Query(ctx, lockApplicationsSQL, ids)
+func lockApplications(ctx context.Context, conn db.DBTX, idList []uuid.UUID) error {
+	rows, err := conn.Query(ctx, lockApplicationsSQL, idList)
 	if err != nil {
 		return err
 	}
@@ -367,8 +368,8 @@ func lockApplications(ctx context.Context, conn db.DBTX, ids []uuid.UUID) error 
 	return rows.Err()
 }
 
-func (s *Service) retireDocuments(ctx context.Context, conn db.DBTX, ids []uuid.UUID) error {
-	rows, err := conn.Query(ctx, documentAssetsSQL, ids)
+func (s *Service) retireDocuments(ctx context.Context, conn db.DBTX, idList []uuid.UUID) error {
+	rows, err := conn.Query(ctx, documentAssetsSQL, idList)
 	if err != nil {
 		return fmt.Errorf("seller：讀種子店家的證件：%w", err)
 	}
@@ -394,8 +395,8 @@ func (s *Service) retireDocuments(ctx context.Context, conn db.DBTX, ids []uuid.
 	return nil
 }
 
-func (s *Service) revalidateChangedProfiles(ctx context.Context, conn db.DBTX, q *store.Queries, stores []Store, ids []uuid.UUID, before map[uuid.UUID]string) error {
-	after, err := snapshots(ctx, conn, profileSnapshotSQL, ids)
+func (s *Service) revalidateChangedProfiles(ctx context.Context, conn db.DBTX, q *store.Queries, stores []Store, idList []uuid.UUID, before map[uuid.UUID]string) error {
+	after, err := snapshots(ctx, conn, profileSnapshotSQL, idList)
 	if err != nil {
 		return err
 	}
@@ -422,18 +423,18 @@ func lineAt(lines []string, i int) *string {
 }
 
 func validate(stores []Store) error {
-	var ids []uuid.UUID
+	var idList []uuid.UUID
 	var codes []int64
-	var accounts []uuid.UUID
+	var accounts []ids.AccountID
 	for i := range stores {
 		st := &stores[i]
-		if st.StoreID == uuid.Nil() || st.StoreCode <= 0 || st.AccountID == uuid.Nil() {
+		if st.StoreID == uuid.Nil() || st.StoreCode <= 0 || st.AccountID.IsZero() {
 			return fmt.Errorf("seller：種子店家的 store_id、account_id 必須有值、store_code 必須是正整數：%+v", st.StoreID)
 		}
-		if slices.Contains(ids, st.StoreID) || slices.Contains(codes, st.StoreCode) || slices.Contains(accounts, st.AccountID) {
+		if slices.Contains(idList, st.StoreID) || slices.Contains(codes, st.StoreCode) || slices.Contains(accounts, st.AccountID) {
 			return fmt.Errorf("seller：種子店家 %s 的 store_id、store_code 或 account_id 重複", st.StoreID)
 		}
-		ids, codes, accounts = append(ids, st.StoreID), append(codes, st.StoreCode), append(accounts, st.AccountID)
+		idList, codes, accounts = append(idList, st.StoreID), append(codes, st.StoreCode), append(accounts, st.AccountID)
 		address, err := postaladdr.Normalize(st.Address, postaladdr.ForSeller(), "address")
 		if err != nil {
 			return fmt.Errorf("seller：種子店家 %s 的地址不合法：%w", st.StoreID, err)

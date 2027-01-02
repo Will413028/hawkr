@@ -5,6 +5,7 @@ package seller_test
 import (
 	"context"
 	"encoding/json"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 	"slices"
 	"strings"
@@ -39,7 +40,7 @@ func fields(issues []KYCIssue) []string {
 	return out
 }
 
-func (f *fixture) outstanding(t *testing.T, accountID uuid.UUID) []string {
+func (f *fixture) outstanding(t *testing.T, accountID ids.AccountID) []string {
 	t.Helper()
 	mine, err := f.module.MyKYC(context.Background(), accountID)
 	must(t, err)

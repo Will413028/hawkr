@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type Owner string
@@ -43,7 +44,16 @@ type Subject struct {
 
 func Store(storeID uuid.UUID) Subject { return Subject{Kind: SubjectStore, ID: storeID} }
 
-func Account(accountID uuid.UUID) Subject { return Subject{Kind: SubjectAccount, ID: accountID} }
+func Account(accountID ids.AccountID) Subject {
+	return Subject{Kind: SubjectAccount, ID: accountID.UUID()}
+}
+
+func (s Subject) Account() (ids.AccountID, bool) {
+	if s.Kind != SubjectAccount {
+		return ids.AccountID{}, false
+	}
+	return ids.From[ids.AccountID](s.ID), true
+}
 
 func (s Subject) key() string {
 	return s.ID.String()
@@ -204,7 +214,7 @@ func (r *Registry) PeekHeldSubjects(ctx context.Context, subjects []Subject, now
 	return held, nil
 }
 
-func (r *Registry) HeldPartiesForClearing(ctx context.Context, stores []uuid.UUID, accounts []uuid.UUID) (map[uuid.UUID]bool, map[uuid.UUID]bool, error) {
+func (r *Registry) HeldPartiesForClearing(ctx context.Context, stores []uuid.UUID, accounts []ids.AccountID) (map[uuid.UUID]bool, map[ids.AccountID]bool, error) {
 	if err := r.lockForClearing(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -229,9 +239,11 @@ func (r *Registry) HeldPartiesForClearing(ctx context.Context, stores []uuid.UUI
 	for subject := range heldStoreSubjects {
 		heldStores[subject.ID] = true
 	}
-	heldAccounts := make(map[uuid.UUID]bool, len(heldAccountSubjects))
+	heldAccounts := make(map[ids.AccountID]bool, len(heldAccountSubjects))
 	for subject := range heldAccountSubjects {
-		heldAccounts[subject.ID] = true
+		if id, ok := subject.Account(); ok {
+			heldAccounts[id] = true
+		}
 	}
 	return heldStores, heldAccounts, nil
 }

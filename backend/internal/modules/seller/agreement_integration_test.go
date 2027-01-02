@@ -14,6 +14,7 @@ import (
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
@@ -22,7 +23,7 @@ import (
 type acceptanceRow struct {
 	ID                 uuid.UUID
 	Kind, Version      string
-	AccountID          uuid.UUID
+	AccountID          ids.AccountID
 	AcceptedAt         time.Time
 	SubmissionReviewID *string
 	ClientIP           *string
@@ -64,7 +65,7 @@ func (f *fixture) submitReviewIDs(t *testing.T, storeID uuid.UUID) []string {
 	return out
 }
 
-func (f *fixture) applyWith(accountID uuid.UUID, agreements []AgreementAcceptance, ip, ua string) (Store, error) {
+func (f *fixture) applyWith(accountID ids.AccountID, agreements []AgreementAcceptance, ip, ua string) (Store, error) {
 	in := validApply(accountID)
 	in.AcceptedAgreements, in.ClientIP, in.UserAgent = agreements, ip, ua
 	return f.module.Apply(context.Background(), in)
@@ -196,7 +197,7 @@ func TestApplyRollsTheAcceptanceBackWithTheStore(t *testing.T) {
 	}
 }
 
-func (f *fixture) kycSubmit(accountID uuid.UUID, version int64, agreements []AgreementAcceptance, ip, ua string) (KYCApplication, error) {
+func (f *fixture) kycSubmit(accountID ids.AccountID, version int64, agreements []AgreementAcceptance, ip, ua string) (KYCApplication, error) {
 	return f.module.SubmitKYC(context.Background(), SubmitKYCInput{
 		AccountID: accountID, ExpectedVersion: version, AcceptedAgreements: agreements, ClientIP: ip, UserAgent: ua,
 	})

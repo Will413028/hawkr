@@ -9,6 +9,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 
 	"github.com/jackc/pgx/v5"
@@ -53,7 +54,7 @@ const (
 const _ = uint64(IdempotencyRetention - UnresolvedDeadline - 1)
 
 type Identity interface {
-	ContactEmail(ctx context.Context, accountID uuid.UUID) (identity.ContactEmail, bool, error)
+	ContactEmail(ctx context.Context, accountID ids.AccountID) (identity.ContactEmail, bool, error)
 }
 
 type Deps struct {
@@ -94,7 +95,7 @@ func New(d Deps) *Service {
 
 func (s *Service) Configured() bool { return s.d.Provider != nil }
 
-func (s *Service) RequestAccount(ctx context.Context, storeID uuid.UUID, ownerAccountID uuid.UUID, now time.Time) error {
+func (s *Service) RequestAccount(ctx context.Context, storeID uuid.UUID, ownerAccountID ids.AccountID, now time.Time) error {
 	if s.d.Provider == nil {
 		return nil
 	}
@@ -119,7 +120,7 @@ func (s *Service) RequestAccount(ctx context.Context, storeID uuid.UUID, ownerAc
 	return enqueueEnsure(ctx, s.d.Jobs, storeID)
 }
 
-func requestOutcome(row store.PaymentAccount, ownerAccountID uuid.UUID) (enqueue bool, err error) {
+func requestOutcome(row store.PaymentAccount, ownerAccountID ids.AccountID) (enqueue bool, err error) {
 	if row.OwnerAccountID != ownerAccountID {
 		return false, apperr.DeveloperOnly(apperr.KindInternal, fmt.Sprintf("payment account of store %s belongs to account %s, not %s", row.StoreID, row.OwnerAccountID, ownerAccountID))
 	}
@@ -242,7 +243,7 @@ func (s *Service) Ensure(ctx context.Context, storeID uuid.UUID, final bool) err
 	})
 }
 
-func (s *Service) contactEmail(ctx context.Context, accountID uuid.UUID) (string, bool, error) {
+func (s *Service) contactEmail(ctx context.Context, accountID ids.AccountID) (string, bool, error) {
 	c, ok, err := s.d.Identity.ContactEmail(ctx, accountID)
 	if apperr.KindOf(err) == apperr.KindNotFound {
 		return "", false, nil
@@ -589,10 +590,10 @@ const (
 
 var accountPurgeHolds = retention.Policy[uuid.UUID]{Job: "payment.account_purge", Stores: retention.Self[uuid.UUID]}
 
-func StoreAccounts(database *db.DB) func(context.Context, []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
-	return func(ctx context.Context, storeIDs []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
+func StoreAccounts(database *db.DB) func(context.Context, []uuid.UUID) (map[uuid.UUID]ids.AccountID, error) {
+	return func(ctx context.Context, storeIDs []uuid.UUID) (map[uuid.UUID]ids.AccountID, error) {
 		q := store.New(database.Conn(ctx))
-		out := make(map[uuid.UUID]uuid.UUID, len(storeIDs))
+		out := make(map[uuid.UUID]ids.AccountID, len(storeIDs))
 		for _, id := range storeIDs {
 			row, err := q.PaymentAccountByStore(ctx, id)
 			if errors.Is(err, pgx.ErrNoRows) {

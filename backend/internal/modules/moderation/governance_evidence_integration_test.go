@@ -12,20 +12,21 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-func (f *fixture) appealable(t *testing.T) (uuid.UUID, seller.Store, Measure) {
+func (f *fixture) appealable(t *testing.T) (ids.AccountID, seller.Store, Measure) {
 	t.Helper()
 	accountID, s := f.open(t)
 	ends := f.now.Add(30 * 24 * time.Hour)
 	return accountID, s, f.violate(t, s.StoreID, SeverityHigh, MeasureSuspension, &ends)
 }
 
-func (f *fixture) appeal(t *testing.T, accountID uuid.UUID, m Measure, reason string, names ...string) Measure {
+func (f *fixture) appeal(t *testing.T, accountID ids.AccountID, m Measure, reason string, names ...string) Measure {
 	t.Helper()
 	got, err := f.module.SubmitAppeal(context.Background(), SubmitAppealInput{
 		AccountID: accountID, MeasureID: m.ID, ExpectedVersion: m.SellerVersion(), Reason: reason, EvidenceTokens: f.evidence(t, media.Uploader{AccountID: accountID}, names...),

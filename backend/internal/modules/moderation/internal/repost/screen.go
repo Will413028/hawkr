@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
@@ -23,7 +24,7 @@ type Owner interface {
 	MatchContent(context.Context, uuid.UUID, uuid.UUID, ...uuid.UUID) (contentmatch.ContentHit, error)
 	FreezeMatched(context.Context, uuid.UUID, string) (contentkind.EvidenceSnapshotRef, bool, error)
 	ReleaseHold(context.Context, uuid.UUID, string) error
-	ListScreenable(context.Context, []uuid.UUID, uuid.UUID, int32) ([]uuid.UUID, error)
+	ListScreenable(context.Context, []ids.AccountID, uuid.UUID, int32) ([]uuid.UUID, error)
 }
 
 type Decisions interface {

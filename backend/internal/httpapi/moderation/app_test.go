@@ -48,14 +48,14 @@ type fakeReports struct {
 
 type fakeStores struct{ current *sellermod.Store }
 
-func (f *fakeStores) CurrentStore(context.Context, uuid.UUID) (sellermod.Store, error) {
+func (f *fakeStores) CurrentStore(context.Context, ids.AccountID) (sellermod.Store, error) {
 	if f.current == nil {
 		return sellermod.Store{}, apperr.DeveloperOnly(apperr.KindNotFound, "no store")
 	}
 	return *f.current, nil
 }
 
-func (*fakeStores) ActingStore(context.Context, uuid.UUID, sellermod.Capability) (sellermod.Store, error) {
+func (*fakeStores) ActingStore(context.Context, ids.AccountID, sellermod.Capability) (sellermod.Store, error) {
 	return sellermod.Store{}, errors.New("this package resolves the current store, not an acting one")
 }
 
@@ -95,7 +95,7 @@ func (f *fakeReports) MyReports(_ context.Context, b ids.BuyerID, after *moderat
 
 type fakeBuyers struct{ missing bool }
 
-func (f fakeBuyers) CurrentBuyerID(context.Context, uuid.UUID) (ids.BuyerID, error) {
+func (f fakeBuyers) CurrentBuyerID(context.Context, ids.AccountID) (ids.BuyerID, error) {
 	if f.missing {
 		return ids.BuyerID{}, apperr.DeveloperOnly(apperr.KindNotFound, "no buyer identity")
 	}

@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/discovery"
@@ -60,7 +61,7 @@ func (publicModule) StoreCards(_ context.Context, ids []uuid.UUID) ([]seller.Sto
 	return out, nil
 }
 
-func (publicModule) CurrentStore(context.Context, uuid.UUID) (seller.Store, error) {
+func (publicModule) CurrentStore(context.Context, ids.AccountID) (seller.Store, error) {
 	return seller.Store{}, nil
 }
 

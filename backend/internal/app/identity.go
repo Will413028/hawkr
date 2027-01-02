@@ -22,6 +22,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/config"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/llm"
 )
@@ -212,7 +213,7 @@ func runDevToken(ctx context.Context, args []string, out, errOut io.Writer) erro
 type devTokenOptions struct {
 	admin   bool
 	user    string
-	account uuid.UUID
+	account ids.AccountID
 }
 
 func parseDevTokenArgs(args []string) (devTokenOptions, error) {
@@ -231,10 +232,10 @@ func parseDevTokenArgs(args []string) (devTokenOptions, error) {
 	case !*admin && set["user"]:
 		return devTokenOptions{}, errors.New("顧客以帳號 ID 識別：用 -account <帳號 ID>；-user 只用於 -admin")
 	}
-	var accountID uuid.UUID
+	var accountID ids.AccountID
 	if set["account"] {
-		id, err := uuid.Parse(*account)
-		if err != nil || len(*account) != 36 || id == uuid.Nil() {
+		id, err := ids.Parse[ids.AccountID](*account)
+		if err != nil || len(*account) != 36 || id.IsZero() {
 			return devTokenOptions{}, fmt.Errorf("-account 要是帳號 ID（36 字元的 uuid），收到 %q", *account)
 		}
 		accountID = id
@@ -243,12 +244,12 @@ func parseDevTokenArgs(args []string) (devTokenOptions, error) {
 }
 
 type devSessions interface {
-	DevSession(ctx context.Context, accountID uuid.UUID) (string, error)
-	DevNewAccount(ctx context.Context) (uuid.UUID, error)
+	DevSession(ctx context.Context, accountID ids.AccountID) (string, error)
+	DevNewAccount(ctx context.Context) (ids.AccountID, error)
 }
 
-func issueCustomerToken(ctx context.Context, m devSessions, accountID uuid.UUID, out, errOut io.Writer) error {
-	if accountID == uuid.Nil() {
+func issueCustomerToken(ctx context.Context, m devSessions, accountID ids.AccountID, out, errOut io.Writer) error {
+	if accountID.IsZero() {
 		id, err := m.DevNewAccount(ctx)
 		if err != nil {
 			return err

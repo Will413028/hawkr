@@ -163,7 +163,7 @@ func (f *fixture) newModuleClock(t *testing.T, jc jobs.ReportingEnqueuer, kycMAC
 	log := slog.New(slog.NewTextHandler(&f.logs, nil))
 	return NewForTest(Ports{
 		Preservation: preservation.New(preservation.Deps{DB: f.db, Now: now}),
-		Parties: retention.PartyAccounts{Buyers: partyfixture.Each(func(_ context.Context, buyerID ids.BuyerID) (uuid.UUID, error) {
+		Parties: retention.PartyAccounts{Buyers: partyfixture.Each(func(_ context.Context, buyerID ids.BuyerID) (ids.AccountID, error) {
 			return idfixture.Account(idfixture.Number(buyerID.UUID()) + 900000), nil
 		}, nil).Buyers, Stores: partyfixture.DB(f.db).Stores},
 		DB: f.db, Events: f.bus, Jobs: jc, Identity: f.identity, Media: f.media, Buyer: f.buyers, KYCMAC: kycMAC, Payment: f.payments, Registry: f.registry,
@@ -202,7 +202,7 @@ func must(t *testing.T, err error) {
 
 func ptr[T any](v T) *T { return &v }
 
-func (f *fixture) account(t *testing.T) uuid.UUID {
+func (f *fixture) account(t *testing.T) ids.AccountID {
 	t.Helper()
 	return sellerfixture.NewSellerAccount(t, f.db)
 }
@@ -214,14 +214,14 @@ func (f *fixture) count(t *testing.T, query string, args ...any) int64 {
 	return n
 }
 
-func (f *fixture) isSeller(t *testing.T, accountID uuid.UUID) bool {
+func (f *fixture) isSeller(t *testing.T, accountID ids.AccountID) bool {
 	t.Helper()
 	a, err := f.identity.Account(context.Background(), accountID)
 	must(t, err)
 	return slices.Contains(a.Roles, identity.RoleSeller)
 }
 
-func validApply(accountID uuid.UUID) ApplyInput { return sellerfixture.ValidApply(accountID) }
+func validApply(accountID ids.AccountID) ApplyInput { return sellerfixture.ValidApply(accountID) }
 
 func withAddress(in *ApplyInput, edit func(*postaladdr.Address)) *postaladdr.Address {
 	a := *in.Address
@@ -230,7 +230,7 @@ func withAddress(in *ApplyInput, edit func(*postaladdr.Address)) *postaladdr.Add
 	return &a
 }
 
-func (f *fixture) open(t *testing.T) (uuid.UUID, Store) {
+func (f *fixture) open(t *testing.T) (ids.AccountID, Store) {
 	t.Helper()
 	accountID := f.account(t)
 	s, err := f.module.Apply(context.Background(), validApply(accountID))
@@ -664,7 +664,7 @@ func TestActingStoreFailsClosed(t *testing.T) {
 	}
 	broken, cancel := context.WithCancel(ctx)
 	cancel()
-	for _, id := range []uuid.UUID{accountID, f.account(t)} {
+	for _, id := range []ids.AccountID{accountID, f.account(t)} {
 		if acting, err := f.module.ActingStore(broken, id, CapAccountSelfRead); err == nil {
 			t.Fatalf("database failure must deny: acting=%+v", acting)
 		}

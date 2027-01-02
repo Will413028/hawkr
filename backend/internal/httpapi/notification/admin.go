@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type Announcements interface {
@@ -115,9 +116,9 @@ func (h *Admin) ResendDeliveries(ctx context.Context, req *connect.Request[admin
 	for i, r := range msg.GetReasons() {
 		reasons[i] = strings.ToLower(rpc.EnumFromProto[string](r))
 	}
-	var accountID uuid.UUID
+	var accountID ids.AccountID
 	if raw := msg.GetAccountId(); raw != "" {
-		if accountID, err = rpc.ParseID("account_id", raw); err != nil {
+		if accountID, err = rpc.ParseEntityID[ids.AccountID]("account_id", raw); err != nil {
 			return nil, err
 		}
 	}

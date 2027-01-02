@@ -13,6 +13,7 @@ import (
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
@@ -29,7 +30,7 @@ var (
 	}
 )
 
-func (f *fixture) loadedStore(t *testing.T, company bool) (uuid.UUID, Store) {
+func (f *fixture) loadedStore(t *testing.T, company bool) (ids.AccountID, Store) {
 	t.Helper()
 	ctx := context.Background()
 	accountID, s := f.open(t)
@@ -95,7 +96,7 @@ func TestPurgeClearsEveryPersonalColumn(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	type stint struct {
-		account uuid.UUID
+		account ids.AccountID
 		store   Store
 		app     string
 		company bool

@@ -11,6 +11,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/reveal"
@@ -404,7 +405,7 @@ func TestStoreKYC(t *testing.T) {
 	}
 }
 
-func (f *fixture) approvedWith(t *testing.T) (uuid.UUID, Store) {
+func (f *fixture) approvedWith(t *testing.T) (ids.AccountID, Store) {
 	t.Helper()
 	accountID, s, submitted := f.submitted(t)
 	must(t, approve(f, submitted))
@@ -488,7 +489,7 @@ func TestAdminStoresFilterByAccountAndSuspension(t *testing.T) {
 	if got := listIDs(t, f, StoreListInput{AccountID: &boundAccount, Statuses: []Status{Active, Closed}}); len(got) != 2 {
 		t.Fatalf("with closed=%v", got)
 	}
-	for _, bad := range []uuid.UUID{uuid.Nil()} {
+	for _, bad := range []ids.AccountID{ids.AccountID{}} {
 		if _, err := f.module.AdminStores(ctx, StoreListInput{AccountID: &bad}); apperr.KindOf(err) != apperr.KindInvalidInput {
 			t.Fatalf("account %s: %v", bad, err)
 		}

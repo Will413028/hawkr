@@ -92,7 +92,7 @@ func TestTheNewAdminReadsThroughTheConnectEntry(t *testing.T) {
 	}
 
 	buyerID := got.Msg.GetCase().GetBuyerId()
-	var accountID uuid.UUID
+	var accountID ids.AccountID
 	if err := s.db.Conn(ctx).QueryRow(ctx, "SELECT account_id FROM buyer.buyers WHERE buyer_id = $1", w.commentAuthor).Scan(&accountID); err != nil {
 		t.Fatal(err)
 	}
@@ -140,8 +140,8 @@ func TestGetAccountOffersTheMeasureKindsThatCreateMeasureAccepts(t *testing.T) {
 	t.Parallel()
 	s := startAdminStack(t)
 	ctx := t.Context()
-	account := func(buyerID ids.BuyerID) (uuid.UUID, string) {
-		var id uuid.UUID
+	account := func(buyerID ids.BuyerID) (ids.AccountID, string) {
+		var id ids.AccountID
 		if err := s.db.Conn(ctx).QueryRow(ctx, "SELECT account_id FROM buyer.buyers WHERE buyer_id = $1", buyerID).Scan(&id); err != nil {
 			t.Fatal(err)
 		}

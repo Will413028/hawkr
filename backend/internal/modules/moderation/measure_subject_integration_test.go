@@ -132,7 +132,7 @@ func TestViolationSubjectChecks(t *testing.T) {
 
 }
 
-func (f *fixture) insertBuyerWarning(t *testing.T, accountID uuid.UUID, findings int) (uuid.UUID, []uuid.UUID) {
+func (f *fixture) insertBuyerWarning(t *testing.T, accountID ids.AccountID, findings int) (uuid.UUID, []uuid.UUID) {
 	t.Helper()
 	ctx := context.Background()
 	tx, err := f.db.Pool().Begin(ctx)

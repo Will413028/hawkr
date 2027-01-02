@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -20,7 +21,7 @@ WHERE account_id = $1 AND audience = $2
 `
 
 type CountInboxItemsParams struct {
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	Audience  string
 	StoreID   *uuid.UUID
 	Types     []string
@@ -47,7 +48,7 @@ WHERE account_id = $1 AND audience = $2
 `
 
 type CountUnreadInboxItemsParams struct {
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	Audience  string
 	StoreID   *uuid.UUID
 	Types     []string
@@ -71,7 +72,7 @@ DELETE FROM notification.device_tokens WHERE token = $1 AND account_id = $2
 
 type DeleteDeviceTokenParams struct {
 	Token     string
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 }
 
 func (q *Queries) DeleteDeviceToken(ctx context.Context, arg DeleteDeviceTokenParams) error {
@@ -86,7 +87,7 @@ RETURNING audience, store_id
 
 type DeleteInboxItemsParams struct {
 	Ids       []uuid.UUID
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 }
 
 type DeleteInboxItemsRow struct {
@@ -120,7 +121,7 @@ WHERE account_id = $1 AND audience = $2 AND category = $3 AND channel = $4
 `
 
 type DeletePreferenceOverrideParams struct {
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	Audience  string
 	Category  string
 	Channel   string
@@ -145,7 +146,7 @@ ORDER BY updated_at DESC, id DESC LIMIT 1
 `
 
 type LatestInboxItemIDParams struct {
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	Audience  string
 	StoreID   *uuid.UUID
 	Types     []string
@@ -174,7 +175,7 @@ LIMIT $7
 `
 
 type ListInboxItemsParams struct {
-	AccountID      uuid.UUID
+	AccountID      ids.AccountID
 	Audience       string
 	StoreID        *uuid.UUID
 	Types          []string
@@ -235,7 +236,7 @@ WHERE account_id = $2 AND audience = $3
 
 type MarkAllInboxItemsReadParams struct {
 	Now       time.Time
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	Audience  string
 	StoreID   *uuid.UUID
 	Types     []string
@@ -264,7 +265,7 @@ RETURNING id, audience, store_id
 type MarkInboxItemReadParams struct {
 	Now       time.Time
 	ID        uuid.UUID
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 }
 
 type MarkInboxItemReadRow struct {
@@ -286,7 +287,7 @@ WHERE account_id = $1 AND audience = $2
 `
 
 type PreferenceOverridesForRecipientParams struct {
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	Audience  string
 }
 
@@ -324,7 +325,7 @@ ON CONFLICT (token) DO UPDATE SET account_id = EXCLUDED.account_id, app = EXCLUD
 
 type UpsertDeviceTokenParams struct {
 	Token     string
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	App       string
 	Now       time.Time
 }
@@ -346,7 +347,7 @@ ON CONFLICT (account_id, audience, category, channel) DO UPDATE SET enabled = EX
 `
 
 type UpsertPreferenceOverrideParams struct {
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	Audience  string
 	Category  string
 	Channel   string

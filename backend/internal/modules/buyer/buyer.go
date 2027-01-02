@@ -212,11 +212,11 @@ func (module *Module) OnAccountCreated(ctx context.Context, e identity.AccountCr
 	return module.profile.Create(ctx, e.AccountID, e.Name)
 }
 
-func (module *Module) Profile(ctx context.Context, accountID uuid.UUID) (Profile, error) {
+func (module *Module) Profile(ctx context.Context, accountID ids.AccountID) (Profile, error) {
 	return module.profile.Profile(ctx, accountID)
 }
 
-func (module *Module) CurrentBuyerID(ctx context.Context, accountID uuid.UUID) (ids.BuyerID, error) {
+func (module *Module) CurrentBuyerID(ctx context.Context, accountID ids.AccountID) (ids.BuyerID, error) {
 	return module.profile.CurrentBuyerID(ctx, accountID)
 }
 
@@ -240,7 +240,7 @@ func (module *Module) LockExisting(ctx context.Context, buyerIDs []ids.BuyerID) 
 	return module.profile.LockExisting(ctx, buyerIDs)
 }
 
-func (module *Module) ClosedByAccount(ctx context.Context, accountID uuid.UUID) (closed bool, err error) {
+func (module *Module) ClosedByAccount(ctx context.Context, accountID ids.AccountID) (closed bool, err error) {
 	return module.profile.ClosedByAccount(ctx, accountID)
 }
 
@@ -252,11 +252,11 @@ func (module *Module) ListLiveFollowerAccounts(ctx context.Context, storeID uuid
 	return module.follow.ListLiveFollowerAccounts(ctx, storeID, afterBuyerID, limit, followedBy)
 }
 
-func (module *Module) CurrentBuyerIDsByAccounts(ctx context.Context, accountIDs []uuid.UUID) (map[uuid.UUID]ids.BuyerID, error) {
+func (module *Module) CurrentBuyerIDsByAccounts(ctx context.Context, accountIDs []ids.AccountID) (map[ids.AccountID]ids.BuyerID, error) {
 	return module.profile.CurrentBuyerIDsByAccounts(ctx, accountIDs)
 }
 
-func (module *Module) AccountIDByBuyerID(ctx context.Context, buyerID ids.BuyerID) (uuid.UUID, error) {
+func (module *Module) AccountIDByBuyerID(ctx context.Context, buyerID ids.BuyerID) (ids.AccountID, error) {
 	return module.profile.AccountIDByBuyerID(ctx, buyerID)
 }
 
@@ -264,7 +264,7 @@ func (module *Module) BatchDisplay(ctx context.Context, buyerIDs []ids.BuyerID) 
 	return module.profile.BatchDisplay(ctx, buyerIDs)
 }
 
-func (module *Module) References(ctx context.Context, accountIDs []uuid.UUID, buyerIDs []ids.BuyerID) ([]Reference, error) {
+func (module *Module) References(ctx context.Context, accountIDs []ids.AccountID, buyerIDs []ids.BuyerID) ([]Reference, error) {
 	return module.profile.References(ctx, accountIDs, buyerIDs)
 }
 
@@ -272,11 +272,11 @@ func (module *Module) BatchMeta(ctx context.Context, buyerIDs []ids.BuyerID) ([]
 	return module.profile.BatchMeta(ctx, buyerIDs)
 }
 
-func (module *Module) ResolvePrincipals(ctx context.Context, buyerIDs []ids.BuyerID) (map[ids.BuyerID]uuid.UUID, error) {
+func (module *Module) ResolvePrincipals(ctx context.Context, buyerIDs []ids.BuyerID) (map[ids.BuyerID]ids.AccountID, error) {
 	return module.profile.ResolvePrincipals(ctx, buyerIDs)
 }
 
-func (module *Module) BuyerIDsByAccount(ctx context.Context, accountID uuid.UUID) ([]ids.BuyerID, error) {
+func (module *Module) BuyerIDsByAccount(ctx context.Context, accountID ids.AccountID) ([]ids.BuyerID, error) {
 	return module.profile.BuyerIDsByAccount(ctx, accountID)
 }
 
@@ -455,7 +455,7 @@ type RestrictInput = model.RestrictInput
 
 type CurrentRestriction = model.CurrentRestriction
 
-func (module *Module) CurrentRestriction(ctx context.Context, accountID uuid.UUID) (CurrentRestriction, bool, error) {
+func (module *Module) CurrentRestriction(ctx context.Context, accountID ids.AccountID) (CurrentRestriction, bool, error) {
 	return module.restriction.Current(ctx, accountID)
 }
 
@@ -475,11 +475,11 @@ func (module *Module) RequireUnrestricted(ctx context.Context, buyerID ids.Buyer
 	return module.restriction.Require(ctx, buyerID)
 }
 
-func (module *Module) RequireAccountUnrestricted(ctx context.Context, accountID uuid.UUID) error {
+func (module *Module) RequireAccountUnrestricted(ctx context.Context, accountID ids.AccountID) error {
 	return module.restriction.RequireAccount(ctx, accountID)
 }
 
-func (module *Module) AccountRestricted(ctx context.Context, accountID uuid.UUID) (bool, error) {
+func (module *Module) AccountRestricted(ctx context.Context, accountID ids.AccountID) (bool, error) {
 	return module.restriction.AccountRestricted(ctx, accountID)
 }
 
@@ -539,6 +539,6 @@ func (module *Module) IsBlockedBetween(ctx context.Context, buyerA, buyerB ids.B
 	return module.block.IsBlockedBetween(ctx, buyerA, buyerB)
 }
 
-func AccountLookup(database *db.DB) func(context.Context, []ids.BuyerID) (map[ids.BuyerID]uuid.UUID, error) {
+func AccountLookup(database *db.DB) func(context.Context, []ids.BuyerID) (map[ids.BuyerID]ids.AccountID, error) {
 	return profile.AccountLookup(database)
 }

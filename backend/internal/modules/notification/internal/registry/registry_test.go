@@ -15,6 +15,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
@@ -97,7 +98,7 @@ func TestEveryRegisteredTypePassesTheSelfCheck(t *testing.T) {
 }
 
 func TestSelfCheckRejectsBrokenDefinitions(t *testing.T) {
-	type params struct{ ID uuid.UUID }
+	type params struct{ ID ids.AccountID }
 	textIn := func(l uitext.Locale, _ params) (Content, error) {
 		return Content{Title: uitext.TestMessage(l, "t"), Body: uitext.TestMessage(l, "b")}, nil
 	}

@@ -6,6 +6,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/pdq"
 	"github.com/Will413028/hawkr/backend/internal/platform/textsim"
 )
@@ -54,7 +55,7 @@ type Content struct {
 	Kind         contentkind.Kind
 	ID           uuid.UUID
 	Identity     string
-	AccountID    uuid.UUID
+	AccountID    ids.AccountID
 	Title        string
 	Fingerprints []ImageFingerprint
 }

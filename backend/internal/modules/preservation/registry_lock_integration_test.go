@@ -11,6 +11,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
@@ -120,7 +121,7 @@ func TestTwoClearingsDoNotWaitForEachOther(t *testing.T) {
 	d := pg.NewDB(t, registrySteps())
 	reg := newRegistry(d)
 	read := func(ctx context.Context) error {
-		_, _, err := reg.HeldPartiesForClearing(ctx, []uuid.UUID{idfixture.Store(1)}, []uuid.UUID{idfixture.Account(1)})
+		_, _, err := reg.HeldPartiesForClearing(ctx, []uuid.UUID{idfixture.Store(1)}, []ids.AccountID{idfixture.Account(1)})
 		return err
 	}
 	if testdb.WaitsBehind(t, d, read, func(ctx context.Context) error { return d.InTx(ctx, read) }) {

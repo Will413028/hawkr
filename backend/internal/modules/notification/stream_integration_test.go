@@ -12,6 +12,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/app"
@@ -338,7 +339,7 @@ var errAfterNotify = errors.New("notify issued, then the transaction fails")
 
 type failAfterNotify struct{ dbSignals }
 
-func (s failAfterNotify) InboxChanged(ctx context.Context, accountID uuid.UUID, audience model.Audience, storeID uuid.UUID, hint model.StateHint, itemID uuid.UUID) error {
+func (s failAfterNotify) InboxChanged(ctx context.Context, accountID ids.AccountID, audience model.Audience, storeID uuid.UUID, hint model.StateHint, itemID uuid.UUID) error {
 	if err := s.dbSignals.InboxChanged(ctx, accountID, audience, storeID, hint, itemID); err != nil {
 		return err
 	}

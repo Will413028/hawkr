@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
@@ -44,7 +45,7 @@ func (f *fixture) countImageReads() *countedMedia {
 	return counted
 }
 
-func (f *fixture) confirmedPublicImage(t *testing.T, accountID uuid.UUID) uuid.UUID {
+func (f *fixture) confirmedPublicImage(t *testing.T, accountID ids.AccountID) uuid.UUID {
 	t.Helper()
 	var id uuid.UUID
 	token := f.stageAs(t, accountID)

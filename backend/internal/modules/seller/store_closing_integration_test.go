@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
@@ -211,7 +212,7 @@ func TestLockingStoresFollowsTheAccountLockOrder(t *testing.T) {
 	started := false
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(f.db.Conn(ctx))
-		if err := stint.LockAccounts(ctx, q, []uuid.UUID{lowAccount}); err != nil {
+		if err := stint.LockAccounts(ctx, q, []ids.AccountID{lowAccount}); err != nil {
 			return err
 		}
 		if !started {
@@ -223,7 +224,7 @@ func TestLockingStoresFollowsTheAccountLockOrder(t *testing.T) {
 		}
 		<-held
 		f.waitUntilBlocked(t)
-		return stint.LockAccounts(ctx, q, []uuid.UUID{highAccount})
+		return stint.LockAccounts(ctx, q, []ids.AccountID{highAccount})
 	}))
 	for range 2 {
 		if err := <-checkouts; apperr.KindOf(err) != apperr.KindFailedPrecondition {

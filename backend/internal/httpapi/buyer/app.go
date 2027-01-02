@@ -26,7 +26,7 @@ import (
 type Module interface {
 	listModule
 	blockModule
-	Profile(context.Context, uuid.UUID) (model.Profile, error)
+	Profile(context.Context, ids.AccountID) (model.Profile, error)
 	UpdateProfile(context.Context, model.UpdateProfileInput) (model.Profile, error)
 	PageAddresses(context.Context, model.AddressListInput) (model.AddressPage, error)
 	GetAddress(context.Context, ids.BuyerID, uuid.UUID) (model.Address, error)

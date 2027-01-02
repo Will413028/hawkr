@@ -52,7 +52,7 @@ func TestNewDirectoryListsBuyersAndStoresWithTheirOwnCursors(t *testing.T) {
 	dir := newDirectory(b, sl)
 	ctx := context.Background()
 
-	var accounts []uuid.UUID
+	var accounts []ids.AccountID
 	for range 3 {
 		a, err := id.DevNewAccount(ctx)
 		if err != nil {

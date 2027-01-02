@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -32,7 +33,7 @@ const (
 func (c SellerChange) valid() bool { return c == SellerOrder }
 
 type Key struct {
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	Audience  model.Audience
 }
 
@@ -69,7 +70,7 @@ type Hub struct {
 	down      bool
 	byKey     map[Key]map[*Subscription]struct{}
 	byStore   map[uuid.UUID]map[*Subscription]struct{}
-	byAccount map[uuid.UUID]int
+	byAccount map[ids.AccountID]int
 }
 
 func NewHub(read func(ctx context.Context, key Key, storeID uuid.UUID) (Inbox, error), log *slog.Logger, now func() time.Time) *Hub {
@@ -83,13 +84,13 @@ func newHub(read func(context.Context, Key, uuid.UUID) (Inbox, error), limit int
 	return &Hub{
 		log:  log,
 		read: read, limit: limit, listening: make(chan struct{}),
-		byKey: map[Key]map[*Subscription]struct{}{}, byStore: map[uuid.UUID]map[*Subscription]struct{}{}, byAccount: map[uuid.UUID]int{},
+		byKey: map[Key]map[*Subscription]struct{}{}, byStore: map[uuid.UUID]map[*Subscription]struct{}{}, byAccount: map[ids.AccountID]int{},
 	}
 }
 
 func (h *Hub) Subscribe(ctx context.Context, key Key, storeID uuid.UUID) (*Subscription, error) {
 	switch {
-	case key.AccountID == uuid.Nil():
+	case key.AccountID.IsZero():
 		return nil, fmt.Errorf("notification/stream：帳號 %s 不合法", key.AccountID)
 	case key.Audience == model.AudienceStore && storeID == uuid.Nil():
 		return nil, fmt.Errorf("notification/stream：STORE 受眾需要店家")

@@ -23,6 +23,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	pevidence "github.com/Will413028/hawkr/backend/internal/platform/evidence"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/pdq"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
@@ -131,17 +132,17 @@ type Service struct {
 	media        Media
 	fingerprints FingerprintReader
 	contentmatch ContentMatcher
-	linkedIDs    func(context.Context, db.DBTX, uuid.UUID) ([]uuid.UUID, error)
+	linkedIDs    func(context.Context, db.DBTX, ids.AccountID) ([]ids.AccountID, error)
 	pres         *preservation.Module
 	holds        pevidence.Holds[preservation.Owner, preservation.Holder]
 	retention    pevidence.Retention[preservation.Owner]
 	now          func() time.Time
 	newID        func() uuid.UUID
 	products     productLocker
-	storeAccount func(context.Context, uuid.UUID) (uuid.UUID, error)
+	storeAccount func(context.Context, uuid.UUID) (ids.AccountID, error)
 }
 
-func New(database *db.DB, pres *preservation.Module, media Media, fingerprints FingerprintReader, matcher ContentMatcher, linkedIDs func(context.Context, db.DBTX, uuid.UUID) ([]uuid.UUID, error), now func() time.Time, newID func() uuid.UUID, products productLocker, storeAccount func(context.Context, uuid.UUID) (uuid.UUID, error), storeAccounts func(context.Context, []uuid.UUID) (map[uuid.UUID]uuid.UUID, error)) *Service {
+func New(database *db.DB, pres *preservation.Module, media Media, fingerprints FingerprintReader, matcher ContentMatcher, linkedIDs func(context.Context, db.DBTX, ids.AccountID) ([]ids.AccountID, error), now func() time.Time, newID func() uuid.UUID, products productLocker, storeAccount func(context.Context, uuid.UUID) (ids.AccountID, error), storeAccounts func(context.Context, []uuid.UUID) (map[uuid.UUID]ids.AccountID, error)) *Service {
 	s := &Service{db: database, media: media, fingerprints: fingerprints, contentmatch: matcher, linkedIDs: linkedIDs, pres: pres, now: now, newID: newID, products: products, storeAccount: storeAccount}
 	s.holds = pevidence.Holds[preservation.Owner, preservation.Holder]{Registry: pres, Owner: preservation.OwnerCatalog, Lock: func(ctx context.Context, id uuid.UUID) error {
 		_, err := s.q(ctx).LockEvidenceSnapshotByID(ctx, id)
@@ -206,7 +207,7 @@ func (s *Service) OnMeasureCreated(ctx context.Context, event contentaction.Take
 	return nil
 }
 
-func (s *Service) freezeCurrent(ctx context.Context, p model.Product, holder preservation.Holder, accountID uuid.UUID, capturedAt time.Time) (uuid.UUID, error) {
+func (s *Service) freezeCurrent(ctx context.Context, p model.Product, holder preservation.Holder, accountID ids.AccountID, capturedAt time.Time) (uuid.UUID, error) {
 	prints, err := s.printsOf(ctx, p)
 	if err != nil {
 		return uuid.Nil(), err
@@ -370,7 +371,7 @@ func (s *Service) OnMatchReviewOpened(ctx context.Context, event contentaction.R
 	return s.holds.Place(ctx, row.ID, preservation.Holder{Kind: preservation.HolderMatchReview, ID: event.ReviewID})
 }
 
-func (s *Service) freezeScreened(ctx context.Context, p model.Product, prints map[uuid.UUID]media.ImageFingerprint, accountID uuid.UUID) (contentkind.EvidenceSnapshotRef, error) {
+func (s *Service) freezeScreened(ctx context.Context, p model.Product, prints map[uuid.UUID]media.ImageFingerprint, accountID ids.AccountID) (contentkind.EvidenceSnapshotRef, error) {
 	if _, ok := db.TxFrom(ctx); !ok {
 		return contentkind.EvidenceSnapshotRef{}, errors.New("catalog: screened evidence must be frozen in a transaction")
 	}

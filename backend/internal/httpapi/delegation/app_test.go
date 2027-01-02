@@ -15,6 +15,7 @@ import (
 	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -35,13 +36,13 @@ func (f *fakeActivity) StoreDelegationActions(_ context.Context, storeID uuid.UU
 	return f.actions, nil
 }
 
-type fakeStores map[uuid.UUID]uuid.UUID
+type fakeStores map[ids.AccountID]uuid.UUID
 
-func (s fakeStores) ActingStore(_ context.Context, accountID uuid.UUID, _ seller.Capability) (seller.Store, error) {
+func (s fakeStores) ActingStore(_ context.Context, accountID ids.AccountID, _ seller.Capability) (seller.Store, error) {
 	return seller.Store{StoreID: s[accountID]}, nil
 }
 
-func (s fakeStores) CurrentStore(context.Context, uuid.UUID) (seller.Store, error) {
+func (s fakeStores) CurrentStore(context.Context, ids.AccountID) (seller.Store, error) {
 	return seller.Store{}, errors.New("紀錄要以能力取店家")
 }
 

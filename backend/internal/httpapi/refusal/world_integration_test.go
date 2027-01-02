@@ -39,7 +39,7 @@ import (
 
 type actor struct {
 	token   string
-	account uuid.UUID
+	account ids.AccountID
 	buyer   ids.BuyerID
 	store   uuid.UUID
 }

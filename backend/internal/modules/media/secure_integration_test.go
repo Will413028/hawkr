@@ -406,7 +406,7 @@ func TestSecureUpload_ChunkOfAnotherUploaderOrUnknownTokenIsNotFound(t *testing.
 		token string
 	}{
 		"other-user":   {other, b.Token},
-		"admin-twin":   {media.Uploader{AdminID: owner.AccountID}, b.Token},
+		"admin-twin":   {media.Uploader{AdminID: owner.AccountID.UUID()}, b.Token},
 		"bad-token":    {owner, "not-a-token"},
 		"unknown-form": {owner, strings.Repeat("A", 43)},
 	} {
@@ -1041,7 +1041,7 @@ func TestReadStagedSecure_OnlyTheUploaderCanPreviewBeforeConfirm(t *testing.T) {
 	}
 	_, err = f.m.ReadStagedSecure(t.Context(), other, res.Token)
 	wantKind(t, err, apperr.KindNotFound)
-	_, err = f.m.ReadStagedSecure(t.Context(), media.Uploader{AdminID: owner.AccountID}, res.Token)
+	_, err = f.m.ReadStagedSecure(t.Context(), media.Uploader{AdminID: owner.AccountID.UUID()}, res.Token)
 	wantKind(t, err, apperr.KindNotFound)
 	_, err = f.m.ReadStagedSecure(t.Context(), owner, "not-a-token")
 	wantKind(t, err, apperr.KindNotFound)

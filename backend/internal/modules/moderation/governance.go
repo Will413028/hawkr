@@ -8,6 +8,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/handle"
@@ -364,7 +365,7 @@ func (m *Module) AccountInquiries(ctx context.Context, in AccountInquiryListInpu
 	return m.governance.AccountInquiries(ctx, in)
 }
 
-func (m *Module) AccountInquiry(ctx context.Context, accountID uuid.UUID, inquiryID uuid.UUID) (SellerInquiry, error) {
+func (m *Module) AccountInquiry(ctx context.Context, accountID ids.AccountID, inquiryID uuid.UUID) (SellerInquiry, error) {
 	return m.governance.AccountInquiry(ctx, accountID, inquiryID)
 }
 
@@ -497,7 +498,7 @@ func (m *Module) Measure(ctx context.Context, measureID uuid.UUID) (Measure, err
 	return m.measure.Measure(ctx, measureID)
 }
 
-func (m *Module) AccountMeasure(ctx context.Context, accountID uuid.UUID, measureID uuid.UUID) (Measure, error) {
+func (m *Module) AccountMeasure(ctx context.Context, accountID ids.AccountID, measureID uuid.UUID) (Measure, error) {
 	return m.measure.AccountMeasure(ctx, accountID, measureID)
 }
 

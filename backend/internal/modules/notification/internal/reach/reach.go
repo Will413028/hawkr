@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 )
@@ -68,7 +69,7 @@ type ResendInput struct {
 	Category  model.PrefCategory
 	Channel   model.Channel
 	Reasons   []string
-	AccountID uuid.UUID
+	AccountID ids.AccountID
 	MaxCount  int
 	DryRun    bool
 }
@@ -81,7 +82,7 @@ type ResendResult struct {
 type resendFilter struct {
 	reasons   []string
 	channel   *string
-	accountID *uuid.UUID
+	accountID *ids.AccountID
 	types     []string
 	start     time.Time
 	end       time.Time
@@ -125,7 +126,7 @@ func (s *Service) resendFilter(in ResendInput) (resendFilter, int, error) {
 		}
 		f.reasons = in.Reasons
 	}
-	if in.AccountID != uuid.Nil() {
+	if !in.AccountID.IsZero() {
 		f.accountID = &in.AccountID
 	}
 	if in.Category != "" {
@@ -149,7 +150,7 @@ func (s *Service) Resend(ctx context.Context, in ResendInput) (ResendResult, err
 	}
 	count := func(ctx context.Context, limit int) (int, error) {
 		n, err := store.New(s.d.DB.Conn(ctx)).CountRequeueableDeliveries(ctx, store.CountRequeueableDeliveriesParams{
-			Reasons: f.reasons, StartTime: f.start, EndTime: f.end, Channel: f.channel, AccountID: f.accountID, Types: f.types, MaxRows: int32(limit), //nolint:gosec // limit 最多 MaxMaxCount+1
+			Reasons: f.reasons, StartTime: f.start, EndTime: f.end, Channel: f.channel, AccountID: ids.UUIDPtr(f.accountID), Types: f.types, MaxRows: int32(limit), //nolint:gosec // limit 最多 MaxMaxCount+1
 		})
 		if err != nil {
 			return 0, fmt.Errorf("計算可重送的投遞：%w", err)
@@ -168,7 +169,7 @@ func (s *Service) Resend(ctx context.Context, in ResendInput) (ResendResult, err
 		out = ResendResult{}
 		now := s.d.Now().UTC().Truncate(time.Microsecond)
 		ids, err := store.New(s.d.DB.Conn(ctx)).RequeueFailedDeliveries(ctx, store.RequeueFailedDeliveriesParams{
-			Reasons: f.reasons, StartTime: f.start, EndTime: f.end, Channel: f.channel, AccountID: f.accountID, Types: f.types, MaxRows: int32(maxCount), Now: now, //nolint:gosec // maxCount 最多 MaxMaxCount
+			Reasons: f.reasons, StartTime: f.start, EndTime: f.end, Channel: f.channel, AccountID: ids.UUIDPtr(f.accountID), Types: f.types, MaxRows: int32(maxCount), Now: now, //nolint:gosec // maxCount 最多 MaxMaxCount
 		})
 		if err != nil {
 			return fmt.Errorf("重排永久失敗的投遞：%w", err)
@@ -224,7 +225,7 @@ type Notification struct {
 	Type       string
 	Category   model.PrefCategory
 	Audience   model.Audience
-	AccountID  uuid.UUID
+	AccountID  ids.AccountID
 	StoreID    uuid.UUID
 	CreatedAt  time.Time
 	Channels   []Channel

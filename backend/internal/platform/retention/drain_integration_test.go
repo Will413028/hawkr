@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
@@ -38,28 +39,28 @@ func drainRows(t *testing.T, d *db.DB, ids ...int64) {
 	}
 }
 
-var drainPolicy = retention.Policy[uuid.UUID]{Job: "test.drain", Accounts: retention.Self[uuid.UUID]}
+var drainPolicy = retention.Policy[ids.AccountID]{Job: "test.drain", Accounts: retention.Self[ids.AccountID]}
 
 func drain(d *db.DB, gate retention.Gate, locks *int) (retention.Drained, error) {
 	return retention.Drain(context.Background(), d, gate, drainPolicy, 1,
-		func(ctx context.Context, after uuid.UUID) ([]uuid.UUID, error) {
+		func(ctx context.Context, after uuid.UUID) ([]ids.AccountID, error) {
 			*locks++
 			rows, err := d.Conn(ctx).Query(ctx, "SELECT id FROM drain_rows WHERE id > $1 ORDER BY id LIMIT 1 FOR UPDATE", after)
 			if err != nil {
 				return nil, err
 			}
-			return pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+			return pgx.CollectRows(rows, pgx.RowTo[ids.AccountID])
 		},
-		func(id uuid.UUID) uuid.UUID { return id },
-		func(ctx context.Context, free, _ []uuid.UUID) (int64, error) {
-			tag, err := d.Conn(ctx).Exec(ctx, "DELETE FROM drain_rows WHERE id = ANY($1)", free)
+		ids.AccountID.UUID,
+		func(ctx context.Context, free, _ []ids.AccountID) (int64, error) {
+			tag, err := d.Conn(ctx).Exec(ctx, "DELETE FROM drain_rows WHERE id = ANY($1)", ids.UUIDs(free))
 			return tag.RowsAffected(), err
 		})
 }
 
 func TestDrainSkipsHeldRowsAndStillReachesTheOnesBehindThem(t *testing.T) {
 	t.Parallel()
-	d, gate := drainWorld(t, fakeHolds{accounts: []uuid.UUID{idfixture.Account(1)}})
+	d, gate := drainWorld(t, fakeHolds{accounts: []ids.AccountID{idfixture.Account(1)}})
 	drainRows(t, d, 1, 2, 3)
 	locks := 0
 
@@ -72,8 +73,8 @@ func TestDrainSkipsHeldRowsAndStillReachesTheOnesBehindThem(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	left, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
-	if err != nil || !slices.Equal(left, []uuid.UUID{idfixture.Account(1)}) {
+	left, err := pgx.CollectRows(rows, pgx.RowTo[ids.AccountID])
+	if err != nil || !slices.Equal(left, []ids.AccountID{idfixture.Account(1)}) {
 		t.Fatalf("剩下 %v（%v），預期只剩保留中的 1", left, err)
 	}
 }
