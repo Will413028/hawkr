@@ -45,6 +45,8 @@
   - `moderation` 的 `match_corrections.sql` 三支查詢以 LEFT JOIN 帶出 `reactivated_by_admin_id`（`r.admin_id`），照 ADR D4 拆成第二支查詢。
 - [ ] **6. 其他跨模組的 ID**（被擋於：5）：對照表中出現在兩個以上模組的，例如貼文、留言、處分；依種類逐一換，含 `social` 的 go-jet 條件。售後案件 ID 換型別時，把售後列表借用的 `ordering.OrderCursor` 拆成自己的游標（現在同一個型別有時放訂單 ID、有時放售後案件 ID）。
 - [ ] **7. 只在一個模組出現的 ID**（被擋於：6）：依模組平行派工。
+  - 證據快照分屬六個模組的六張表（`buyer`、`catalog`、`im`、`review`、`seller`、`social`），各模組一種型別；跨模組只用帶擁有者種類的 `EvidenceSnapshotRef`。
+  - `coupon` 的 `read.Cursor` 同時放活動 ID 與優惠券 ID，換活動 ID 時拆成兩種游標。
 - [ ] **8. 收尾**（被擋於：7）：已換種類的名單涵蓋全部；刪掉固定輸出測試與 `internal/platform/goldentest`（只為證明這次換型別不改輸出；上線前格式可以自由改）；開發規範與 `cmd/new-module` 樣板的 sqlc 設定改成現行寫法（`NewID func() uuid.UUID` 保留）；獨立設計審查；上層計畫標完成；刪除本計畫。
 
 ## 決定
@@ -61,6 +63,6 @@
 | 4 店家 | 完成 | lint、vet、單元測試、integration 編譯、`make sqlc` 兩次無差異、生成碼形狀相同、golden 未變、三組反例變紅；轉換 186/5563（3%）；買家或店家的值一律帶種類（`Store()`、im 與 crm 的 party 型別）；CI 含 integration 通過；`/code-review` 2 個次要發現：記錄 1（併入 4b）、駁回 1 | 無 | PR #710 |
 | 4b 通知意圖記收件人 | 完成 | lint、vet、單元測試；CI 含 integration 與 8 個 mutant 通過；`/code-review` 兩輪 8 個發現全修正 | 無 | PR #711 |
 | 5 管理員、媒體、商品、訂單 | 完成 | lint、vet、單元測試、integration 編譯、`make sqlc` 兩次無差異、生成碼形狀相同（除拆開的 `match_corrections`）、反例變紅；CI 含 integration 與 mutation 通過；`/code-review` 2 個次要發現，記錄 2（併入步驟 6） | 無 | PR #712 |
-| 6 其他跨模組 | 未開始 | | | |
+| 6 其他跨模組 | 程式完成待驗收 | lint、vet、單元測試、integration 編譯、`make sqlc` 兩次無差異、守門與種類檢查的反例變紅；生成碼形狀相同（除 `home_blocks.collection_id` 改為指標）；查詢參數的轉換：審核類 141/733（19%）、交易類 7%；審核類的 CI 含 integration 通過 | 交易類的 integration、`/code-review` | PR #713 |
 | 7 單一模組 | 未開始 | | | |
 | 8 收尾 | 未開始 | | | |
