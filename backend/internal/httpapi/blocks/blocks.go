@@ -137,7 +137,7 @@ func (s Sources) reviewAuthor(ctx context.Context, c social.Caller, rawID string
 		if err != nil {
 			return social.ContentAuthor{}, err
 		}
-		return social.ContentAuthor{Found: true, Author: social.Actor{Kind: social.ActorBuyer, ID: r.BuyerID.UUID()}, StoreID: r.StoreID}, nil
+		return social.ContentAuthor{Found: true, Author: social.BuyerActor(r.BuyerID), StoreID: r.StoreID}, nil
 	}
 	r, err := s.Reviews.GetReview(ctx, id, c.BuyerID)
 	if apperr.KindOf(err) == apperr.KindNotFound {
@@ -168,7 +168,7 @@ func (s Sources) messageAuthor(ctx context.Context, c social.Caller, rawID strin
 		if parties.StoreID != c.Store.StoreID {
 			return social.ContentAuthor{}, nil
 		}
-		return social.ContentAuthor{Found: true, Author: social.Actor{Kind: social.ActorBuyer, ID: parties.BuyerID.UUID()}, StoreID: parties.StoreID}, nil
+		return social.ContentAuthor{Found: true, Author: social.BuyerActor(parties.BuyerID), StoreID: parties.StoreID}, nil
 	}
 	if parties.BuyerID != c.BuyerID {
 		return social.ContentAuthor{}, nil

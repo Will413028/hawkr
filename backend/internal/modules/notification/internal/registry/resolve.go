@@ -48,14 +48,9 @@ type Resolver interface {
 }
 
 type ReporterRef struct {
-	ID       uuid.UUID
+	Principal
 	ReportID uuid.UUID
 	Mark     string
-}
-
-type Principal struct {
-	Side model.Audience
-	ID   uuid.UUID
 }
 
 type Actor struct {
@@ -93,7 +88,7 @@ func (x *Expansion) validate(aud model.Audience) error {
 		}
 	}
 	for _, a := range x.Actors {
-		if !slices.Contains(model.Audiences(), a.Side) || a.ID == uuid.Nil() {
+		if !slices.Contains(model.Audiences(), a.Side()) || a.ID() == uuid.Nil() {
 			return fmt.Errorf("%w：actor %v 不合法", ErrBadParams, a.Principal)
 		}
 	}
@@ -104,16 +99,17 @@ func ResolveActors(ctx context.Context, r Resolver, ps ...Principal) ([]Actor, e
 	var buyers []ids.BuyerID
 	var stores []uuid.UUID
 	for _, p := range ps {
-		if p.ID == uuid.Nil() {
+		if p.ID() == uuid.Nil() {
 			return nil, fmt.Errorf("%w：actor %v 的號碼不合法", ErrBadParams, p)
 		}
-		switch p.Side {
-		case model.AudienceBuyer:
-			buyers = append(buyers, ids.From[ids.BuyerID](p.ID))
-		case model.AudienceStore:
-			stores = append(stores, p.ID)
+		buyerID, isBuyer := p.Buyer()
+		switch {
+		case isBuyer:
+			buyers = append(buyers, buyerID)
+		case p.Side() == model.AudienceStore:
+			stores = append(stores, p.ID())
 		default:
-			return nil, fmt.Errorf("%w：actor 身分面 %q 不合法", ErrBadParams, p.Side)
+			return nil, fmt.Errorf("%w：actor 身分面 %q 不合法", ErrBadParams, p.Side())
 		}
 	}
 	var buyerAcc map[ids.BuyerID]uuid.UUID
@@ -132,10 +128,10 @@ func ResolveActors(ctx context.Context, r Resolver, ps ...Principal) ([]Actor, e
 	out := make([]Actor, len(ps))
 	for i, p := range ps {
 		out[i] = Actor{Principal: p}
-		if p.Side == model.AudienceBuyer {
-			out[i].AccountID = buyerAcc[ids.From[ids.BuyerID](p.ID)]
+		if buyerID, ok := p.Buyer(); ok {
+			out[i].AccountID = buyerAcc[buyerID]
 		} else {
-			out[i].AccountID = storeAcc[p.ID]
+			out[i].AccountID = storeAcc[p.ID()]
 		}
 	}
 	return out, nil

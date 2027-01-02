@@ -70,14 +70,17 @@ func (r Resolver) ForWrite(ctx context.Context, c model.Caller, ownerStoreID uui
 	if err := r.buyerWrite(ctx, c.BuyerID, ownerStoreID); err != nil {
 		return model.Actor{}, err
 	}
-	return model.Actor{Kind: model.ActorBuyer, ID: c.BuyerID.UUID()}, nil
+	return model.BuyerActor(c.BuyerID), nil
 }
 
 func (r Resolver) ForAuthor(ctx context.Context, c model.Caller, author model.Actor, ownerStoreID uuid.UUID, storeCap seller.Capability) error {
-	if author.Kind == model.ActorStore {
-		return seller.Authorize(uitext.LocaleFrom(ctx), *c.Store, storeCap)
+	if buyerID, ok := author.Buyer(); ok {
+		return r.buyerWrite(ctx, buyerID, ownerStoreID)
 	}
-	return r.buyerWrite(ctx, ids.From[ids.BuyerID](author.ID), ownerStoreID)
+	if author.Kind != model.ActorStore {
+		return fmt.Errorf("social：作者種類 %q 不認得", author.Kind)
+	}
+	return seller.Authorize(uitext.LocaleFrom(ctx), *c.Store, storeCap)
 }
 
 func (r Resolver) ForBuyerWrite(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID) error {
@@ -93,7 +96,7 @@ func ForViewer(c model.Caller, ownerStoreID uuid.UUID) (a model.Actor, ok bool) 
 	case c.OwnsStore(ownerStoreID):
 		return model.Actor{Kind: model.ActorStore, ID: c.Store.StoreID}, true
 	case !c.BuyerID.IsZero():
-		return model.Actor{Kind: model.ActorBuyer, ID: c.BuyerID.UUID()}, true
+		return model.BuyerActor(c.BuyerID), true
 	}
 	return model.Actor{}, false
 }

@@ -12,16 +12,10 @@ import (
 )
 
 var typedIDExceptions = map[string]string{
-	"internal/modules/catalog/internal/product/read.go SingleSkuID":          "summaryRow 照抄 sqlc 的列；來源是 ::uuid 運算式，sqlc 不套 override，在 summary() 轉成 ids.SkuID",
-	"internal/httpapi/buyer/blocks.go ids.From":                              "多型來源（ADR D2）：來源是內容作者 social.Actor.ID（依 Kind 是買家或店）",
-	"internal/httpapi/seller/app.go ids.From":                                "多型來源（ADR D2）：來源是追蹤者清單 buyer.Item.ID（依清單種類是買家或店）",
-	"internal/httpapi/seller/blocks.go ids.From":                             "多型來源（ADR D2）：來源是內容作者 social.Actor.ID",
-	"internal/httpapi/social/public.go ids.From":                             "多型來源（ADR D2）：來源是 social.Actor.ID",
-	"internal/modules/notification/internal/intake/blocks.go ids.From":       "多型來源（ADR D2）：來源是 registry.Principal.ID（依 Side 是買家或店）",
-	"internal/modules/notification/internal/registry/content.go ids.From":    "多型來源（ADR D2）：來源是回覆對象、作者與分頁游標，依受眾是買家或店",
-	"internal/modules/notification/internal/registry/governance.go ids.From": "多型來源（ADR D2）：來源是 ReporterRef.ID（依受眾是買家或店）",
-	"internal/modules/notification/internal/registry/resolve.go ids.From":    "多型來源（ADR D2）：來源是 registry.Principal.ID",
-	"internal/modules/social/internal/actor/actor.go ids.From":               "多型來源（ADR D2）：來源是 Actor.ID（依 Kind 是買家或店）",
+	"internal/modules/catalog/internal/product/read.go SingleSkuID":         "summaryRow 照抄 sqlc 的列；來源是 ::uuid 運算式，sqlc 不套 override，在 summary() 轉成 ids.SkuID",
+	"internal/modules/notification/internal/registry/content.go ids.From":   "跨受眾共用的分頁游標（PageRequest.After）只在買家追蹤者分支入口轉一次；游標是 job 參數，維持 uuid.UUID（ADR D2）",
+	"internal/modules/notification/internal/registry/principal.go ids.From": "Principal.Buyer() 的定義：Side 是買家才轉（ADR D2）",
+	"internal/modules/social/internal/model/actor.go ids.From":              "Actor.Buyer() 的定義：Kind 是買家才轉（ADR D2）",
 }
 
 func TestConvertedIDKindsKeepTheirTypes(t *testing.T) {

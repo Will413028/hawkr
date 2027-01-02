@@ -459,10 +459,9 @@ func (h *presenter) loadForumState(ctx context.Context, c social.Caller, storeID
 		if e.State != social.CommentVisible {
 			continue
 		}
-		switch e.Actor.Kind {
-		case social.ActorBuyer:
-			buyerIDs = append(buyerIDs, ids.From[ids.BuyerID](e.Actor.ID))
-		case social.ActorStore:
+		if buyerID, ok := e.Actor.Buyer(); ok {
+			buyerIDs = append(buyerIDs, buyerID)
+		} else if e.Actor.Kind == social.ActorStore {
 			storeIDs = append(storeIDs, e.Actor.ID)
 		}
 	}
@@ -531,10 +530,9 @@ func (h *presenter) loadShared(ctx context.Context, actors []social.Actor) (post
 	var buyerIDs []ids.BuyerID
 	var storeIDs []uuid.UUID
 	for _, a := range actors {
-		switch a.Kind {
-		case social.ActorBuyer:
-			buyerIDs = append(buyerIDs, ids.From[ids.BuyerID](a.ID))
-		case social.ActorStore:
+		if buyerID, ok := a.Buyer(); ok {
+			buyerIDs = append(buyerIDs, buyerID)
+		} else if a.Kind == social.ActorStore {
 			storeIDs = append(storeIDs, a.ID)
 		}
 	}
@@ -793,7 +791,7 @@ func (h *presenter) viewerActor(c social.Caller, storeID uuid.UUID, stores postS
 	case c.OwnsStore(storeID):
 		return h.toActor(social.Actor{Kind: social.ActorStore, ID: storeID}, stores)
 	case !c.BuyerID.IsZero():
-		return h.toActor(social.Actor{Kind: social.ActorBuyer, ID: c.BuyerID.UUID()}, stores)
+		return h.toActor(social.BuyerActor(c.BuyerID), stores)
 	}
 	return nil, nil
 }
@@ -849,12 +847,11 @@ func (h *presenter) toComments(ctx context.Context, c social.Caller, postStore u
 func (h *presenter) toActor(a social.Actor, stores postStores) (*pb.Actor, error) {
 	out := &pb.Actor{Kind: rpc.EnumToProto[pb.ActorKind](a.Kind), Id: a.ID.String()}
 	var avatar *string
-	switch a.Kind {
-	case social.ActorBuyer:
-		if d, ok := stores.buyerDisplay[ids.From[ids.BuyerID](a.ID)]; ok && !d.Deleted {
+	if buyerID, isBuyer := a.Buyer(); isBuyer {
+		if d, ok := stores.buyerDisplay[buyerID]; ok && !d.Deleted {
 			out.Name, avatar = d.DisplayName, d.Avatar
 		}
-	case social.ActorStore:
+	} else if a.Kind == social.ActorStore {
 		if card, ok := stores.cards[a.ID]; ok {
 			out.Name, avatar = card.Name, card.LogoKey
 		}

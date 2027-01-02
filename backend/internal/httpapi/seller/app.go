@@ -79,7 +79,7 @@ type Shipping interface {
 }
 
 type Followers interface {
-	Subscribers(context.Context, buyer.SubscribersInput) (buyer.Page, error)
+	Subscribers(context.Context, buyer.SubscribersInput) (buyer.SubscriberPage, error)
 	BatchDisplay(context.Context, []ids.BuyerID) ([]buyer.Display, error)
 }
 
@@ -476,26 +476,26 @@ func (h *App) ListMyFollowers(ctx context.Context, req *connect.Request[pb.ListM
 	}
 	buyerIDs := make([]ids.BuyerID, len(page.Items))
 	for i, item := range page.Items {
-		buyerIDs[i] = ids.From[ids.BuyerID](item.ID)
+		buyerIDs[i] = item.BuyerID
 	}
 	displays, err := h.followers.BatchDisplay(ctx, buyerIDs)
 	if err != nil {
 		return nil, err
 	}
-	displayOf := make(map[uuid.UUID]buyer.Display, len(displays))
+	displayOf := make(map[ids.BuyerID]buyer.Display, len(displays))
 	for _, d := range displays {
-		displayOf[d.BuyerID.UUID()] = d
+		displayOf[d.BuyerID] = d
 	}
 	out := &pb.ListMyFollowersResponse{Followers: make([]*pb.Follower, len(page.Items))}
 	if page.Next != nil {
 		out.NextPageToken = rpc.TokenFor(scope, page.Next)
 	}
 	for i, item := range page.Items {
-		d, ok := displayOf[item.ID]
+		d, ok := displayOf[item.BuyerID]
 		if !ok {
 			return nil, apperr.DeveloperOnly(apperr.KindUnavailable, "buyer display data is incomplete")
 		}
-		card := &pb.BuyerCard{Id: item.ID.String(), Deleted: d.Deleted}
+		card := &pb.BuyerCard{Id: item.BuyerID.String(), Deleted: d.Deleted}
 		if !d.Deleted {
 			card.DisplayName = deref(d.DisplayName)
 			if d.Avatar != nil {

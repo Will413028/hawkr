@@ -146,6 +146,8 @@ type (
 	CountDrift           = stats.Drift
 )
 
+func BuyerActor(id ids.BuyerID) Actor { return model.BuyerActor(id) }
+
 const (
 	StatusDraft       = model.StatusDraft
 	StatusPublished   = model.StatusPublished

@@ -51,13 +51,6 @@ const (
 
 func ActorKindValues() []ActorKind { return []ActorKind{ActorBuyer, ActorStore} }
 
-type Actor struct {
-	Kind ActorKind
-	ID   uuid.UUID
-}
-
-func ActorFrom(kind string, id uuid.UUID) Actor { return Actor{Kind: ActorKind(kind), ID: id} }
-
 type Caller struct {
 	BuyerID ids.BuyerID
 	Store   *seller.Store

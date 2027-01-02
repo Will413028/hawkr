@@ -268,6 +268,26 @@ func ProductPageOf(items []ProductItem, size int32) ProductPage {
 	return page
 }
 
+type Subscriber struct {
+	BuyerID ids.BuyerID
+	Time    time.Time
+}
+
+type SubscriberPage struct {
+	Items []Subscriber
+	Next  *Cursor
+}
+
+func SubscriberPageOf(items []Subscriber, size int32) SubscriberPage {
+	page := SubscriberPage{Items: items}
+	if len(items) > int(size) {
+		page.Items = items[:size]
+		last := page.Items[len(page.Items)-1]
+		page.Next = &Cursor{Time: last.Time, ID: last.BuyerID.UUID()}
+	}
+	return page
+}
+
 func PageOf(items []Item, size int32) Page {
 	page := Page{Items: items}
 	if len(items) > int(size) {

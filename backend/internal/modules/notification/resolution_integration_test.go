@@ -114,7 +114,7 @@ var (
 		IdempotencyKey:    func(p storeCommentParams) string { return p.EventID },
 		OccurredAt:        func(storeCommentParams) time.Time { return epoch },
 		Expand: func(ctx context.Context, r registry.Resolver, p storeCommentParams) (*registry.Expansion, error) {
-			return registry.StoreRecipient(ctx, r, p.StoreID, registry.Principal{Side: model.AudienceBuyer, ID: p.ActorBuyerID.UUID()})
+			return registry.StoreRecipient(ctx, r, p.StoreID, registry.NewPrincipal(model.AudienceBuyer, p.ActorBuyerID.UUID()))
 		},
 		Text:    plainText[storeCommentParams],
 		Example: storeCommentParams{EventID: "e", StoreID: idfixture.Store(1), ActorBuyerID: idfixture.Buyer(2)},
@@ -127,7 +127,7 @@ var (
 		IdempotencyKey:    func(p buyerReplyParams) string { return p.EventID },
 		OccurredAt:        func(buyerReplyParams) time.Time { return epoch },
 		Expand: func(ctx context.Context, r registry.Resolver, p buyerReplyParams) (*registry.Expansion, error) {
-			return registry.BuyerRecipient(ctx, r, p.RecipientBuyerID, registry.Principal{Side: p.ActorSide, ID: p.ActorID})
+			return registry.BuyerRecipient(ctx, r, p.RecipientBuyerID, registry.NewPrincipal(p.ActorSide, p.ActorID))
 		},
 		Text:    plainText[buyerReplyParams],
 		Example: buyerReplyParams{EventID: "e", RecipientBuyerID: idfixture.Buyer(1), ActorSide: model.AudienceStore, ActorID: idfixture.Store(2)},
@@ -162,7 +162,7 @@ var (
 		Name: "test_follow_post_item", Audiences: []model.Audience{model.AudienceBuyer}, Category: model.CategoryLike, Presentation: model.PresentationSocial,
 		Channels: []model.Channel{model.ChannelInbox}, Spawned: true,
 		Expand: func(ctx context.Context, r registry.Resolver, p followerItemParams) (*registry.Expansion, error) {
-			return registry.BuyerRecipient(ctx, r, p.BuyerID, registry.Principal{Side: model.AudienceStore, ID: p.StoreID})
+			return registry.BuyerRecipient(ctx, r, p.BuyerID, registry.StorePrincipal(p.StoreID))
 		},
 		Text:    plainText[followerItemParams],
 		Example: followerItemParams{StoreID: idfixture.Store(1), BuyerID: idfixture.Buyer(2)},

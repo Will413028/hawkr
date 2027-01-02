@@ -298,11 +298,11 @@ func TestGetMyStoreListsEveryCapabilityStatusInProtoNumberOrder(t *testing.T) {
 
 type fakeFollowers struct {
 	input    buyer.SubscribersInput
-	page     buyer.Page
+	page     buyer.SubscriberPage
 	displays []buyer.Display
 }
 
-func (f *fakeFollowers) Subscribers(_ context.Context, in buyer.SubscribersInput) (buyer.Page, error) {
+func (f *fakeFollowers) Subscribers(_ context.Context, in buyer.SubscribersInput) (buyer.SubscriberPage, error) {
 	f.input = in
 	return f.page, nil
 }
@@ -315,7 +315,7 @@ func TestListMyFollowersPagesTheActingStoresFollowers(t *testing.T) {
 	at := time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)
 	name := "小明"
 	f := &fakeFollowers{
-		page:     buyer.Page{Items: []buyer.Item{{ID: idfixture.Buyer(5).UUID(), Time: at}, {ID: idfixture.Buyer(4).UUID(), Time: at}}, Next: &buyer.Cursor{ID: idfixture.Buyer(4).UUID(), Time: at}},
+		page:     buyer.SubscriberPage{Items: []buyer.Subscriber{{BuyerID: idfixture.Buyer(5), Time: at}, {BuyerID: idfixture.Buyer(4), Time: at}}, Next: &buyer.Cursor{ID: idfixture.Buyer(4).UUID(), Time: at}},
 		displays: []buyer.Display{{BuyerID: idfixture.Buyer(5), DisplayName: &name}, {BuyerID: idfixture.Buyer(4), Deleted: true}},
 	}
 	h := mustApp(t, &fakeModule{}, f, rpc.Images{}, Dashboard{Log: slog.New(slog.DiscardHandler)}, testStats(fakeFollowerCounts{}, fakeRatings{}))
@@ -376,7 +376,7 @@ func TestListMyFollowersRejectsAvatarsThatAreNotObjectKeys(t *testing.T) {
 	at := time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)
 	name, avatar := "小明", "https://cdn.example.com/a.png"
 	f := &fakeFollowers{
-		page:     buyer.Page{Items: []buyer.Item{{ID: idfixture.Buyer(5).UUID(), Time: at}}},
+		page:     buyer.SubscriberPage{Items: []buyer.Subscriber{{BuyerID: idfixture.Buyer(5), Time: at}}},
 		displays: []buyer.Display{{BuyerID: idfixture.Buyer(5), DisplayName: &name, Avatar: &avatar}},
 	}
 	h := mustApp(t, &fakeModule{}, f, rpc.Images{}, Dashboard{Log: slog.New(slog.DiscardHandler)}, testStats(fakeFollowerCounts{}, fakeRatings{}))

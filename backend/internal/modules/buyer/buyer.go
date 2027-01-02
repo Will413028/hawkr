@@ -180,6 +180,10 @@ type Page = model.Page
 
 type SubscribersInput = model.SubscribersInput
 
+type Subscriber = model.Subscriber
+
+type SubscriberPage = model.SubscriberPage
+
 type TimeWindow = model.TimeWindow
 
 type SubscriberStats = model.SubscriberStats
@@ -380,7 +384,7 @@ func (module *Module) BatchCheckFollows(ctx context.Context, buyerID ids.BuyerID
 	return module.follow.BatchCheck(ctx, buyerID, ids)
 }
 
-func (module *Module) Subscribers(ctx context.Context, input SubscribersInput) (Page, error) {
+func (module *Module) Subscribers(ctx context.Context, input SubscribersInput) (SubscriberPage, error) {
 	return module.follow.Subscribers(ctx, input)
 }
 

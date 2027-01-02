@@ -164,18 +164,18 @@ func (service *Service) IDs(ctx context.Context, buyerID ids.BuyerID) ([]uuid.UU
 	return result, nil
 }
 
-func (service *Service) Subscribers(ctx context.Context, input model.SubscribersInput) (model.Page, error) {
+func (service *Service) Subscribers(ctx context.Context, input model.SubscribersInput) (model.SubscriberPage, error) {
 	if input.After != nil {
 		if err := model.Positive(input.After.ID); err != nil {
-			return model.Page{}, err
+			return model.SubscriberPage{}, err
 		}
 	}
 	if err := model.Positive(input.StoreID); err != nil {
-		return model.Page{}, err
+		return model.SubscriberPage{}, err
 	}
 	count, err := pagination.PageSize(input.PageSize, 20, 100)
 	if err != nil {
-		return model.Page{}, err
+		return model.SubscriberPage{}, err
 	}
 	cursor := model.Cursor{}
 	if input.After != nil {
@@ -189,13 +189,13 @@ func (service *Service) Subscribers(ctx context.Context, input model.Subscribers
 		PageLimit: count + 1,
 	})
 	if err != nil {
-		return model.Page{}, err
+		return model.SubscriberPage{}, err
 	}
-	result := make([]model.Item, 0, len(rows))
+	result := make([]model.Subscriber, 0, len(rows))
 	for _, row := range rows {
-		result = append(result, model.Item{ID: row.BuyerID.UUID(), Time: row.CreatedAt})
+		result = append(result, model.Subscriber{BuyerID: row.BuyerID, Time: row.CreatedAt})
 	}
-	return model.PageOf(result, count), nil
+	return model.SubscriberPageOf(result, count), nil
 }
 
 func (service *Service) SubscriberCounts(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]int64, error) {

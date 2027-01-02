@@ -38,10 +38,10 @@ func (h *App) BlockBuyer(ctx context.Context, req *connect.Request[pb.BlockBuyer
 	if author.StoreID != current.StoreID {
 		return nil, apperr.ForUser(apperr.KindNotFound, text.CommonContentNotFound(uitext.LocaleFrom(ctx)))
 	}
-	if author.Author.Kind != social.ActorBuyer {
+	buyerID, isBuyer := author.Author.Buyer()
+	if !isBuyer {
 		return nil, apperr.DeveloperOnly(apperr.KindInvalidInput, "only buyers can be blocked")
 	}
-	buyerID := ids.From[ids.BuyerID](author.Author.ID)
 	if err := blocks.LiveBuyer(ctx, h.followers, buyerID); err != nil {
 		return nil, err
 	}

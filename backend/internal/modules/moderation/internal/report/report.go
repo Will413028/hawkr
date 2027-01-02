@@ -742,7 +742,7 @@ func (s *Service) freezeEvidence(ctx context.Context, in model.SubmitInput, now 
 	}
 	switch in.Target.Kind {
 	case model.TargetBuyer:
-		same, err := s.sameAccount(ctx, in, social.Actor{Kind: social.ActorBuyer, ID: in.Target.BuyerID.UUID()})
+		same, err := s.sameAccount(ctx, in, social.BuyerActor(in.Target.BuyerID))
 		if err != nil {
 			return "", uuid.Nil(), subjectNames{}, err
 		}
@@ -753,7 +753,7 @@ func (s *Service) freezeEvidence(ctx context.Context, in model.SubmitInput, now 
 		if err != nil {
 			return "", uuid.Nil(), subjectNames{}, buyerEvidenceError(ctx, err)
 		}
-		caseID, err := capture(ctx, social.Actor{Kind: social.ActorBuyer, ID: in.Target.BuyerID.UUID()})
+		caseID, err := capture(ctx, social.BuyerActor(in.Target.BuyerID))
 		if err != nil {
 			return "", uuid.Nil(), subjectNames{}, buyerEvidenceError(ctx, err)
 		}
@@ -794,7 +794,7 @@ func (s *Service) freezeEvidence(ctx context.Context, in model.SubmitInput, now 
 			return "", uuid.Nil(), subjectNames{}, contentNotFound(ctx, err)
 		}
 		kind := contentkind.Kind("REVIEW")
-		subject := social.Actor{Kind: social.ActorBuyer, ID: reported.BuyerID.UUID()}
+		subject := social.BuyerActor(reported.BuyerID)
 		if in.Target.Kind == model.TargetReview {
 			if err := s.notSelf(ctx, in, subject); err != nil {
 				return "", uuid.Nil(), subjectNames{}, err
@@ -952,9 +952,10 @@ func (s *Service) sameAccount(ctx context.Context, in model.SubmitInput, author 
 	if err != nil {
 		return false, err
 	}
-	switch author.Kind {
-	case social.ActorBuyer:
-		other, err := s.d.Buyer.AccountIDByBuyerID(ctx, ids.From[ids.BuyerID](author.ID))
+	buyerID, isBuyer := author.Buyer()
+	switch {
+	case isBuyer:
+		other, err := s.d.Buyer.AccountIDByBuyerID(ctx, buyerID)
 		if apperr.KindOf(err) == apperr.KindNotFound {
 			return false, nil
 		}
@@ -962,7 +963,7 @@ func (s *Service) sameAccount(ctx context.Context, in model.SubmitInput, author 
 			return false, err
 		}
 		return other == reporter, nil
-	case social.ActorStore:
+	case author.Kind == social.ActorStore:
 		st, err := s.d.Seller.Store(ctx, author.ID)
 		if apperr.KindOf(err) == apperr.KindNotFound {
 			return false, nil

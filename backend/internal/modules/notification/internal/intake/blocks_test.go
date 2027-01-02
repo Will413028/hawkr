@@ -33,16 +33,16 @@ func (b blockResolver) StoreBlocksBuyer(_ context.Context, store uuid.UUID, buye
 }
 
 func buyerP(id uuid.UUID) registry.Principal {
-	return registry.Principal{Side: model.AudienceBuyer, ID: id}
+	return registry.NewPrincipal(model.AudienceBuyer, id)
 }
 func storeP(id uuid.UUID) registry.Principal {
-	return registry.Principal{Side: model.AudienceStore, ID: id}
+	return registry.StorePrincipal(id)
 }
 
 func actors(ps ...registry.Principal) []registry.Actor {
 	out := make([]registry.Actor, len(ps))
 	for i, p := range ps {
-		out[i] = registry.Actor{Principal: p, AccountID: idfixture.Account(idfixture.Number(idfixture.Offset(p.ID, int64(1000))))}
+		out[i] = registry.Actor{Principal: p, AccountID: idfixture.Account(idfixture.Number(idfixture.Offset(p.ID(), int64(1000))))}
 	}
 	return out
 }

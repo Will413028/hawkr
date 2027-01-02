@@ -39,7 +39,7 @@ func TestCaseClosedFanoutTellsMarkedReportersApartAndKeepsTheCaseResult(t *testi
 	caseID := exampleCaseID
 	refs := []ReporterRef{}
 	for i, mark := range []string{"", ReportOutcomeInsufficient, ReportOutcomeDuplicate, ReportOutcomeAbusive} {
-		refs = append(refs, ReporterRef{ID: idfixture.Store(int64(i + 1)), ReportID: exampleReportID, Mark: mark})
+		refs = append(refs, ReporterRef{Principal: NewPrincipal(model.AudienceBuyer, idfixture.Store(int64(i+1))), ReportID: exampleReportID, Mark: mark})
 	}
 	r := fakeResolver{reporters: map[uuid.UUID]map[model.Audience][]ReporterRef{caseID: {model.AudienceBuyer: refs}}}
 	for decision, result := range map[string]string{ModerationOutcomeViolation: ReportOutcomeActionTaken, ModerationOutcomeNoViolation: ReportOutcomeNoViolation} {
@@ -59,7 +59,7 @@ func TestCaseClosedFanoutTellsMarkedReportersApartAndKeepsTheCaseResult(t *testi
 			}
 		}
 	}
-	bad := fakeResolver{reporters: map[uuid.UUID]map[model.Audience][]ReporterRef{caseID: {model.AudienceBuyer: {{ID: idfixture.Buyer(1).UUID(), ReportID: exampleReportID, Mark: "OTHER"}}}}}
+	bad := fakeResolver{reporters: map[uuid.UUID]map[model.Audience][]ReporterRef{caseID: {model.AudienceBuyer: {{Principal: BuyerPrincipal(idfixture.Buyer(1)), ReportID: exampleReportID, Mark: "OTHER"}}}}}
 	if _, err := entryOf(t, "moderation_case_closed_buyers").Spawn(context.Background(), bad,
 		mustJSON(t, ModerationCaseClosedParams{CaseID: caseID, Outcome: ModerationOutcomeViolation, OccurredAt: exampleAt}), PageRequest{Limit: 10, OccurredAt: exampleAt}); err == nil {
 		t.Error("不認得的標記要失敗")
@@ -70,13 +70,13 @@ func TestCaseClosedFanoutReadsOnlyItsSideAndPagesFromTheCursor(t *testing.T) {
 	caseID := exampleCaseID
 	r := fakeResolver{reporters: map[uuid.UUID]map[model.Audience][]ReporterRef{caseID: {
 		model.AudienceBuyer: {
-			{ID: idfixture.Buyer(7).UUID(), ReportID: uuid.MustParse("0190a000-0000-7000-8000-0000000000a1")},
-			{ID: idfixture.Buyer(8).UUID(), ReportID: uuid.MustParse("0190a000-0000-7000-8000-0000000000a4")},
-			{ID: idfixture.Buyer(12).UUID(), ReportID: uuid.MustParse("0190a000-0000-7000-8000-0000000000a6")},
+			{Principal: BuyerPrincipal(idfixture.Buyer(7)), ReportID: uuid.MustParse("0190a000-0000-7000-8000-0000000000a1")},
+			{Principal: BuyerPrincipal(idfixture.Buyer(8)), ReportID: uuid.MustParse("0190a000-0000-7000-8000-0000000000a4")},
+			{Principal: BuyerPrincipal(idfixture.Buyer(12)), ReportID: uuid.MustParse("0190a000-0000-7000-8000-0000000000a6")},
 		},
 		model.AudienceStore: {
-			{ID: idfixture.Store(21), ReportID: uuid.MustParse("0190a000-0000-7000-8000-0000000000a2")},
-			{ID: idfixture.Store(22), ReportID: uuid.MustParse("0190a000-0000-7000-8000-0000000000a3")},
+			{Principal: StorePrincipal(idfixture.Store(21)), ReportID: uuid.MustParse("0190a000-0000-7000-8000-0000000000a2")},
+			{Principal: StorePrincipal(idfixture.Store(22)), ReportID: uuid.MustParse("0190a000-0000-7000-8000-0000000000a3")},
 		},
 	}}}
 	params := mustJSON(t, ModerationCaseClosedParams{CaseID: caseID, Outcome: ModerationOutcomeViolation, OccurredAt: exampleAt})
@@ -115,7 +115,7 @@ func TestCaseClosedFanoutReadsOnlyItsSideAndPagesFromTheCursor(t *testing.T) {
 
 func TestCaseClosedFanoutRejectsAnUnknownOutcomeAndANonIncreasingReporter(t *testing.T) {
 	caseID := exampleCaseID
-	r := fakeResolver{reporters: map[uuid.UUID]map[model.Audience][]ReporterRef{caseID: {model.AudienceBuyer: {{ID: idfixture.Buyer(7).UUID(), ReportID: exampleReportID}}}}}
+	r := fakeResolver{reporters: map[uuid.UUID]map[model.Audience][]ReporterRef{caseID: {model.AudienceBuyer: {{Principal: BuyerPrincipal(idfixture.Buyer(7)), ReportID: exampleReportID}}}}}
 	e := entryOf(t, "moderation_case_closed_buyers")
 	bad := mustJSON(t, ModerationCaseClosedParams{CaseID: caseID, Outcome: "OTHER", OccurredAt: exampleAt})
 	if _, err := e.Spawn(context.Background(), r, bad, PageRequest{Limit: 10}); !errors.Is(err, ErrBadParams) {
@@ -138,7 +138,7 @@ func (s staleReporters) CaseReporters(ctx context.Context, caseID uuid.UUID, aud
 
 func TestModerationOutcomesMapToTheReportOutcomeCategories(t *testing.T) {
 	caseID := exampleCaseID
-	r := fakeResolver{reporters: map[uuid.UUID]map[model.Audience][]ReporterRef{caseID: {model.AudienceBuyer: {{ID: idfixture.Buyer(7).UUID(), ReportID: exampleReportID}}}}}
+	r := fakeResolver{reporters: map[uuid.UUID]map[model.Audience][]ReporterRef{caseID: {model.AudienceBuyer: {{Principal: BuyerPrincipal(idfixture.Buyer(7)), ReportID: exampleReportID}}}}}
 	e := entryOf(t, "moderation_case_closed_buyers")
 	for outcome, want := range map[string]string{ModerationOutcomeViolation: ReportOutcomeActionTaken, ModerationOutcomeNoViolation: ReportOutcomeNoViolation} {
 		page, err := e.Spawn(context.Background(), r, mustJSON(t, ModerationCaseClosedParams{CaseID: caseID, Outcome: outcome, OccurredAt: exampleAt}), PageRequest{Limit: 10})

@@ -18,7 +18,17 @@ type Party struct {
 	ID   uuid.UUID      `json:"id"`
 }
 
-func (p Party) principal() Principal { return Principal(p) }
+func BuyerParty(id ids.BuyerID) Party { return Party{Side: model.AudienceBuyer, ID: id.UUID()} }
+
+func (p Party) principal() Principal { return NewPrincipal(p.Side, p.ID) }
+
+func buyerRecipientOf(ctx context.Context, r Resolver, to Party, actors ...Principal) (*Expansion, error) {
+	buyerID, ok := to.principal().Buyer()
+	if !ok {
+		return nil, badParams("收件方身分面 %q 不是買家", to.Side)
+	}
+	return BuyerRecipient(ctx, r, buyerID, actors...)
+}
 
 type CommentCreatedParams struct {
 	EventID    uuid.UUID `json:"event_id"`
@@ -113,7 +123,7 @@ var (
 )
 
 var (
-	exampleBuyerParty = Party{Side: model.AudienceBuyer, ID: exampleBuyerID.UUID()}
+	exampleBuyerParty = BuyerParty(exampleBuyerID)
 	exampleStoreParty = Party{Side: model.AudienceStore, ID: exampleStoreID}
 )
 
@@ -207,7 +217,7 @@ func otherSide(p Party) Party {
 
 var commentRepliedBuyer = commentReplied("comment_replied_buyer", model.AudienceBuyer,
 	func(ctx context.Context, r Resolver, p CommentRepliedParams) (*Expansion, error) {
-		return BuyerRecipient(ctx, r, ids.From[ids.BuyerID](p.ReplyTo.ID), p.Actor.principal())
+		return buyerRecipientOf(ctx, r, p.ReplyTo, p.Actor.principal())
 	},
 	func(l uitext.Locale) uitext.Message { return text.CommentRepliedBuyerTitle(l) },
 	func(l uitext.Locale) uitext.Message { return text.CommentRepliedBuyerBody(l) },
@@ -251,7 +261,7 @@ func commentLiked(name string, aud model.Audience, recipient func(context.Contex
 
 var commentLikedBuyer = commentLiked("comment_liked_buyer", model.AudienceBuyer,
 	func(ctx context.Context, r Resolver, p CommentLikedParams) (*Expansion, error) {
-		return BuyerRecipient(ctx, r, ids.From[ids.BuyerID](p.Author.ID), p.Actor.principal())
+		return buyerRecipientOf(ctx, r, p.Author, p.Actor.principal())
 	},
 	func(l uitext.Locale) uitext.Message { return text.CommentLikedBuyerTitle(l) },
 	func(l uitext.Locale) uitext.Message { return text.CommentLikedBuyerBody(l) },
@@ -277,7 +287,7 @@ var postLiked = Define(Definition[PostLikedParams]{
 	Aggregatable:      true,
 	AggregationKey:    func(p PostLikedParams) string { return "post_like:" + p.PostID.String() },
 	Expand: func(ctx context.Context, r Resolver, p PostLikedParams) (*Expansion, error) {
-		return StoreRecipient(ctx, r, p.StoreID, Principal{Side: model.AudienceBuyer, ID: p.BuyerID.UUID()})
+		return StoreRecipient(ctx, r, p.StoreID, BuyerPrincipal(p.BuyerID))
 	},
 	Load: storeCodeLoad(func(p PostLikedParams) uuid.UUID { return p.StoreID }),
 	Text: func(l uitext.Locale, _ PostLikedParams) (Content, error) {
@@ -300,7 +310,7 @@ var storeFollowed = Define(Definition[StoreFollowedParams]{
 	Aggregatable:      true,
 	AggregationKey:    func(p StoreFollowedParams) string { return "follow:" + p.StoreID.String() },
 	Expand: func(ctx context.Context, r Resolver, p StoreFollowedParams) (*Expansion, error) {
-		return StoreRecipient(ctx, r, p.StoreID, Principal{Side: model.AudienceBuyer, ID: p.BuyerID.UUID()})
+		return StoreRecipient(ctx, r, p.StoreID, BuyerPrincipal(p.BuyerID))
 	},
 	Text: func(l uitext.Locale, _ StoreFollowedParams) (Content, error) {
 		return Content{Title: text.StoreFollowedTitle(l), Body: text.StoreFollowedBody(l)}, nil
@@ -318,7 +328,7 @@ var reviewCreated = Define(Definition[ReviewCreatedParams]{
 	IdempotencyKey:    func(p ReviewCreatedParams) string { return p.EventID.String() },
 	OccurredAt:        func(p ReviewCreatedParams) time.Time { return p.OccurredAt },
 	Expand: func(ctx context.Context, r Resolver, p ReviewCreatedParams) (*Expansion, error) {
-		return StoreRecipient(ctx, r, p.StoreID, Principal{Side: model.AudienceBuyer, ID: p.BuyerID.UUID()})
+		return StoreRecipient(ctx, r, p.StoreID, BuyerPrincipal(p.BuyerID))
 	},
 	Text: func(l uitext.Locale, _ ReviewCreatedParams) (Content, error) {
 		return Content{Title: text.ReviewCreatedTitle(l), Body: text.ReviewCreatedBody(l)}, nil
@@ -357,7 +367,7 @@ var postPublishedItem = Define(Definition[PostPublishedItemParams]{
 	Channels:     interactionChannels,
 	Spawned:      true,
 	Expand: func(ctx context.Context, r Resolver, p PostPublishedItemParams) (*Expansion, error) {
-		return BuyerRecipient(ctx, r, p.BuyerID, Principal{Side: model.AudienceStore, ID: p.StoreID})
+		return BuyerRecipient(ctx, r, p.BuyerID, StorePrincipal(p.StoreID))
 	},
 	Load: storeCodeLoad(func(p PostPublishedItemParams) uuid.UUID { return p.StoreID }),
 	Text: func(l uitext.Locale, _ PostPublishedItemParams) (Content, error) {
@@ -378,7 +388,7 @@ var chatMessageBuyer = Define(Definition[ChatMessageParams]{
 	IdempotencyKey:    func(p ChatMessageParams) string { return p.EventID.String() },
 	OccurredAt:        func(p ChatMessageParams) time.Time { return p.OccurredAt },
 	Expand: func(ctx context.Context, r Resolver, p ChatMessageParams) (*Expansion, error) {
-		return BuyerRecipient(ctx, r, p.BuyerID, Principal{Side: model.AudienceStore, ID: p.StoreID})
+		return BuyerRecipient(ctx, r, p.BuyerID, StorePrincipal(p.StoreID))
 	},
 	Text: func(l uitext.Locale, _ ChatMessageParams) (Content, error) {
 		return Content{Title: text.ChatMessageBuyerTitle(l), Body: text.ChatMessageBuyerBody(l)}, nil
@@ -399,7 +409,7 @@ var chatMessageStore = Define(Definition[ChatMessageParams]{
 	IdempotencyKey:    func(p ChatMessageParams) string { return p.EventID.String() },
 	OccurredAt:        func(p ChatMessageParams) time.Time { return p.OccurredAt },
 	Expand: func(ctx context.Context, r Resolver, p ChatMessageParams) (*Expansion, error) {
-		return StoreRecipient(ctx, r, p.StoreID, Principal{Side: model.AudienceBuyer, ID: p.BuyerID.UUID()})
+		return StoreRecipient(ctx, r, p.StoreID, BuyerPrincipal(p.BuyerID))
 	},
 	Text: func(l uitext.Locale, _ ChatMessageParams) (Content, error) {
 		return Content{Title: text.ChatMessageStoreTitle(l), Body: text.ChatMessageStoreBody(l)}, nil

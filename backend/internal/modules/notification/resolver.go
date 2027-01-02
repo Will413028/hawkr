@@ -149,11 +149,11 @@ func (r resolver) CaseReporters(ctx context.Context, caseID uuid.UUID, audience 
 			return nil, err
 		}
 		for _, it := range page.Items {
-			id := it.BuyerID.UUID()
+			reporter := registry.BuyerPrincipal(it.BuyerID)
 			if side == moderation.ReporterSideStore {
-				id = it.StoreID
+				reporter = registry.StorePrincipal(it.StoreID)
 			}
-			out = append(out, registry.ReporterRef{ID: id, ReportID: it.ReportID, Mark: string(it.Mark)})
+			out = append(out, registry.ReporterRef{Principal: reporter, ReportID: it.ReportID, Mark: string(it.Mark)})
 		}
 		if page.Next == uuid.Nil() {
 			break

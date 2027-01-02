@@ -11,7 +11,7 @@ import (
 )
 
 func Blocked(ctx context.Context, r registry.Resolver, self registry.Principal, actors []registry.Actor) (bool, error) {
-	if self.ID == uuid.Nil() {
+	if self.ID() == uuid.Nil() {
 		return false, nil
 	}
 	for _, a := range actors {
@@ -24,17 +24,19 @@ func Blocked(ctx context.Context, r registry.Resolver, self registry.Principal, 
 }
 
 func blockedBetween(ctx context.Context, r registry.Resolver, self, other registry.Principal) (bool, error) {
+	selfBuyer, selfIsBuyer := self.Buyer()
+	otherBuyer, otherIsBuyer := other.Buyer()
 	switch {
-	case self.Side == model.AudienceBuyer && other.Side == model.AudienceBuyer:
-		return r.BuyersBlockedBetween(ctx, ids.From[ids.BuyerID](self.ID), ids.From[ids.BuyerID](other.ID))
-	case self.Side == model.AudienceBuyer && other.Side == model.AudienceStore:
-		return eitherBlocks(ctx, r, ids.From[ids.BuyerID](self.ID), other.ID)
-	case self.Side == model.AudienceStore && other.Side == model.AudienceBuyer:
-		return eitherBlocks(ctx, r, ids.From[ids.BuyerID](other.ID), self.ID)
-	case self.Side == model.AudienceStore && other.Side == model.AudienceStore:
+	case selfIsBuyer && otherIsBuyer:
+		return r.BuyersBlockedBetween(ctx, selfBuyer, otherBuyer)
+	case selfIsBuyer && other.Side() == model.AudienceStore:
+		return eitherBlocks(ctx, r, selfBuyer, other.ID())
+	case self.Side() == model.AudienceStore && otherIsBuyer:
+		return eitherBlocks(ctx, r, otherBuyer, self.ID())
+	case self.Side() == model.AudienceStore && other.Side() == model.AudienceStore:
 		return false, nil
 	}
-	return false, fmt.Errorf("封鎖檢查的身分面 %q、%q 不合法", self.Side, other.Side)
+	return false, fmt.Errorf("封鎖檢查的身分面 %q、%q 不合法", self.Side(), other.Side())
 }
 
 func eitherBlocks(ctx context.Context, r registry.Resolver, buyerID ids.BuyerID, storeID uuid.UUID) (bool, error) {

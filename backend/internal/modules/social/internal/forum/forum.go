@@ -20,7 +20,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/textcheck"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
-	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -269,10 +268,12 @@ func (s *Service) Delete(ctx context.Context, c model.Caller, id uuid.UUID, vers
 		}
 		isAuthor := c.IsAuthor(authorOf(row))
 		ownsStore := c.OwnsStore(row.StoreID)
-		if gone, err := q.AuthorIsInactive(ctx, store.AuthorIsInactiveParams{ActorKind: row.ActorKind, ActorID: ids.From[ids.BuyerID](row.ActorID)}); err != nil {
-			return fmt.Errorf("social：讀取作者是否停用：%w", err)
-		} else if gone && !isAuthor {
-			return nil
+		if buyerID, ok := authorOf(row).Buyer(); ok {
+			if gone, err := q.AuthorIsInactive(ctx, store.AuthorIsInactiveParams{ActorKind: row.ActorKind, ActorID: buyerID}); err != nil {
+				return fmt.Errorf("social：讀取作者是否停用：%w", err)
+			} else if gone && !isAuthor {
+				return nil
+			}
 		}
 		if row.DeletedAt != nil {
 			return nil

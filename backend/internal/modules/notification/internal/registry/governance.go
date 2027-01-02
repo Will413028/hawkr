@@ -941,10 +941,10 @@ func caseReporterTargets(ctx context.Context, r Resolver, p ModerationCaseClosed
 	}
 	page := TargetPage{Next: req.After, Done: len(refs) < req.Limit}
 	for _, ref := range refs {
-		if ref.ID.Compare(page.Next) <= 0 {
-			return TargetPage{}, fmt.Errorf("案件 %s 的檢舉人號碼 %s 沒有大於游標 %s", p.CaseID, ref.ID, page.Next)
+		if ref.ID().Compare(page.Next) <= 0 {
+			return TargetPage{}, fmt.Errorf("案件 %s 的檢舉人號碼 %s 沒有大於游標 %s", p.CaseID, ref.ID(), page.Next)
 		}
-		page.Next = ref.ID
+		page.Next = ref.ID()
 		child := ReportResolvedParams{ReportID: ref.ReportID, Outcome: outcome, OccurredAt: p.OccurredAt}
 		switch ref.Mark {
 		case "":
@@ -955,12 +955,14 @@ func caseReporterTargets(ctx context.Context, r Resolver, p ModerationCaseClosed
 		default:
 			return TargetPage{}, fmt.Errorf("案件 %s 的檢舉標記 %q 沒有文案", p.CaseID, ref.Mark)
 		}
-		if audience == model.AudienceBuyer {
-			child.BuyerID = ids.From[ids.BuyerID](ref.ID)
+		if buyerID, ok := ref.Buyer(); ok {
+			child.BuyerID = buyerID
+		} else if ref.Side() == model.AudienceStore {
+			child.StoreID = ref.ID()
 		} else {
-			child.StoreID = ref.ID
+			return TargetPage{}, fmt.Errorf("案件 %s 的檢舉人身分面 %q 不合法", p.CaseID, ref.Side())
 		}
-		page.Targets = append(page.Targets, Target{ID: ref.ID, Params: child})
+		page.Targets = append(page.Targets, Target{ID: ref.ID(), Params: child})
 	}
 	return page, nil
 }

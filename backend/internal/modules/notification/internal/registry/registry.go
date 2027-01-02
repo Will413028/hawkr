@@ -447,10 +447,11 @@ func (e *entry[P]) Expand(ctx context.Context, r Resolver, params json.RawMessag
 		return Expanded{}, false, fmt.Errorf("通知型別 %s：%w", d.Name, err)
 	}
 	out := Expanded{Resolved: Resolved{Recipient: x.Recipient, AggregationKey: e.aggregationKey(p)}, Actors: x.Actors}
-	out.Self = Principal{Side: d.Audiences[0], ID: x.BuyerID.UUID()}
+	selfID := x.BuyerID.UUID()
 	if d.Audiences[0] == model.AudienceStore {
-		out.Self.ID = x.Recipient.StoreID
+		selfID = x.Recipient.StoreID
 	}
+	out.Self = NewPrincipal(d.Audiences[0], selfID)
 	for _, a := range x.Actors {
 		if a.AccountID != uuid.Nil() {
 			out.ActorAccounts = append(out.ActorAccounts, a.AccountID)

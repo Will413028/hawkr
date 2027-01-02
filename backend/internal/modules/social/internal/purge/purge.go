@@ -428,8 +428,8 @@ func (s *Service) PurgeStore(ctx context.Context, storeID uuid.UUID) error {
 			b.n = len(posts) + len(comments) + len(entries) + len(commentLikes)
 			var entryParties []party
 			for _, e := range entries {
-				if e.ActorKind == string(model.ActorBuyer) {
-					entryParties = append(entryParties, party{buyerID: ids.From[ids.BuyerID](e.ActorID), storeID: storeID})
+				if buyerID, ok := model.ActorFrom(e.ActorKind, e.ActorID).Buyer(); ok {
+					entryParties = append(entryParties, party{buyerID: buyerID, storeID: storeID})
 				}
 			}
 			releasable, err := purgeStoreHolds.Releasable(ctx, s.gate, party{storeID: storeID})
@@ -464,7 +464,7 @@ func (s *Service) PurgeStore(ctx context.Context, storeID uuid.UUID) error {
 			}
 			for _, e := range entries {
 				next.entry = e.ID
-				if e.ActorKind == string(model.ActorBuyer) && !releasableBuyers[ids.From[ids.BuyerID](e.ActorID)] {
+				if buyerID, ok := model.ActorFrom(e.ActorKind, e.ActorID).Buyer(); ok && !releasableBuyers[buyerID] {
 					continue
 				}
 				entryIDs = append(entryIDs, e.ID)

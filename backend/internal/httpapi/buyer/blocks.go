@@ -40,10 +40,11 @@ func (h *App) BlockAuthor(ctx context.Context, req *connect.Request[pb.BlockAuth
 		return nil, err
 	}
 	var changed bool
-	switch author.Author.Kind {
-	case social.ActorBuyer:
-		changed, err = h.m.BlockBuyer(ctx, buyerID, ids.From[ids.BuyerID](author.Author.ID))
-	case social.ActorStore:
+	target, targetIsBuyer := author.Author.Buyer()
+	switch {
+	case targetIsBuyer:
+		changed, err = h.m.BlockBuyer(ctx, buyerID, target)
+	case author.Author.Kind == social.ActorStore:
 		if req.Msg.GetMessageId() != "" {
 			changed, err = h.blockKnownStore(ctx, buyerID, author.Author.ID)
 		} else {

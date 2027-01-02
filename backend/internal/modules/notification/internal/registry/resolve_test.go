@@ -64,7 +64,7 @@ func (fakeResolver) StoreBlocksBuyer(context.Context, uuid.UUID, ids.BuyerID) (b
 func (f fakeResolver) CaseReporters(_ context.Context, caseID uuid.UUID, audience model.Audience, afterID uuid.UUID, limit int) ([]ReporterRef, error) {
 	var out []ReporterRef
 	for _, r := range f.reporters[caseID][audience] {
-		if r.ID.Compare(afterID) > 0 && len(out) < limit {
+		if r.ID().Compare(afterID) > 0 && len(out) < limit {
 			out = append(out, r)
 		}
 	}
@@ -101,7 +101,7 @@ func buyerExpandDef() Definition[expandParams] {
 		IdempotencyKey:    func(p expandParams) string { return p.EventID },
 		OccurredAt:        func(expandParams) time.Time { return fixedAt },
 		Expand: func(ctx context.Context, r Resolver, p expandParams) (*Expansion, error) {
-			return BuyerRecipient(ctx, r, p.BuyerID, Principal{Side: model.AudienceStore, ID: p.StoreID})
+			return BuyerRecipient(ctx, r, p.BuyerID, StorePrincipal(p.StoreID))
 		},
 		Text:    expandText,
 		Example: expandParams{BuyerID: idfixture.Buyer(1), StoreID: idfixture.Store(2), EventID: "e"},
@@ -113,7 +113,7 @@ func spawnedDef() Definition[expandParams] {
 		Name: "expand_child", Audiences: []model.Audience{model.AudienceBuyer}, Category: model.CategoryLike, Presentation: model.PresentationSocial,
 		Channels: []model.Channel{model.ChannelInbox}, Spawned: true,
 		Expand: func(ctx context.Context, r Resolver, p expandParams) (*Expansion, error) {
-			return BuyerRecipient(ctx, r, p.BuyerID, Principal{Side: model.AudienceStore, ID: p.StoreID})
+			return BuyerRecipient(ctx, r, p.BuyerID, StorePrincipal(p.StoreID))
 		},
 		Text:    expandText,
 		Example: expandParams{BuyerID: idfixture.Buyer(1), StoreID: idfixture.Store(2)},
@@ -154,7 +154,7 @@ func TestExpandResolvesRecipientSelfAndActorAccounts(t *testing.T) {
 	if err != nil || !ok {
 		t.Fatalf("Expand = %v %v", ok, err)
 	}
-	if x.Recipient != (Recipient{AccountID: idfixture.Account(105)}) || x.Self != (Principal{Side: model.AudienceBuyer, ID: idfixture.Buyer(5).UUID()}) {
+	if x.Recipient != (Recipient{AccountID: idfixture.Account(105)}) || x.Self != (NewPrincipal(model.AudienceBuyer, idfixture.Buyer(5).UUID())) {
 		t.Errorf("收件人或 Self 不對：%+v", x)
 	}
 	if len(x.Actors) != 1 || x.Actors[0].AccountID != idfixture.Account(209) || len(x.ActorAccounts) != 1 || x.ActorAccounts[0] != idfixture.Account(209) {
@@ -207,8 +207,8 @@ func TestExpandRejectsAnInvalidShapeAsPermanent(t *testing.T) {
 		"BUYER 沒有 buyer_id": {Recipient: Recipient{AccountID: idfixture.Account(1)}},
 		"BUYER 帶 store_id":  {Recipient: Recipient{AccountID: idfixture.Account(1), StoreID: idfixture.Store(3)}, BuyerID: idfixture.Buyer(2)},
 		"沒有帳號":              {BuyerID: idfixture.Buyer(2)},
-		"actor 身分面不合法":      {Recipient: Recipient{AccountID: idfixture.Account(1)}, BuyerID: idfixture.Buyer(2), Actors: []Actor{{Principal: Principal{Side: "SELLER", ID: idfixture.Store(1)}}}},
-		"actor 沒有 ID":       {Recipient: Recipient{AccountID: idfixture.Account(1)}, BuyerID: idfixture.Buyer(2), Actors: []Actor{{Principal: Principal{Side: model.AudienceStore}}}},
+		"actor 身分面不合法":      {Recipient: Recipient{AccountID: idfixture.Account(1)}, BuyerID: idfixture.Buyer(2), Actors: []Actor{{Principal: NewPrincipal("SELLER", idfixture.Store(1))}}},
+		"actor 沒有 ID":       {Recipient: Recipient{AccountID: idfixture.Account(1)}, BuyerID: idfixture.Buyer(2), Actors: []Actor{{Principal: NewPrincipal(model.AudienceStore, uuid.Nil())}}},
 	}
 	for name, x := range bad {
 		d := buyerExpandDef()
@@ -368,7 +368,7 @@ func TestNonPositiveIDsAndInvalidInputAreBadParams(t *testing.T) {
 		if _, err := StoreRecipient(ctx, fakeResolver{}, id); !errors.Is(err, ErrBadParams) {
 			t.Errorf("StoreRecipient(%s)：%v，預期 ErrBadParams", id, err)
 		}
-		if _, err := ResolveActors(ctx, fakeResolver{}, Principal{Side: model.AudienceStore, ID: id}); !errors.Is(err, ErrBadParams) {
+		if _, err := ResolveActors(ctx, fakeResolver{}, StorePrincipal(id)); !errors.Is(err, ErrBadParams) {
 			t.Errorf("ResolveActors(%s)：%v，預期 ErrBadParams", id, err)
 		}
 	}

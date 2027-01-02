@@ -349,25 +349,29 @@ func (s *Service) apply(ctx context.Context, q *store.Queries, c model.Case, in 
 	}
 	switch in.Action {
 	case model.ActionWarn:
-		if author.Kind != social.ActorBuyer {
+		buyerID, ok := author.Buyer()
+		if !ok {
 			return apperr.ForUser(apperr.KindFailedPrecondition, text.DecideWarnNotBuyer())
 		}
-		return s.buyerMeasure(ctx, c, in, ids.From[ids.BuyerID](author.ID), buyermeasure.Warning, res)
+		return s.buyerMeasure(ctx, c, in, buyerID, buyermeasure.Warning, res)
 	case model.ActionRestrict:
-		if author.Kind != social.ActorBuyer {
+		buyerID, ok := author.Buyer()
+		if !ok {
 			return apperr.ForUser(apperr.KindFailedPrecondition, text.DecideRestrictNotBuyer())
 		}
-		return s.buyerMeasure(ctx, c, in, ids.From[ids.BuyerID](author.ID), buyermeasure.Restriction, res)
+		return s.buyerMeasure(ctx, c, in, buyerID, buyermeasure.Restriction, res)
 	case model.ActionBan:
-		if author.Kind != social.ActorBuyer {
+		buyerID, ok := author.Buyer()
+		if !ok {
 			return apperr.ForUser(apperr.KindFailedPrecondition, text.DecideBanNotBuyer())
 		}
-		return s.buyerMeasure(ctx, c, in, ids.From[ids.BuyerID](author.ID), buyermeasure.Suspension, res)
+		return s.buyerMeasure(ctx, c, in, buyerID, buyermeasure.Suspension, res)
 	case model.ActionBuyerTakedown:
-		if author.Kind != social.ActorBuyer {
+		buyerID, ok := author.Buyer()
+		if !ok {
 			return apperr.ForUser(apperr.KindFailedPrecondition, text.DecideHideStoreContent())
 		}
-		return s.buyerTakedown(ctx, q, c, owner, in, ids.From[ids.BuyerID](author.ID), res)
+		return s.buyerTakedown(ctx, q, c, owner, in, buyerID, res)
 	case model.ActionTakedown:
 		if !in.Action.TakedownCategoryAllowed(in.Category, contentkind.Kind(c.Target.Kind)) {
 			return apperr.ForUser(apperr.KindInvalidInput, text.DecideCategoryNotForAction()).On("Category")
@@ -433,7 +437,7 @@ func (s *Service) author(ctx context.Context, q *store.Queries, c model.Case, re
 	t := c.Target
 	switch t.Kind {
 	case model.TargetBuyer:
-		return social.Actor{Kind: social.ActorBuyer, ID: t.BuyerID.UUID()}, social.ContentOwner{}, nil
+		return social.BuyerActor(t.BuyerID), social.ContentOwner{}, nil
 	case model.TargetProduct, model.TargetStore:
 		subject := social.Actor{Kind: social.ActorStore, ID: c.SubjectStoreID}
 		return subject, social.ContentOwner{Author: subject, StoreID: c.SubjectStoreID, Exists: true}, nil
