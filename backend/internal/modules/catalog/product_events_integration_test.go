@@ -17,7 +17,7 @@ import (
 )
 
 func testActor() *delegatedactor.Actor {
-	return &delegatedactor.Actor{SessionID: uuid.MustParse("0196a2b0-0000-7000-8000-000000000009"), AdminID: idfixture.Admin(3), RequestID: uuid.NewV7().String()}
+	return &delegatedactor.Actor{SessionID: ids.MustParse[ids.DelegationSessionID]("0196a2b0-0000-7000-8000-000000000009"), AdminID: idfixture.Admin(3), RequestID: uuid.NewV7().String()}
 }
 
 func (f *productFixture) listen(named bool) *[]string {

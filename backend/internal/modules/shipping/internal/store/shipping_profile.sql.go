@@ -27,7 +27,7 @@ WHERE p.store_id = $2
 type BumpProfilesUsingOptionParams struct {
 	Now      time.Time
 	StoreID  ids.StoreID
-	OptionID uuid.UUID
+	OptionID ids.ShippingOptionID
 }
 
 func (q *Queries) BumpProfilesUsingOption(ctx context.Context, arg BumpProfilesUsingOptionParams) (int64, error) {
@@ -69,7 +69,7 @@ WHERE store_id = $1 AND profile_id = $2
 
 type DeleteShippingProfileParams struct {
 	StoreID   ids.StoreID
-	ProfileID uuid.UUID
+	ProfileID ids.ShippingProfileID
 }
 
 func (q *Queries) DeleteShippingProfile(ctx context.Context, arg DeleteShippingProfileParams) error {
@@ -82,7 +82,7 @@ DELETE FROM shipping.shipping_zones
 WHERE profile_id = $1
 `
 
-func (q *Queries) DeleteShippingZones(ctx context.Context, profileID uuid.UUID) error {
+func (q *Queries) DeleteShippingZones(ctx context.Context, profileID ids.ShippingProfileID) error {
 	_, err := q.db.Exec(ctx, deleteShippingZones, profileID)
 	return err
 }
@@ -94,7 +94,7 @@ WHERE store_id = $1 AND option_id = $2
 
 type DeleteStoreShippingOptionParams struct {
 	StoreID  ids.StoreID
-	OptionID uuid.UUID
+	OptionID ids.ShippingOptionID
 }
 
 func (q *Queries) DeleteStoreShippingOption(ctx context.Context, arg DeleteStoreShippingOptionParams) error {
@@ -113,7 +113,7 @@ WHERE store_id = $2 AND is_default AND profile_id <> $3
 type DemoteDefaultShippingProfileParams struct {
 	Now       time.Time
 	StoreID   ids.StoreID
-	ProfileID uuid.UUID
+	ProfileID ids.ShippingProfileID
 }
 
 func (q *Queries) DemoteDefaultShippingProfile(ctx context.Context, arg DemoteDefaultShippingProfileParams) (int64, error) {
@@ -136,7 +136,7 @@ RETURNING profile_id, store_id, name, is_default, handling_days, version, create
 `
 
 type InsertShippingProfileParams struct {
-	ProfileID    uuid.UUID
+	ProfileID    ids.ShippingProfileID
 	StoreID      ids.StoreID
 	Name         string
 	IsDefault    bool
@@ -145,7 +145,7 @@ type InsertShippingProfileParams struct {
 }
 
 type InsertShippingProfileRow struct {
-	ProfileID    uuid.UUID
+	ProfileID    ids.ShippingProfileID
 	StoreID      ids.StoreID
 	Name         string
 	IsDefault    bool
@@ -185,7 +185,7 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 
 type InsertShippingRateParams struct {
 	ZoneID                uuid.UUID
-	OptionID              uuid.UUID
+	OptionID              ids.ShippingOptionID
 	Kind                  string
 	Amount                int64
 	AdditionalItemAmount  int64
@@ -217,7 +217,7 @@ VALUES ($1, $2, $3, $4, $5)
 
 type InsertShippingZoneParams struct {
 	ZoneID        uuid.UUID
-	ProfileID     uuid.UUID
+	ProfileID     ids.ShippingProfileID
 	Position      int32
 	Name          string
 	IsRestOfWorld bool
@@ -268,14 +268,14 @@ RETURNING option_id, store_id, name, version, created_at, updated_at
 `
 
 type InsertStoreShippingOptionParams struct {
-	OptionID uuid.UUID
+	OptionID ids.ShippingOptionID
 	StoreID  ids.StoreID
 	Name     string
 	Now      time.Time
 }
 
 type InsertStoreShippingOptionRow struct {
-	OptionID  uuid.UUID
+	OptionID  ids.ShippingOptionID
 	StoreID   ids.StoreID
 	Name      string
 	Version   int64
@@ -321,15 +321,15 @@ type ShippingOptionIDsInStoreParams struct {
 	OptionIds []uuid.UUID
 }
 
-func (q *Queries) ShippingOptionIDsInStore(ctx context.Context, arg ShippingOptionIDsInStoreParams) ([]uuid.UUID, error) {
+func (q *Queries) ShippingOptionIDsInStore(ctx context.Context, arg ShippingOptionIDsInStoreParams) ([]ids.ShippingOptionID, error) {
 	rows, err := q.db.Query(ctx, shippingOptionIDsInStore, arg.StoreID, arg.OptionIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.ShippingOptionID{}
 	for rows.Next() {
-		var option_id uuid.UUID
+		var option_id ids.ShippingOptionID
 		if err := rows.Scan(&option_id); err != nil {
 			return nil, err
 		}
@@ -366,7 +366,7 @@ SELECT EXISTS (
 
 type ShippingProfileInStoreParams struct {
 	StoreID   ids.StoreID
-	ProfileID uuid.UUID
+	ProfileID ids.ShippingProfileID
 }
 
 func (q *Queries) ShippingProfileInStore(ctx context.Context, arg ShippingProfileInStoreParams) (bool, error) {
@@ -448,11 +448,11 @@ WHERE store_id = $1 AND option_id = $2
 
 type StoreShippingOptionParams struct {
 	StoreID  ids.StoreID
-	OptionID uuid.UUID
+	OptionID ids.ShippingOptionID
 }
 
 type StoreShippingOptionRow struct {
-	OptionID  uuid.UUID
+	OptionID  ids.ShippingOptionID
 	StoreID   ids.StoreID
 	Name      string
 	Version   int64
@@ -483,7 +483,7 @@ ORDER BY o.position
 `
 
 type StoreShippingOptionsRow struct {
-	OptionID  uuid.UUID
+	OptionID  ids.ShippingOptionID
 	StoreID   ids.StoreID
 	Name      string
 	Version   int64
@@ -537,12 +537,12 @@ type UpdateShippingProfileParams struct {
 	HandlingDays    int32
 	Now             time.Time
 	StoreID         ids.StoreID
-	ProfileID       uuid.UUID
+	ProfileID       ids.ShippingProfileID
 	ExpectedVersion int64
 }
 
 type UpdateShippingProfileRow struct {
-	ProfileID    uuid.UUID
+	ProfileID    ids.ShippingProfileID
 	StoreID      ids.StoreID
 	Name         string
 	IsDefault    bool
@@ -587,12 +587,12 @@ type UpdateStoreShippingOptionParams struct {
 	Name            string
 	Now             time.Time
 	StoreID         ids.StoreID
-	OptionID        uuid.UUID
+	OptionID        ids.ShippingOptionID
 	ExpectedVersion int64
 }
 
 type UpdateStoreShippingOptionRow struct {
-	OptionID  uuid.UUID
+	OptionID  ids.ShippingOptionID
 	StoreID   ids.StoreID
 	Name      string
 	Version   int64
@@ -626,7 +626,7 @@ WHERE r.option_id = $1
   AND NOT EXISTS (SELECT 1 FROM shipping.shipping_rates o WHERE o.zone_id = r.zone_id AND o.option_id <> $1)
 `
 
-func (q *Queries) ZonesLeftWithoutRateByOption(ctx context.Context, optionID uuid.UUID) (int32, error) {
+func (q *Queries) ZonesLeftWithoutRateByOption(ctx context.Context, optionID ids.ShippingOptionID) (int32, error) {
 	row := q.db.QueryRow(ctx, zonesLeftWithoutRateByOption, optionID)
 	var column_1 int32
 	err := row.Scan(&column_1)

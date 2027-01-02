@@ -38,7 +38,7 @@ type ClaimExpiringVouchersParams struct {
 }
 
 type ClaimExpiringVouchersRow struct {
-	ID         uuid.UUID
+	ID         ids.VoucherID
 	CampaignID uuid.UUID
 	BuyerID    ids.BuyerID
 	Title      string
@@ -82,7 +82,7 @@ INSERT INTO coupon.voucher_expiry_reminders (voucher_id, reminded_at) VALUES ($1
 `
 
 type InsertExpiryReminderParams struct {
-	VoucherID  uuid.UUID
+	VoucherID  ids.VoucherID
 	RemindedAt time.Time
 }
 

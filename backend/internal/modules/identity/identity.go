@@ -138,7 +138,7 @@ type (
 )
 
 type (
-	SessionID      = uuid.UUID
+	SessionID      = ids.SessionID
 	SessionInfo    = model.SessionInfo
 	LinkedIdentity = model.LinkedIdentity
 	SessionRef     = model.SessionRef

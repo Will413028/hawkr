@@ -5,6 +5,8 @@ package catalog
 import (
 	"testing"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func TestSeedTaxonomyShape(t *testing.T) {
@@ -16,7 +18,7 @@ func TestSeedTaxonomyShape(t *testing.T) {
 	}
 	var tops, leaves int
 	shopify := map[string]bool{}
-	byID := map[uuid.UUID]Category{}
+	byID := map[ids.CategoryID]Category{}
 	for _, c := range cats {
 		byID[c.ID] = c
 		if c.NameZhTW == "" || c.NameEn == "" {
@@ -64,9 +66,9 @@ func TestOnlyLeafCategoriesTakeProducts(t *testing.T) {
 		}
 	}
 	for name, c := range map[string]struct {
-		id   uuid.UUID
+		id   ids.CategoryID
 		want bool
-	}{"葉節點": {leaf.ID, true}, "頂層分組": {top.ID, false}, "不存在": {uuid.NewV7(), false}} {
+	}{"葉節點": {leaf.ID, true}, "頂層分組": {top.ID, false}, "不存在": {ids.New[ids.CategoryID](uuid.NewV7), false}} {
 		got, err := f.m.IsLeafCategory(f.ct, c.id)
 		if err != nil || got != c.want {
 			t.Errorf("%s：got %v err %v，want %v", name, got, err, c.want)

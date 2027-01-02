@@ -8,7 +8,6 @@ import (
 	"net/http/httptest"
 	"slices"
 	"testing"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -39,14 +38,16 @@ type delegatedSessions struct {
 	denied []string
 }
 
-func (s *delegatedSessions) TouchDelegation(context.Context, uuid.UUID) error { return nil }
+func (s *delegatedSessions) TouchDelegation(context.Context, ids.DelegationSessionID) error {
+	return nil
+}
 
-func (s *delegatedSessions) OwnDelegationSession(_ context.Context, id uuid.UUID, adminID ids.AdminID) (moddelegation.DelegationSession, error) {
-	if id != uuid.MustParse(delegatedRef) || adminID != idfixture.Admin(31) {
+func (s *delegatedSessions) OwnDelegationSession(_ context.Context, id ids.DelegationSessionID, adminID ids.AdminID) (moddelegation.DelegationSession, error) {
+	if id != ids.MustParse[ids.DelegationSessionID](delegatedRef) || adminID != idfixture.Admin(31) {
 		return moddelegation.DelegationSession{}, apperr.DeveloperOnly(apperr.KindNotFound, "delegation session not found")
 	}
 	return moddelegation.DelegationSession{
-		ID: uuid.MustParse(delegatedRef), Status: moddelegation.DelegationActive, Capabilities: s.caps,
+		ID: ids.MustParse[ids.DelegationSessionID](delegatedRef), Status: moddelegation.DelegationActive, Capabilities: s.caps,
 		Actor:  moddelegation.DelegationActor{AdminID: idfixture.Admin(31)},
 		Target: moddelegation.DelegationTarget{StoreID: delegatedStore},
 	}, nil

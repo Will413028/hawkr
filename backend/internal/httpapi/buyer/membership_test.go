@@ -43,14 +43,15 @@ func (f *fakeOrders) SpendingRecords(_ context.Context, _ ids.BuyerID, storeID i
 	all := f.records[storeID]
 	start := 0
 	if after != nil {
-		start = int(after.ID[14])<<8 | int(after.ID[15])
+		raw := after.ID.UUID()
+		start = int(raw[14])<<8 | int(raw[15])
 	}
 	end := min(start+size, len(all))
 	page := SpendingPage{Records: all[start:end]}
 	if end < len(all) {
 		var id uuid.UUID
 		id[14], id[15] = byte(end>>8), byte(end)
-		page.Next = &SpendingPosition{ID: id}
+		page.Next = &SpendingPosition{ID: ids.From[ids.OrderID](id)}
 	}
 	return page, nil
 }

@@ -72,9 +72,9 @@ func (s *readSeed) order(o orderSpec) seededOrder {
 	return seededOrder{id: id, no: no}
 }
 
-func (s *readSeed) item(orderID ids.OrderID, productID ids.ProductID) uuid.UUID {
+func (s *readSeed) item(orderID ids.OrderID, productID ids.ProductID) ids.OrderItemID {
 	s.t.Helper()
-	id := uuid.NewV7()
+	id := ids.New[ids.OrderItemID](uuid.NewV7)
 	s.exec(`INSERT INTO ordering.order_items (id, order_id, sku_id, product_id, product_title, sku_name, unit_price, quantity, line_total)
 		VALUES ($1, $2, $3, $4, '高麗菜', '一箱', 120, 1, 120)`, id, orderID, uuid.NewV7(), productID)
 	return id

@@ -8,14 +8,14 @@ package store
 import (
 	"context"
 
-	"uuid"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 const getCategory = `-- name: GetCategory :one
 SELECT id, parent_id, name, shopify_taxonomy_id, position FROM catalog.categories WHERE id = $1
 `
 
-func (q *Queries) GetCategory(ctx context.Context, id uuid.UUID) (CatalogCategory, error) {
+func (q *Queries) GetCategory(ctx context.Context, id ids.CategoryID) (CatalogCategory, error) {
 	row := q.db.QueryRow(ctx, getCategory, id)
 	var i CatalogCategory
 	err := row.Scan(
@@ -35,7 +35,7 @@ SELECT EXISTS (
       AND NOT EXISTS (SELECT 1 FROM catalog.categories ch WHERE ch.parent_id = c.id))
 `
 
-func (q *Queries) IsLeafCategory(ctx context.Context, id uuid.UUID) (bool, error) {
+func (q *Queries) IsLeafCategory(ctx context.Context, id ids.CategoryID) (bool, error) {
 	row := q.db.QueryRow(ctx, isLeafCategory, id)
 	var exists bool
 	err := row.Scan(&exists)

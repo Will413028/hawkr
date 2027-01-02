@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
-	"uuid"
 
 	"connectrpc.com/connect"
 	"golang.org/x/sync/errgroup"
@@ -39,7 +38,7 @@ type Home interface {
 }
 
 type CollectionFirstPager interface {
-	CollectionFirstPage(ctx context.Context, id uuid.UUID, size int32) ([]*catalogpb.ProductSummary, string, error)
+	CollectionFirstPage(ctx context.Context, id ids.CollectionID, size int32) ([]*catalogpb.ProductSummary, string, error)
 }
 
 type Cards interface {

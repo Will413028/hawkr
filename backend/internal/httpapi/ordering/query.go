@@ -38,11 +38,18 @@ type Reads interface {
 type Delegated = httpdelegation.Runner
 
 type cursor struct {
+	PlacedAt int64       `json:"t"`
+	ID       ids.OrderID `json:"i"`
+}
+
+func (c cursor) Valid() bool { return !c.ID.IsZero() }
+
+type afterSaleCursor struct {
 	PlacedAt int64     `json:"t"`
 	ID       uuid.UUID `json:"i"`
 }
 
-func (c cursor) Valid() bool { return c.ID != (uuid.UUID{}) }
+func (c afterSaleCursor) Valid() bool { return c.ID != (uuid.UUID{}) }
 
 func decodeCursor(scope, token string) (*modordering.OrderCursor, error) {
 	c, err := rpc.ValidCursor[cursor](scope, token)
@@ -52,11 +59,26 @@ func decodeCursor(scope, token string) (*modordering.OrderCursor, error) {
 	return &modordering.OrderCursor{PlacedAt: time.UnixMicro(c.PlacedAt).UTC(), ID: c.ID}, nil
 }
 
+func decodeAfterSaleCursor(scope, token string) (*modordering.AfterSaleCursor, error) {
+	c, err := rpc.ValidCursor[afterSaleCursor](scope, token)
+	if err != nil || c == nil {
+		return nil, err
+	}
+	return &modordering.AfterSaleCursor{CreatedAt: time.UnixMicro(c.PlacedAt).UTC(), ID: c.ID}, nil
+}
+
 func nextToken(scope string, next *modordering.OrderCursor) string {
 	if next == nil {
 		return ""
 	}
 	return rpc.TokenFor(scope, cursor{PlacedAt: next.PlacedAt.UnixMicro(), ID: next.ID})
+}
+
+func nextAfterSaleToken(scope string, next *modordering.AfterSaleCursor) string {
+	if next == nil {
+		return ""
+	}
+	return rpc.TokenFor(scope, afterSaleCursor{PlacedAt: next.CreatedAt.UnixMicro(), ID: next.ID})
 }
 
 var pagePaths = rpc.FieldPaths{"PageSize": "page_size"}
@@ -123,7 +145,7 @@ func parseTime(path string, t *timestamppb.Timestamp) (time.Time, error) {
 	return t.AsTime(), nil
 }
 
-func (h *App) itemStates(ctx context.Context, buyerID ids.BuyerID, orders []modordering.Order) (map[uuid.UUID]review.ItemState, error) {
+func (h *App) itemStates(ctx context.Context, buyerID ids.BuyerID, orders []modordering.Order) (map[ids.OrderItemID]review.ItemState, error) {
 	var items []review.StateCandidate
 	for _, o := range orders {
 		var completedAt time.Time

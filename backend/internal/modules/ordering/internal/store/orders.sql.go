@@ -130,7 +130,7 @@ type GetOrderForFulfillmentByIDRow struct {
 	Status             string
 	Currency           string
 	PayableAmount      int64
-	VoucherID          *uuid.UUID
+	VoucherID          *ids.VoucherID
 	HandlingDueAt      *time.Time
 	ShippedAt          *time.Time
 	ReceiptConfirmedAt *time.Time
@@ -176,7 +176,7 @@ type GetOrderForFulfillmentByOrderNoRow struct {
 	Status             string
 	Currency           string
 	PayableAmount      int64
-	VoucherID          *uuid.UUID
+	VoucherID          *ids.VoucherID
 	HandlingDueAt      *time.Time
 	ShippedAt          *time.Time
 	ReceiptConfirmedAt *time.Time
@@ -255,7 +255,7 @@ type GetPendingOrderByIDRow struct {
 	BuyerID      ids.BuyerID
 	StoreID      ids.StoreID
 	Status       string
-	VoucherID    *uuid.UUID
+	VoucherID    *ids.VoucherID
 	PaymentDueAt time.Time
 }
 
@@ -364,7 +364,7 @@ type InsertOrderParams struct {
 	ID                     ids.OrderID
 	SourceKind             string
 	CheckoutID             *uuid.UUID
-	QuoteAcceptanceID      *uuid.UUID
+	QuoteAcceptanceID      *ids.QuoteAcceptanceID
 	OrderNo                string
 	BuyerID                ids.BuyerID
 	StoreID                ids.StoreID
@@ -374,7 +374,7 @@ type InsertOrderParams struct {
 	ShippingFee            int64
 	DiscountAmount         int64
 	PayableAmount          int64
-	VoucherID              *uuid.UUID
+	VoucherID              *ids.VoucherID
 	ReceiverName           string
 	ReceiverPhone          string
 	RegionCode             string
@@ -440,7 +440,7 @@ INSERT INTO ordering.order_items (
 `
 
 type InsertOrderItemParams struct {
-	ID           uuid.UUID
+	ID           ids.OrderItemID
 	OrderID      ids.OrderID
 	SkuID        *ids.SkuID
 	ProductID    *ids.ProductID
@@ -483,11 +483,11 @@ INSERT INTO ordering.order_shipping_profiles (
 type InsertOrderShippingProfileParams struct {
 	ID                  uuid.UUID
 	OrderID             ids.OrderID
-	ProfileID           uuid.UUID
+	ProfileID           ids.ShippingProfileID
 	ProfileVersion      int64
 	ZoneName            string
 	IsRestOfWorld       bool
-	OptionID            uuid.UUID
+	OptionID            ids.ShippingOptionID
 	OptionName          string
 	RateKind            string
 	Fee                 int64
@@ -1092,7 +1092,7 @@ type ListPendingOrdersByCheckoutIDRow struct {
 	BuyerID      ids.BuyerID
 	StoreID      ids.StoreID
 	Status       string
-	VoucherID    *uuid.UUID
+	VoucherID    *ids.VoucherID
 	PaymentDueAt time.Time
 }
 
@@ -1312,7 +1312,7 @@ type LockOrderForFulfillmentByIDRow struct {
 	Status             string
 	Currency           string
 	PayableAmount      int64
-	VoucherID          *uuid.UUID
+	VoucherID          *ids.VoucherID
 	HandlingDueAt      *time.Time
 	ShippedAt          *time.Time
 	ReceiptConfirmedAt *time.Time
@@ -1359,7 +1359,7 @@ type LockOrderForFulfillmentByOrderNoRow struct {
 	Status             string
 	Currency           string
 	PayableAmount      int64
-	VoucherID          *uuid.UUID
+	VoucherID          *ids.VoucherID
 	HandlingDueAt      *time.Time
 	ShippedAt          *time.Time
 	ReceiptConfirmedAt *time.Time

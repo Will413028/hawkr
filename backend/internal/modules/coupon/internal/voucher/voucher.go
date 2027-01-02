@@ -177,7 +177,7 @@ func (s *Service) create(ctx context.Context, q *store.Queries, campaignID uuid.
 	if n != 1 {
 		return model.Voucher{}, model.Precondition(ctx, model.ReasonIssueLimitReached)
 	}
-	id := s.d.NewID()
+	id := ids.New[ids.VoucherID](s.d.NewID)
 	n, err = q.InsertVoucher(ctx, store.InsertVoucherParams{
 		ID: id, CampaignID: campaignID, BuyerID: buyerID, Origin: string(origin), Now: now})
 	if err != nil {
@@ -282,7 +282,7 @@ func (s *Service) Issue(ctx context.Context, in IssueInput) (IssueResult, error)
 			return model.Precondition(ctx, model.ReasonIssueLimitReached)
 		}
 		for _, b := range fresh {
-			id := s.d.NewID()
+			id := ids.New[ids.VoucherID](s.d.NewID)
 			if n, err := q.InsertVoucher(ctx, store.InsertVoucherParams{ID: id, CampaignID: c.ID, BuyerID: b, Origin: string(model.OriginGrant), Now: now}); err != nil {
 				return err
 			} else if n != 1 {
@@ -303,7 +303,7 @@ func (s *Service) Issue(ctx context.Context, in IssueInput) (IssueResult, error)
 }
 
 type LockInput struct {
-	VoucherID     uuid.UUID
+	VoucherID     ids.VoucherID
 	BuyerID       ids.BuyerID
 	LockKey       string
 	OrderCurrency string
@@ -513,7 +513,7 @@ func orderNosFromAllocated(alloc []qualify.OrderDiscount) []string {
 	return out
 }
 
-func (s *Service) lostLock(ctx context.Context, q *store.Queries, id uuid.UUID, c model.Campaign, in LockInput) (LockResult, error) {
+func (s *Service) lostLock(ctx context.Context, q *store.Queries, id ids.VoucherID, c model.Campaign, in LockInput) (LockResult, error) {
 	cur, err := q.GetVoucher(ctx, id)
 	if err != nil {
 		return LockResult{}, err
@@ -528,7 +528,7 @@ func (s *Service) lostLock(ctx context.Context, q *store.Queries, id uuid.UUID, 
 }
 
 type RedeemResult struct {
-	VoucherID uuid.UUID
+	VoucherID ids.VoucherID
 	Replayed  bool
 }
 
@@ -653,7 +653,7 @@ func (s *Service) Release(ctx context.Context, orderNo string) (ReleaseResult, e
 }
 
 type VoidInput struct {
-	VoucherID uuid.UUID
+	VoucherID ids.VoucherID
 	AdminID   ids.AdminID
 	Reason    string
 }

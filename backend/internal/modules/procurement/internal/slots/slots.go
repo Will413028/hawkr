@@ -7,6 +7,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 	"github.com/Will413028/hawkr/backend/internal/platform/twaddr"
@@ -57,7 +58,7 @@ const (
 type Resolution struct {
 	Kind ItemResolutionKind
 
-	CategoryID uuid.UUID
+	CategoryID ids.CategoryID
 	Label      string
 }
 
@@ -249,7 +250,7 @@ func boundedText(raw string, maxLen int, reject func(model.SlotKey, Reason), key
 }
 
 func validResolution(r Resolution, reject func(model.SlotKey, Reason)) (Resolution, bool) {
-	if r.Kind != CategoryConfirmed && r.Kind != BuyerDescribed || (r.Kind == CategoryConfirmed) != (r.CategoryID != uuid.Nil()) {
+	if r.Kind != CategoryConfirmed && r.Kind != BuyerDescribed || (r.Kind == CategoryConfirmed) != (!r.CategoryID.IsZero()) {
 		reject(ItemResolution, ReasonResolutionUnknownKind)
 		return Resolution{}, false
 	}

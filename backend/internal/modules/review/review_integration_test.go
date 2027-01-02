@@ -404,7 +404,7 @@ func TestSubmitRules(t *testing.T) {
 	if _, err := f.module.Submit(ctx, review.SubmitInput{BuyerID: other.BuyerID, OrderNo: it2.orderNo, OrderItemID: it2.itemID, Rating: 5}); kindOf(err) != apperr.KindNotFound || review.ReasonOf(err) != review.ReasonOrderNotFound {
 		t.Fatalf("別人的訂單：%v", err)
 	}
-	if _, err := f.module.Submit(ctx, review.SubmitInput{BuyerID: b.BuyerID, OrderNo: it2.orderNo, OrderItemID: uuid.NewV7(), Rating: 5}); kindOf(err) != apperr.KindInvalidInput {
+	if _, err := f.module.Submit(ctx, review.SubmitInput{BuyerID: b.BuyerID, OrderNo: it2.orderNo, OrderItemID: ids.New[ids.OrderItemID](uuid.NewV7), Rating: 5}); kindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("項目不在訂單：%v", err)
 	}
 	f.orders.mu.Lock()
@@ -649,7 +649,7 @@ func TestListMyReviewsFiltersByOrderItem(t *testing.T) {
 	if !sameIDs(reviewIDsOf(two), r2.ID) {
 		t.Fatalf("帶 r2 的訂單項目只回 r2：%v", reviewIDsOf(two))
 	}
-	if none := must[review.Page](t)(f.module.ListMyReviews(ctx, author.BuyerID, new(uuid.NewV7()), nil, 50)); len(none.Reviews) != 0 {
+	if none := must[review.Page](t)(f.module.ListMyReviews(ctx, author.BuyerID, new(ids.New[ids.OrderItemID](uuid.NewV7)), nil, 50)); len(none.Reviews) != 0 {
 		t.Fatalf("不存在的訂單項目回空：%v", reviewIDsOf(none))
 	}
 	if all := must[review.Page](t)(f.module.ListMyReviews(ctx, author.BuyerID, nil, nil, 50)); !sameIDs(reviewIDsOf(all), r2.ID, r1.ID) {

@@ -195,7 +195,7 @@ type catalogSearch struct {
 
 func (p catalogSearch) Page(ctx context.Context, q SearchQuery, after SearchCursor) (SearchPage, error) {
 	keyword := strings.TrimSpace(q.Keyword)
-	hasCategory := q.CategoryID != uuid.Nil()
+	hasCategory := !q.CategoryID.IsZero()
 	if hasCategory == (keyword != "") {
 		return SearchPage{}, errors.New("procurement：商品搜尋要分類 ID 或關鍵字其中一個")
 	}
@@ -205,7 +205,7 @@ func (p catalogSearch) Page(ctx context.Context, q SearchQuery, after SearchCurs
 	}
 	f := catalog.PublicFilter{Query: keyword}
 	if hasCategory {
-		f.CategoryIDs = []uuid.UUID{q.CategoryID}
+		f.CategoryIDs = []ids.CategoryID{q.CategoryID}
 	}
 	pg, err := p.catalog.ListPublicProducts(ctx, p.now(), f, catalog.SortSales, cursor, searchPageSize)
 	if err != nil {

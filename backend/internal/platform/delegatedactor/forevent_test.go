@@ -3,10 +3,12 @@ package delegatedactor
 import (
 	"testing"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func TestForEventDerivesADistinctDeterministicAuditID(t *testing.T) {
-	a := &Actor{SessionID: uuid.MustParse("0196a2b0-0000-7000-8000-000000000009"), RequestID: "r", AuditID: uuid.New()}
+	a := &Actor{SessionID: ids.MustParse[ids.DelegationSessionID]("0196a2b0-0000-7000-8000-000000000009"), RequestID: "r", AuditID: uuid.New()}
 	p := a.ForEvent("publish")
 	if p.AuditID == a.AuditID || p.AuditID != a.ForEvent("publish").AuditID || p.AuditID == a.ForEvent("other").AuditID {
 		t.Fatalf("派生 ID %s、原 ID %s", p.AuditID, a.AuditID)

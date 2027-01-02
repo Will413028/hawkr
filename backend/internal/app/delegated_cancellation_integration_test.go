@@ -14,6 +14,7 @@ import (
 	httpdelegation "github.com/Will413028/hawkr/backend/internal/httpapi/delegation"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/shippingfixture"
 )
@@ -33,9 +34,9 @@ func newDelegatedCancellation(t *testing.T) *delegatedShipping {
 	return s
 }
 
-func (s *delegatedShipping) cancel(session uuid.UUID, msg *pb.CancelSellerOrderRequest) (*pb.CancelSellerOrderResponse, error) {
+func (s *delegatedShipping) cancel(session ids.DelegationSessionID, msg *pb.CancelSellerOrderRequest) (*pb.CancelSellerOrderResponse, error) {
 	req := connect.NewRequest(msg)
-	if session != (uuid.UUID{}) {
+	if !session.IsZero() {
 		req.Header().Set(adminPrincipalHeader, "1")
 		req.Header().Set(httpdelegation.DelegationSessionHeader, session.String())
 	}
@@ -61,7 +62,7 @@ func (s *delegatedShipping) refundJobs() int {
 	return s.count("river.river_job WHERE kind = 'ordering.submit_refund'")
 }
 
-func (s *delegatedShipping) refusedCancel(session uuid.UUID, orderNo string, code connect.Code) {
+func (s *delegatedShipping) refusedCancel(session ids.DelegationSessionID, orderNo string, code connect.Code) {
 	s.t.Helper()
 	_, err := s.cancel(session, cancelMessage(orderNo))
 	if connect.CodeOf(err) != code {
@@ -99,7 +100,7 @@ func TestDelegatedCancelRefundsAndNotifiesOnceAndLeavesOneAuditRow(t *testing.T)
 	s.refusedAgain(session, orderNo)
 }
 
-func (s *delegatedShipping) refusedAgain(session uuid.UUID, orderNo string) {
+func (s *delegatedShipping) refusedAgain(session ids.DelegationSessionID, orderNo string) {
 	s.t.Helper()
 	_, err := s.cancel(session, cancelMessage(orderNo))
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
@@ -114,9 +115,9 @@ func TestOwnerCancelNotifiesNoOwnerAndLeavesNoDelegatedAuditRow(t *testing.T) {
 	s := newDelegatedCancellation(t)
 	orderNo := s.paidOrder()
 	msg := cancelMessage(orderNo)
-	first, err := s.cancel(uuid.UUID{}, msg)
+	first, err := s.cancel(ids.DelegationSessionID{}, msg)
 	s.must(err)
-	again, err := s.cancel(uuid.UUID{}, msg)
+	again, err := s.cancel(ids.DelegationSessionID{}, msg)
 	s.must(err)
 	if !proto.Equal(first, again) || s.orderStatus(orderNo) != "CANCELLED" || s.refundJobs() != 1 {
 		t.Fatalf("first = %v, again = %v, refunds %d", first, again, s.refundJobs())
@@ -124,7 +125,7 @@ func TestOwnerCancelNotifiesNoOwnerAndLeavesNoDelegatedAuditRow(t *testing.T) {
 	if n := s.count("delegation.admin_operation_audit_logs"); n != 0 || s.ownerNotices() != 0 {
 		t.Fatalf("audit rows %d, owner notices %d", n, s.ownerNotices())
 	}
-	if _, err := s.cancel(uuid.UUID{}, cancelMessage(orderNo)); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+	if _, err := s.cancel(ids.DelegationSessionID{}, cancelMessage(orderNo)); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("a new request on a cancelled order = %v", err)
 	}
 }

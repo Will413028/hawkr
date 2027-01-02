@@ -414,7 +414,7 @@ func TestPublicFiltersAndStoreScopedList(t *testing.T) {
 	a, aAcct := f.store()
 	b, bAcct := f.store()
 	c, cAcct := f.store()
-	var parent uuid.UUID
+	var parent ids.CategoryID
 	f.must(f.d.Pool().QueryRow(f.ct, `SELECT parent_id FROM catalog.categories WHERE id = $1`, f.leaf()).Scan(&parent))
 	withTags := func(title string, price int64, tags ...string) ProductInput {
 		in := f.input(title)
@@ -445,7 +445,7 @@ func TestPublicFiltersAndStoreScopedList(t *testing.T) {
 			t.Errorf("%s: %v, want %v", name, got, idList)
 		}
 	}
-	same("a top-level category covers its leaves", list(PublicFilter{CategoryIDs: []uuid.UUID{parent}}), pa, pb, pc)
+	same("a top-level category covers its leaves", list(PublicFilter{CategoryIDs: []ids.CategoryID{parent}}), pa, pb, pc)
 	same("hashtag any", list(PublicFilter{Hashtags: []string{"x", "y"}}), pa, pb)
 	same("hashtag all", list(PublicFilter{Hashtags: []string{"x", "y"}, HashtagAll: true}), pa)
 	same("hashtag all ignores duplicate and differently written names", list(PublicFilter{Hashtags: []string{"#x", "x", "X", "y"}, HashtagAll: true}), pa)

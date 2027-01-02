@@ -21,7 +21,7 @@ WHERE id = $2 AND order_data_cleared_at IS NULL
 
 type ClearAcceptanceOrderDataParams struct {
 	Now time.Time
-	ID  uuid.UUID
+	ID  ids.QuoteAcceptanceID
 }
 
 func (q *Queries) ClearAcceptanceOrderData(ctx context.Context, arg ClearAcceptanceOrderDataParams) (int64, error) {
@@ -42,7 +42,7 @@ type GetAcceptancePartiesRow struct {
 	StoreID   ids.StoreID
 }
 
-func (q *Queries) GetAcceptanceParties(ctx context.Context, acceptanceID uuid.UUID) (GetAcceptancePartiesRow, error) {
+func (q *Queries) GetAcceptanceParties(ctx context.Context, acceptanceID ids.QuoteAcceptanceID) (GetAcceptancePartiesRow, error) {
 	row := q.db.QueryRow(ctx, getAcceptanceParties, acceptanceID)
 	var i GetAcceptancePartiesRow
 	err := row.Scan(&i.RequestID, &i.BuyerID, &i.StoreID)
@@ -57,19 +57,19 @@ LIMIT $2::int
 `
 
 type ListUnclearedAcceptanceIDsParams struct {
-	AfterID  uuid.UUID
+	AfterID  ids.QuoteAcceptanceID
 	PageSize int32
 }
 
-func (q *Queries) ListUnclearedAcceptanceIDs(ctx context.Context, arg ListUnclearedAcceptanceIDsParams) ([]uuid.UUID, error) {
+func (q *Queries) ListUnclearedAcceptanceIDs(ctx context.Context, arg ListUnclearedAcceptanceIDsParams) ([]ids.QuoteAcceptanceID, error) {
 	rows, err := q.db.Query(ctx, listUnclearedAcceptanceIDs, arg.AfterID, arg.PageSize)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.QuoteAcceptanceID{}
 	for rows.Next() {
-		var id uuid.UUID
+		var id ids.QuoteAcceptanceID
 		if err := rows.Scan(&id); err != nil {
 			return nil, err
 		}
@@ -87,7 +87,7 @@ WHERE a.id = $1
 FOR UPDATE OF r
 `
 
-func (q *Queries) LockAcceptanceRequest(ctx context.Context, acceptanceID uuid.UUID) (uuid.UUID, error) {
+func (q *Queries) LockAcceptanceRequest(ctx context.Context, acceptanceID ids.QuoteAcceptanceID) (uuid.UUID, error) {
 	row := q.db.QueryRow(ctx, lockAcceptanceRequest, acceptanceID)
 	var id uuid.UUID
 	err := row.Scan(&id)

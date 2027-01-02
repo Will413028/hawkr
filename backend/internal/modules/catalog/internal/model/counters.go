@@ -1,8 +1,6 @@
 package model
 
 import (
-	"uuid"
-
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
@@ -21,7 +19,7 @@ type SkuSnapshot struct {
 	StoreID      ids.StoreID
 	ProductTitle string
 
-	ShippingProfileID *uuid.UUID
+	ShippingProfileID *ids.ShippingProfileID
 
 	SkuName string
 

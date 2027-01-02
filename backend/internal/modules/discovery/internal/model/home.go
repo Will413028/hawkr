@@ -2,7 +2,8 @@ package model
 
 import (
 	"errors"
-	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type HomeBlockKind string
@@ -25,7 +26,7 @@ var (
 
 type HomeBlockInput struct {
 	Kind         HomeBlockKind
-	CollectionID *uuid.UUID
+	CollectionID *ids.CollectionID
 	TitleZhTW    string
 	TitleEn      string
 	IntroZhTW    string
@@ -35,7 +36,7 @@ type HomeBlockInput struct {
 type HomeBlock struct {
 	Position     int32
 	Kind         HomeBlockKind
-	CollectionID *uuid.UUID
+	CollectionID *ids.CollectionID
 	TitleZhTW    string
 	TitleEn      string
 	IntroZhTW    string

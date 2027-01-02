@@ -31,7 +31,7 @@ func (f *fakeActivity) StoreDelegationSessions(_ context.Context, storeID ids.St
 	return f.sessions, nil
 }
 
-func (f *fakeActivity) StoreDelegationActions(_ context.Context, storeID ids.StoreID, _ uuid.UUID, _ moddelegation.DelegationPaging) (moddelegation.SellerActionPage, error) {
+func (f *fakeActivity) StoreDelegationActions(_ context.Context, storeID ids.StoreID, _ ids.DelegationSessionID, _ moddelegation.DelegationPaging) (moddelegation.SellerActionPage, error) {
 	f.actionStores = append(f.actionStores, storeID)
 	return f.actions, nil
 }
@@ -73,7 +73,7 @@ func TestActivityIsScopedToTheCallersOwnStore(t *testing.T) {
 
 func TestActivityTokenOfAnotherStoreIsRefused(t *testing.T) {
 	m := &fakeActivity{sessions: moddelegation.SellerSessionPage{
-		Sessions: []moddelegation.SellerSession{{ID: uuid.MustParse("0196a2b0-0000-7000-8000-000000000009")}},
+		Sessions: []moddelegation.SellerSession{{ID: ids.MustParse[ids.DelegationSessionID]("0196a2b0-0000-7000-8000-000000000009")}},
 		Next:     &moddelegation.PageKey{CreatedAt: time.Unix(1_800_000_000, 0).UTC(), ID: "0196a2b0-0000-7000-8000-000000000009"},
 	}}
 	h := NewApp(m, rpc.NewCaller(nil, fakeStores{idfixture.Account(5): idfixture.Store(77), idfixture.Account(6): idfixture.Store(88)}))
@@ -131,7 +131,7 @@ func TestSellerStateIsTheCoarseEndCategory(t *testing.T) {
 func TestSessionAndActionMappingKeepsWhatTheSellerSees(t *testing.T) {
 	end := time.Unix(1_800_000_600, 0).UTC()
 	s := sellerSessionPB(moddelegation.SellerSession{
-		ID: uuid.MustParse("0196a2b0-0000-7000-8000-000000000009"), DisplayCode: "OPS-0123456789ABC", AdminName: "王小明", Reason: moddelegation.ReasonContentGovernance, CaseReference: "HK-2026-0001",
+		ID: ids.MustParse[ids.DelegationSessionID]("0196a2b0-0000-7000-8000-000000000009"), DisplayCode: "OPS-0123456789ABC", AdminName: "王小明", Reason: moddelegation.ReasonContentGovernance, CaseReference: "HK-2026-0001",
 		Capabilities: []moddelegation.Capability{moddelegation.CapabilityProductsRead}, IssuedAt: time.Unix(1_800_000_000, 0).UTC(), EndedAt: &end,
 		EndReason: moddelegation.EndedByOperator, ReadCount: 1, ChangeCount: 2, RevealCount: 3,
 	})
@@ -153,7 +153,7 @@ func TestSessionAndActionMappingKeepsWhatTheSellerSees(t *testing.T) {
 
 func TestSellerSessionsCarryTheRetentionFlagAndDays(t *testing.T) {
 	m := &fakeActivity{sessions: moddelegation.SellerSessionPage{
-		Sessions:           []moddelegation.SellerSession{{ID: uuid.MustParse("0196a2b0-0000-7000-8000-000000000001"), RecordsExpired: true}, {ID: uuid.MustParse("0196a2b0-0000-7000-8000-000000000002")}},
+		Sessions:           []moddelegation.SellerSession{{ID: ids.MustParse[ids.DelegationSessionID]("0196a2b0-0000-7000-8000-000000000001"), RecordsExpired: true}, {ID: ids.MustParse[ids.DelegationSessionID]("0196a2b0-0000-7000-8000-000000000002")}},
 		AuditRetentionDays: 730,
 	}}
 	h := NewApp(m, rpc.NewCaller(nil, fakeStores{idfixture.Account(5): idfixture.Store(77)}))

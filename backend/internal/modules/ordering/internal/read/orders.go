@@ -21,7 +21,8 @@ import (
 var (
 	earliestPlacedAt = time.Date(1, 1, 1, 0, 0, 0, 0, time.UTC)
 	latestPlacedAt   = time.Date(9999, 12, 31, 0, 0, 0, 0, time.UTC)
-	lastOrderID      = uuid.UUID{0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff}
+	lastOrderID      = ids.From[ids.OrderID](lastAfterSaleID)
+	lastAfterSaleID  = uuid.UUID{0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff}
 )
 
 func (s *Service) ListOrders(ctx context.Context, buyerID ids.BuyerID, f model.OrderFilter, after *model.OrderCursor, size int32) (model.OrderPage, error) {
@@ -38,7 +39,7 @@ func (s *Service) ListOrders(ctx context.Context, buyerID ids.BuyerID, f model.O
 	at, id := seek(after)
 	q := s.q(ctx)
 	rows, err := q.ListBuyerOrderPage(ctx, store.ListBuyerOrderPageParams{
-		BuyerID: buyerID, Statuses: statusStrings(f.Statuses), PlacedFrom: from, KeywordPattern: keywordPattern(f.Keyword), AfterPlacedAt: at, AfterID: id, PageLimit: size + 1,
+		BuyerID: buyerID, Statuses: statusStrings(f.Statuses), PlacedFrom: from, KeywordPattern: keywordPattern(f.Keyword), AfterPlacedAt: at, AfterID: id.UUID(), PageLimit: size + 1,
 	})
 	if err != nil {
 		return model.OrderPage{}, err
@@ -67,7 +68,7 @@ func (s *Service) ListSellerOrders(ctx context.Context, storeID ids.StoreID, f m
 	at, id := seek(after)
 	rows, err := s.q(ctx).ListStoreOrderPage(ctx, store.ListStoreOrderPageParams{
 		StoreID: storeID, Statuses: statusStrings(f.Statuses), BuyerID: db.NullID(f.BuyerID.UUID()), PlacedFrom: from, PlacedTo: to,
-		MatchRecipient: f.MatchRecipient, KeywordPattern: keywordPattern(f.Keyword), AfterPlacedAt: at, AfterID: id, PageLimit: size + 1,
+		MatchRecipient: f.MatchRecipient, KeywordPattern: keywordPattern(f.Keyword), AfterPlacedAt: at, AfterID: id.UUID(), PageLimit: size + 1,
 	})
 	if err != nil {
 		return model.OrderPage{}, err
@@ -93,7 +94,7 @@ func (s *Service) SearchOrders(ctx context.Context, f model.SearchOrderFilter, a
 	at, id := seek(after)
 	rows, err := s.q(ctx).SearchOrderPage(ctx, store.SearchOrderPageParams{
 		OrderNo: f.OrderNo, BuyerID: db.NullID(f.BuyerID.UUID()), StoreID: ids.UUIDPtr(db.NullID(f.StoreID)), Statuses: statusStrings(f.Statuses),
-		AfterPlacedAt: at, AfterID: id, PageLimit: size + 1,
+		AfterPlacedAt: at, AfterID: id.UUID(), PageLimit: size + 1,
 	})
 	if err != nil {
 		return model.OrderPage{}, err
@@ -304,7 +305,7 @@ func (s *Service) page(ctx context.Context, orders []model.Order, size int32) (m
 	if len(orders) > int(size) {
 		out.Orders = orders[:size]
 		last := out.Orders[size-1]
-		out.Next = &model.OrderCursor{PlacedAt: last.PlacedAt, ID: last.ID.UUID()}
+		out.Next = &model.OrderCursor{PlacedAt: last.PlacedAt, ID: last.ID}
 	}
 	if err := s.attachLines(ctx, out.Orders); err != nil {
 		return model.OrderPage{}, err
@@ -382,7 +383,7 @@ func checkOrderPageSize(size int32) error {
 	return nil
 }
 
-func seek(after *model.OrderCursor) (time.Time, uuid.UUID) {
+func seek(after *model.OrderCursor) (time.Time, ids.OrderID) {
 	if after == nil {
 		return latestPlacedAt, lastOrderID
 	}

@@ -67,7 +67,7 @@ func FailureReason(t *testing.T, cause error) string {
 	return c
 }
 
-var testSessionID = uuid.MustParse("0196a2b0-0000-7000-8000-000000000007")
+var testSessionID = ids.MustParse[ids.DelegationSessionID]("0196a2b0-0000-7000-8000-000000000007")
 
 func caller(status DelegationStatus, m DelegatedMethod, caps ...Capability) DelegatedCaller {
 	return DelegatedCaller{

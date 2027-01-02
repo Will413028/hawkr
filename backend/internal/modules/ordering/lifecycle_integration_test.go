@@ -223,7 +223,7 @@ func (f *lifecycleFixture) createStoreAndProduct(t *testing.T, subject, storeNam
 	if err != nil {
 		t.Fatal(err)
 	}
-	var catID uuid.UUID
+	var catID ids.CategoryID
 	for _, c := range cats {
 		if c.IsLeaf() {
 			catID = c.ID
@@ -251,7 +251,7 @@ func (f *lifecycleFixture) createStoreAndProduct(t *testing.T, subject, storeNam
 	return storeID, p.Skus[0].ID, opts[0].ID.String()
 }
 
-func (f *lifecycleFixture) claimPlatformVoucher(t *testing.T, buyerID ids.BuyerID, discount, threshold int64) uuid.UUID {
+func (f *lifecycleFixture) claimPlatformVoucher(t *testing.T, buyerID ids.BuyerID, discount, threshold int64) ids.VoucherID {
 	t.Helper()
 	ctx := context.Background()
 	c, err := f.coupon.CreateCampaign(ctx, coupon.CreateCampaignInput{
@@ -282,7 +282,7 @@ func (f *lifecycleFixture) claimPlatformVoucher(t *testing.T, buyerID ids.BuyerI
 	return res.Voucher.ID
 }
 
-func (f *lifecycleFixture) claimStoreVoucher(t *testing.T, storeID ids.StoreID, buyerID ids.BuyerID, discount, threshold int64) uuid.UUID {
+func (f *lifecycleFixture) claimStoreVoucher(t *testing.T, storeID ids.StoreID, buyerID ids.BuyerID, discount, threshold int64) ids.VoucherID {
 	t.Helper()
 	ctx := context.Background()
 	c, err := f.coupon.CreateCampaign(ctx, coupon.CreateCampaignInput{
@@ -323,16 +323,16 @@ func (f *lifecycleFixture) orderStatus(t *testing.T, orderNo string) string {
 	return s
 }
 
-func (f *lifecycleFixture) orderVoucherID(t *testing.T, orderNo string) *uuid.UUID {
+func (f *lifecycleFixture) orderVoucherID(t *testing.T, orderNo string) *ids.VoucherID {
 	t.Helper()
-	var id *uuid.UUID
+	var id *ids.VoucherID
 	if err := f.d.Pool().QueryRow(context.Background(), `SELECT voucher_id FROM ordering.orders WHERE order_no = $1`, orderNo).Scan(&id); err != nil {
 		t.Fatal(err)
 	}
 	return id
 }
 
-func (f *lifecycleFixture) voucherStatus(t *testing.T, voucherID uuid.UUID) string {
+func (f *lifecycleFixture) voucherStatus(t *testing.T, voucherID ids.VoucherID) string {
 	t.Helper()
 	var s string
 	if err := f.d.Pool().QueryRow(context.Background(), `SELECT status FROM coupon.coupon_vouchers WHERE id = $1`, voucherID).Scan(&s); err != nil {
@@ -357,7 +357,7 @@ func (f *lifecycleFixture) setZeroShipping(t *testing.T, storeID ids.StoreID, op
 	if err != nil || len(profs) == 0 {
 		t.Fatalf("ShippingProfiles(%s): profs=%v err=%v", storeID, profs, err)
 	}
-	optID, err := uuid.Parse(optHandle)
+	optID, err := ids.Parse[ids.ShippingOptionID](optHandle)
 	if err != nil {
 		t.Fatal(err)
 	}

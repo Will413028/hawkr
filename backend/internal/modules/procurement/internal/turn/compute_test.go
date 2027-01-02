@@ -19,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/run"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/slots"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/twaddr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -28,16 +29,16 @@ var now = time.Date(2026, 11, 22, 3, 0, 0, 0, time.UTC)
 type fakeResolver struct {
 	res    resolver.Resolution
 	byTerm map[string][]resolver.Match
-	leaves map[uuid.UUID][]resolver.Match
+	leaves map[ids.CategoryID][]resolver.Match
 	err    error
 	calls  int
 }
 
-func (f *fakeResolver) Leaves(_ context.Context, rootID uuid.UUID) ([]resolver.Match, error) {
+func (f *fakeResolver) Leaves(_ context.Context, rootID ids.CategoryID) ([]resolver.Match, error) {
 	return f.leaves[rootID], f.err
 }
 
-func (f *fakeResolver) Leaf(_ context.Context, id uuid.UUID) (resolver.Match, bool, error) {
+func (f *fakeResolver) Leaf(_ context.Context, id ids.CategoryID) (resolver.Match, bool, error) {
 	var all []resolver.Match
 	all = append(all, f.res.Matches...)
 	for _, ms := range f.byTerm {
@@ -93,18 +94,18 @@ func match(id int64, name, path string) resolver.Match {
 
 func nilIDMatch(name, path string) resolver.Match {
 	m := match(1, name, path)
-	m.CategoryID = uuid.Nil()
+	m.CategoryID = ids.CategoryID{}
 	return m
 }
 
-func rootID(name string) uuid.UUID {
+func rootID(name string) ids.CategoryID {
 	h := fnv.New32a()
 	_, _ = h.Write([]byte(name))
-	return uuid.MustParse(fmt.Sprintf("00000000-0000-7000-9000-%012d", h.Sum32()%100000+1))
+	return ids.MustParse[ids.CategoryID](fmt.Sprintf("00000000-0000-7000-9000-%012d", h.Sum32()%100000+1))
 }
 
-func catID(n int64) uuid.UUID {
-	return uuid.MustParse(fmt.Sprintf("00000000-0000-7000-8000-%012d", n))
+func catID(n int64) ids.CategoryID {
+	return ids.MustParse[ids.CategoryID](fmt.Sprintf("00000000-0000-7000-8000-%012d", n))
 }
 
 func optID(n int64) string { return "category-" + catID(n).String() }

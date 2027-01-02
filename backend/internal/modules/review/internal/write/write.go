@@ -172,7 +172,7 @@ func (s *Service) checkSubmit(l uitext.Locale, in *model.SubmitInput) (string, i
 	if in.OrderNo == "" {
 		return "", 0, apperr.ForUser(apperr.KindInvalidInput, text.ReviewOrderRequired(l)).On("OrderNo")
 	}
-	if in.OrderItemID == uuid.Nil() {
+	if in.OrderItemID.IsZero() {
 		return "", 0, apperr.ForUser(apperr.KindInvalidInput, text.ReviewOrderItemInvalid(l)).On("OrderItemID")
 	}
 	if in.Rating < model.MinRating || in.Rating > model.MaxRating {
@@ -209,7 +209,7 @@ func (s *Service) checkSubmit(l uitext.Locale, in *model.SubmitInput) (string, i
 	return content, int16(in.Rating), nil
 }
 
-func findItem(items []model.OrderItem, id uuid.UUID) (model.OrderItem, bool) {
+func findItem(items []model.OrderItem, id ids.OrderItemID) (model.OrderItem, bool) {
 	for _, it := range items {
 		if it.OrderItemID == id {
 			return it, true

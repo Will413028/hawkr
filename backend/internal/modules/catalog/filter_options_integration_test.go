@@ -3,7 +3,6 @@
 package catalog
 
 import (
-	"bytes"
 	"errors"
 	"maps"
 	"slices"
@@ -15,7 +14,7 @@ import (
 
 const testBuyerCurrency = "TWD"
 
-func (f *productFixture) leavesInTwoTopCategories() (first, second, firstTop uuid.UUID) {
+func (f *productFixture) leavesInTwoTopCategories() (first, second, firstTop ids.CategoryID) {
 	f.t.Helper()
 	rows, err := f.d.Pool().Query(f.ct, `SELECT id, parent_id FROM catalog.categories WHERE parent_id IS NOT NULL ORDER BY parent_id, id`)
 	if err != nil {
@@ -23,12 +22,12 @@ func (f *productFixture) leavesInTwoTopCategories() (first, second, firstTop uui
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var id, parent uuid.UUID
+		var id, parent ids.CategoryID
 		if err := rows.Scan(&id, &parent); err != nil {
 			f.t.Fatal(err)
 		}
 		switch {
-		case first == uuid.UUID{}:
+		case first.IsZero():
 			first, firstTop = id, parent
 		case parent != firstTop:
 			return first, id, firstTop
@@ -38,7 +37,7 @@ func (f *productFixture) leavesInTwoTopCategories() (first, second, firstTop uui
 	return first, second, firstTop
 }
 
-func (f *productFixture) inCategory(storeID ids.StoreID, acct ids.AccountID, leaf uuid.UUID, title string, skus ...SkuInput) Product {
+func (f *productFixture) inCategory(storeID ids.StoreID, acct ids.AccountID, leaf ids.CategoryID, title string, skus ...SkuInput) Product {
 	f.t.Helper()
 	in := f.input(title)
 	in.CategoryID, in.Skus = leaf, skus
@@ -54,12 +53,12 @@ func (f *productFixture) options(filter PublicFilter) FilterOptions {
 	return out
 }
 
-func categoryCounts(t *testing.T, o FilterOptions) map[uuid.UUID]int32 {
+func categoryCounts(t *testing.T, o FilterOptions) map[ids.CategoryID]int32 {
 	t.Helper()
-	if !slices.IsSortedFunc(o.Categories, func(a, b CategoryCount) int { return bytes.Compare(a.CategoryID[:], b.CategoryID[:]) }) {
+	if !slices.IsSortedFunc(o.Categories, func(a, b CategoryCount) int { return a.CategoryID.Compare(b.CategoryID) }) {
 		t.Fatalf("categories are not in a fixed order: %v", o.Categories)
 	}
-	out := map[uuid.UUID]int32{}
+	out := map[ids.CategoryID]int32{}
 	for _, c := range o.Categories {
 		out[c.CategoryID] = c.Count
 	}
@@ -70,7 +69,7 @@ type optionsFixture struct {
 	*productFixture
 	store        ids.StoreID
 	account      ids.AccountID
-	a, b, topOfA uuid.UUID
+	a, b, topOfA ids.CategoryID
 }
 
 func newOptionsFixture(t *testing.T) optionsFixture {
@@ -88,11 +87,11 @@ func newOptionsFixture(t *testing.T) optionsFixture {
 func TestFilterOptionsCategoriesIgnoreTheSelectedCategories(t *testing.T) {
 	t.Parallel()
 	f := newOptionsFixture(t)
-	got := categoryCounts(t, f.options(PublicFilter{CategoryIDs: []uuid.UUID{f.a}}))
-	if want := map[uuid.UUID]int32{f.a: 2, f.b: 1}; !maps.Equal(got, want) {
+	got := categoryCounts(t, f.options(PublicFilter{CategoryIDs: []ids.CategoryID{f.a}}))
+	if want := map[ids.CategoryID]int32{f.a: 2, f.b: 1}; !maps.Equal(got, want) {
 		t.Fatalf("category counts = %v, want %v", got, want)
 	}
-	if total := f.options(PublicFilter{CategoryIDs: []uuid.UUID{f.a}}).Total; total.Size != 2 || total.LowerBound {
+	if total := f.options(PublicFilter{CategoryIDs: []ids.CategoryID{f.a}}).Total; total.Size != 2 || total.LowerBound {
 		t.Fatalf("the total applies the categories: %+v", total)
 	}
 }
@@ -105,7 +104,7 @@ func TestFilterOptionsOnSaleCountFollowsTheOtherConditionsOnly(t *testing.T) {
 			t.Errorf("%s: on sale count = %d, want 2", name, got)
 		}
 	}
-	if got := categoryCounts(t, f.options(PublicFilter{OnSale: true})); !maps.Equal(got, map[uuid.UUID]int32{f.a: 1, f.b: 1}) {
+	if got := categoryCounts(t, f.options(PublicFilter{OnSale: true})); !maps.Equal(got, map[ids.CategoryID]int32{f.a: 1, f.b: 1}) {
 		t.Fatalf("the categories apply on_sale: %v", got)
 	}
 }
@@ -119,7 +118,7 @@ func TestFilterOptionsPriceRangeIgnoresThePriceBounds(t *testing.T) {
 	if got.Price == nil || *got.Price != (PriceRange{Min: 100, Max: 900, Currency: testBuyerCurrency}) {
 		t.Fatalf("price range = %+v, want 100..900", got.Price)
 	}
-	if counts := categoryCounts(t, got); !maps.Equal(counts, map[uuid.UUID]int32{f.a: 1}) {
+	if counts := categoryCounts(t, got); !maps.Equal(counts, map[ids.CategoryID]int32{f.a: 1}) {
 		t.Fatalf("the categories apply the price bounds: %v", counts)
 	}
 	if got.OnSaleCount != 1 {
@@ -132,7 +131,7 @@ func TestFilterOptionsPriceRangeKeepsCategoriesWithoutACountedProduct(t *testing
 	f := newOptionsFixture(t)
 	lo, hi := int64(50), int64(200)
 	got := f.options(PublicFilter{PriceMin: &lo, PriceMax: &hi, PriceCurrency: testBuyerCurrency})
-	if counts := categoryCounts(t, got); !maps.Equal(counts, map[uuid.UUID]int32{f.a: 1}) {
+	if counts := categoryCounts(t, got); !maps.Equal(counts, map[ids.CategoryID]int32{f.a: 1}) {
 		t.Fatalf("only the category with a product inside the bounds is listed: %v", counts)
 	}
 	if got.Price == nil || got.Price.Max != 900 {
@@ -143,14 +142,14 @@ func TestFilterOptionsPriceRangeKeepsCategoriesWithoutACountedProduct(t *testing
 func TestFilterOptionsOfATopCategoryKeepSaleAndPriceInside(t *testing.T) {
 	t.Parallel()
 	f := newOptionsFixture(t)
-	got := f.options(PublicFilter{CategoryIDs: []uuid.UUID{f.topOfA}})
+	got := f.options(PublicFilter{CategoryIDs: []ids.CategoryID{f.topOfA}})
 	if got.OnSaleCount != 1 {
 		t.Errorf("on sale count = %d, want 1", got.OnSaleCount)
 	}
 	if got.Price == nil || got.Price.Min != 100 || got.Price.Max != 500 {
 		t.Errorf("price range = %+v, want 100..500", got.Price)
 	}
-	if counts := categoryCounts(t, got); !maps.Equal(counts, map[uuid.UUID]int32{f.a: 2, f.b: 1}) {
+	if counts := categoryCounts(t, got); !maps.Equal(counts, map[ids.CategoryID]int32{f.a: 2, f.b: 1}) {
 		t.Errorf("the category counts are not limited by the selection: %v", counts)
 	}
 }
@@ -159,7 +158,7 @@ func TestFilterOptionsMatchTheKeywordAndAreEmptyWithoutMatches(t *testing.T) {
 	t.Parallel()
 	f := newOptionsFixture(t)
 	got := f.options(PublicFilter{Query: "山藥"})
-	if counts := categoryCounts(t, got); !maps.Equal(counts, map[uuid.UUID]int32{f.a: 2}) {
+	if counts := categoryCounts(t, got); !maps.Equal(counts, map[ids.CategoryID]int32{f.a: 2}) {
 		t.Fatalf("keyword categories = %v", counts)
 	}
 	none := f.options(PublicFilter{Query: "沒有這種商品"})
@@ -176,7 +175,7 @@ func TestFilterOptionsCountOnlyProductsBuyersSee(t *testing.T) {
 	f.setExposable(hidden, false)
 	f.create(f.store, f.account, f.input("draft"))
 	got := f.options(PublicFilter{})
-	if counts := categoryCounts(t, got); !maps.Equal(counts, map[uuid.UUID]int32{f.a: 2, f.b: 1}) {
+	if counts := categoryCounts(t, got); !maps.Equal(counts, map[ids.CategoryID]int32{f.a: 2, f.b: 1}) {
 		t.Errorf("category counts = %v", counts)
 	}
 	if got.OnSaleCount != 2 {
@@ -265,7 +264,7 @@ func TestCollectionTotalCountsVisibleProductsOfBothKinds(t *testing.T) {
 			t.Errorf("%s: a token from another version is stale: %v", name, err)
 		}
 	}
-	if _, _, _, err := f.m.ListCollectionProductsWithTotal(f.ct, f.clock(), uuid.NewV7(), nil, 50, 1000); !errors.Is(err, ErrCollectionNotFound) {
+	if _, _, _, err := f.m.ListCollectionProductsWithTotal(f.ct, f.clock(), ids.New[ids.CollectionID](uuid.NewV7), nil, 50, 1000); !errors.Is(err, ErrCollectionNotFound) {
 		t.Fatalf("unknown collection: %v", err)
 	}
 }

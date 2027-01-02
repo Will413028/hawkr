@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strconv"
 	"time"
-	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
@@ -180,12 +179,12 @@ func (s *Service) SetQuantity(ctx context.Context, owner model.Owner, skuID ids.
 	})
 }
 
-func parseHandle(ctx context.Context, handle string) (*uuid.UUID, error) {
+func parseHandle(ctx context.Context, handle string) (*ids.ShippingOptionID, error) {
 	if handle == shipping.CombinedOptionHandle {
 		return nil, nil
 	}
-	id, err := uuid.Parse(handle)
-	if err != nil || id == uuid.Nil() || id.String() != handle {
+	id, err := ids.Parse[ids.ShippingOptionID](handle)
+	if err != nil || id.IsZero() || id.String() != handle {
 		return nil, apperr.ForUser(apperr.KindInvalidInput, text.CartShippingOptionInvalid(uitext.LocaleFrom(ctx))).On("option_handle")
 	}
 	return &id, nil

@@ -502,7 +502,7 @@ func (s *Service) Confirm(ctx context.Context, in model.ConfirmCheckoutInput) (m
 				quoteTx := quotesTx[i]
 				sel := selMap[psTx.storeID]
 				discount := discountByStore[psTx.storeID]
-				var orderVoucherID *uuid.UUID
+				var orderVoucherID *ids.VoucherID
 				if allocatedStore[psTx.storeID] {
 					orderVoucherID = normIn.VoucherID
 				}
@@ -645,7 +645,7 @@ func (s *Service) insertStoreOrderChildren(ctx context.Context, orderID ids.Orde
 		productID := snap.ProductID
 		unitPrice := snap.Price
 		if err := s.repo.InsertOrderItem(ctx, store.InsertOrderItemParams{
-			ID:           s.d.NewID(),
+			ID:           ids.New[ids.OrderItemID](s.d.NewID),
 			OrderID:      orderID,
 			SkuID:        &skuID,
 			ProductID:    &productID,

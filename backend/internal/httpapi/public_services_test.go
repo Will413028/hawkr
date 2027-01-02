@@ -75,7 +75,7 @@ func (publicModule) HomeLayout(context.Context) (discoverymod.HomeLayout, error)
 
 type emptyCatalogProducts struct{}
 
-func (emptyCatalogProducts) CollectionFirstPage(context.Context, uuid.UUID, int32) ([]*catalogpb.ProductSummary, string, error) {
+func (emptyCatalogProducts) CollectionFirstPage(context.Context, ids.CollectionID, int32) ([]*catalogpb.ProductSummary, string, error) {
 	return nil, "", nil
 }
 

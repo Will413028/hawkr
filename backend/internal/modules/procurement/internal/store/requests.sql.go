@@ -316,7 +316,7 @@ type InsertRevisionParams struct {
 	Item                     *string
 	ItemResolutionKind       *string
 	ItemResolutionLabel      *string
-	ItemResolutionCategoryID *uuid.UUID
+	ItemResolutionCategoryID *ids.CategoryID
 	Quantity                 *int32
 	Unit                     *string
 	Spec                     *string

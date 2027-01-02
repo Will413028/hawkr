@@ -60,7 +60,7 @@ type CouponCouponCampaign struct {
 type CouponCouponRedemptionLog struct {
 	ID              uuid.UUID
 	CampaignID      uuid.UUID
-	VoucherID       *uuid.UUID
+	VoucherID       *ids.VoucherID
 	BuyerID         *ids.BuyerID
 	Action          string
 	OrderNo         *string
@@ -78,7 +78,7 @@ type CouponCouponTargetAccount struct {
 }
 
 type CouponCouponVoucher struct {
-	ID         uuid.UUID
+	ID         ids.VoucherID
 	CampaignID uuid.UUID
 	BuyerID    ids.BuyerID
 	Origin     string
@@ -98,13 +98,13 @@ type CouponSellerCouponQuota struct {
 }
 
 type CouponVoucherExpiryReminder struct {
-	VoucherID  uuid.UUID
+	VoucherID  ids.VoucherID
 	RemindedAt time.Time
 }
 
 type CouponVoucherOrder struct {
 	LockKey        string
-	VoucherID      uuid.UUID
+	VoucherID      ids.VoucherID
 	OrderNo        string
 	StoreID        ids.StoreID
 	DiscountAmount int64

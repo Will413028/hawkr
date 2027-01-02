@@ -22,7 +22,7 @@ type Member struct {
 }
 
 type Rate struct {
-	OptionID              uuid.UUID
+	OptionID              ids.ShippingOptionID
 	Kind                  RateKind
 	Currency              string
 	Amount                int64
@@ -41,7 +41,7 @@ type Zone struct {
 }
 
 type Profile struct {
-	ID           uuid.UUID
+	ID           ids.ShippingProfileID
 	StoreID      ids.StoreID
 	Name         string
 	IsDefault    bool

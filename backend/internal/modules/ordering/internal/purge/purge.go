@@ -118,12 +118,12 @@ var personalDataHolds = retention.Policy[store.OrderingOrder]{
 	Stores: func(o store.OrderingOrder) []ids.StoreID { return retention.Self(o.StoreID) },
 }
 
-func (s *Service) ClearedQuoteAcceptances(ctx context.Context, acceptanceIDs []uuid.UUID) ([]uuid.UUID, error) {
-	cleared, err := s.q(ctx).ListClearedQuoteAcceptances(ctx, acceptanceIDs)
+func (s *Service) ClearedQuoteAcceptances(ctx context.Context, acceptanceIDs []ids.QuoteAcceptanceID) ([]ids.QuoteAcceptanceID, error) {
+	cleared, err := s.q(ctx).ListClearedQuoteAcceptances(ctx, ids.UUIDs(acceptanceIDs))
 	if err != nil {
 		return nil, fmt.Errorf("purge: list cleared quote acceptances: %w", err)
 	}
-	return cleared, nil
+	return ids.FromSlice[ids.QuoteAcceptanceID](cleared), nil
 }
 
 func (s *Service) PurgePage(ctx context.Context, buyerID ids.BuyerID, after uuid.UUID) (*uuid.UUID, error) {

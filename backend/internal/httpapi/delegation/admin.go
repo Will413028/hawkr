@@ -25,9 +25,9 @@ type Governance interface {
 	StartDelegation(ctx context.Context, in moddelegation.StartDelegationInput) (moddelegation.StartedDelegation, error)
 	DelegationSessions(ctx context.Context, f moddelegation.DelegationSessionFilter, p moddelegation.DelegationPaging) (moddelegation.DelegationSessionPage, error)
 	RevokeDelegation(ctx context.Context, in moddelegation.RevokeDelegationInput) (moddelegation.DelegationSession, error)
-	OwnDelegationSession(ctx context.Context, sessionID uuid.UUID, adminID ids.AdminID) (moddelegation.DelegationSession, error)
-	EndOwnDelegationSession(ctx context.Context, sessionID uuid.UUID, adminID ids.AdminID) (moddelegation.DelegationSession, error)
-	DelegationSessionSummary(ctx context.Context, id uuid.UUID) (moddelegation.DelegationSummary, error)
+	OwnDelegationSession(ctx context.Context, sessionID ids.DelegationSessionID, adminID ids.AdminID) (moddelegation.DelegationSession, error)
+	EndOwnDelegationSession(ctx context.Context, sessionID ids.DelegationSessionID, adminID ids.AdminID) (moddelegation.DelegationSession, error)
+	DelegationSessionSummary(ctx context.Context, id ids.DelegationSessionID) (moddelegation.DelegationSummary, error)
 	DelegationAuditLogs(ctx context.Context, f moddelegation.AuditLogFilter, p moddelegation.DelegationPaging) (moddelegation.AuditLogPage, error)
 	DelegationAuthorizations(ctx context.Context, in moddelegation.ListDelegationAuthorizationsInput) (moddelegation.DelegationAuthorizationPage, error)
 	DelegationAuthorizationOfStore(ctx context.Context, adminID ids.AdminID, storeID ids.StoreID) (moddelegation.DelegationAuthorizationPanel, error)
@@ -327,7 +327,7 @@ func (h *Admin) RevokeSession(ctx context.Context, req *connect.Request[adminpb.
 	if err != nil {
 		return nil, err
 	}
-	sessionID, err := rpc.ParseUUID("session_id", req.Msg.GetSessionId())
+	sessionID, err := rpc.ParseEntityUUID[ids.DelegationSessionID]("session_id", req.Msg.GetSessionId())
 	if err != nil {
 		return nil, err
 	}
@@ -348,7 +348,7 @@ func (h *Admin) GetSession(ctx context.Context, req *connect.Request[adminpb.Get
 	if err != nil {
 		return nil, err
 	}
-	sessionID, err := rpc.ParseUUID("session_id", req.Msg.GetSessionId())
+	sessionID, err := rpc.ParseEntityUUID[ids.DelegationSessionID]("session_id", req.Msg.GetSessionId())
 	if err != nil {
 		return nil, err
 	}
@@ -364,7 +364,7 @@ func (h *Admin) EndSession(ctx context.Context, req *connect.Request[adminpb.End
 	if err != nil {
 		return nil, err
 	}
-	sessionID, err := rpc.ParseUUID("session_id", req.Msg.GetSessionId())
+	sessionID, err := rpc.ParseEntityUUID[ids.DelegationSessionID]("session_id", req.Msg.GetSessionId())
 	if err != nil {
 		return nil, err
 	}
@@ -384,7 +384,7 @@ func (h *Admin) GetSessionSummary(ctx context.Context, req *connect.Request[admi
 	if _, err := rpc.RequireAdmin(ctx); err != nil {
 		return nil, err
 	}
-	sessionID, err := rpc.ParseUUID("session_id", req.Msg.GetSessionId())
+	sessionID, err := rpc.ParseEntityUUID[ids.DelegationSessionID]("session_id", req.Msg.GetSessionId())
 	if err != nil {
 		return nil, err
 	}
@@ -413,7 +413,7 @@ func (h *Admin) ListAuditLogs(ctx context.Context, req *connect.Request[adminpb.
 		return nil, err
 	}
 	msg := req.Msg
-	sessionFilter, err := rpc.ParseOptional("session_id", msg.GetSessionId(), rpc.ParseUUID)
+	sessionFilter, err := rpc.ParseOptional("session_id", msg.GetSessionId(), rpc.ParseEntityUUID[ids.DelegationSessionID])
 	if err != nil {
 		return nil, err
 	}

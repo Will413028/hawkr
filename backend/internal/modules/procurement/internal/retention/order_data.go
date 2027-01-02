@@ -5,19 +5,18 @@ import (
 	"errors"
 	"fmt"
 
-	"uuid"
-
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/refimage"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
 const KindClearAcceptanceData = "procurement.clear_acceptance_data"
 
 type ClearAcceptanceDataArgs struct {
-	AcceptanceID uuid.UUID `json:"acceptance_id"`
+	AcceptanceID ids.QuoteAcceptanceID `json:"acceptance_id"`
 }
 
 func (ClearAcceptanceDataArgs) Kind() string { return KindClearAcceptanceData }
@@ -45,7 +44,7 @@ func (s *Service) AddWorkers(workers *river.Workers) {
 	river.AddWorker(workers, &hideSweepWorker{s: s})
 }
 
-func (s *Service) OnOrderPersonalDataCleared(ctx context.Context, acceptanceID *uuid.UUID) error {
+func (s *Service) OnOrderPersonalDataCleared(ctx context.Context, acceptanceID *ids.QuoteAcceptanceID) error {
 	if acceptanceID == nil {
 		return nil
 	}
@@ -60,7 +59,7 @@ func (s *Service) OnOrderPersonalDataCleared(ctx context.Context, acceptanceID *
 	return nil
 }
 
-func (s *Service) ClearAcceptanceData(ctx context.Context, acceptanceID uuid.UUID) error {
+func (s *Service) ClearAcceptanceData(ctx context.Context, acceptanceID ids.QuoteAcceptanceID) error {
 	return s.db.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.db.Conn(ctx))
 		requestID, err := q.LockAcceptanceRequest(ctx, acceptanceID)

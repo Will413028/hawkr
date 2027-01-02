@@ -68,7 +68,7 @@ type ReviewRatingRecomputeQueue struct {
 type ReviewReview struct {
 	ID           uuid.UUID
 	OrderNo      string
-	OrderItemID  uuid.UUID
+	OrderItemID  ids.OrderItemID
 	BuyerID      ids.BuyerID
 	StoreID      ids.StoreID
 	ProductID    ids.ProductID

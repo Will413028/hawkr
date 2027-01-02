@@ -7,7 +7,6 @@ import (
 	"log/slog"
 	"strconv"
 	"testing"
-	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
@@ -65,7 +64,7 @@ func TestListHomeBlocksCollectionProductsMatchCatalogCollectionFirstPage(t *test
 	for i := range 21 {
 		w.Active(storeID, accountID, w.Input(accountID, "商品"+strconv.Itoa(i), 3))
 	}
-	collectionID := uuid.MustParse("01a21100-0000-7000-8000-000000000002")
+	collectionID := ids.MustParse[ids.CollectionID]("01a21100-0000-7000-8000-000000000002")
 	if _, err := homeModule.ReplaceHomeLayout(ctx, adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "replace"}, 1, []discoverymod.HomeBlockInput{{
 		Kind: discoverymod.HomeBlockCollection, CollectionID: &collectionID, TitleZhTW: "新上架", TitleEn: "New arrivals",
 	}}); err != nil {
@@ -118,8 +117,8 @@ func TestListHomeBlocksPreservePositionAndOmitMissingOrEmptyCollections(t *testi
 	t.Parallel()
 	ctx := context.Background()
 	w, homeModule, catalogPublic := homeHTTPFixture(t)
-	emptyID := uuid.MustParse("01a21100-0000-7000-8000-000000000001")
-	missingID := uuid.MustParse("01a21100-0000-7000-8000-000000000002")
+	emptyID := ids.MustParse[ids.CollectionID]("01a21100-0000-7000-8000-000000000001")
+	missingID := ids.MustParse[ids.CollectionID]("01a21100-0000-7000-8000-000000000002")
 	blocks := []discoverymod.HomeBlockInput{
 		{Kind: discoverymod.HomeBlockPosts, TitleZhTW: "動態", TitleEn: "Posts"},
 		{Kind: discoverymod.HomeBlockCollection, CollectionID: &emptyID, TitleZhTW: "空集合", TitleEn: "Empty"},

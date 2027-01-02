@@ -3,7 +3,6 @@ package buyer
 import (
 	"context"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -39,7 +38,7 @@ type SpendingRecord struct {
 
 type SpendingPosition struct {
 	PlacedAt time.Time
-	ID       uuid.UUID
+	ID       ids.OrderID
 }
 
 type SpendingPage struct {

@@ -3,7 +3,6 @@ package model
 import (
 	"errors"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
@@ -40,7 +39,7 @@ type CollectionInput struct {
 }
 
 type Collection struct {
-	ID         uuid.UUID
+	ID         ids.CollectionID
 	Kind       CollectionKind
 	Name       string
 	Filter     PublicFilter

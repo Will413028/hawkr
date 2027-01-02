@@ -25,9 +25,9 @@ type Deps struct {
 
 	StoreState func(ctx context.Context, storeID ids.StoreID) (model.StoreState, error)
 
-	CancelSchedules func(ctx context.Context, sessionIDs []uuid.UUID) error
+	CancelSchedules func(ctx context.Context, sessionIDs []ids.DelegationSessionID) error
 
-	PendingScheduleSessionIDs func(ctx context.Context) ([]uuid.UUID, error)
+	PendingScheduleSessionIDs func(ctx context.Context) ([]ids.DelegationSessionID, error)
 	Now                       func() time.Time
 	Logger                    *slog.Logger
 }

@@ -17,7 +17,7 @@ import (
 )
 
 func rate(option int, amount int64) zone.Rate {
-	return zone.Rate{OptionID: oid(option), Kind: zone.RateFlat, Currency: "TWD", Amount: amount, TransitDaysMin: 1, TransitDaysMax: 3}
+	return zone.Rate{OptionID: optionOID(option), Kind: zone.RateFlat, Currency: "TWD", Amount: amount, TransitDaysMin: 1, TransitDaysMax: 3}
 }
 
 func zoneOf(name string, members ...zone.Member) zone.Zone {
@@ -75,7 +75,7 @@ func TestValidateRejectsOverlapInsideOneZone(t *testing.T) {
 
 func TestValidateChecksZonesAndRates(t *testing.T) {
 	bad := zoneOf("", zone.Member{RegionCode: "tw"})
-	bad.Rates = []zone.Rate{{OptionID: oid(1), Kind: "WEIGHT", Currency: "USD", Amount: -1, AdditionalItemAmount: 5, FreeShippingThreshold: i64(0), TransitDaysMin: 5, TransitDaysMax: 2}}
+	bad.Rates = []zone.Rate{{OptionID: optionOID(1), Kind: "WEIGHT", Currency: "USD", Amount: -1, AdditionalItemAmount: 5, FreeShippingThreshold: i64(0), TransitDaysMin: 5, TransitDaysMax: 2}}
 	in := input(bad)
 	in.HandlingDays = 8
 	err := Validate(context.Background(), "TWD", in)
@@ -117,7 +117,7 @@ func TestValidateRuleBoundaries(t *testing.T) {
 		"區域沒有任何費率":      {func(z *zone.Zone) { z.Rates = nil }, false},
 		"同一選項出現兩次":      {func(z *zone.Zone) { z.Rates = append(z.Rates, rate(1, 80)) }, false},
 		"兩個不同選項":        {func(z *zone.Zone) { z.Rates = append(z.Rates, rate(2, 150)) }, true},
-		"沒有選項代號":        {func(z *zone.Zone) { z.Rates[0].OptionID = uuid.Nil() }, false},
+		"沒有選項代號":        {func(z *zone.Zone) { z.Rates[0].OptionID = ids.ShippingOptionID{} }, false},
 		"一個區域 10 個選項":   {func(z *zone.Zone) { z.Rates = manyRates(model.MaxRatesPerZone) }, true},
 		"一個區域 11 個選項":   {func(z *zone.Zone) { z.Rates = manyRates(model.MaxRatesPerZone + 1) }, false},
 	} {
@@ -165,12 +165,12 @@ func TestValidateRequiresAZoneAndOneRestOfWorld(t *testing.T) {
 func i64(v int64) *int64 { return &v }
 
 func profileOf(id int, zones ...zone.Zone) model.ShippingProfile {
-	return model.ShippingProfile{Profile: zone.Profile{ID: oid(100 - id), Version: int64(id) + 10, Zones: zones}, Position: int32(id)}
+	return model.ShippingProfile{Profile: zone.Profile{ID: profileOID(100 - id), Version: int64(id) + 10, Zones: zones}, Position: int32(id)}
 }
 
 func TestGroupLinesUsesTheDefaultProfileWhenAProductHasNone(t *testing.T) {
-	big := oid(7)
-	groups, err := groupLines(uitext.ZhTW, oid(3), map[uuid.UUID]bool{oid(3): true, oid(7): true}, []model.QuoteLine{
+	big := profileOID(7)
+	groups, err := groupLines(uitext.ZhTW, profileOID(3), map[ids.ShippingProfileID]bool{profileOID(3): true, profileOID(7): true}, []model.QuoteLine{
 		{ProductID: ids.New[ids.ProductID](uuid.NewV7), Quantity: 2, Subtotal: 200},
 		{ProductID: ids.New[ids.ProductID](uuid.NewV7), ShippingProfileID: &big, Quantity: 1, Subtotal: 900},
 		{ProductID: ids.New[ids.ProductID](uuid.NewV7), Quantity: 1, Subtotal: 50},
@@ -178,24 +178,24 @@ func TestGroupLinesUsesTheDefaultProfileWhenAProductHasNone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(groups) != 2 || groups[oid(3)] == nil || groups[oid(3)].quantity != 3 || groups[oid(3)].subtotal != 250 {
-		t.Fatalf("預設檔：%+v", groups[oid(3)])
+	if len(groups) != 2 || groups[profileOID(3)] == nil || groups[profileOID(3)].quantity != 3 || groups[profileOID(3)].subtotal != 250 {
+		t.Fatalf("預設檔：%+v", groups[profileOID(3)])
 	}
-	if groups[oid(7)] == nil || groups[oid(7)].quantity != 1 || groups[oid(7)].subtotal != 900 {
-		t.Fatalf("指定檔：%+v", groups[oid(7)])
+	if groups[profileOID(7)] == nil || groups[profileOID(7)].quantity != 1 || groups[profileOID(7)].subtotal != 900 {
+		t.Fatalf("指定檔：%+v", groups[profileOID(7)])
 	}
 }
 
 func TestGroupLinesFallsBackToTheDefaultForAProfileThatNoLongerExists(t *testing.T) {
-	gone := oid(9)
-	groups, err := groupLines(uitext.ZhTW, oid(3), map[uuid.UUID]bool{oid(3): true}, []model.QuoteLine{
+	gone := profileOID(9)
+	groups, err := groupLines(uitext.ZhTW, profileOID(3), map[ids.ShippingProfileID]bool{profileOID(3): true}, []model.QuoteLine{
 		{ProductID: ids.New[ids.ProductID](uuid.NewV7), ShippingProfileID: &gone, Quantity: 2, Subtotal: 200},
 		{ProductID: ids.New[ids.ProductID](uuid.NewV7), Quantity: 1, Subtotal: 50},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(groups) != 1 || groups[oid(3)] == nil || groups[oid(3)].quantity != 3 || groups[oid(3)].subtotal != 250 {
+	if len(groups) != 1 || groups[profileOID(3)] == nil || groups[profileOID(3)].quantity != 3 || groups[profileOID(3)].subtotal != 250 {
 		t.Fatalf("groups = %+v", groups)
 	}
 }
@@ -203,7 +203,7 @@ func TestGroupLinesFallsBackToTheDefaultForAProfileThatNoLongerExists(t *testing
 func options(names ...string) []storedOption {
 	out := make([]storedOption, len(names))
 	for i, n := range names {
-		out[i] = storedOption{ID: oid(i + 1), Name: n}
+		out[i] = storedOption{ID: optionOID(i + 1), Name: n}
 	}
 	return out
 }
@@ -226,7 +226,7 @@ func profileWith(id, days int, z zone.Zone) model.ShippingProfile {
 
 func price(t *testing.T, opts []storedOption, profiles ...model.ShippingProfile) model.ShippingQuote {
 	t.Helper()
-	groups := map[uuid.UUID]*group{}
+	groups := map[ids.ShippingProfileID]*group{}
 	for _, p := range profiles {
 		groups[p.ID] = &group{1, 100}
 	}
@@ -258,7 +258,7 @@ func TestPriceProfilesMergesProfilesByOptionIDAndAddsTheFees(t *testing.T) {
 	if len(got.Options) != 2 || got.Options[0].Fee != 360 || got.Options[1].Fee != 550 {
 		t.Fatalf("要依 option_id 相加：%+v", got.Options)
 	}
-	if first := got.Options[0].Profiles; len(first) != 2 || first[0].ProfileID != oid(99) || first[0].Fee != 60 || first[1].ProfileID != oid(98) || first[1].Fee != 300 {
+	if first := got.Options[0].Profiles; len(first) != 2 || first[0].ProfileID != profileOID(99) || first[0].Fee != 60 || first[1].ProfileID != profileOID(98) || first[1].Fee != 300 {
 		t.Fatalf("各設定檔的明細：%+v", first)
 	}
 }
@@ -280,10 +280,10 @@ func TestPriceProfilesSynthesizesACombinedOptionWhenNoOptionIsShared(t *testing.
 		t.Fatalf("options = %+v", got.Options)
 	}
 	c := got.Options[0]
-	if !c.Combined || c.Handle != model.CombinedOptionHandle || c.OptionID != uuid.Nil() || c.Fee != 360 || c.Name != "標準運費" {
+	if !c.Combined || c.Handle != model.CombinedOptionHandle || !c.OptionID.IsZero() || c.Fee != 360 || c.Name != "標準運費" {
 		t.Fatalf("合成選項：%+v", c)
 	}
-	if len(c.Profiles) != 2 || c.Profiles[0].OptionID != oid(1) || c.Profiles[1].OptionID != oid(4) {
+	if len(c.Profiles) != 2 || c.Profiles[0].OptionID != optionOID(1) || c.Profiles[1].OptionID != optionOID(4) {
 		t.Fatalf("各設定檔取最便宜的：%+v", c.Profiles)
 	}
 }
@@ -310,7 +310,7 @@ func TestPriceProfilesAppliesTheFreeShippingThresholdOfEachRate(t *testing.T) {
 func TestPriceProfilesFailsWhenAnyProfileDoesNotServeTheDestination(t *testing.T) {
 	a := profileOf(1, zone.Zone{ID: oid(11), Members: []zone.Member{{RegionCode: "TW"}}, Rates: []zone.Rate{rate(1, 60)}})
 	b := profileOf(2, zone.Zone{ID: oid(21), Members: []zone.Member{{RegionCode: "JP"}}, Rates: []zone.Rate{rate(1, 60)}})
-	_, err := priceProfiles(uitext.ZhTW, []model.ShippingProfile{a, b}, map[uuid.UUID]*group{oid(99): {1, 100}, oid(98): {1, 100}}, postaladdr.Address{RegionCode: "TW"}, options("標準運費"))
+	_, err := priceProfiles(uitext.ZhTW, []model.ShippingProfile{a, b}, map[ids.ShippingProfileID]*group{profileOID(99): {1, 100}, profileOID(98): {1, 100}}, postaladdr.Address{RegionCode: "TW"}, options("標準運費"))
 	var e *apperr.Error
 	errors.As(err, &e)
 	if e == nil || e.Reason != apperr.ReasonDestinationNotServed {
@@ -320,7 +320,7 @@ func TestPriceProfilesFailsWhenAnyProfileDoesNotServeTheDestination(t *testing.T
 
 func TestSameContentIgnoresMemberOrderRateOrderAndIDs(t *testing.T) {
 	m1, m2 := zone.Member{RegionCode: "TW", AdministrativeArea: "10016"}, zone.Member{RegionCode: "TW", AdministrativeArea: "09020"}
-	cur := model.ShippingProfile{Profile: zone.Profile{ID: oid(5), Name: "一般", IsDefault: true, HandlingDays: 3, Zones: []zone.Zone{{ID: oid(9), Name: "離島", Members: []zone.Member{m1, m2}, Rates: []zone.Rate{rate(1, 60), rate(2, 150)}}}}}
+	cur := model.ShippingProfile{Profile: zone.Profile{ID: profileOID(5), Name: "一般", IsDefault: true, HandlingDays: 3, Zones: []zone.Zone{{ID: oid(9), Name: "離島", Members: []zone.Member{m1, m2}, Rates: []zone.Rate{rate(1, 60), rate(2, 150)}}}}}
 	same := input(zone.Zone{Name: "離島", Members: []zone.Member{m2, m1}, Rates: []zone.Rate{rate(2, 150), rate(1, 60)}})
 	same.Name = "一般"
 	if !sameContent(cur, same) {
@@ -341,11 +341,15 @@ func TestSameContentIgnoresMemberOrderRateOrderAndIDs(t *testing.T) {
 func TestPriceProfilesFailsInsteadOfPanickingWhenAnOfferedOptionIsGone(t *testing.T) {
 	a := profileWith(1, 2, zoneWith(11, rate(1, 60)))
 	b := profileWith(2, 2, zoneWith(21, rate(2, 90)))
-	groups := map[uuid.UUID]*group{oid(99): {1, 100}, oid(98): {1, 100}}
+	groups := map[ids.ShippingProfileID]*group{profileOID(99): {1, 100}, profileOID(98): {1, 100}}
 	_, err := priceProfiles(uitext.ZhTW, []model.ShippingProfile{a, b}, groups, postaladdr.Address{RegionCode: "TW"}, nil)
 	if err == nil {
 		t.Fatal("選項清單讀到時已被刪光，要回錯誤")
 	}
 }
+
+func optionOID(n int) ids.ShippingOptionID { return ids.From[ids.ShippingOptionID](oid(n)) }
+
+func profileOID(n int) ids.ShippingProfileID { return ids.From[ids.ShippingProfileID](oid(n)) }
 
 func oid(n int) uuid.UUID { return uuid.UUID{6: 0x70, 8: 0x80, 15: byte(n)} }

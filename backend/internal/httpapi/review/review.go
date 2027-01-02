@@ -29,7 +29,7 @@ type Reads interface {
 	ListProductReviews(ctx context.Context, productID ids.ProductID, viewerBuyerID ids.BuyerID, f review.Filter, after *review.Cursor, size int32) (review.Page, error)
 	ListStoreReviews(ctx context.Context, storeID ids.StoreID, viewerBuyerID ids.BuyerID, f review.Filter, after *review.Cursor, size int32) (review.Page, error)
 	ListOwnStoreReviews(ctx context.Context, storeID ids.StoreID, f review.Filter, after *review.Cursor, size int32) (review.Page, error)
-	ListMyReviews(ctx context.Context, buyerID ids.BuyerID, orderItemID *uuid.UUID, after *review.Cursor, size int32) (review.Page, error)
+	ListMyReviews(ctx context.Context, buyerID ids.BuyerID, orderItemID *ids.OrderItemID, after *review.Cursor, size int32) (review.Page, error)
 	GetReview(ctx context.Context, id uuid.UUID, viewerBuyerID ids.BuyerID) (review.Review, error)
 	ReviewStore(ctx context.Context, id uuid.UUID) (review.ReviewStore, error)
 	StoreStats(ctx context.Context, storeID ids.StoreID) (review.StoreStats, error)

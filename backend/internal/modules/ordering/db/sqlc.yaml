@@ -59,6 +59,10 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "OrderID"
+          - column: "ordering.order_items.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "OrderItemID"
           - column: "ordering.order_items.order_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -85,10 +89,18 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "StoreID"
+          - column: "ordering.order_shipping_profiles.option_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ShippingOptionID"
           - column: "ordering.order_shipping_profiles.order_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "OrderID"
+          - column: "ordering.order_shipping_profiles.profile_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ShippingProfileID"
           - column: "ordering.orders.buyer_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -97,10 +109,20 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "OrderID"
+          - column: "ordering.orders.quote_acceptance_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "QuoteAcceptanceID"
+              pointer: true
           - column: "ordering.orders.store_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "StoreID"
+          - column: "ordering.orders.voucher_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "VoucherID"
+              pointer: true
           - column: "ordering.return_requests.order_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"

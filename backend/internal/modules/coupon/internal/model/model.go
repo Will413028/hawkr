@@ -101,7 +101,7 @@ type Campaign struct {
 }
 
 type Voucher struct {
-	ID         uuid.UUID
+	ID         ids.VoucherID
 	CampaignID uuid.UUID
 	BuyerID    ids.BuyerID
 	Origin     Origin
@@ -379,7 +379,7 @@ type VoucherExpiring struct {
 	EventID       uuid.UUID
 	OccurredAt    time.Time
 	BuyerID       ids.BuyerID
-	VoucherID     uuid.UUID
+	VoucherID     ids.VoucherID
 	CampaignID    uuid.UUID
 	CampaignTitle string
 

@@ -102,7 +102,7 @@ type Sources interface {
 }
 
 type Validity interface {
-	VoucherAvailable(ctx context.Context, buyerID ids.BuyerID, voucherID uuid.UUID) (bool, error)
+	VoucherAvailable(ctx context.Context, buyerID ids.BuyerID, voucherID ids.VoucherID) (bool, error)
 }
 
 type Loaded struct {

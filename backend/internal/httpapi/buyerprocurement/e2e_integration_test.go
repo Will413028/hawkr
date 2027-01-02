@@ -12,8 +12,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/httpapitest"
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
-	"uuid"
-
 	"connectrpc.com/connect"
 	"github.com/riverqueue/river"
 
@@ -32,8 +30,8 @@ var pg *testdb.Server
 
 func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
-func catID(n int) uuid.UUID {
-	return uuid.MustParse(fmt.Sprintf("00000000-0000-7000-8000-%012d", n))
+func catID(n int) ids.CategoryID {
+	return ids.MustParse[ids.CategoryID](fmt.Sprintf("00000000-0000-7000-8000-%012d", n))
 }
 
 func seedCategories(t *testing.T, d *db.DB) {
@@ -41,7 +39,7 @@ func seedCategories(t *testing.T, d *db.DB) {
 	if _, err := d.Pool().Exec(t.Context(), `DELETE FROM catalog.categories`); err != nil {
 		t.Fatal(err)
 	}
-	insert := func(n int, parent *uuid.UUID, name string) {
+	insert := func(n int, parent *ids.CategoryID, name string) {
 		t.Helper()
 		if _, err := d.Pool().Exec(t.Context(), `INSERT INTO catalog.categories (id, parent_id, name, position) VALUES ($1, $2, jsonb_build_object('zh-TW', $3::text), $4)`, catID(n), parent, name, n); err != nil {
 			t.Fatal(err)

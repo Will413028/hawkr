@@ -218,7 +218,7 @@ type GetAdminProductParams struct {
 type GetAdminProductRow struct {
 	ID                ids.ProductID
 	StoreID           ids.StoreID
-	CategoryID        uuid.UUID
+	CategoryID        ids.CategoryID
 	Title             string
 	Description       []byte
 	Status            string
@@ -231,7 +231,7 @@ type GetAdminProductRow struct {
 	RatingAverage     float64
 	ReviewCount       int32
 	LowStockThreshold *int32
-	ShippingProfileID *uuid.UUID
+	ShippingProfileID *ids.ShippingProfileID
 	ContentVersion    int64
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
@@ -295,7 +295,7 @@ type GetOwnProductParams struct {
 type GetOwnProductRow struct {
 	ID                ids.ProductID
 	StoreID           ids.StoreID
-	CategoryID        uuid.UUID
+	CategoryID        ids.CategoryID
 	Title             string
 	Description       []byte
 	Status            string
@@ -308,7 +308,7 @@ type GetOwnProductRow struct {
 	RatingAverage     float64
 	ReviewCount       int32
 	LowStockThreshold *int32
-	ShippingProfileID *uuid.UUID
+	ShippingProfileID *ids.ShippingProfileID
 	ContentVersion    int64
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
@@ -375,7 +375,7 @@ type GetPublicProductParams struct {
 type GetPublicProductRow struct {
 	ID                ids.ProductID
 	StoreID           ids.StoreID
-	CategoryID        uuid.UUID
+	CategoryID        ids.CategoryID
 	Title             string
 	Description       []byte
 	Status            string
@@ -388,7 +388,7 @@ type GetPublicProductRow struct {
 	RatingAverage     float64
 	ReviewCount       int32
 	LowStockThreshold *int32
-	ShippingProfileID *uuid.UUID
+	ShippingProfileID *ids.ShippingProfileID
 	ContentVersion    int64
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
@@ -474,7 +474,7 @@ VALUES ($1, $2, $3, $4, $5, $6, $7,
 type InsertProductParams struct {
 	ID                ids.ProductID
 	StoreID           ids.StoreID
-	CategoryID        uuid.UUID
+	CategoryID        ids.CategoryID
 	Title             string
 	Description       []byte
 	Status            string
@@ -484,7 +484,7 @@ type InsertProductParams struct {
 	Currency          string
 	SearchableText    string
 	LowStockThreshold *int32
-	ShippingProfileID *uuid.UUID
+	ShippingProfileID *ids.ShippingProfileID
 	Now               time.Time
 }
 
@@ -625,7 +625,7 @@ type ListAdminProductsParams struct {
 type ListAdminProductsRow struct {
 	ID                ids.ProductID
 	StoreID           ids.StoreID
-	CategoryID        uuid.UUID
+	CategoryID        ids.CategoryID
 	Title             string
 	Status            string
 	FirstPublishedAt  *time.Time
@@ -896,7 +896,7 @@ type ListPublicProductsLatestParams struct {
 type ListPublicProductsLatestRow struct {
 	ID                ids.ProductID
 	StoreID           ids.StoreID
-	CategoryID        uuid.UUID
+	CategoryID        ids.CategoryID
 	Title             string
 	Status            string
 	FirstPublishedAt  *time.Time
@@ -1025,7 +1025,7 @@ type ListPublicProductsPriceAscParams struct {
 type ListPublicProductsPriceAscRow struct {
 	ID                ids.ProductID
 	StoreID           ids.StoreID
-	CategoryID        uuid.UUID
+	CategoryID        ids.CategoryID
 	Title             string
 	Status            string
 	FirstPublishedAt  *time.Time
@@ -1154,7 +1154,7 @@ type ListPublicProductsPriceDescParams struct {
 type ListPublicProductsPriceDescRow struct {
 	ID                ids.ProductID
 	StoreID           ids.StoreID
-	CategoryID        uuid.UUID
+	CategoryID        ids.CategoryID
 	Title             string
 	Status            string
 	FirstPublishedAt  *time.Time
@@ -1283,7 +1283,7 @@ type ListPublicProductsRatingParams struct {
 type ListPublicProductsRatingRow struct {
 	ID                ids.ProductID
 	StoreID           ids.StoreID
-	CategoryID        uuid.UUID
+	CategoryID        ids.CategoryID
 	Title             string
 	Status            string
 	FirstPublishedAt  *time.Time
@@ -1416,7 +1416,7 @@ type ListPublicProductsRelevanceParams struct {
 type ListPublicProductsRelevanceRow struct {
 	ID                ids.ProductID
 	StoreID           ids.StoreID
-	CategoryID        uuid.UUID
+	CategoryID        ids.CategoryID
 	Title             string
 	Status            string
 	FirstPublishedAt  *time.Time
@@ -1546,7 +1546,7 @@ type ListPublicProductsSalesParams struct {
 type ListPublicProductsSalesRow struct {
 	ID                ids.ProductID
 	StoreID           ids.StoreID
-	CategoryID        uuid.UUID
+	CategoryID        ids.CategoryID
 	Title             string
 	Status            string
 	FirstPublishedAt  *time.Time
@@ -1705,7 +1705,7 @@ type ListSellerProductsParams struct {
 type ListSellerProductsRow struct {
 	ID                ids.ProductID
 	StoreID           ids.StoreID
-	CategoryID        uuid.UUID
+	CategoryID        ids.CategoryID
 	Title             string
 	Status            string
 	FirstPublishedAt  *time.Time
@@ -1874,7 +1874,7 @@ type LockOwnProductRow struct {
 	Status            string
 	FirstPublishedAt  *time.Time
 	ContentVersion    int64
-	ShippingProfileID *uuid.UUID
+	ShippingProfileID *ids.ShippingProfileID
 }
 
 func (q *Queries) LockOwnProduct(ctx context.Context, arg LockOwnProductParams) (LockOwnProductRow, error) {
@@ -1942,7 +1942,7 @@ WHERE store_id = $1 AND shipping_profile_id = $2
 
 type ReleaseShippingProfileParams struct {
 	StoreID   ids.StoreID
-	ProfileID *uuid.UUID
+	ProfileID *ids.ShippingProfileID
 }
 
 func (q *Queries) ReleaseShippingProfile(ctx context.Context, arg ReleaseShippingProfileParams) error {
@@ -2209,12 +2209,12 @@ WHERE id = $9
 `
 
 type UpdateProductContentParams struct {
-	CategoryID        uuid.UUID
+	CategoryID        ids.CategoryID
 	Title             string
 	Description       []byte
 	SearchableText    string
 	LowStockThreshold *int32
-	ShippingProfileID *uuid.UUID
+	ShippingProfileID *ids.ShippingProfileID
 	VersionBump       int64
 	Now               time.Time
 	ID                ids.ProductID

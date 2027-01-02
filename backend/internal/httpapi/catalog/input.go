@@ -21,14 +21,14 @@ import (
 func toInput(ctx context.Context, in *pb.ProductInput) (catalog.ProductInput, error) {
 	out := catalog.ProductInput{Title: in.GetTitle(), Hashtags: in.GetHashtagInputs(), LowStockThreshold: in.LowStockThreshold}
 	if raw := in.ShippingProfileId; raw != nil {
-		id, err := rpc.ParseUUID("product.shipping_profile_id", *raw)
+		id, err := rpc.ParseEntityUUID[ids.ShippingProfileID]("product.shipping_profile_id", *raw)
 		if err != nil {
 			return out, err
 		}
 		out.ShippingProfileID = &id
 	}
 	if raw := in.GetCategoryId(); raw != "" {
-		id, err := rpc.ParseUUID("product.category_id", raw)
+		id, err := rpc.ParseEntityUUID[ids.CategoryID]("product.category_id", raw)
 		if err != nil {
 			return out, err
 		}
@@ -187,7 +187,7 @@ func sharedFilter(l uitext.Locale, prefix string, in filterFields) (catalog.Publ
 		return f, err
 	}
 	for _, raw := range in.categoryIDs {
-		id, err := rpc.ParseUUID(prefix+".category_ids", raw)
+		id, err := rpc.ParseEntityUUID[ids.CategoryID](prefix+".category_ids", raw)
 		if err != nil {
 			return f, err
 		}

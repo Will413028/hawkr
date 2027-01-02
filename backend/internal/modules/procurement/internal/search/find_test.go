@@ -6,7 +6,6 @@ import (
 	"log/slog"
 	"testing"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/candidate"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/resolver"
@@ -22,7 +21,7 @@ type stubLeaf struct {
 	notBefores []time.Time
 }
 
-func (s *stubLeaf) LeafAsOf(_ context.Context, _ uuid.UUID, notBefore time.Time) (resolver.Match, bool, error) {
+func (s *stubLeaf) LeafAsOf(_ context.Context, _ ids.CategoryID, notBefore time.Time) (resolver.Match, bool, error) {
 	s.calls++
 	s.notBefores = append(s.notBefores, notBefore)
 	if s.onLeaf != nil {
@@ -42,7 +41,7 @@ func (s *stubSearch) Page(context.Context, candidate.Query, candidate.Cursor) (c
 	if s.onGet != nil {
 		s.onGet()
 	}
-	return candidate.Page{Hits: []candidate.Hit{{ProductID: ids.From[ids.ProductID](categoryID(1)), StoreID: idfixture.Store(7)}}}, s.err
+	return candidate.Page{Hits: []candidate.Hit{{ProductID: ids.From[ids.ProductID](categoryID(1).UUID()), StoreID: idfixture.Store(7)}}}, s.err
 }
 
 type allOpen struct{}

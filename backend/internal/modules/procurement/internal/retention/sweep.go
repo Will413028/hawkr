@@ -6,11 +6,10 @@ import (
 	"fmt"
 	"time"
 
-	"uuid"
-
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
@@ -22,7 +21,7 @@ const (
 )
 
 type Orders interface {
-	ClearedQuoteAcceptances(ctx context.Context, acceptanceIDs []uuid.UUID) ([]uuid.UUID, error)
+	ClearedQuoteAcceptances(ctx context.Context, acceptanceIDs []ids.QuoteAcceptanceID) ([]ids.QuoteAcceptanceID, error)
 }
 
 type ClearAcceptanceSweepArgs struct{}
@@ -69,7 +68,7 @@ func PeriodicJobs() []*river.PeriodicJob {
 	}
 }
 
-func (s *Service) SweepPage(ctx context.Context, after uuid.UUID) (*uuid.UUID, error) {
+func (s *Service) SweepPage(ctx context.Context, after ids.QuoteAcceptanceID) (*ids.QuoteAcceptanceID, error) {
 	if s.orders == nil {
 		return nil, errors.New("retention：補掃接受單需要 ordering")
 	}

@@ -250,7 +250,7 @@ func TestAcceptSellerQuoteMapsTheAcceptanceAndTheErrors(t *testing.T) {
 	m := &fakeModule{}
 	deadline := rfqTime.Add(24 * time.Hour)
 	m.quote.accepted = procurement.QuoteAcceptance{
-		ID: rfqID, SellerResponseID: rfqID, Version: 2, Currency: "TWD", AcceptedDealPrice: 1050, AcceptedAt: rfqTime, OrderNo: "HK1", PaymentDeadline: &deadline, Replayed: true,
+		ID: ids.From[ids.QuoteAcceptanceID](rfqID), SellerResponseID: rfqID, Version: 2, Currency: "TWD", AcceptedDealPrice: 1050, AcceptedAt: rfqTime, OrderNo: "HK1", PaymentDeadline: &deadline, Replayed: true,
 	}
 	c := setup(t, m)
 	req := acceptRequest()
@@ -272,7 +272,7 @@ func TestAcceptSellerQuoteMapsTheAcceptanceAndTheErrors(t *testing.T) {
 		t.Fatalf("回應 = %+v", r)
 	}
 
-	m.quote.accepted = procurement.QuoteAcceptance{ID: rfqID, SellerResponseID: rfqID, Version: 2, Currency: "TWD", OrderNo: "HK2", AcceptedAt: rfqTime}
+	m.quote.accepted = procurement.QuoteAcceptance{ID: ids.From[ids.QuoteAcceptanceID](rfqID), SellerResponseID: rfqID, Version: 2, Currency: "TWD", OrderNo: "HK2", AcceptedAt: rfqTime}
 	res, err = c.AcceptSellerQuote(t.Context(), as(connect.NewRequest(req), accountID))
 	if err != nil || res.Msg.GetOrderNo() != "HK2" || res.Msg.GetPaymentDeadline() != nil || res.Msg.GetReplayed() {
 		t.Fatalf("應付 0 元沒有 payment_deadline：%+v %v", res, err)

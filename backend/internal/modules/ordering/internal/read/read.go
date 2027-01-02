@@ -100,14 +100,14 @@ func (s *Service) BuyerOrdersForSeller(ctx context.Context, buyerID ids.BuyerID,
 		return model.SpendingPage{}, fmt.Errorf("ordering/read: invalid page size %d", size)
 	}
 	at, id := seek(after)
-	rows, err := s.q(ctx).ListBuyerStoreSpendingOrders(ctx, store.ListBuyerStoreSpendingOrdersParams{BuyerID: buyerID, StoreID: storeID, AfterPlacedAt: at, AfterID: id, PageLimit: int32(size) + 1})
+	rows, err := s.q(ctx).ListBuyerStoreSpendingOrders(ctx, store.ListBuyerStoreSpendingOrdersParams{BuyerID: buyerID, StoreID: storeID, AfterPlacedAt: at, AfterID: id.UUID(), PageLimit: int32(size) + 1})
 	if err != nil {
 		return model.SpendingPage{}, err
 	}
 	var out model.SpendingPage
 	if len(rows) > size {
 		rows = rows[:size]
-		out.Next = &model.OrderCursor{PlacedAt: rows[size-1].PlacedAt.UTC(), ID: rows[size-1].ID.UUID()}
+		out.Next = &model.OrderCursor{PlacedAt: rows[size-1].PlacedAt.UTC(), ID: rows[size-1].ID}
 	}
 	out.Records = make([]model.SpendingRecord, 0, len(rows))
 	for _, r := range rows {

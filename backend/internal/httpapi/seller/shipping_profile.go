@@ -96,7 +96,7 @@ func (h *App) GetMyShippingProfile(ctx context.Context, req *connect.Request[pb.
 	if err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseUUID("profile_id", req.Msg.GetProfileId())
+	id, err := rpc.ParseEntityUUID[ids.ShippingProfileID]("profile_id", req.Msg.GetProfileId())
 	if err != nil {
 		return nil, err
 	}
@@ -117,7 +117,7 @@ func (h *App) GetMyShippingProfile(ctx context.Context, req *connect.Request[pb.
 
 func parseShippingRate(ctx context.Context, i, j int, rate *pb.ShippingRate) (modshipping.Rate, error) {
 	at := func(field string) string { return fmt.Sprintf("profile.zones[%d].rates[%d].%s", i, j, field) }
-	optionID, err := rpc.ParseUUID(at("option_id"), rate.GetOptionId())
+	optionID, err := rpc.ParseEntityUUID[ids.ShippingOptionID](at("option_id"), rate.GetOptionId())
 	if err != nil {
 		return modshipping.Rate{}, err
 	}
@@ -227,7 +227,7 @@ func (h *App) UpdateMyShippingProfile(ctx context.Context, req *connect.Request[
 	if msg == nil {
 		return nil, rpc.DeveloperFieldError("profile", "profile is required")
 	}
-	profileID, err := rpc.ParseUUID("profile.profile_id", msg.GetProfileId())
+	profileID, err := rpc.ParseEntityUUID[ids.ShippingProfileID]("profile.profile_id", msg.GetProfileId())
 	if err != nil {
 		return nil, err
 	}
@@ -256,7 +256,7 @@ func (h *App) DeleteMyShippingProfile(ctx context.Context, req *connect.Request[
 	if err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseUUID("profile_id", req.Msg.GetProfileId())
+	id, err := rpc.ParseEntityUUID[ids.ShippingProfileID]("profile_id", req.Msg.GetProfileId())
 	if err != nil {
 		return nil, err
 	}
@@ -327,7 +327,7 @@ func (h *App) UpdateMyShippingOption(ctx context.Context, req *connect.Request[p
 	if msg == nil {
 		return nil, rpc.DeveloperFieldError("option", "option is required")
 	}
-	optionID, err := rpc.ParseUUID("option.option_id", msg.GetOptionId())
+	optionID, err := rpc.ParseEntityUUID[ids.ShippingOptionID]("option.option_id", msg.GetOptionId())
 	if err != nil {
 		return nil, err
 	}
@@ -347,7 +347,7 @@ func (h *App) DeleteMyShippingOption(ctx context.Context, req *connect.Request[p
 	if err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseUUID("option_id", req.Msg.GetOptionId())
+	id, err := rpc.ParseEntityUUID[ids.ShippingOptionID]("option_id", req.Msg.GetOptionId())
 	if err != nil {
 		return nil, err
 	}

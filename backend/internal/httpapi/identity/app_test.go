@@ -37,7 +37,7 @@ type appModule struct {
 	links    []linkCall
 	linkErr  error
 	sessions []identity.SessionInfo
-	revoked  []uuid.UUID
+	revoked  []ids.SessionID
 	listErr  error
 	linked   map[ids.AccountID][]identity.LinkedIdentity
 
@@ -390,7 +390,7 @@ func TestNewAppLoginRejectsDuplicateOrUnknownProviders(t *testing.T) {
 func TestLinkIdentityLinksToTheCallersAccount(t *testing.T) {
 	t.Parallel()
 	e := newAppEnv(t)
-	ctx := callerContext(t, idfixture.Account(42), uuid.New(), rpc.CredentialBearer)
+	ctx := callerContext(t, idfixture.Account(42), ids.New[ids.SessionID](uuid.New), rpc.CredentialBearer)
 	req := connect.NewRequest(&pb.LinkIdentityRequest{Provider: pb.LoginProvider_LOGIN_PROVIDER_GOOGLE, IdToken: "good-token", Nonce: "nonce-1"})
 	if _, err := e.app.LinkIdentity(declared(ctx, "LinkIdentity"), req); err != nil {
 		t.Fatal(err)
@@ -408,7 +408,7 @@ func TestLinkIdentityConflictCarriesTheReason(t *testing.T) {
 	e := newAppEnv(t)
 	e.m.linkErr = apperr.DeveloperOnly(apperr.KindAlreadyExists, "x").WithReason(apperr.ReasonIdentityAlreadyLinked)
 	req := connect.NewRequest(&pb.LinkIdentityRequest{Provider: pb.LoginProvider_LOGIN_PROVIDER_GOOGLE, IdToken: "good-token", Nonce: "nonce-1"})
-	_, err := e.app.LinkIdentity(declared(callerContext(t, idfixture.Account(42), uuid.New(), rpc.CredentialCookie), "LinkIdentity"), req)
+	_, err := e.app.LinkIdentity(declared(callerContext(t, idfixture.Account(42), ids.New[ids.SessionID](uuid.New), rpc.CredentialCookie), "LinkIdentity"), req)
 	var ae *apperr.Error
 	if !errors.As(err, &ae) || ae.Kind() != apperr.KindAlreadyExists || ae.Reason != apperr.ReasonIdentityAlreadyLinked {
 		t.Fatalf("err = %v", err)
@@ -432,7 +432,7 @@ func declared(ctx context.Context, method string) context.Context {
 	return rpc.WithAccess(ctx, procedure, testAccess[procedure])
 }
 
-func callerContext(t *testing.T, account ids.AccountID, session uuid.UUID, source rpc.CredentialSource) context.Context {
+func callerContext(t *testing.T, account ids.AccountID, session ids.SessionID, source rpc.CredentialSource) context.Context {
 	t.Helper()
 	ctx := rpc.WithPrincipal(t.Context(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: account})
 	return rpc.WithSession(ctx, rpc.Session{ID: session, Client: identity.ClientWeb, Source: source})
@@ -484,7 +484,7 @@ func TestSignOutRevokesTheCurrentSessionAndClearsOnlyTheCookie(t *testing.T) {
 		"Bearer": {rpc.CredentialBearer, false},
 	} {
 		e := newAppEnv(t)
-		cur, other := uuid.New(), uuid.New()
+		cur, other := ids.New[ids.SessionID](uuid.New), ids.New[ids.SessionID](uuid.New)
 		e.m.sessions = []identity.SessionInfo{{ID: cur, AccountID: idfixture.Account(42)}, {ID: other, AccountID: idfixture.Account(42)}}
 		resp, err := e.app.SignOut(declared(callerContext(t, idfixture.Account(42), cur, tc.source), "SignOut"), connect.NewRequest(&pb.SignOutRequest{}))
 		if err != nil {
@@ -511,14 +511,14 @@ func TestSignOutRevokesTheCurrentSessionAndClearsOnlyTheCookie(t *testing.T) {
 func TestSignOutSucceedsWhenTheSessionIsAlreadyGone(t *testing.T) {
 	t.Parallel()
 	e := newAppEnv(t)
-	if _, err := e.app.SignOut(declared(callerContext(t, idfixture.Account(42), uuid.New(), rpc.CredentialBearer), "SignOut"), connect.NewRequest(&pb.SignOutRequest{})); err != nil {
+	if _, err := e.app.SignOut(declared(callerContext(t, idfixture.Account(42), ids.New[ids.SessionID](uuid.New), rpc.CredentialBearer), "SignOut"), connect.NewRequest(&pb.SignOutRequest{})); err != nil {
 		t.Fatal(err)
 	}
 }
 
 func sessionAt(account ids.AccountID, created time.Time, last time.Time) identity.SessionInfo {
 	return identity.SessionInfo{
-		ID: uuid.NewV7(), AccountID: account, Client: identity.ClientWeb, CreatedAt: created, LastUsedAt: last,
+		ID: ids.New[ids.SessionID](uuid.NewV7), AccountID: account, Client: identity.ClientWeb, CreatedAt: created, LastUsedAt: last,
 		AbsoluteExpiresAt: created.Add(90 * 24 * time.Hour), AuthTime: created,
 	}
 }
@@ -591,7 +591,7 @@ func TestListSessionsPagesWithoutRepeatsOrGaps(t *testing.T) {
 func TestListSessionsRefusesBadPagingInput(t *testing.T) {
 	t.Parallel()
 	e := newAppEnv(t)
-	ctx := callerContext(t, idfixture.Account(42), uuid.New(), rpc.CredentialBearer)
+	ctx := callerContext(t, idfixture.Account(42), ids.New[ids.SessionID](uuid.New), rpc.CredentialBearer)
 	if _, err := e.app.ListSessions(declared(ctx, "ListSessions"), connect.NewRequest(&pb.ListSessionsRequest{PageSize: -1})); kindOf(err) != apperr.KindInvalidInput {
 		t.Errorf("負的 page_size：err = %v", err)
 	}
@@ -657,7 +657,7 @@ func TestRevokeSessionWhenTheCurrentSessionIsGone(t *testing.T) {
 	e := newAppEnv(t)
 	target := sessionAt(idfixture.Account(42), appNow, appNow)
 	e.m.sessions = []identity.SessionInfo{target}
-	if _, err := e.app.RevokeSession(declared(callerContext(t, idfixture.Account(42), uuid.New(), rpc.CredentialBearer), "RevokeSession"), connect.NewRequest(&pb.RevokeSessionRequest{SessionId: target.ID.String()})); apperr.KindOf(err) != apperr.KindUnauthenticated {
+	if _, err := e.app.RevokeSession(declared(callerContext(t, idfixture.Account(42), ids.New[ids.SessionID](uuid.New), rpc.CredentialBearer), "RevokeSession"), connect.NewRequest(&pb.RevokeSessionRequest{SessionId: target.ID.String()})); apperr.KindOf(err) != apperr.KindUnauthenticated {
 		t.Fatalf("err = %v，預期 Unauthenticated", err)
 	}
 }
@@ -683,7 +683,7 @@ func TestListLinkedIdentitiesReturnsOnlyTheCallersOwn(t *testing.T) {
 		idfixture.Account(42): {{Provider: identity.ProviderGoogle, LinkedAt: t1}, {Provider: identity.ProviderLine, LinkedAt: t2}, {Provider: identity.ProviderGoogle, LinkedAt: t3}},
 		idfixture.Account(43): {{Provider: identity.ProviderLine, LinkedAt: t1}},
 	}
-	resp, err := e.app.ListLinkedIdentities(declared(callerContext(t, idfixture.Account(42), uuid.New(), rpc.CredentialBearer), "ListLinkedIdentities"), connect.NewRequest(&pb.ListLinkedIdentitiesRequest{}))
+	resp, err := e.app.ListLinkedIdentities(declared(callerContext(t, idfixture.Account(42), ids.New[ids.SessionID](uuid.New), rpc.CredentialBearer), "ListLinkedIdentities"), connect.NewRequest(&pb.ListLinkedIdentitiesRequest{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -700,7 +700,7 @@ func TestListLinkedIdentitiesReturnsOnlyTheCallersOwn(t *testing.T) {
 			t.Errorf("identities[%d] = %v，預期 %v %v", i, got[i], w.p, w.t)
 		}
 	}
-	none, err := e.app.ListLinkedIdentities(declared(callerContext(t, idfixture.Account(99), uuid.New(), rpc.CredentialBearer), "ListLinkedIdentities"), connect.NewRequest(&pb.ListLinkedIdentitiesRequest{}))
+	none, err := e.app.ListLinkedIdentities(declared(callerContext(t, idfixture.Account(99), ids.New[ids.SessionID](uuid.New), rpc.CredentialBearer), "ListLinkedIdentities"), connect.NewRequest(&pb.ListLinkedIdentitiesRequest{}))
 	if err != nil || len(none.Msg.GetIdentities()) != 0 {
 		t.Errorf("沒有連結的帳號：%v %v", none, err)
 	}
@@ -710,7 +710,7 @@ func TestListLinkedIdentitiesRefusesAnUnknownProvider(t *testing.T) {
 	t.Parallel()
 	e := newAppEnv(t)
 	e.m.linked = map[ids.AccountID][]identity.LinkedIdentity{idfixture.Account(42): {{Provider: "FACEBOOK", LinkedAt: appNow}}}
-	_, err := e.app.ListLinkedIdentities(declared(callerContext(t, idfixture.Account(42), uuid.New(), rpc.CredentialBearer), "ListLinkedIdentities"), connect.NewRequest(&pb.ListLinkedIdentitiesRequest{}))
+	_, err := e.app.ListLinkedIdentities(declared(callerContext(t, idfixture.Account(42), ids.New[ids.SessionID](uuid.New), rpc.CredentialBearer), "ListLinkedIdentities"), connect.NewRequest(&pb.ListLinkedIdentitiesRequest{}))
 	if err == nil || apperr.KindOf(err) != apperr.KindInternal {
 		t.Fatalf("不認得的 provider 要回內部錯誤，err = %v", err)
 	}
@@ -721,7 +721,7 @@ func TestGetSessionComposesTheBuyersDisplayData(t *testing.T) {
 	e := newAppEnv(t)
 	avatar := "avatars/a1.png"
 	e.profiles.profile = buyer.Profile{DisplayName: "小鷹", Avatar: &avatar}
-	resp, err := e.app.GetSession(declared(callerContext(t, idfixture.Account(42), uuid.New(), rpc.CredentialCookie), "GetSession"), connect.NewRequest(&pb.GetSessionRequest{}))
+	resp, err := e.app.GetSession(declared(callerContext(t, idfixture.Account(42), ids.New[ids.SessionID](uuid.New), rpc.CredentialCookie), "GetSession"), connect.NewRequest(&pb.GetSessionRequest{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -740,7 +740,7 @@ func TestGetSessionLeavesTheAvatarUnsetWithoutOne(t *testing.T) {
 	t.Parallel()
 	e := newAppEnv(t)
 	e.profiles.profile = buyer.Profile{DisplayName: "小鷹"}
-	resp, err := e.app.GetSession(declared(callerContext(t, idfixture.Account(42), uuid.New(), rpc.CredentialCookie), "GetSession"), connect.NewRequest(&pb.GetSessionRequest{}))
+	resp, err := e.app.GetSession(declared(callerContext(t, idfixture.Account(42), ids.New[ids.SessionID](uuid.New), rpc.CredentialCookie), "GetSession"), connect.NewRequest(&pb.GetSessionRequest{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -753,7 +753,7 @@ func TestGetSessionSucceedsWithoutDisplayDataWhenTheBuyerReadFails(t *testing.T)
 	t.Parallel()
 	e := newAppEnv(t)
 	e.profiles.err = apperr.DeveloperOnly(apperr.KindUnavailable, "buyer down")
-	resp, err := e.app.GetSession(declared(callerContext(t, idfixture.Account(42), uuid.New(), rpc.CredentialCookie), "GetSession"), connect.NewRequest(&pb.GetSessionRequest{}))
+	resp, err := e.app.GetSession(declared(callerContext(t, idfixture.Account(42), ids.New[ids.SessionID](uuid.New), rpc.CredentialCookie), "GetSession"), connect.NewRequest(&pb.GetSessionRequest{}))
 	if err != nil {
 		t.Fatalf("GetSession failed with the buyer read: %v", err)
 	}
@@ -769,7 +769,7 @@ func TestGetSessionTreatsAClosedBuyerRecordAsExpected(t *testing.T) {
 	t.Parallel()
 	e := newAppEnv(t)
 	e.profiles.err = apperr.DeveloperOnly(apperr.KindNotFound, "buyer closed")
-	resp, err := e.app.GetSession(declared(callerContext(t, idfixture.Account(42), uuid.New(), rpc.CredentialCookie), "GetSession"), connect.NewRequest(&pb.GetSessionRequest{}))
+	resp, err := e.app.GetSession(declared(callerContext(t, idfixture.Account(42), ids.New[ids.SessionID](uuid.New), rpc.CredentialCookie), "GetSession"), connect.NewRequest(&pb.GetSessionRequest{}))
 	if err != nil {
 		t.Fatalf("GetSession failed with the closed buyer record: %v", err)
 	}
@@ -793,7 +793,7 @@ func TestGetContactEmailReturnsTheCallersOwnWithItsSource(t *testing.T) {
 		idfixture.Account(43): {Email: "s@example.com", Source: pb.ContactEmailSource_CONTACT_EMAIL_SOURCE_SELF_ENTERED},
 		idfixture.Account(99): nil,
 	} {
-		resp, err := e.app.GetContactEmail(declared(callerContext(t, account, uuid.New(), rpc.CredentialBearer), "GetContactEmail"), connect.NewRequest(&pb.GetContactEmailRequest{}))
+		resp, err := e.app.GetContactEmail(declared(callerContext(t, account, ids.New[ids.SessionID](uuid.New), rpc.CredentialBearer), "GetContactEmail"), connect.NewRequest(&pb.GetContactEmailRequest{}))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -806,7 +806,7 @@ func TestGetContactEmailReturnsTheCallersOwnWithItsSource(t *testing.T) {
 func TestSetContactEmailPassesTheInputAndMapsTheField(t *testing.T) {
 	t.Parallel()
 	e := newAppEnv(t)
-	resp, err := e.app.SetContactEmail(declared(callerContext(t, idfixture.Account(42), uuid.New(), rpc.CredentialBearer), "SetContactEmail"), connect.NewRequest(&pb.SetContactEmailRequest{Email: "me@example.com"}))
+	resp, err := e.app.SetContactEmail(declared(callerContext(t, idfixture.Account(42), ids.New[ids.SessionID](uuid.New), rpc.CredentialBearer), "SetContactEmail"), connect.NewRequest(&pb.SetContactEmailRequest{Email: "me@example.com"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -817,7 +817,7 @@ func TestSetContactEmailPassesTheInputAndMapsTheField(t *testing.T) {
 		t.Errorf("模組收到 %v", e.m.setCalls)
 	}
 	e.m.contactErr = apperr.DeveloperOnly(apperr.KindInvalidInput, "bad").On("Email")
-	_, err = e.app.SetContactEmail(declared(callerContext(t, idfixture.Account(42), uuid.New(), rpc.CredentialBearer), "SetContactEmail"), connect.NewRequest(&pb.SetContactEmailRequest{Email: "x"}))
+	_, err = e.app.SetContactEmail(declared(callerContext(t, idfixture.Account(42), ids.New[ids.SessionID](uuid.New), rpc.CredentialBearer), "SetContactEmail"), connect.NewRequest(&pb.SetContactEmailRequest{Email: "x"}))
 	if err == nil {
 		t.Fatal("模組的錯誤要原樣回傳")
 	}
@@ -834,7 +834,7 @@ func TestGetSessionCarriesTheSuspensionCategoryAndReason(t *testing.T) {
 	e.m.suspension = identity.AccountSuspension{MeasureID: measureID}
 	e.m.measure = moderation.BuyerMeasure{Category: "HARASSMENT", Statement: "重複騷擾其他買家"}
 	at := appNow.Add(-time.Hour)
-	ctx := rpc.WithSuspension(callerContext(t, idfixture.Account(42), uuid.New(), rpc.CredentialCookie), at)
+	ctx := rpc.WithSuspension(callerContext(t, idfixture.Account(42), ids.New[ids.SessionID](uuid.New), rpc.CredentialCookie), at)
 	resp, err := e.app.GetSession(declared(ctx, "GetSession"), connect.NewRequest(&pb.GetSessionRequest{}))
 	if err != nil {
 		t.Fatal(err)
@@ -853,7 +853,7 @@ func TestGetSessionKeepsTheSuspensionTimeWhenTheRecordCannotBeRead(t *testing.T)
 	e := newAppEnv(t)
 	e.m.suspensionErr = apperr.DeveloperOnly(apperr.KindUnavailable, "identity down")
 	at := appNow.Add(-time.Hour)
-	ctx := rpc.WithSuspension(callerContext(t, idfixture.Account(42), uuid.New(), rpc.CredentialCookie), at)
+	ctx := rpc.WithSuspension(callerContext(t, idfixture.Account(42), ids.New[ids.SessionID](uuid.New), rpc.CredentialCookie), at)
 	resp, err := e.app.GetSession(declared(ctx, "GetSession"), connect.NewRequest(&pb.GetSessionRequest{}))
 	if err != nil {
 		t.Fatalf("讀不到停權紀錄不能讓登入狀態失敗：%v", err)
@@ -872,7 +872,7 @@ func TestGetSessionWithoutASuspensionDoesNotReadTheRecord(t *testing.T) {
 	e := newAppEnv(t)
 	e.m.suspended = true
 	e.m.suspension = identity.AccountSuspension{MeasureID: ids.New[ids.MeasureID](uuid.New)}
-	resp, err := e.app.GetSession(declared(callerContext(t, idfixture.Account(42), uuid.New(), rpc.CredentialCookie), "GetSession"), connect.NewRequest(&pb.GetSessionRequest{}))
+	resp, err := e.app.GetSession(declared(callerContext(t, idfixture.Account(42), ids.New[ids.SessionID](uuid.New), rpc.CredentialCookie), "GetSession"), connect.NewRequest(&pb.GetSessionRequest{}))
 	if err != nil || resp.Msg.Suspension != nil {
 		t.Fatalf("沒有停權：%v %v", err, resp.Msg.GetSuspension())
 	}
@@ -884,7 +884,7 @@ func TestGetSessionCarriesTheRestrictionCategoryAndReason(t *testing.T) {
 	measureID, at := ids.New[ids.MeasureID](uuid.New), appNow.Add(-time.Hour)
 	e.profiles.restriction = &buyer.CurrentRestriction{MeasureID: measureID, RestrictedAt: at}
 	e.m.measure = moderation.BuyerMeasure{Category: "HARASSMENT", Statement: "重複騷擾其他買家"}
-	resp, err := e.app.GetSession(declared(callerContext(t, idfixture.Account(42), uuid.New(), rpc.CredentialCookie), "GetSession"), connect.NewRequest(&pb.GetSessionRequest{}))
+	resp, err := e.app.GetSession(declared(callerContext(t, idfixture.Account(42), ids.New[ids.SessionID](uuid.New), rpc.CredentialCookie), "GetSession"), connect.NewRequest(&pb.GetSessionRequest{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -902,7 +902,7 @@ func TestGetSessionOmitsTheRestrictionWhenThereIsNoneOrItCannotBeRead(t *testing
 	for name, failure := range map[string]error{"沒有受限": nil, "讀取失敗": apperr.DeveloperOnly(apperr.KindUnavailable, "buyer down")} {
 		e := newAppEnv(t)
 		e.profiles.restrictionErr = failure
-		resp, err := e.app.GetSession(declared(callerContext(t, idfixture.Account(42), uuid.New(), rpc.CredentialCookie), "GetSession"), connect.NewRequest(&pb.GetSessionRequest{}))
+		resp, err := e.app.GetSession(declared(callerContext(t, idfixture.Account(42), ids.New[ids.SessionID](uuid.New), rpc.CredentialCookie), "GetSession"), connect.NewRequest(&pb.GetSessionRequest{}))
 		if err != nil || resp.Msg.Restriction != nil {
 			t.Fatalf("%s：%v %v", name, err, resp.Msg.GetRestriction())
 		}

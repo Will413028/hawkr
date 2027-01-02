@@ -3,7 +3,6 @@ package shipprofile
 import (
 	"context"
 	"errors"
-	"uuid"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -33,7 +32,7 @@ func (s *Service) Options(ctx context.Context, storeID ids.StoreID) ([]model.Shi
 	return out, nil
 }
 
-func (s *Service) optionAfterWrite(ctx context.Context, storeID ids.StoreID, optionID uuid.UUID) (model.ShippingOption, error) {
+func (s *Service) optionAfterWrite(ctx context.Context, storeID ids.StoreID, optionID ids.ShippingOptionID) (model.ShippingOption, error) {
 	all, err := s.Options(ctx, storeID)
 	if err != nil {
 		return model.ShippingOption{}, err
@@ -58,7 +57,7 @@ func (s *Service) CreateDefaultOption(ctx context.Context, storeID ids.StoreID) 
 			return err
 		}
 		_, err := q.InsertStoreShippingOption(ctx, store.InsertStoreShippingOptionParams{
-			OptionID: s.d.NewID(), StoreID: storeID, Name: model.DefaultShippingOptionName(uitext.LocaleFrom(ctx)), Now: s.d.Now().UTC(),
+			OptionID: ids.New[ids.ShippingOptionID](s.d.NewID), StoreID: storeID, Name: model.DefaultShippingOptionName(uitext.LocaleFrom(ctx)), Now: s.d.Now().UTC(),
 		})
 		return err
 	})
@@ -69,7 +68,7 @@ func (s *Service) CreateOption(ctx context.Context, in model.ShippingOptionInput
 		return model.ShippingOption{}, err
 	}
 	l := uitext.LocaleFrom(ctx)
-	var saved uuid.UUID
+	var saved ids.ShippingOptionID
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
 		if _, err := s.lockForWrite(ctx, q, in.StoreID); err != nil {
@@ -85,7 +84,7 @@ func (s *Service) CreateOption(ctx context.Context, in model.ShippingOptionInput
 		if count >= model.MaxOptionsPerStore {
 			return apperr.ForUser(apperr.KindFailedPrecondition, shippingtext.ShippingFeeOptionLimit(l))
 		}
-		row, err := q.InsertStoreShippingOption(ctx, store.InsertStoreShippingOptionParams{OptionID: s.d.NewID(), StoreID: in.StoreID, Name: in.Name, Now: s.d.Now().UTC()})
+		row, err := q.InsertStoreShippingOption(ctx, store.InsertStoreShippingOptionParams{OptionID: ids.New[ids.ShippingOptionID](s.d.NewID), StoreID: in.StoreID, Name: in.Name, Now: s.d.Now().UTC()})
 		if err != nil {
 			return mapOptionWriteError(ctx, err)
 		}
@@ -99,7 +98,7 @@ func (s *Service) CreateOption(ctx context.Context, in model.ShippingOptionInput
 }
 
 func (s *Service) UpdateOption(ctx context.Context, in model.ShippingOptionInput) (model.ShippingOption, error) {
-	if err := errors.Join(model.Positive(in.StoreID), model.Present(in.OptionID)); err != nil {
+	if err := errors.Join(model.Positive(in.StoreID), model.Present(in.OptionID.UUID())); err != nil {
 		return model.ShippingOption{}, err
 	}
 	l := uitext.LocaleFrom(ctx)
@@ -143,8 +142,8 @@ func (s *Service) UpdateOption(ctx context.Context, in model.ShippingOptionInput
 	return s.optionAfterWrite(ctx, in.StoreID, in.OptionID)
 }
 
-func (s *Service) DeleteOption(ctx context.Context, storeID ids.StoreID, optionID uuid.UUID, expectedVersion int64) error {
-	if err := errors.Join(model.Positive(storeID), model.Present(optionID)); err != nil {
+func (s *Service) DeleteOption(ctx context.Context, storeID ids.StoreID, optionID ids.ShippingOptionID, expectedVersion int64) error {
+	if err := errors.Join(model.Positive(storeID), model.Present(optionID.UUID())); err != nil {
 		return err
 	}
 	l := uitext.LocaleFrom(ctx)

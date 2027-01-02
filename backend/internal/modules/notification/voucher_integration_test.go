@@ -59,22 +59,22 @@ func (r buyerResolver) BuyerAccounts(ctx context.Context, ids []ids.BuyerID) (ma
 
 type noVouchers struct{}
 
-func (noVouchers) VoucherAvailable(context.Context, ids.BuyerID, uuid.UUID) (bool, error) {
+func (noVouchers) VoucherAvailable(context.Context, ids.BuyerID, ids.VoucherID) (bool, error) {
 	return true, nil
 }
 
 type fakeVouchers struct {
 	mu          sync.Mutex
-	unavailable map[uuid.UUID]bool
+	unavailable map[ids.VoucherID]bool
 }
 
-func (f *fakeVouchers) VoucherAvailable(_ context.Context, _ ids.BuyerID, id uuid.UUID) (bool, error) {
+func (f *fakeVouchers) VoucherAvailable(_ context.Context, _ ids.BuyerID, id ids.VoucherID) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return !f.unavailable[id], nil
 }
 
-func (f *fakeVouchers) retire(id uuid.UUID) {
+func (f *fakeVouchers) retire(id ids.VoucherID) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.unavailable[id] = true
@@ -104,7 +104,7 @@ func setupVoucher(t *testing.T) *voucherEnv {
 	events.Subscribe[identity.AccountCreated](bus, buyers.OnAccountCreated)
 	rec := &recorder{}
 	clock := &testClock{t: time.Date(2026, 11, 24, 10, 0, 0, 0, twtime.Taipei)}
-	vouchers := &fakeVouchers{unavailable: map[uuid.UUID]bool{}}
+	vouchers := &fakeVouchers{unavailable: map[ids.VoucherID]bool{}}
 	push, mail, contacts := fcm.NewFake(nil), resend.NewFake(nil), &fakeContacts{m: map[ids.AccountID]identity.ContactEmail{}}
 	m := newModule(ports{
 		Preservation:  preservation.New(preservation.Deps{DB: d, Now: clock.Now}),
@@ -118,12 +118,12 @@ func setupVoucher(t *testing.T) *voucherEnv {
 	return &voucherEnv{fixture: f, clock: clock, vouchers: vouchers}
 }
 
-func (e *voucherEnv) expiring(t *testing.T, buyerID ids.BuyerID, voucher uuid.UUID) {
+func (e *voucherEnv) expiring(t *testing.T, buyerID ids.BuyerID, voucher ids.VoucherID) {
 	t.Helper()
 	e.expiringAt(t, buyerID, voucher, e.clock.Now().Add(24*time.Hour).UTC())
 }
 
-func (e *voucherEnv) expiringAt(t *testing.T, buyerID ids.BuyerID, voucher uuid.UUID, expiresAt time.Time) {
+func (e *voucherEnv) expiringAt(t *testing.T, buyerID ids.BuyerID, voucher ids.VoucherID, expiresAt time.Time) {
 	t.Helper()
 	err := e.db.InTx(context.Background(), func(ctx context.Context) error {
 		return events.PublishRequired(ctx, e.bus, coupon.VoucherExpiring{
@@ -146,7 +146,7 @@ func (e *voucherEnv) buyerWithToken(t *testing.T, token string) (account ids.Acc
 func TestVoucherExpiringCreatesOneInboxRowAndOnePushPerVoucher(t *testing.T) {
 	e := setupVoucher(t)
 	account, buyerID := e.buyerWithToken(t, "tok-1")
-	voucher := uuid.NewV7()
+	voucher := ids.New[ids.VoucherID](uuid.NewV7)
 	e.expiring(t, buyerID, voucher)
 	e.expiring(t, buyerID, voucher)
 	if n := e.typeCount(t, account, "voucher_expiring"); n != 1 {
@@ -162,7 +162,7 @@ func TestVoucherExpiringCreatesOneInboxRowAndOnePushPerVoucher(t *testing.T) {
 	if s := e.state(t, id); s.Status != "SENT" || e.push.Delivered() != 1 {
 		t.Fatalf("狀態 %+v，送出 %d 次", s, e.push.Delivered())
 	}
-	other := uuid.NewV7()
+	other := ids.New[ids.VoucherID](uuid.NewV7)
 	e.expiring(t, buyerID, other)
 	if n := e.typeCount(t, account, "voucher_expiring"); n != 2 {
 		t.Errorf("兩張券應有兩則（不聚合），現在 %d 列", n)
@@ -172,7 +172,7 @@ func TestVoucherExpiringCreatesOneInboxRowAndOnePushPerVoucher(t *testing.T) {
 func TestVoucherNoLongerAvailableAtSendTimeSendsNoPush(t *testing.T) {
 	e := setupVoucher(t)
 	account, buyerID := e.buyerWithToken(t, "tok-1")
-	voucher := uuid.NewV7()
+	voucher := ids.New[ids.VoucherID](uuid.NewV7)
 	e.expiring(t, buyerID, voucher)
 	id := e.deliveryID(t, account, "PUSH")
 	e.vouchers.retire(voucher)
@@ -215,7 +215,7 @@ func TestMarketingPushIsHeldDuringQuietHoursButTheInboxRowIsImmediate(t *testing
 			e := setupVoucher(t)
 			account, buyerID := e.buyerWithToken(t, "tok-1")
 			e.clock.set(c.now)
-			e.expiring(t, buyerID, uuid.NewV7())
+			e.expiring(t, buyerID, ids.New[ids.VoucherID](uuid.NewV7))
 			if n := e.typeCount(t, account, "voucher_expiring"); n != 1 {
 				t.Fatalf("收件匣 %d 列，預期立即建立 1 列", n)
 			}
@@ -243,7 +243,7 @@ func TestARetryInsideQuietHoursIsDeferredNotSent(t *testing.T) {
 	e := setupVoucher(t)
 	account, buyerID := e.buyerWithToken(t, "tok-1")
 	e.clock.set(taipeiAt(24, 21, 40))
-	e.expiring(t, buyerID, uuid.NewV7())
+	e.expiring(t, buyerID, ids.New[ids.VoucherID](uuid.NewV7))
 	id := e.deliveryID(t, account, "PUSH")
 	e.push.Script("tok-1", fcm.OutcomeTransient)
 	if err := e.deliver(id, false); err == nil {
@@ -278,7 +278,7 @@ func TestVoucherExpiringBeforeQuietHoursEndIsSentImmediately(t *testing.T) {
 			e := setupVoucher(t)
 			account, buyerID := e.buyerWithToken(t, "tok-1")
 			e.clock.set(taipeiAt(24, 23, 30))
-			e.expiringAt(t, buyerID, uuid.NewV7(), c.expires.UTC())
+			e.expiringAt(t, buyerID, ids.New[ids.VoucherID](uuid.NewV7), c.expires.UTC())
 			id := e.deliveryID(t, account, "PUSH")
 			err := e.deliver(id, false)
 			if c.hold {

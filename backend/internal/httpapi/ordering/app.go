@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log/slog"
 	"time"
-	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -41,7 +40,7 @@ type Module interface {
 }
 
 type ReviewStates interface {
-	ItemStates(ctx context.Context, buyerID ids.BuyerID, items []review.StateCandidate) (map[uuid.UUID]review.ItemState, error)
+	ItemStates(ctx context.Context, buyerID ids.BuyerID, items []review.StateCandidate) (map[ids.OrderItemID]review.ItemState, error)
 }
 
 type StoreCards interface {
@@ -385,7 +384,7 @@ func buildPreviewInput(ctx context.Context, o modordering.Owner, msg *pb.Preview
 			ShippingOptionHandle: sel.GetShippingOptionHandle(),
 		}
 	}
-	voucherID, err := parseOptionalUUID("voucher_id", msg.GetVoucherId())
+	voucherID, err := rpc.ParseOptional("voucher_id", msg.GetVoucherId(), rpc.ParseEntityUUID[ids.VoucherID])
 	if err != nil {
 		return modordering.PreviewCheckoutInput{}, err
 	}
@@ -422,7 +421,7 @@ func buildConfirmInput(ctx context.Context, o modordering.Owner, msg *pb.Confirm
 			BuyerNote:                sel.GetBuyerNote(),
 		}
 	}
-	voucherID, err := parseOptionalUUID("voucher_id", msg.GetVoucherId())
+	voucherID, err := rpc.ParseOptional("voucher_id", msg.GetVoucherId(), rpc.ParseEntityUUID[ids.VoucherID])
 	if err != nil {
 		return modordering.ConfirmCheckoutInput{}, err
 	}
@@ -458,17 +457,6 @@ func parseCheckoutItems(ctx context.Context, raw []*pb.CheckoutItemInput) ([]mod
 		}
 	}
 	return items, nil
-}
-
-func parseOptionalUUID(path, raw string) (*uuid.UUID, error) {
-	if raw == "" {
-		return nil, nil
-	}
-	id, err := rpc.ParseUUID(path, raw)
-	if err != nil {
-		return nil, err
-	}
-	return &id, nil
 }
 
 func (h *App) toPreviewResponse(ctx context.Context, res modordering.PreviewCheckoutResult) (*pb.PreviewCheckoutResponse, error) {

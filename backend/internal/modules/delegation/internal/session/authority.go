@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"slices"
 	"time"
-	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
@@ -110,7 +109,7 @@ func (m *Module) checkAuthority(ctx context.Context, q *store.Queries, in author
 	return s, nil
 }
 
-func (m *Module) SessionAuthority(ctx context.Context, sessionID uuid.UUID, storeID ids.StoreID) (ok bool, reason string, err error) {
+func (m *Module) SessionAuthority(ctx context.Context, sessionID ids.DelegationSessionID, storeID ids.StoreID) (ok bool, reason string, err error) {
 	q := m.q(ctx)
 	row, err := q.GetDelegationSession(ctx, sessionID)
 	if errors.Is(err, pgx.ErrNoRows) {

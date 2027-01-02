@@ -339,7 +339,7 @@ func (m *Module) RevokeDelegationAuthorization(ctx context.Context, in model.Del
 			Now: now, RevokedByAdminID: in.AdminID.UUID(), RevokeReason: in.Reason, TargetStoreID: in.StoreID.UUID(),
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
-			out = model.RevokedAuthorization{AlreadyRevoked: true, RevokedSessions: []uuid.UUID{}}
+			out = model.RevokedAuthorization{AlreadyRevoked: true, RevokedSessions: []ids.DelegationSessionID{}}
 			out.Authorization, _, err = m.authorizationOfStore(ctx, q, in.StoreID, now)
 			return err
 		}
@@ -356,7 +356,7 @@ func (m *Module) RevokeDelegationAuthorization(ctx context.Context, in model.Del
 		}, now); err != nil {
 			return err
 		}
-		out = model.RevokedAuthorization{RevokedSessions: append([]uuid.UUID{}, sessions...)}
+		out = model.RevokedAuthorization{RevokedSessions: append([]ids.DelegationSessionID{}, sessions...)}
 		out.Authorization, _, err = m.authorizationOfStore(ctx, q, in.StoreID, now)
 		return err
 	})

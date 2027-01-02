@@ -25,7 +25,7 @@ type delegatedStorefront struct {
 	f       *fixture
 	storeID ids.StoreID
 	adminID ids.AdminID
-	session uuid.UUID
+	session ids.DelegationSessionID
 	client  sellerv1connect.SellerAppServiceClient
 }
 

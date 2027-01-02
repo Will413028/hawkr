@@ -12,6 +12,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
@@ -28,7 +29,7 @@ type expiryFixture struct {
 	got    []coupon.VoucherExpiring
 }
 
-func expirySetup(t *testing.T, batch int32, fail func(uuid.UUID) error) *expiryFixture {
+func expirySetup(t *testing.T, batch int32, fail func(ids.VoucherID) error) *expiryFixture {
 	t.Helper()
 	f := &expiryFixture{fixture: setup(t)}
 	bus := events.NewBus()
@@ -91,8 +92,8 @@ func (f *expiryFixture) checkEmitted(n, before int) {
 	}
 }
 
-func voucherIDs(es []coupon.VoucherExpiring) []uuid.UUID {
-	ids := make([]uuid.UUID, len(es))
+func voucherIDs(es []coupon.VoucherExpiring) []ids.VoucherID {
+	ids := make([]ids.VoucherID, len(es))
 	for i, e := range es {
 		ids[i] = e.VoucherID
 	}
@@ -109,15 +110,15 @@ func endAt(at time.Time) func(*coupon.CreateCampaignInput) {
 
 func sameIDs(t *testing.T, label string, got []coupon.VoucherExpiring, want ...coupon.Voucher) {
 	t.Helper()
-	ids := voucherIDs(got)
-	wantIDs := make([]uuid.UUID, len(want))
+	gotIDs := voucherIDs(got)
+	wantIDs := make([]ids.VoucherID, len(want))
 	for i, v := range want {
 		wantIDs[i] = v.ID
 	}
-	slices.SortFunc(ids, uuid.UUID.Compare)
-	slices.SortFunc(wantIDs, uuid.UUID.Compare)
-	if !slices.Equal(ids, wantIDs) {
-		t.Fatalf("%s：要提醒 %v，實際 %v", label, wantIDs, ids)
+	slices.SortFunc(gotIDs, ids.VoucherID.Compare)
+	slices.SortFunc(wantIDs, ids.VoucherID.Compare)
+	if !slices.Equal(gotIDs, wantIDs) {
+		t.Fatalf("%s：要提醒 %v，實際 %v", label, wantIDs, gotIDs)
 	}
 }
 
@@ -229,8 +230,8 @@ func TestExpiryReminderProcessesEveryBatch(t *testing.T) {
 
 func TestExpiryReminderIsolatesAFailingVoucher(t *testing.T) {
 	t.Parallel()
-	var bad atomic.Pointer[uuid.UUID]
-	f := expirySetup(t, 0, func(id uuid.UUID) error {
+	var bad atomic.Pointer[ids.VoucherID]
+	f := expirySetup(t, 0, func(id ids.VoucherID) error {
 		if b := bad.Load(); b != nil && *b == id {
 			return errors.New("通知失敗")
 		}

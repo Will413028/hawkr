@@ -114,7 +114,7 @@ func (e *env) startWith(t *testing.T, requestID string, store ids.StoreID, caps 
 	return res.Msg
 }
 
-func (e *env) auditRow(t *testing.T, sessionID uuid.UUID, action moddelegation.AuditAction, capability moddelegation.Capability, resource moddelegation.AuditResourceType) {
+func (e *env) auditRow(t *testing.T, sessionID ids.DelegationSessionID, action moddelegation.AuditAction, capability moddelegation.Capability, resource moddelegation.AuditResourceType) {
 	t.Helper()
 	if _, err := e.d.Pool().Exec(e.ctx, `INSERT INTO delegation.admin_operation_audit_logs
 		(id, session_id, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name,
@@ -166,7 +166,7 @@ func TestListAuditLogsFiltersByActionAndPages(t *testing.T) {
 	e.grant(t, e.store, dpb.Capability_CAPABILITY_PRODUCTS_READ, dpb.Capability_CAPABILITY_PRODUCTS_WRITE, dpb.Capability_CAPABILITY_PRODUCTS_PUBLISH)
 	s := e.start(t, e.store, dpb.Capability_CAPABILITY_PRODUCTS_READ, dpb.Capability_CAPABILITY_PRODUCTS_WRITE, dpb.Capability_CAPABILITY_PRODUCTS_PUBLISH)
 	sid := s.GetId()
-	id := uuid.MustParse(sid)
+	id := ids.MustParse[ids.DelegationSessionID](sid)
 	e.auditRow(t, id, moddelegation.AuditProductUpdate, moddelegation.CapabilityProductsWrite, moddelegation.ResourceProduct)
 	e.auditRow(t, id, moddelegation.AuditProductPublish, moddelegation.CapabilityProductsPublish, moddelegation.ResourceProduct)
 	e.auditRow(t, id, moddelegation.AuditProductUpdate, moddelegation.CapabilityProductsWrite, moddelegation.ResourceProduct)

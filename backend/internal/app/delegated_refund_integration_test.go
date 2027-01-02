@@ -18,6 +18,7 @@ import (
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/shippingfixture"
 )
@@ -33,7 +34,7 @@ func refundMessage(orderNo string, amount int64) *pb.RefundSellerOrderRequest {
 func (s *delegatedShipping) shippedOrder() string {
 	s.t.Helper()
 	orderNo := s.paidOrder()
-	_, err := s.ship(uuid.UUID{}, shipMessage(orderNo))
+	_, err := s.ship(ids.DelegationSessionID{}, shipMessage(orderNo))
 	s.must(err)
 	return orderNo
 }
@@ -45,9 +46,9 @@ func (s *delegatedShipping) payable(orderNo string) int64 {
 	return amount
 }
 
-func (s *delegatedShipping) refund(session uuid.UUID, msg *pb.RefundSellerOrderRequest) (*pb.RefundSellerOrderResponse, error) {
+func (s *delegatedShipping) refund(session ids.DelegationSessionID, msg *pb.RefundSellerOrderRequest) (*pb.RefundSellerOrderResponse, error) {
 	req := connect.NewRequest(msg)
-	if session != (uuid.UUID{}) {
+	if !session.IsZero() {
 		req.Header().Set(adminPrincipalHeader, "1")
 		req.Header().Set(httpdelegation.DelegationSessionHeader, session.String())
 	}
@@ -73,7 +74,7 @@ func (s *delegatedShipping) sellerRefunds() int {
 	return s.count("ordering.seller_refunds")
 }
 
-func (s *delegatedShipping) refusedRefund(session uuid.UUID, msg *pb.RefundSellerOrderRequest, code connect.Code) {
+func (s *delegatedShipping) refusedRefund(session ids.DelegationSessionID, msg *pb.RefundSellerOrderRequest, code connect.Code) {
 	s.t.Helper()
 	_, err := s.refund(session, msg)
 	if connect.CodeOf(err) != code {
@@ -147,9 +148,9 @@ func TestOwnerRefundNotifiesNoOwnerAndLeavesNoDelegatedAuditRow(t *testing.T) {
 	s := newDelegatedCancellation(t)
 	orderNo := s.shippedOrder()
 	msg := refundMessage(orderNo, 1)
-	first, err := s.refund(uuid.UUID{}, msg)
+	first, err := s.refund(ids.DelegationSessionID{}, msg)
 	s.must(err)
-	again, err := s.refund(uuid.UUID{}, msg)
+	again, err := s.refund(ids.DelegationSessionID{}, msg)
 	s.must(err)
 	if !proto.Equal(first, again) || s.sellerRefunds() != 1 || s.refundJobs() != 1 {
 		t.Fatalf("first = %v, again = %v, refunds %d", first, again, s.sellerRefunds())

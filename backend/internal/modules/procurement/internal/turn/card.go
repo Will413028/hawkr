@@ -1,10 +1,9 @@
 package turn
 
 import (
-	"uuid"
-
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/planner"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/resolver"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type pendingCard struct {
@@ -27,17 +26,17 @@ func buildCard(query string, ms []resolver.Match) *pendingCard {
 		cands = append(cands, planner.ItemCandidate{CategoryID: m.CategoryID, Label: m.Name, Path: m.Path})
 	}
 	c := cardOf(StageItem, query, cands, planner.BuildItemDisambiguation(cands))
-	if root := commonRoot(ms); root != uuid.Nil() {
+	if root := commonRoot(ms); !root.IsZero() {
 		c.payload.Root = &root
 	}
 	return c
 }
 
-func commonRoot(ms []resolver.Match) uuid.UUID {
-	var root uuid.UUID
+func commonRoot(ms []resolver.Match) ids.CategoryID {
+	var root ids.CategoryID
 	for _, m := range ms {
-		if m.RootID == uuid.Nil() || (root != uuid.Nil() && m.RootID != root) {
-			return uuid.Nil()
+		if m.RootID.IsZero() || (!root.IsZero() && m.RootID != root) {
+			return ids.CategoryID{}
 		}
 		root = m.RootID
 	}
@@ -69,9 +68,9 @@ func cardOf(stage, query string, cands []planner.ItemCandidate, card *planner.Qu
 
 func groupsOf(ms []resolver.Match) []planner.ItemCandidate {
 	var out []planner.ItemCandidate
-	seen := map[uuid.UUID]bool{}
+	seen := map[ids.CategoryID]bool{}
 	for _, m := range ms {
-		if m.RootID == uuid.Nil() || m.RootName == "" {
+		if m.RootID.IsZero() || m.RootName == "" {
 			return nil
 		}
 		if seen[m.RootID] {

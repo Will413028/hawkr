@@ -27,7 +27,7 @@ import (
 type Module interface {
 	ListVouchers(ctx context.Context, in coupon.VoucherListInput) (coupon.VoucherPage, error)
 	ListClaimable(ctx context.Context, in coupon.ClaimableInput) (coupon.CampaignPage, error)
-	GetVoucher(ctx context.Context, buyerID ids.BuyerID, id uuid.UUID) (coupon.VoucherView, error)
+	GetVoucher(ctx context.Context, buyerID ids.BuyerID, id ids.VoucherID) (coupon.VoucherView, error)
 	Claim(ctx context.Context, campaignID uuid.UUID, buyerID ids.BuyerID, members coupon.MemberStores) (coupon.ClaimResult, error)
 	CreateCampaign(ctx context.Context, in coupon.CreateCampaignInput) (coupon.Campaign, error)
 	ListSellerCampaigns(ctx context.Context, in coupon.SellerListInput) (coupon.SellerCampaignPage, error)

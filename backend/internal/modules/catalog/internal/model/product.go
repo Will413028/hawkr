@@ -94,7 +94,7 @@ const (
 )
 
 type PublicFilter struct {
-	CategoryIDs   []uuid.UUID
+	CategoryIDs   []ids.CategoryID
 	PriceMin      *int64
 	PriceMax      *int64
 	PriceCurrency string
@@ -224,7 +224,7 @@ type Hashtag struct{ Name, Display string }
 
 type ProductInput struct {
 	Title       string
-	CategoryID  uuid.UUID
+	CategoryID  ids.CategoryID
 	Description []Block
 	Gallery     []Image
 	Axes        []Axis
@@ -232,13 +232,13 @@ type ProductInput struct {
 	Hashtags    []string
 
 	LowStockThreshold *int32
-	ShippingProfileID *uuid.UUID
+	ShippingProfileID *ids.ShippingProfileID
 }
 
 type Product struct {
 	ID               ids.ProductID
 	StoreID          ids.StoreID
-	CategoryID       uuid.UUID
+	CategoryID       ids.CategoryID
 	Title            string
 	Status           ProductStatus
 	FirstPublishedAt *time.Time
@@ -258,7 +258,7 @@ type Product struct {
 	UpdatedAt        time.Time
 
 	LowStockThreshold *int32
-	ShippingProfileID *uuid.UUID
+	ShippingProfileID *ids.ShippingProfileID
 
 	Version int64
 }
@@ -266,7 +266,7 @@ type Product struct {
 type ProductSummary struct {
 	ID               ids.ProductID
 	StoreID          ids.StoreID
-	CategoryID       uuid.UUID
+	CategoryID       ids.CategoryID
 	Title            string
 	Status           ProductStatus
 	FirstPublishedAt *time.Time
@@ -310,7 +310,7 @@ type CappedCount struct {
 }
 
 type CategoryCount struct {
-	CategoryID uuid.UUID
+	CategoryID ids.CategoryID
 	Count      int32
 }
 

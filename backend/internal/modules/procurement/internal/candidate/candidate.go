@@ -3,7 +3,6 @@ package candidate
 import (
 	"context"
 	"fmt"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
@@ -18,7 +17,7 @@ const (
 )
 
 type Query struct {
-	CategoryID uuid.UUID
+	CategoryID ids.CategoryID
 	Keyword    string
 }
 

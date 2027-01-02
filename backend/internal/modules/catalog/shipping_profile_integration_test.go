@@ -19,7 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/shippingfixture"
 )
 
-func (f *productFixture) extraProfile(storeID ids.StoreID, name string) uuid.UUID {
+func (f *productFixture) extraProfile(storeID ids.StoreID, name string) ids.ShippingProfileID {
 	f.t.Helper()
 	sellers, err := sellerfixture.NewModule(f.d, f.clock)
 	if err != nil {
@@ -81,7 +81,7 @@ func TestProductShippingProfileMustBelongToTheSameStore(t *testing.T) {
 	}
 }
 
-func withProfile(in ProductInput, id uuid.UUID) ProductInput {
+func withProfile(in ProductInput, id ids.ShippingProfileID) ProductInput {
 	in.ShippingProfileID = &id
 	return in
 }
@@ -125,7 +125,7 @@ func TestResavingAProductWhoseProfileWasDeletedBehindItClearsTheReference(t *tes
 	}
 	def := profiles[0]
 	gone := f.extraProfile(storeID, "大件")
-	never := uuid.NewV7()
+	never := ids.New[ids.ShippingProfileID](uuid.NewV7)
 
 	var p Product
 	if err := f.d.InTx(f.ct, func(txCtx context.Context) error {

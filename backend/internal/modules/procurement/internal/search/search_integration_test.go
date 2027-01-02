@@ -118,7 +118,7 @@ func (f *fakes) StoreIDsBlockingBuyer(_ context.Context, _ ids.BuyerID, storeIDs
 	return out, nil
 }
 
-func (f *fakes) LeafAsOf(_ context.Context, _ uuid.UUID, notBefore time.Time) (resolver.Match, bool, error) {
+func (f *fakes) LeafAsOf(_ context.Context, _ ids.CategoryID, notBefore time.Time) (resolver.Match, bool, error) {
 	f.noTx()
 	f.notBefore = notBefore
 	if f.onLeaf != nil {
@@ -152,7 +152,7 @@ func newFixture(t *testing.T, status, kind string) *fixture {
 	must(t, q.InsertConversation(ctx, store.InsertConversationParams{ID: uuid.NewV7(), BuyerID: buyer, RequestID: f.request, Now: now}))
 	item, label, unit := "帆布袋", "帆布袋", "PIECE"
 	region, area, town := "TW", "63000", "63000020"
-	var cat *uuid.UUID
+	var cat *ids.CategoryID
 	if kind == "CATEGORY_CONFIRMED" {
 		c := categoryID(18)
 		cat = &c
@@ -256,7 +256,7 @@ func (f *fixture) eventTypes(id uuid.UUID) []string {
 func hits(stores ...ids.StoreID) candidate.Page {
 	var h []candidate.Hit
 	for _, s := range stores {
-		h = append(h, candidate.Hit{ProductID: ids.From[ids.ProductID](categoryID(int(idfixture.Number(s.UUID()) * 100))), StoreID: s})
+		h = append(h, candidate.Hit{ProductID: ids.From[ids.ProductID](categoryID(int(idfixture.Number(s.UUID()) * 100)).UUID()), StoreID: s})
 	}
 	return candidate.Page{Hits: h}
 }

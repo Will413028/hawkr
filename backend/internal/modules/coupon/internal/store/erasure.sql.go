@@ -110,7 +110,7 @@ type VoidAvailableVouchersByBuyerParams struct {
 }
 
 type VoidAvailableVouchersByBuyerRow struct {
-	ID         uuid.UUID
+	ID         ids.VoucherID
 	CampaignID uuid.UUID
 }
 

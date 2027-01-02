@@ -24,16 +24,16 @@ func TestItemStatesFollowTheSubmitRulesAndCountHiddenReviewsAsReviewed(t *testin
 
 	now := f.clock()
 	product := pid(700)
-	candidate := func(id uuid.UUID) review.StateCandidate {
+	candidate := func(id ids.OrderItemID) review.StateCandidate {
 		return review.StateCandidate{OrderItemID: id, OrderStatus: review.OrderStatusCompleted, CompletedAt: now, ProductID: product}
 	}
-	fresh, shipped, expired, edge, quote := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	fresh, shipped, expired, edge, quote := ids.New[ids.OrderItemID](uuid.NewV7), ids.New[ids.OrderItemID](uuid.NewV7), ids.New[ids.OrderItemID](uuid.NewV7), ids.New[ids.OrderItemID](uuid.NewV7), ids.New[ids.OrderItemID](uuid.NewV7)
 	shippedItem, expiredItem, edgeItem, quoteItem := candidate(shipped), candidate(expired), candidate(edge), candidate(quote)
 	shippedItem.OrderStatus = "SHIPPED"
 	expiredItem.CompletedAt = now.Add(-review.ReviewWindow - 1)
 	edgeItem.CompletedAt = now.Add(-review.ReviewWindow)
 	quoteItem.ProductID = ids.ProductID{}
-	refunded := uuid.NewV7()
+	refunded := ids.New[ids.OrderItemID](uuid.NewV7)
 	refundedItem := candidate(refunded)
 	refundedItem.FullyRefunded = true
 	reviewedThenRefunded := candidate(written.OrderItemID)
@@ -46,7 +46,7 @@ func TestItemStatesFollowTheSubmitRulesAndCountHiddenReviewsAsReviewed(t *testin
 		t.Fatal(err)
 	}
 	for name, c := range map[string]struct {
-		id   uuid.UUID
+		id   ids.OrderItemID
 		want review.ItemState
 	}{
 		"已評價":    {written.OrderItemID, review.ItemReviewed},

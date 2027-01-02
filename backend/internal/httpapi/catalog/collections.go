@@ -46,7 +46,7 @@ func (h *Admin) GetCollection(ctx context.Context, req *connect.Request[adminpb.
 	if _, err := rpc.RequireAdmin(ctx); err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseUUID("collection_id", req.Msg.GetCollectionId())
+	id, err := rpc.ParseEntityUUID[ids.CollectionID]("collection_id", req.Msg.GetCollectionId())
 	if err != nil {
 		return nil, err
 	}
@@ -86,7 +86,7 @@ func (h *Admin) UpdateCollection(ctx context.Context, req *connect.Request[admin
 	if err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseUUID("collection_id", req.Msg.GetCollectionId())
+	id, err := rpc.ParseEntityUUID[ids.CollectionID]("collection_id", req.Msg.GetCollectionId())
 	if err != nil {
 		return nil, err
 	}
@@ -114,7 +114,7 @@ func (h *Admin) DeleteCollection(ctx context.Context, req *connect.Request[admin
 	if err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseUUID("collection_id", req.Msg.GetCollectionId())
+	id, err := rpc.ParseEntityUUID[ids.CollectionID]("collection_id", req.Msg.GetCollectionId())
 	if err != nil {
 		return nil, err
 	}
@@ -169,7 +169,7 @@ func collectionProto(c catalog.Collection) (*adminpb.Collection, error) {
 	if c.Kind == catalog.CollectionRule {
 		f := c.Filter
 		amounts := rpc.NewAmounts(f.PriceCurrency)
-		rf := &adminpb.CollectionRuleFilter{CategoryIds: uuidStrings(f.CategoryIDs), PriceMin: amounts.Opt(f.PriceMin), PriceMax: amounts.Opt(f.PriceMax), Hashtags: f.Hashtags, OnSale: f.OnSale}
+		rf := &adminpb.CollectionRuleFilter{CategoryIds: uuidStrings(ids.UUIDs(f.CategoryIDs)), PriceMin: amounts.Opt(f.PriceMin), PriceMax: amounts.Opt(f.PriceMax), Hashtags: f.Hashtags, OnSale: f.OnSale}
 		if err := amounts.Err(); err != nil {
 			return nil, err
 		}
@@ -185,9 +185,9 @@ func collectionProto(c catalog.Collection) (*adminpb.Collection, error) {
 	return out, nil
 }
 
-func uuidStrings(ids []uuid.UUID) []string {
-	out := make([]string, len(ids))
-	for i, id := range ids {
+func uuidStrings(values []uuid.UUID) []string {
+	out := make([]string, len(values))
+	for i, id := range values {
 		out[i] = id.String()
 	}
 	return out

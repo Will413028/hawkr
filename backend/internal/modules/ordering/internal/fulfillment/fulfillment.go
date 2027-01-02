@@ -136,7 +136,7 @@ type order struct {
 	Status             string
 	Currency           string
 	PayableAmount      int64
-	VoucherID          *uuid.UUID
+	VoucherID          *ids.VoucherID
 	HandlingDueAt      *time.Time
 	ShippedAt          *time.Time
 	ReceiptConfirmedAt *time.Time

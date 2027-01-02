@@ -26,7 +26,7 @@ type Deps struct {
 
 type Sessions interface {
 	ActiveSessionsOfStore(ctx context.Context, storeID ids.StoreID, now time.Time) (int64, error)
-	RevokeActiveOfStore(ctx context.Context, in model.RevokeStoreSessionsInput) ([]uuid.UUID, error)
+	RevokeActiveOfStore(ctx context.Context, in model.RevokeStoreSessionsInput) ([]ids.DelegationSessionID, error)
 }
 
 type Module struct{ d Deps }

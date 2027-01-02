@@ -5,9 +5,9 @@ package coupon_test
 import (
 	"context"
 	"testing"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func TestListVouchersCheckoutAgreesWithQuoteForSeveralStores(t *testing.T) {
@@ -27,11 +27,11 @@ func TestListVouchersCheckoutAgreesWithQuoteForSeveralStores(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	estimated := map[uuid.UUID]int64{}
+	estimated := map[ids.VoucherID]int64{}
 	for _, v := range listed.Vouchers {
 		estimated[v.Voucher.ID] = v.EstimatedDiscount
 	}
-	want := map[uuid.UUID]bool{platformOverTheSum.ID: true, storeAWithinItsOwn.ID: true, storeBWithinItsOwn.ID: true,
+	want := map[ids.VoucherID]bool{platformOverTheSum.ID: true, storeAWithinItsOwn.ID: true, storeBWithinItsOwn.ID: true,
 		platformAboveTheSum.ID: false, storeAOnlyOverTheSum.ID: false}
 	orders := []coupon.OrderShare{{OrderNo: "preview-a", StoreID: storeA, Amount: 1000}, {OrderNo: "preview-b", StoreID: storeB, Amount: 800}}
 	for id, usable := range want {

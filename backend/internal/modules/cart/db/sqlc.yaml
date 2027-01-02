@@ -51,6 +51,11 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "BuyerID"
+          - column: "cart.cart_shipping_selections.option_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ShippingOptionID"
+              pointer: true
           - column: "cart.cart_shipping_selections.store_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"

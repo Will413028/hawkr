@@ -184,7 +184,7 @@ func (o fakeOrders) CreateFromAcceptance(_ context.Context, in ordering.Acceptan
 	return ordering.AcceptanceOrderResult{OrderNo: orderNoOf(in.AcceptanceID), PayableAmount: in.DealPrice, PaymentDueAt: in.AcceptedAt.Add(30 * time.Minute)}, nil
 }
 
-func orderNoOf(id uuid.UUID) string { return "O-" + id.String() }
+func orderNoOf(id ids.QuoteAcceptanceID) string { return "O-" + id.String() }
 
 func (f *fixture) service() quote.Service {
 	return quote.Service{DB: f.d, Now: func() time.Time { return f.now }, Buyers: fakeParties{}, Stores: fakeParties{}, Orders: fakeOrders{}}

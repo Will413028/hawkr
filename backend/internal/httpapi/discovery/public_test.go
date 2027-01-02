@@ -8,7 +8,6 @@ import (
 	"sync"
 	"testing"
 	"time"
-	"uuid"
 
 	"connectrpc.com/connect"
 
@@ -45,14 +44,14 @@ func (f *fakeHome) HomeLayout(context.Context) (discovery.HomeLayout, error) {
 type fakeCatalogModule struct {
 	httpcatalog.PublicModule
 	mu    sync.Mutex
-	pages map[uuid.UUID]modcatalog.ProductPage
+	pages map[ids.CollectionID]modcatalog.ProductPage
 	err   error
-	errs  map[uuid.UUID]error
+	errs  map[ids.CollectionID]error
 	sizes []int32
-	ids   []uuid.UUID
+	ids   []ids.CollectionID
 }
 
-func (f *fakeCatalogModule) ListCollectionProducts(_ context.Context, _ time.Time, id uuid.UUID, _ *modcatalog.CollectionCursor, size int32) (modcatalog.ProductPage, int64, error) {
+func (f *fakeCatalogModule) ListCollectionProducts(_ context.Context, _ time.Time, id ids.CollectionID, _ *modcatalog.CollectionCursor, size int32) (modcatalog.ProductPage, int64, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.sizes = append(f.sizes, size)
@@ -72,7 +71,7 @@ func (f *fakeCatalogModule) ListCollectionProducts(_ context.Context, _ time.Tim
 
 type emptyCatalogProducts struct{}
 
-func (emptyCatalogProducts) CollectionFirstPage(context.Context, uuid.UUID, int32) ([]*catalogpb.ProductSummary, string, error) {
+func (emptyCatalogProducts) CollectionFirstPage(context.Context, ids.CollectionID, int32) ([]*catalogpb.ProductSummary, string, error) {
 	return nil, "", nil
 }
 
@@ -323,10 +322,10 @@ func TestNewPublicRejectsANilStatsSource(t *testing.T) {
 }
 
 func TestListHomeBlocksLocalizesTextAndRequestsTwentyProducts(t *testing.T) {
-	collectionID := uuid.MustParse("01a21100-0000-7000-8000-000000000905")
-	module := &fakeCatalogModule{pages: map[uuid.UUID]modcatalog.ProductPage{collectionID: {Items: []modcatalog.ProductSummary{{
+	collectionID := ids.MustParse[ids.CollectionID]("01a21100-0000-7000-8000-000000000905")
+	module := &fakeCatalogModule{pages: map[ids.CollectionID]modcatalog.ProductPage{collectionID: {Items: []modcatalog.ProductSummary{{
 		ID: ids.MustParse[ids.ProductID]("01a21100-0000-7000-8000-000000000902"), StoreID: idfixture.Store(5),
-		CategoryID: uuid.MustParse("01a21100-0000-7000-8000-000000000903"), Title: "商品", Status: modcatalog.StatusActive,
+		CategoryID: ids.MustParse[ids.CategoryID]("01a21100-0000-7000-8000-000000000903"), Title: "商品", Status: modcatalog.StatusActive,
 		CreatedAt: fixedNow, CoverKey: "products/cover", MinPrice: 100, MaxPrice: 100, Currency: "TWD",
 	}}}}}
 	h, home, cards := homeHandler(t, module, []discovery.HomeBlock{{
@@ -354,10 +353,10 @@ func TestListHomeBlocksLocalizesTextAndRequestsTwentyProducts(t *testing.T) {
 }
 
 func TestListHomeBlocksSummarizesEachCollectionWithinStoreCardLimit(t *testing.T) {
-	module := &fakeCatalogModule{pages: map[uuid.UUID]modcatalog.ProductPage{}}
+	module := &fakeCatalogModule{pages: map[ids.CollectionID]modcatalog.ProductPage{}}
 	blocks := make([]discovery.HomeBlock, 6)
 	for i := range blocks {
-		id := uuid.MustParse(fmt.Sprintf("01a21100-0000-7000-8000-%012x", 906+i))
+		id := ids.MustParse[ids.CollectionID](fmt.Sprintf("01a21100-0000-7000-8000-%012x", 906+i))
 		module.pages[id] = modcatalog.ProductPage{Items: homeProductSummaries(1+i*20, 30)}
 		blocks[i] = discovery.HomeBlock{Position: int32(i + 1), Kind: discovery.HomeBlockCollection, CollectionID: &id, TitleZhTW: "區塊", TitleEn: "Block"}
 	}
@@ -378,7 +377,7 @@ func TestListHomeBlocksSummarizesEachCollectionWithinStoreCardLimit(t *testing.T
 	if len(cards.calls) != 6 {
 		t.Fatalf("StoreCards calls=%v", cards.calls)
 	}
-	expected := make(map[uuid.UUID]struct{}, len(blocks))
+	expected := make(map[ids.CollectionID]struct{}, len(blocks))
 	for _, block := range blocks {
 		expected[*block.CollectionID] = struct{}{}
 	}
@@ -407,11 +406,11 @@ func TestListHomeBlocksSummarizesEachCollectionWithinStoreCardLimit(t *testing.T
 }
 
 func TestListHomeBlocksMapsCatalogCollectionFailures(t *testing.T) {
-	collectionID := uuid.MustParse("01a21100-0000-7000-8000-000000000908")
-	successID := uuid.MustParse("01a21100-0000-7000-8000-000000000909")
+	collectionID := ids.MustParse[ids.CollectionID]("01a21100-0000-7000-8000-000000000908")
+	successID := ids.MustParse[ids.CollectionID]("01a21100-0000-7000-8000-000000000909")
 	module := &fakeCatalogModule{
-		errs:  map[uuid.UUID]error{collectionID: modcatalog.ErrCollectionCursorStale},
-		pages: map[uuid.UUID]modcatalog.ProductPage{successID: {Items: homeProductSummaries(1, 1)}},
+		errs:  map[ids.CollectionID]error{collectionID: modcatalog.ErrCollectionCursorStale},
+		pages: map[ids.CollectionID]modcatalog.ProductPage{successID: {Items: homeProductSummaries(1, 1)}},
 	}
 	h, _, _ := homeHandler(t, module, []discovery.HomeBlock{
 		{Position: 1, Kind: discovery.HomeBlockCollection, CollectionID: &collectionID, TitleZhTW: "一", TitleEn: "One"},
@@ -425,7 +424,7 @@ func TestListHomeBlocksMapsCatalogCollectionFailures(t *testing.T) {
 
 func homeProductSummaries(start, count int) []modcatalog.ProductSummary {
 	out := make([]modcatalog.ProductSummary, count)
-	categoryID := uuid.MustParse("01a21100-0000-7000-8000-000000000903")
+	categoryID := ids.MustParse[ids.CategoryID]("01a21100-0000-7000-8000-000000000903")
 	for i := range count {
 		id := ids.MustParse[ids.ProductID](fmt.Sprintf("01a21100-0000-7000-8000-%012x", start+i))
 		out[i] = modcatalog.ProductSummary{ID: id, StoreID: idfixture.Store(int64(start + i)), CategoryID: categoryID,

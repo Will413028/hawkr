@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"slices"
 	"time"
-	"uuid"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -97,7 +96,7 @@ var reviewStates = map[review.ItemState]pb.OrderLineReviewState{
 	review.ItemNotReviewable: pb.OrderLineReviewState_ORDER_LINE_REVIEW_STATE_NOT_REVIEWABLE,
 }
 
-func toLines(o modordering.Order, images map[ids.ProductID]*commonpb.Image, states map[uuid.UUID]review.ItemState) ([]*pb.OrderLine, error) {
+func toLines(o modordering.Order, images map[ids.ProductID]*commonpb.Image, states map[ids.OrderItemID]review.ItemState) ([]*pb.OrderLine, error) {
 	amounts := rpc.NewAmounts(o.Currency)
 	out := make([]*pb.OrderLine, len(o.Items))
 	for i, line := range o.Items {

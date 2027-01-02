@@ -8,7 +8,6 @@ import (
 	"strconv"
 	"sync/atomic"
 	"time"
-	"uuid"
 
 	"connectrpc.com/connect"
 
@@ -63,7 +62,7 @@ func (d *connectDriver) NewProduct(ctx context.Context, t ch.T, seller ch.Caller
 	t.Helper()
 	w := d.ids[seller]
 	cats := ch.Must(t, ch.Ret(d.m.catalog.Categories(ctx)))
-	var leaf uuid.UUID
+	var leaf ids.CategoryID
 	for _, c := range cats {
 		if c.IsLeaf() {
 			leaf = c.ID

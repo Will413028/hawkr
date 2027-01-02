@@ -281,7 +281,7 @@ func (f *fixture) exec(sql string, args ...any) error {
 	return err
 }
 
-func (f *fixture) voucherStatus(id uuid.UUID) string {
+func (f *fixture) voucherStatus(id ids.VoucherID) string {
 	f.t.Helper()
 	var s string
 	if err := f.db.Pool().QueryRow(context.Background(), "SELECT status FROM coupon.coupon_vouchers WHERE id = $1", id).Scan(&s); err != nil {

@@ -17,7 +17,12 @@ const (
 
 type OrderCursor struct {
 	PlacedAt time.Time
-	ID       uuid.UUID
+	ID       ids.OrderID
+}
+
+type AfterSaleCursor struct {
+	CreatedAt time.Time
+	ID        uuid.UUID
 }
 
 type OrderFilter struct {
@@ -54,7 +59,7 @@ type Recipient struct {
 }
 
 type OrderLine struct {
-	ID           uuid.UUID
+	ID           ids.OrderItemID
 	SkuID        *ids.SkuID
 	ProductID    *ids.ProductID
 	ProductTitle string
@@ -191,5 +196,5 @@ type AfterSaleView struct {
 
 type AfterSalePage struct {
 	Items []AfterSaleView
-	Next  *OrderCursor
+	Next  *AfterSaleCursor
 }

@@ -7,9 +7,10 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/candidate"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
-func revision(kind, label *string, category *uuid.UUID) store.ProcurementRequestRevision {
+func revision(kind, label *string, category *ids.CategoryID) store.ProcurementRequestRevision {
 	return store.ProcurementRequestRevision{ID: uuid.NewV7(), ItemResolutionKind: kind, ItemResolutionLabel: label, ItemResolutionCategoryID: category}
 }
 
@@ -31,7 +32,7 @@ func TestQueryUsesTheDescribedTextAsKeywordForBuyerDescribed(t *testing.T) {
 }
 
 func TestQueryRejectsRevisionsWithoutAUsableResolution(t *testing.T) {
-	zero := uuid.Nil()
+	zero := ids.CategoryID{}
 	for name, rev := range map[string]store.ProcurementRequestRevision{
 		"no resolution":     revision(nil, nil, nil),
 		"confirmed no id":   revision(sp("CATEGORY_CONFIRMED"), sp("x"), nil),

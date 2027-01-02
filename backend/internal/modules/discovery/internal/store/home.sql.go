@@ -8,7 +8,7 @@ package store
 import (
 	"context"
 
-	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 const deleteHomeBlocks = `-- name: DeleteHomeBlocks :exec
@@ -41,7 +41,7 @@ VALUES ($1, $2, $3, $4, $5)
 type InsertHomeBlockParams struct {
 	Position     int32
 	Kind         string
-	CollectionID pgtype.UUID
+	CollectionID *ids.CollectionID
 	Title        []byte
 	Intro        []byte
 }

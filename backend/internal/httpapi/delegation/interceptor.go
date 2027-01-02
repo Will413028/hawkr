@@ -7,7 +7,6 @@ import (
 	"log/slog"
 	"net/http"
 	"slices"
-	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/reflect/protoreflect"
@@ -20,8 +19,8 @@ import (
 const DelegationSessionHeader = rpc.DelegationSessionHeader
 
 type Sessions interface {
-	OwnDelegationSession(ctx context.Context, sessionID uuid.UUID, adminID ids.AdminID) (moddelegation.DelegationSession, error)
-	TouchDelegation(ctx context.Context, sessionID uuid.UUID) error
+	OwnDelegationSession(ctx context.Context, sessionID ids.DelegationSessionID, adminID ids.AdminID) (moddelegation.DelegationSession, error)
+	TouchDelegation(ctx context.Context, sessionID ids.DelegationSessionID) error
 	AuthorizeDelegated(ctx context.Context, c moddelegation.DelegatedCaller) error
 }
 
@@ -128,7 +127,7 @@ func Authorize(ctx context.Context, sessions Sessions, method moddelegation.Dele
 	if err != nil {
 		return Caller{}, err
 	}
-	sessionID, err := rpc.ParseUUID(DelegationSessionHeader, header.Get(DelegationSessionHeader))
+	sessionID, err := rpc.ParseEntityUUID[ids.DelegationSessionID](DelegationSessionHeader, header.Get(DelegationSessionHeader))
 	if err != nil {
 		return Caller{}, moddelegation.DenySessionNotFound(ctx)
 	}
@@ -143,7 +142,7 @@ func Authorize(ctx context.Context, sessions Sessions, method moddelegation.Dele
 	return caller, nil
 }
 
-func Touch(ctx context.Context, sessions Sessions, logger *slog.Logger, sessionID uuid.UUID) {
+func Touch(ctx context.Context, sessions Sessions, logger *slog.Logger, sessionID ids.DelegationSessionID) {
 	if err := sessions.TouchDelegation(ctx, sessionID); err != nil {
 		logger.WarnContext(ctx, "delegation.touch_failed", "delegation_session_id", sessionID, "error", err)
 	}

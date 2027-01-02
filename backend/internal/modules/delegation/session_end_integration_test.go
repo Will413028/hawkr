@@ -6,7 +6,6 @@ import (
 	"context"
 	"testing"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -24,7 +23,7 @@ func (f *fixture) collectEnded() *[]SessionEnded {
 	return &got
 }
 
-func (f *fixture) storedEndReason(t *testing.T, id uuid.UUID) string {
+func (f *fixture) storedEndReason(t *testing.T, id ids.DelegationSessionID) string {
 	t.Helper()
 	var reason *string
 	if err := f.db.Pool().QueryRow(context.Background(), `SELECT end_reason FROM delegation.delegated_operation_sessions WHERE id = $1`, id).Scan(&reason); err != nil {
@@ -295,10 +294,10 @@ func TestStoreActivityPagesWithTokensNewestFirst(t *testing.T) {
 	f := setup(t)
 	admin := f.delegationAdmin(t, "ops@hawkr.example", true)
 	f.grant(t, admin, testStore)
-	var ids []uuid.UUID
+	var started []ids.DelegationSessionID
 	for i := range 3 {
 		s := f.start(t, startInput(admin, testStore, "ik-"+string(rune('a'+i))))
-		ids = append(ids, s.Session.ID)
+		started = append(started, s.Session.ID)
 		f.succeeded(t, operationInput(s.Session.ID, "ia-"+string(rune('a'+i))))
 		f.now = f.now.Add(time.Minute)
 		if err := f.end(ctx, s); err != nil {
@@ -306,7 +305,7 @@ func TestStoreActivityPagesWithTokensNewestFirst(t *testing.T) {
 		}
 		f.now = f.now.Add(time.Minute)
 	}
-	var got []uuid.UUID
+	var got []ids.DelegationSessionID
 	p := DelegationPaging{PageSize: 2}
 	for range 5 {
 		page, err := f.m.StoreDelegationSessions(ctx, testStore, p)
@@ -321,8 +320,8 @@ func TestStoreActivityPagesWithTokensNewestFirst(t *testing.T) {
 		}
 		p.After = page.Next
 	}
-	if len(got) != 3 || got[0] != ids[2] || got[1] != ids[1] || got[2] != ids[0] {
-		t.Fatalf("新到舊、不重不漏：%v，要 %v 反序", got, ids)
+	if len(got) != 3 || got[0] != started[2] || got[1] != started[1] || got[2] != started[0] {
+		t.Fatalf("新到舊、不重不漏：%v，要 %v 反序", got, started)
 	}
 }
 

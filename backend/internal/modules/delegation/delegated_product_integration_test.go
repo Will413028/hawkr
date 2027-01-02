@@ -31,7 +31,7 @@ var (
 
 func (f *fixture) productInput(t *testing.T, storeID ids.StoreID, title string) catalog.ProductInput {
 	t.Helper()
-	var leaf uuid.UUID
+	var leaf ids.CategoryID
 	if err := f.db.Pool().QueryRow(context.Background(), `SELECT id FROM catalog.categories WHERE parent_id IS NOT NULL ORDER BY id LIMIT 1`).Scan(&leaf); err != nil {
 		t.Fatal(err)
 	}
@@ -216,7 +216,7 @@ func TestEveryDelegatedProductWriteLeavesOneSucceededAuditRow(t *testing.T) {
 	}
 }
 
-func (f *fixture) batchRows(t *testing.T, sid uuid.UUID) int {
+func (f *fixture) batchRows(t *testing.T, sid ids.DelegationSessionID) int {
 	return f.count(t, `SELECT count(*) FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND action = 'PRODUCT_BATCH_UNPUBLISH' AND result = 'SUCCEEDED'`, sid)
 }
 

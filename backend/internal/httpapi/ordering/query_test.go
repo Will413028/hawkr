@@ -213,10 +213,10 @@ func (f *fakeDelegated) RecordDelegatedReplay(_ context.Context, _ moddelegation
 
 type fakeSessions struct{}
 
-func (fakeSessions) OwnDelegationSession(context.Context, uuid.UUID, ids.AdminID) (moddelegation.DelegationSession, error) {
-	return moddelegation.DelegationSession{ID: uuid.MustParse("0196a2b0-0000-7000-8000-000000000009")}, nil
+func (fakeSessions) OwnDelegationSession(context.Context, ids.DelegationSessionID, ids.AdminID) (moddelegation.DelegationSession, error) {
+	return moddelegation.DelegationSession{ID: ids.MustParse[ids.DelegationSessionID]("0196a2b0-0000-7000-8000-000000000009")}, nil
 }
-func (fakeSessions) TouchDelegation(context.Context, uuid.UUID) error { return nil }
+func (fakeSessions) TouchDelegation(context.Context, ids.DelegationSessionID) error { return nil }
 func (fakeSessions) AuthorizeDelegated(context.Context, moddelegation.DelegatedCaller) error {
 	return nil
 }
@@ -228,7 +228,7 @@ func sampleOrder() modordering.Order {
 	o := modordering.Order{
 		ID: ids.New[ids.OrderID](uuid.NewV7), OrderNo: "O1", BuyerID: idfixture.Buyer(50), StoreID: idfixture.Store(700), Source: modordering.SourceCatalog, Status: modordering.StatusPaid, Currency: "TWD",
 		PayableAmount: 120, BuyerNote: sampleBuyerNote, PlacedAt: time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC),
-		Items: []modordering.OrderLine{{ID: uuid.NewV7(), ProductID: &product, ProductTitle: "tea", Quantity: 1}},
+		Items: []modordering.OrderLine{{ID: ids.New[ids.OrderItemID](uuid.NewV7), ProductID: &product, ProductTitle: "tea", Quantity: 1}},
 	}
 	o.Recipient.Name, o.Recipient.Phone = "receiver", "0912345678"
 	o.Recipient.Address.RegionCode, o.Recipient.Address.PostalCode = "TW", "100"
@@ -254,7 +254,7 @@ func newQueryFixture(t *testing.T) *queryFixture {
 	}
 	f := &queryFixture{m: &fakeModule{}, acting: &fakeActing{storeID: idfixture.Store(700)}, delegated: &fakeDelegated{}, products: &fakeProducts{}, reviews: &fakeReviews{}}
 	o := sampleOrder()
-	f.m.page = modordering.OrderPage{Orders: []modordering.Order{o}, Next: &modordering.OrderCursor{PlacedAt: o.PlacedAt, ID: o.ID.UUID()}}
+	f.m.page = modordering.OrderPage{Orders: []modordering.Order{o}, Next: &modordering.OrderCursor{PlacedAt: o.PlacedAt, ID: o.ID}}
 	f.m.detail = modordering.OrderDetail{Order: o}
 	shop := "shop"
 	cards := &fakeCards{cards: []seller.StoreCard{{StoreID: idfixture.Store(700), Name: &shop}}}
@@ -330,7 +330,7 @@ func TestBuyerReadsUseTheResolvedBuyerAndShowStoreAndImages(t *testing.T) {
 		t.Fatalf("buyers asked = %v", f.m.buyerAsked)
 	}
 	_, err = f.app.ListOrders(accessCtx("ListOrders", ctx), connect.NewRequest(&pb.ListOrdersRequest{PageToken: list.Msg.GetNextPageToken()}))
-	if err != nil || f.m.after == nil || f.m.after.ID != f.m.page.Orders[0].ID.UUID() || !f.m.after.PlacedAt.Equal(f.m.page.Orders[0].PlacedAt) {
+	if err != nil || f.m.after == nil || f.m.after.ID != f.m.page.Orders[0].ID || !f.m.after.PlacedAt.Equal(f.m.page.Orders[0].PlacedAt) {
 		t.Fatalf("cursor = %+v, %v", f.m.after, err)
 	}
 	_, err = f.app.ListOrders(accessCtx("ListOrders", ctx), connect.NewRequest(&pb.ListOrdersRequest{

@@ -2,7 +2,6 @@ package notification
 
 import (
 	"context"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/registry"
@@ -16,7 +15,7 @@ func newValidity(c *coupon.Module) registry.Validity {
 	return validity{coupons: c}
 }
 
-func (v validity) VoucherAvailable(ctx context.Context, buyerID ids.BuyerID, voucherID uuid.UUID) (bool, error) {
+func (v validity) VoucherAvailable(ctx context.Context, buyerID ids.BuyerID, voucherID ids.VoucherID) (bool, error) {
 	view, err := v.coupons.GetVoucher(ctx, buyerID, voucherID)
 	if apperr.KindOf(err) == apperr.KindNotFound {
 		return false, nil

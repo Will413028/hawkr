@@ -30,7 +30,7 @@ func (f *productFixture) priced(storeID ids.StoreID, acct ids.AccountID, title s
 	return f.active(storeID, acct, in)
 }
 
-func (f *productFixture) collectionIDs(id uuid.UUID, size int32) []ids.ProductID {
+func (f *productFixture) collectionIDs(id ids.CollectionID, size int32) []ids.ProductID {
 	f.t.Helper()
 	var out []ids.ProductID
 	var after *CollectionCursor
@@ -165,7 +165,7 @@ func TestCollectionWritesCheckVersionKindAndInput(t *testing.T) {
 	invalid("rule with products", "ProductIDs", CollectionInput{Kind: CollectionRule, Name: "x", ProductIDs: []ids.ProductID{p.ID}})
 	invalid("duplicate products", "ProductIDs", CollectionInput{Kind: CollectionManual, Name: "x", ProductIDs: []ids.ProductID{p.ID, p.ID}})
 	invalid("unknown product", "ProductIDs", CollectionInput{Kind: CollectionManual, Name: "x", ProductIDs: []ids.ProductID{ids.New[ids.ProductID](uuid.NewV7)}})
-	invalid("unknown category", "CategoryIDs", CollectionInput{Kind: CollectionRule, Name: "x", Filter: PublicFilter{CategoryIDs: []uuid.UUID{uuid.NewV7()}}})
+	invalid("unknown category", "CategoryIDs", CollectionInput{Kind: CollectionRule, Name: "x", Filter: PublicFilter{CategoryIDs: []ids.CategoryID{ids.New[ids.CategoryID](uuid.NewV7)}}})
 	invalid("relevance", "Sort", CollectionInput{Kind: CollectionRule, Name: "x", Sort: SortRelevance})
 	lo, hi := int64(500), int64(100)
 	invalid("inverted price", "Price", CollectionInput{Kind: CollectionRule, Name: "x", Filter: PublicFilter{PriceMin: &lo, PriceMax: &hi, PriceCurrency: "TWD"}})

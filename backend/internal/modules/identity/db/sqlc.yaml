@@ -52,6 +52,10 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AccountID"
+          - column: "identity.sessions.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "SessionID"
           - db_type: "uuid"
             go_type:
               import: "uuid"

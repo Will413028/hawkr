@@ -185,6 +185,7 @@ type (
 	Order             = model.Order
 	OrderLine         = model.OrderLine
 	OrderCursor       = model.OrderCursor
+	AfterSaleCursor   = model.AfterSaleCursor
 	OrderFilter       = model.OrderFilter
 	SellerOrderFilter = model.SellerOrderFilter
 	SearchOrderFilter = model.SearchOrderFilter
@@ -580,7 +581,7 @@ func (m *Module) PurgePersonalData(ctx context.Context, after uuid.UUID) (*uuid.
 	return m.purge.PurgePage(ctx, ids.BuyerID{}, after)
 }
 
-func (m *Module) ClearedQuoteAcceptances(ctx context.Context, acceptanceIDs []uuid.UUID) ([]uuid.UUID, error) {
+func (m *Module) ClearedQuoteAcceptances(ctx context.Context, acceptanceIDs []ids.QuoteAcceptanceID) ([]ids.QuoteAcceptanceID, error) {
 	return m.purge.ClearedQuoteAcceptances(ctx, acceptanceIDs)
 }
 

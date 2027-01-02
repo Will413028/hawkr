@@ -47,7 +47,7 @@ var (
 	sessionAdmin = idfixture.Admin(31)
 )
 
-var sessionID = uuid.MustParse(goodSessionRef)
+var sessionID = ids.MustParse[ids.DelegationSessionID](goodSessionRef)
 
 var allProductCaps = []moddelegation.Capability{moddelegation.CapabilityProductsRead, moddelegation.CapabilityProductsWrite, moddelegation.CapabilityProductsPublish, moddelegation.CapabilityProductsDelete}
 
@@ -56,9 +56,9 @@ type fakeSessions struct {
 	denied   []string
 }
 
-func (f *fakeSessions) TouchDelegation(context.Context, uuid.UUID) error { return nil }
+func (f *fakeSessions) TouchDelegation(context.Context, ids.DelegationSessionID) error { return nil }
 
-func (f *fakeSessions) OwnDelegationSession(_ context.Context, id uuid.UUID, _ ids.AdminID) (moddelegation.DelegationSession, error) {
+func (f *fakeSessions) OwnDelegationSession(_ context.Context, id ids.DelegationSessionID, _ ids.AdminID) (moddelegation.DelegationSession, error) {
 	v, ok := f.sessions[id.String()]
 	if !ok {
 		return moddelegation.DelegationSession{}, apperr.DeveloperOnly(apperr.KindNotFound, "delegation session not found")

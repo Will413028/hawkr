@@ -32,7 +32,7 @@ var searchable = []string{statusRequirementReady, statusMatching}
 func Searchable(status string) bool { return slices.Contains(searchable, status) }
 
 type LeafChecker interface {
-	LeafAsOf(ctx context.Context, categoryID uuid.UUID, notBefore time.Time) (resolver.Match, bool, error)
+	LeafAsOf(ctx context.Context, categoryID ids.CategoryID, notBefore time.Time) (resolver.Match, bool, error)
 }
 
 var ErrRevisionChanged = errors.New("search：需求的現行版本已不是搜尋當時的版本")
@@ -81,7 +81,7 @@ type found struct {
 }
 
 func (e Executor) find(ctx context.Context, buyerID ids.BuyerID, q candidate.Query, notBefore time.Time) (found, error) {
-	if q.CategoryID != uuid.Nil() {
+	if !q.CategoryID.IsZero() {
 		_, leaf, err := e.Resolver.LeafAsOf(ctx, q.CategoryID, notBefore)
 		if err != nil {
 			return found{}, ctxOr(ctx, fmt.Errorf("search：查分類 %s：%w", q.CategoryID, err))
@@ -113,7 +113,7 @@ func queryOf(rev store.ProcurementRequestRevision) (candidate.Query, error) {
 	}
 	switch slots.ItemResolutionKind(*rev.ItemResolutionKind) {
 	case slots.CategoryConfirmed:
-		if rev.ItemResolutionCategoryID == nil || *rev.ItemResolutionCategoryID == uuid.Nil() {
+		if rev.ItemResolutionCategoryID == nil || rev.ItemResolutionCategoryID.IsZero() {
 			return candidate.Query{}, fmt.Errorf("search：需求版本 %s 確認了分類卻沒有分類 ID", rev.ID)
 		}
 		return candidate.Query{CategoryID: *rev.ItemResolutionCategoryID}, nil

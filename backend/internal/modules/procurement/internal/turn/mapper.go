@@ -24,7 +24,7 @@ func revisionParams(s slots.Set, p store.InsertRevisionParams) store.InsertRevis
 	if s.Resolution != nil {
 		kind, label := string(s.Resolution.Kind), s.Resolution.Label
 		p.ItemResolutionKind, p.ItemResolutionLabel = &kind, &label
-		if s.Resolution.CategoryID != uuid.Nil() {
+		if !s.Resolution.CategoryID.IsZero() {
 			id := s.Resolution.CategoryID
 			p.ItemResolutionCategoryID = &id
 		}

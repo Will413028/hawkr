@@ -147,7 +147,7 @@ func TestListMyVouchersPageTokenIsBoundToTheOrderCurrency(t *testing.T) {
 	r := newRig(t)
 	r.module.vouchers = coupon.VoucherPage{
 		Vouchers: []coupon.VoucherView{{Voucher: coupon.Voucher{ID: voucherA, Status: coupon.VoucherAvailable, CreatedAt: now}, Campaign: campaign(), EstimatedDiscount: 50}},
-		Next:     &coupon.Cursor{At: now, ID: voucherA},
+		Next:     &coupon.Cursor{At: now, ID: voucherA.UUID()},
 	}
 	co := oneStore(idfixture.Store(11).String(), twd(300))
 	res, err := r.app.ListMyVouchers(declared(signedIn(), "ListMyVouchers"), connect.NewRequest(&pb.ListMyVouchersRequest{Checkout: co}))

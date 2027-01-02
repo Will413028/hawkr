@@ -91,7 +91,7 @@ func (s *delegatedShipping) paidOrder() string {
 	return a.OrderNo
 }
 
-func (s *delegatedShipping) session(storeID ids.StoreID, caps ...delegation.Capability) uuid.UUID {
+func (s *delegatedShipping) session(storeID ids.StoreID, caps ...delegation.Capability) ids.DelegationSessionID {
 	s.t.Helper()
 	_, err := s.delegation.GrantDelegationAuthorization(s.ctx, delegation.DelegationAuthorizationChange{
 		AdminID: s.admin, StoreID: storeID, Source: delegation.AuthorizationContract, SourceReference: "CT-2026-0001",
@@ -110,9 +110,9 @@ func shipMessage(orderNo string) *pb.ShipOrderRequest {
 	return &pb.ShipOrderRequest{OrderNo: orderNo, Carrier: pb.Carrier_CARRIER_BLACK_CAT, TrackingNo: "TRK-DELEGATED", RequestId: uuid.New().String()}
 }
 
-func (s *delegatedShipping) ship(session uuid.UUID, msg *pb.ShipOrderRequest) (*pb.ShipOrderResponse, error) {
+func (s *delegatedShipping) ship(session ids.DelegationSessionID, msg *pb.ShipOrderRequest) (*pb.ShipOrderResponse, error) {
 	req := connect.NewRequest(msg)
-	if session != (uuid.UUID{}) {
+	if !session.IsZero() {
 		req.Header().Set(adminPrincipalHeader, "1")
 		req.Header().Set(httpdelegation.DelegationSessionHeader, session.String())
 	}
@@ -128,7 +128,7 @@ func (s *delegatedShipping) shipRows(result string) int {
 	return s.count("delegation.admin_operation_audit_logs WHERE action = 'ORDER_SHIP' AND capability = 'ORDERS_FULFILL' AND result = $1", result)
 }
 
-func (s *delegatedShipping) refused(session uuid.UUID, orderNo string, code connect.Code) {
+func (s *delegatedShipping) refused(session ids.DelegationSessionID, orderNo string, code connect.Code) {
 	s.t.Helper()
 	_, err := s.ship(session, shipMessage(orderNo))
 	if connect.CodeOf(err) != code {
@@ -168,9 +168,9 @@ func TestOwnerShipOrderLeavesNoDelegatedAuditRow(t *testing.T) {
 	s := newDelegatedShipping(t)
 	orderNo := s.paidOrder()
 	msg := shipMessage(orderNo)
-	first, err := s.ship(uuid.UUID{}, msg)
+	first, err := s.ship(ids.DelegationSessionID{}, msg)
 	s.must(err)
-	again, err := s.ship(uuid.UUID{}, msg)
+	again, err := s.ship(ids.DelegationSessionID{}, msg)
 	s.must(err)
 	if !proto.Equal(first, again) || s.orderStatus(orderNo) != "SHIPPED" {
 		t.Fatalf("first = %v, again = %v", first, again)

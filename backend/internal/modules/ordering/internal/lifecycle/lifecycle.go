@@ -433,7 +433,7 @@ type pendingCandidate struct {
 	sourceKind   string
 	buyerID      ids.BuyerID
 	storeID      ids.StoreID
-	voucherID    *uuid.UUID
+	voucherID    *ids.VoucherID
 	paymentDueAt time.Time
 }
 

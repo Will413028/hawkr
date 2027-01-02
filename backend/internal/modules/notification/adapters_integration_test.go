@@ -56,7 +56,7 @@ func TestAdaptersSkipMissingRowsAndReportReadFailures(t *testing.T) {
 			return len(m), err
 		},
 		"票券": func(ctx context.Context) (int, error) {
-			ok, err := validity.VoucherAvailable(ctx, missing, uuid.NewV4())
+			ok, err := validity.VoucherAvailable(ctx, missing, ids.New[ids.VoucherID](uuid.NewV4))
 			return boolCount(ok), err
 		},
 		"可抹除帳號": func(ctx context.Context) (int, error) {

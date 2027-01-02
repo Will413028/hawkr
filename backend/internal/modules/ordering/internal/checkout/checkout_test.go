@@ -312,21 +312,21 @@ func sampleShippingQuote() shipping.ShippingQuote {
 		Options: []shipping.ShippingOptionQuote{
 			{
 				Handle:   oid(10).String(),
-				OptionID: oid(10),
+				OptionID: optionOID(10),
 				Name:     "宅配",
 				Fee:      80,
 				Profiles: []shipping.ShippingProfileQuote{{
-					ProfileID: oid(1), ProfileVersion: 1, ZoneName: "台灣本島", OptionID: oid(10), OptionName: "宅配",
+					ProfileID: profileOID(1), ProfileVersion: 1, ZoneName: "台灣本島", OptionID: optionOID(10), OptionName: "宅配",
 					Kind: shipping.RateFlat, Fee: 80, HandlingDays: 2, TransitDaysMin: 2, TransitDaysMax: 3, Currency: "TWD",
 				}},
 			},
 			{
 				Handle:   oid(11).String(),
-				OptionID: oid(11),
+				OptionID: optionOID(11),
 				Name:     "快速宅配",
 				Fee:      120,
 				Profiles: []shipping.ShippingProfileQuote{{
-					ProfileID: oid(1), ProfileVersion: 1, ZoneName: "台灣本島", OptionID: oid(11), OptionName: "快速宅配",
+					ProfileID: profileOID(1), ProfileVersion: 1, ZoneName: "台灣本島", OptionID: optionOID(11), OptionName: "快速宅配",
 					Kind: shipping.RateFlat, Fee: 120, HandlingDays: 2, TransitDaysMin: 1, TransitDaysMax: 2, Currency: "TWD",
 				}},
 			},
@@ -365,7 +365,7 @@ func TestPreviewCheckoutSelectsCheapestOrRequestedOptionAndAppliesCoupon(t *test
 	t.Parallel()
 	skuID := ids.New[ids.SkuID](uuid.NewV7)
 	prodID := ids.New[ids.ProductID](uuid.NewV7)
-	voucherID := uuid.NewV7()
+	voucherID := ids.New[ids.VoucherID](uuid.NewV7)
 	svc := newTestService(
 		t,
 		buildCalendar(t, 2026, 2027),
@@ -680,7 +680,7 @@ func TestConfirmCheckoutZeroYuanOrderBecomesPaidWithHandlingDueAndEvent(t *testi
 	t.Parallel()
 	skuID := ids.New[ids.SkuID](uuid.NewV7)
 	prodID := ids.New[ids.ProductID](uuid.NewV7)
-	voucherID := uuid.NewV7()
+	voucherID := ids.New[ids.VoucherID](uuid.NewV7)
 	r := newFakeRepo()
 	cat := &fakeCatalog{snaps: map[ids.SkuID]catalog.SkuSnapshot{skuID: sampleSnap(skuID, prodID, idfixture.Store(201), 200, 5)}}
 	svc := newTestServiceWithRepo(t, buildCalendar(t, 2026, 2027), &fakeBuyers{}, fakeStores{quote: sampleShippingQuote()}, cat, fakeCoupon{lockRes: coupon.LockResult{Discount: 280}}, &fakeCart{}, r, time.Date(2026, 12, 10, 8, 0, 0, 0, time.UTC))
@@ -718,7 +718,7 @@ func TestConfirmCheckoutErrorMappings(t *testing.T) {
 	t.Parallel()
 	skuID := ids.New[ids.SkuID](uuid.NewV7)
 	prodID := ids.New[ids.ProductID](uuid.NewV7)
-	voucherID := uuid.NewV7()
+	voucherID := ids.New[ids.VoucherID](uuid.NewV7)
 	base := model.ConfirmCheckoutInput{
 		Owner:          model.Owner{BuyerID: idfixture.Buyer(101), AccountID: idfixture.Account(1)},
 		IdempotencyKey: "idem-err",
@@ -880,7 +880,7 @@ func TestMultiStorePreviewConfirmCouponAllocationAndMixedZeroYuan(t *testing.T) 
 	t.Parallel()
 	skuA, prodA := ids.New[ids.SkuID](uuid.NewV7), ids.New[ids.ProductID](uuid.NewV7)
 	skuB, prodB := ids.New[ids.SkuID](uuid.NewV7), ids.New[ids.ProductID](uuid.NewV7)
-	voucherID := uuid.NewV7()
+	voucherID := ids.New[ids.VoucherID](uuid.NewV7)
 
 	quoteA := sampleShippingQuote()
 	quoteB := sampleShippingQuote()
@@ -964,7 +964,7 @@ func TestMultiStoreStoreVoucherOnlySetsVoucherOnMatchedStoreAndRejectsSelfBuyOnS
 	t.Parallel()
 	skuA, prodA := ids.New[ids.SkuID](uuid.NewV7), ids.New[ids.ProductID](uuid.NewV7)
 	skuB, prodB := ids.New[ids.SkuID](uuid.NewV7), ids.New[ids.ProductID](uuid.NewV7)
-	voucherID := uuid.NewV7()
+	voucherID := ids.New[ids.VoucherID](uuid.NewV7)
 	snaps := map[ids.SkuID]catalog.SkuSnapshot{
 		skuA: sampleSnap(skuA, prodA, idfixture.Store(201), 300, 5),
 		skuB: sampleSnap(skuB, prodB, idfixture.Store(202), 400, 5),
@@ -1102,5 +1102,9 @@ func TestARestrictedBuyerCanReplayACheckoutButNotStartOne(t *testing.T) {
 		t.Fatalf("被拒的下單扣了 %d 次庫存、寫了 %d 張訂單", cat.deductCalls, len(r.insertedOrders))
 	}
 }
+
+func optionOID(n int) ids.ShippingOptionID { return ids.From[ids.ShippingOptionID](oid(n)) }
+
+func profileOID(n int) ids.ShippingProfileID { return ids.From[ids.ShippingProfileID](oid(n)) }
 
 func oid(n int) uuid.UUID { return uuid.UUID{6: 0x70, 8: 0x80, 15: byte(n)} }

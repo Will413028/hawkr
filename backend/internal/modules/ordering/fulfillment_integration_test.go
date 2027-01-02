@@ -59,7 +59,7 @@ func (f *lifecycleFixture) captureFulfillmentEvents() *fulfillmentCapture {
 	return c
 }
 
-func (f *lifecycleFixture) paidOrder(t *testing.T, key string, voucher *uuid.UUID, qty int32) fulfillmentOrder {
+func (f *lifecycleFixture) paidOrder(t *testing.T, key string, voucher *ids.VoucherID, qty int32) fulfillmentOrder {
 	t.Helper()
 	ctx := context.Background()
 	storeID, sku, opt := f.createStoreAndProduct(t, key+"-seller", "店-"+key, "商品-"+key, 500, 20)
@@ -288,7 +288,7 @@ func TestStep5aCancelOverdueUnshippedBoundaryRestoresStockAndVoucherAndEnqueuesF
 	t.Parallel()
 	f := setupLifecycleFixture(t, 2026, 2027)
 	ctx := context.Background()
-	var voucher uuid.UUID
+	var voucher ids.VoucherID
 	o := f.paidOrder(t, "s5a-overdue", &voucher, 2)
 	shippedOther := f.paidOrder(t, "s5a-overdue-shipped", nil, 1)
 	f.ship(t, shippedOther)
@@ -387,7 +387,7 @@ func TestStep5aCompleteDueOrdersBoundaryTransfersOnceAndCountsSalesAndRedeems(t 
 	f := setupLifecycleFixture(t, 2026, 2027)
 	ctx := context.Background()
 	captured := f.captureFulfillmentEvents()
-	var voucher uuid.UUID
+	var voucher ids.VoucherID
 	o := f.paidOrder(t, "s5a-complete", &voucher, 3)
 	shipped := f.ship(t, o)
 
@@ -490,7 +490,7 @@ func TestStep5aCompleteDueOrdersFullyRefundedSkipsTransferSalesAndReleasesVouche
 	f := setupLifecycleFixture(t, 2026, 2027)
 	ctx := context.Background()
 	captured := f.captureFulfillmentEvents()
-	var voucher uuid.UUID
+	var voucher ids.VoucherID
 	o := f.paidOrder(t, "s5a-refunded", &voucher, 2)
 	shipped := f.ship(t, o)
 	var payable int64
@@ -640,7 +640,7 @@ func TestStep5aCompleteOrderRechecksDeadlineAndOpenAfterSaleUnderLockAndRollsBac
 	f := setupLifecycleFixture(t, 2026, 2027)
 	ctx := context.Background()
 	svc := f.fulfillmentService(t)
-	var voucher uuid.UUID
+	var voucher ids.VoucherID
 	o := f.paidOrder(t, "s5a-lockcheck", &voucher, 2)
 	shipped := f.ship(t, o)
 
@@ -779,7 +779,7 @@ func TestStep5aTwoPartialRefundsSummingToPayableCountAsFullyRefunded(t *testing.
 	f := setupLifecycleFixture(t, 2026, 2027)
 	ctx := context.Background()
 	captured := f.captureFulfillmentEvents()
-	var voucher uuid.UUID
+	var voucher ids.VoucherID
 	o := f.paidOrder(t, "s5a-two-partials", &voucher, 2)
 	shipped := f.ship(t, o)
 	var payable int64

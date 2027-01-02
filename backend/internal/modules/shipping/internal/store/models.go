@@ -12,7 +12,7 @@ import (
 )
 
 type ShippingShippingProfile struct {
-	ProfileID    uuid.UUID
+	ProfileID    ids.ShippingProfileID
 	StoreID      ids.StoreID
 	Position     int32
 	Name         string
@@ -25,7 +25,7 @@ type ShippingShippingProfile struct {
 
 type ShippingShippingRate struct {
 	ZoneID                uuid.UUID
-	OptionID              uuid.UUID
+	OptionID              ids.ShippingOptionID
 	Kind                  string
 	Amount                int64
 	AdditionalItemAmount  int64
@@ -37,7 +37,7 @@ type ShippingShippingRate struct {
 
 type ShippingShippingZone struct {
 	ZoneID        uuid.UUID
-	ProfileID     uuid.UUID
+	ProfileID     ids.ShippingProfileID
 	Position      int32
 	Name          string
 	IsRestOfWorld bool
@@ -51,7 +51,7 @@ type ShippingShippingZoneMember struct {
 }
 
 type ShippingStoreShippingOption struct {
-	OptionID  uuid.UUID
+	OptionID  ids.ShippingOptionID
 	StoreID   ids.StoreID
 	Position  int32
 	Name      string

@@ -37,7 +37,7 @@ type Deps struct {
 	Media          model.Media
 	Events         *events.Bus
 	ShippingFeeSet func(context.Context, ids.StoreID) (bool, error)
-	ProfileInStore func(context.Context, ids.StoreID, uuid.UUID) (bool, error)
+	ProfileInStore func(context.Context, ids.StoreID, ids.ShippingProfileID) (bool, error)
 	RequireStore   func(context.Context, ids.StoreID) error
 	StoreCurrency  func(context.Context, ids.StoreID) (string, error)
 
@@ -428,7 +428,7 @@ func (s *Service) lock(ctx context.Context, q *store.Queries, storeID ids.StoreI
 	return row, err
 }
 
-func (s *Service) leafCategoryText(ctx context.Context, q *store.Queries, id uuid.UUID) (string, error) {
+func (s *Service) leafCategoryText(ctx context.Context, q *store.Queries, id ids.CategoryID) (string, error) {
 	leaf, err := q.IsLeafCategory(ctx, id)
 	if err != nil {
 		return "", err
@@ -652,7 +652,7 @@ func (s *Service) StockWritten(ctx context.Context, storeID ids.StoreID, product
 	return delegatedactor.Publish(ctx, s.d.Events, model.ProductStockAdjusted{ProductWritten: w, StockChange: change}, actor)
 }
 
-func (s *Service) keptProfile(ctx context.Context, storeID ids.StoreID, stored, sent *uuid.UUID) (*uuid.UUID, error) {
+func (s *Service) keptProfile(ctx context.Context, storeID ids.StoreID, stored, sent *ids.ShippingProfileID) (*ids.ShippingProfileID, error) {
 	if sent == nil {
 		return nil, nil
 	}
@@ -666,7 +666,7 @@ func (s *Service) keptProfile(ctx context.Context, storeID ids.StoreID, stored, 
 	return nil, model.Invalid("ShippingProfileID", model.ReasonUnknown)
 }
 
-func (s *Service) checkProfile(ctx context.Context, storeID ids.StoreID, profileID *uuid.UUID) error {
+func (s *Service) checkProfile(ctx context.Context, storeID ids.StoreID, profileID *ids.ShippingProfileID) error {
 	if profileID == nil {
 		return nil
 	}
@@ -680,18 +680,18 @@ func (s *Service) checkProfile(ctx context.Context, storeID ids.StoreID, profile
 	return nil
 }
 
-func (s *Service) ProfileUsage(ctx context.Context, storeID ids.StoreID) (map[uuid.UUID]int64, error) {
+func (s *Service) ProfileUsage(ctx context.Context, storeID ids.StoreID) (map[ids.ShippingProfileID]int64, error) {
 	rows, err := s.q(ctx).ShippingProfileUsage(ctx, storeID)
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[uuid.UUID]int64, len(rows))
+	out := make(map[ids.ShippingProfileID]int64, len(rows))
 	for _, r := range rows {
-		out[r.ProfileID] = r.Products
+		out[ids.From[ids.ShippingProfileID](r.ProfileID)] = r.Products
 	}
 	return out, nil
 }
 
-func (s *Service) ReleaseProfile(ctx context.Context, storeID ids.StoreID, profileID uuid.UUID) error {
+func (s *Service) ReleaseProfile(ctx context.Context, storeID ids.StoreID, profileID ids.ShippingProfileID) error {
 	return s.q(ctx).ReleaseShippingProfile(ctx, store.ReleaseShippingProfileParams{StoreID: storeID, ProfileID: &profileID})
 }

@@ -126,7 +126,7 @@ func TestEverySuspensionHoldsUntilItIsLiftedOrExpires(t *testing.T) {
 			measures := []ids.MeasureID{f.suspend(t, id, nil)}
 			f.now = f.now.Add(time.Hour)
 			measures = append(measures, f.suspend(t, id, nil))
-			if len(f.suspended) != 1 || f.suspended[0].AccountID != id || f.suspended[0].SuspensionID != measures[0].UUID() || !f.suspended[0].SuspendedAt.Equal(began) {
+			if len(f.suspended) != 1 || f.suspended[0].AccountID != id || f.suspended[0].SuspensionID != measures[0] || !f.suspended[0].SuspendedAt.Equal(began) {
 				t.Fatalf("AccountSuspended = %+v", f.suspended)
 			}
 			token := f.sessionToken(t, id)

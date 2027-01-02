@@ -14,6 +14,7 @@ import (
 	"time"
 
 	buyermod "github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
 	"uuid"
@@ -64,13 +65,13 @@ func (j *jobs) CancelJob(context.Context, int64) (rivertype.JobState, bool, erro
 	return rivertype.JobStateRunning, true, nil
 }
 
-func catID(n int) uuid.UUID {
-	return uuid.MustParse(fmt.Sprintf("00000000-0000-7000-8000-%012d", n))
+func catID(n int) ids.CategoryID {
+	return ids.MustParse[ids.CategoryID](fmt.Sprintf("00000000-0000-7000-8000-%012d", n))
 }
 
 func optID(n int) string { return "category-" + catID(n).String() }
 
-func parentOf(n int) *uuid.UUID {
+func parentOf(n int) *ids.CategoryID {
 	id := catID(n)
 	return &id
 }

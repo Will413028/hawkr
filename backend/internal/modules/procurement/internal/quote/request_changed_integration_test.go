@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/quote"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -66,7 +67,7 @@ func TestAcceptRefusesAQuoteAfterTheSpecChanged(t *testing.T) {
 
 func TestAcceptRefusesAClearedCategoryUntilTheSameOneIsChosenAgain(t *testing.T) {
 	f := newFixture(t)
-	category := uuid.NewV7()
+	category := ids.New[ids.CategoryID](uuid.NewV7)
 	resolved := func(p *store.InsertRevisionParams) {
 		p.ItemResolutionKind, p.ItemResolutionLabel, p.ItemResolutionCategoryID = ptr("CATEGORY_CONFIRMED"), ptr("葉菜類"), &category
 	}

@@ -17,7 +17,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"uuid"
 
 	"connectrpc.com/connect"
 
@@ -62,7 +61,7 @@ func (fakeAuth) Authenticate(_ context.Context, token string) (identity.Authenti
 	return identity.Authenticated{}, apperr.DeveloperOnly(apperr.KindUnauthenticated, "login expired")
 }
 
-var entrySessionID = uuid.MustParse("01930000-0000-7000-8000-000000000001")
+var entrySessionID = ids.MustParse[ids.SessionID]("01930000-0000-7000-8000-000000000001")
 
 func TestSessionMiddlewarePutsTheSessionAndItsCredentialSourceInContext(t *testing.T) {
 	t.Parallel()

@@ -75,7 +75,7 @@ func (s *Service) CreateFromAcceptance(ctx context.Context, in model.AcceptanceO
 		unit = &in.Unit
 	}
 	if err := s.repo.InsertOrderItem(ctx, store.InsertOrderItemParams{
-		ID:           s.d.NewID(),
+		ID:           ids.New[ids.OrderItemID](s.d.NewID),
 		OrderID:      orderID,
 		ProductTitle: in.ProductTitle,
 		Quantity:     in.Quantity,

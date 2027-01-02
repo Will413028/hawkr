@@ -35,7 +35,7 @@ import (
 )
 
 type ProfileProductCounts interface {
-	ShippingProfileUsage(ctx context.Context, storeID ids.StoreID) (map[uuid.UUID]int64, error)
+	ShippingProfileUsage(ctx context.Context, storeID ids.StoreID) (map[ids.ShippingProfileID]int64, error)
 }
 
 type Module interface {
@@ -67,15 +67,15 @@ type Sanctions interface {
 
 type Shipping interface {
 	ShippingProfiles(ctx context.Context, storeID ids.StoreID) ([]modshipping.ShippingProfile, error)
-	ShippingProfile(ctx context.Context, storeID ids.StoreID, profileID uuid.UUID) (modshipping.ShippingProfile, error)
+	ShippingProfile(ctx context.Context, storeID ids.StoreID, profileID ids.ShippingProfileID) (modshipping.ShippingProfile, error)
 	ShippingFeeConfigured(ctx context.Context, storeID ids.StoreID) (bool, error)
 	CreateShippingProfile(context.Context, modshipping.ShippingProfileInput) (modshipping.ShippingProfile, error)
 	UpdateShippingProfile(context.Context, modshipping.ShippingProfileInput) (modshipping.ShippingProfile, error)
-	DeleteShippingProfile(ctx context.Context, storeID ids.StoreID, profileID uuid.UUID, expectedVersion int64) error
+	DeleteShippingProfile(ctx context.Context, storeID ids.StoreID, profileID ids.ShippingProfileID, expectedVersion int64) error
 	ShippingOptions(ctx context.Context, storeID ids.StoreID) ([]modshipping.ShippingOption, error)
 	CreateShippingOption(context.Context, modshipping.ShippingOptionInput) (modshipping.ShippingOption, error)
 	UpdateShippingOption(context.Context, modshipping.ShippingOptionInput) (modshipping.ShippingOption, error)
-	DeleteShippingOption(ctx context.Context, storeID ids.StoreID, optionID uuid.UUID, expectedVersion int64) error
+	DeleteShippingOption(ctx context.Context, storeID ids.StoreID, optionID ids.ShippingOptionID, expectedVersion int64) error
 }
 
 type Followers interface {

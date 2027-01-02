@@ -13,6 +13,7 @@ import (
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/catalog/v1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -20,7 +21,7 @@ func TestListCollectionProductsBindsTheTokenToTheCollectionAndItsVersion(t *test
 	t.Parallel()
 	r := newRig(t)
 	ctx := context.Background()
-	id := uuid.NewV7()
+	id := ids.New[ids.CollectionID](uuid.NewV7)
 	r.m.collPage = catalog.ProductPage{Next: &catalog.ListCursor{Key: 3, ID: uuid.NewV7()}}
 	r.m.collVersion = 4
 	res, err := r.pub.ListCollectionProducts(ctx, connect.NewRequest(&pb.ListCollectionProductsRequest{CollectionId: id.String()}))
@@ -87,7 +88,7 @@ func TestListCollectionProductsReportsTheTotalFromTheSameRead(t *testing.T) {
 func TestCollectionFirstPageDoesNotCountTheCollection(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
-	if _, _, err := r.pub.CollectionFirstPage(context.Background(), uuid.NewV7(), 20); err != nil {
+	if _, _, err := r.pub.CollectionFirstPage(context.Background(), ids.New[ids.CollectionID](uuid.NewV7), 20); err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Equal(r.m.calls, []string{"ListCollectionProducts"}) {
@@ -114,7 +115,7 @@ func TestOnSaleFilterReachesTheModuleAndBindsTheToken(t *testing.T) {
 func TestAdminCollectionRoundTripsTheRule(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
-	cat, lo := uuid.NewV7(), int64(100)
+	cat, lo := ids.New[ids.CategoryID](uuid.NewV7), int64(100)
 	_, err := r.adm.CreateCollection(adminCtx(), connect.NewRequest(&adminpb.CreateCollectionRequest{Collection: &adminpb.CollectionInput{
 		Kind: adminpb.CollectionKind_COLLECTION_KIND_RULE, Name: "特價",
 		RuleFilter: &adminpb.CollectionRuleFilter{CategoryIds: []string{cat.String()}, PriceMin: twd(lo), StoreIds: []string{idfixture.Store(12).String()}, OnSale: true, HashtagMatch: pb.HashtagMatch_HASHTAG_MATCH_ALL},
@@ -127,7 +128,7 @@ func TestAdminCollectionRoundTripsTheRule(t *testing.T) {
 	if in.Kind != catalog.CollectionRule || in.Sort != catalog.SortSales || !in.Filter.OnSale || !in.Filter.HashtagAll || len(in.Filter.CategoryIDs) != 1 || in.Filter.CategoryIDs[0] != cat || *in.Filter.PriceMin != 100 || in.Filter.StoreIDs[0] != idfixture.Store(12) {
 		t.Fatalf("input conversion: %+v", in)
 	}
-	r.m.collection = catalog.Collection{ID: uuid.NewV7(), Kind: catalog.CollectionRule, Name: "特價", Filter: in.Filter, Sort: in.Sort, Version: 3}
+	r.m.collection = catalog.Collection{ID: ids.New[ids.CollectionID](uuid.NewV7), Kind: catalog.CollectionRule, Name: "特價", Filter: in.Filter, Sort: in.Sort, Version: 3}
 	got, err := r.adm.GetCollection(adminCtx(), connect.NewRequest(&adminpb.GetCollectionRequest{CollectionId: r.m.collection.ID.String()}))
 	if err != nil {
 		t.Fatal(err)

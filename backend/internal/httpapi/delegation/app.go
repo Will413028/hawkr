@@ -2,7 +2,6 @@ package delegation
 
 import (
 	"context"
-	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -16,7 +15,7 @@ import (
 
 type ActivityModule interface {
 	StoreDelegationSessions(ctx context.Context, storeID ids.StoreID, p moddelegation.DelegationPaging) (moddelegation.SellerSessionPage, error)
-	StoreDelegationActions(ctx context.Context, storeID ids.StoreID, sessionID uuid.UUID, p moddelegation.DelegationPaging) (moddelegation.SellerActionPage, error)
+	StoreDelegationActions(ctx context.Context, storeID ids.StoreID, sessionID ids.DelegationSessionID, p moddelegation.DelegationPaging) (moddelegation.SellerActionPage, error)
 }
 
 type App struct {
@@ -104,7 +103,7 @@ func (h *App) ListMyDelegationActions(ctx context.Context, req *connect.Request[
 	if err != nil {
 		return nil, err
 	}
-	sessionID, err := rpc.ParseUUID("session_id", req.Msg.GetSessionId())
+	sessionID, err := rpc.ParseEntityUUID[ids.DelegationSessionID]("session_id", req.Msg.GetSessionId())
 	if err != nil {
 		return nil, err
 	}

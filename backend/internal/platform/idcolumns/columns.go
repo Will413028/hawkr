@@ -129,7 +129,7 @@ var Columns = map[string]string{
 	"delegation.admin_operation_audit_log_items.audit_log_id":          "AdminAuditLogID",
 	"delegation.admin_operation_audit_logs.actor_admin_id":             "AdminID",
 	"delegation.admin_operation_audit_logs.id":                         "AdminAuditLogID",
-	"delegation.admin_operation_audit_logs.session_id":                 "SessionID",
+	"delegation.admin_operation_audit_logs.session_id":                 "DelegationSessionID",
 	"delegation.admin_operation_audit_logs.target_seller_account_id":   "AccountID",
 	"delegation.admin_operation_audit_logs.target_store_id":            "StoreID",
 	"delegation.delegated_operation_sessions.actor_admin_id":           "AdminID",
@@ -679,4 +679,4 @@ var ViewColumns = map[string]string{
 	"seller.store_requirement_flags.store_id":     "seller.stores.store_id",
 }
 
-var Converted = []string{"AccountID", "AdminID", "AssetID", "StoreID", "BuyerID", "SkuID", "ProductID", "OrderID", "MeasureID", "AuthorityOrderID", "CaseID", "ReportID", "CaseInquiryID", "MeasureRequestID", "BankEntryID", "MatchReviewID", "MatchCorrectionID", "MatchEventID", "ImageClearanceID"}
+var Converted = []string{"AccountID", "AdminID", "AssetID", "StoreID", "BuyerID", "SkuID", "ProductID", "OrderID", "MeasureID", "AuthorityOrderID", "CaseID", "ReportID", "CaseInquiryID", "MeasureRequestID", "BankEntryID", "MatchReviewID", "MatchCorrectionID", "MatchEventID", "ImageClearanceID", "CategoryID", "CollectionID", "VoucherID", "ShippingOptionID", "ShippingProfileID", "OrderItemID", "QuoteAcceptanceID", "SessionID", "DelegationSessionID"}

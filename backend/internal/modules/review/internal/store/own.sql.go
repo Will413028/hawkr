@@ -36,7 +36,7 @@ WHERE r.id = $1
 type GetReviewForDiagnosisRow struct {
 	ID             uuid.UUID
 	OrderNo        string
-	OrderItemID    uuid.UUID
+	OrderItemID    ids.OrderItemID
 	BuyerID        ids.BuyerID
 	StoreID        ids.StoreID
 	ProductID      ids.ProductID
@@ -108,7 +108,7 @@ RETURNING id, order_no, order_item_id, buyer_id, store_id, product_id, rating, c
 type InsertReviewParams struct {
 	ID          uuid.UUID
 	OrderNo     string
-	OrderItemID uuid.UUID
+	OrderItemID ids.OrderItemID
 	BuyerID     ids.BuyerID
 	StoreID     ids.StoreID
 	ProductID   ids.ProductID
@@ -274,15 +274,15 @@ SELECT order_item_id FROM review.reviews
 WHERE order_item_id = ANY($1::uuid[])
 `
 
-func (q *Queries) ListReviewedOrderItems(ctx context.Context, orderItemIds []uuid.UUID) ([]uuid.UUID, error) {
+func (q *Queries) ListReviewedOrderItems(ctx context.Context, orderItemIds []uuid.UUID) ([]ids.OrderItemID, error) {
 	rows, err := q.db.Query(ctx, listReviewedOrderItems, orderItemIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.OrderItemID{}
 	for rows.Next() {
-		var order_item_id uuid.UUID
+		var order_item_id ids.OrderItemID
 		if err := rows.Scan(&order_item_id); err != nil {
 			return nil, err
 		}

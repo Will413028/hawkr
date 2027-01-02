@@ -73,7 +73,7 @@ func TestBuyerDeletedSubscriberRunsInTheOuterTransaction(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, c := range map[string]struct {
-		id   uuid.UUID
+		id   ids.VoucherID
 		want string
 	}{"AVAILABLE": {open.ID, "VOIDED"}, "LOCKED": {locked.ID, "LOCKED"}, "REDEEMED": {redeemed.ID, "REDEEMED"}, "別人的": {other.ID, "AVAILABLE"}} {
 		if got := f.voucherStatus(c.id); got != c.want {

@@ -39,7 +39,7 @@ func subscribeProductAudit(bus *events.Bus, m *delegation.Module) {
 }
 
 type delegatedSession struct {
-	id      uuid.UUID
+	id      ids.DelegationSessionID
 	adminID ids.AdminID
 	storeID ids.StoreID
 	client  catalogv1connect.SellerCatalogAppServiceClient
@@ -82,7 +82,7 @@ func (m *monolith) delegateImage(t *testing.T, s delegatedSession) string {
 	return m.uploads.Public(t, media.Uploader{AdminID: s.adminID, Store: s.storeID}, newImageName()).Token
 }
 
-func (m *monolith) asDelegate(sessionID uuid.UUID) connect.UnaryInterceptorFunc {
+func (m *monolith) asDelegate(sessionID ids.DelegationSessionID) connect.UnaryInterceptorFunc {
 	return func(next connect.UnaryFunc) connect.UnaryFunc {
 		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
 			req.Header().Set("Authorization", "Bearer "+m.adminToken)
@@ -101,7 +101,7 @@ func (m *monolith) leafCategory(t *testing.T) string {
 	return id.String()
 }
 
-func (m *monolith) auditRows(t *testing.T, sessionID uuid.UUID, action, result string) int {
+func (m *monolith) auditRows(t *testing.T, sessionID ids.DelegationSessionID, action, result string) int {
 	t.Helper()
 	var n int
 	if err := m.db.Pool().QueryRow(t.Context(), `SELECT count(*) FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND action = $2 AND result = $3`, sessionID, action, result).Scan(&n); err != nil {

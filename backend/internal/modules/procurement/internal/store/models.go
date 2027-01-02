@@ -85,7 +85,7 @@ type ProcurementAgentRunInterrupt struct {
 }
 
 type ProcurementBuyerQuoteAcceptance struct {
-	ID                        uuid.UUID
+	ID                        ids.QuoteAcceptanceID
 	BuyerID                   *ids.BuyerID
 	RequestID                 uuid.UUID
 	PublicationID             uuid.UUID
@@ -183,7 +183,7 @@ type ProcurementRequestRevision struct {
 	Item                     *string
 	ItemResolutionKind       *string
 	ItemResolutionLabel      *string
-	ItemResolutionCategoryID *uuid.UUID
+	ItemResolutionCategoryID *ids.CategoryID
 	Quantity                 *int32
 	Unit                     *string
 	BudgetPerUnit            *int64

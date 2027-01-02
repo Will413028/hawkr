@@ -5,13 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type Deps struct{ DB *db.DB }
@@ -38,11 +38,11 @@ func (s *Service) List(ctx context.Context) ([]model.Category, error) {
 	return out, nil
 }
 
-func (s *Service) RequireLeaf(ctx context.Context, id uuid.UUID) (bool, error) {
+func (s *Service) RequireLeaf(ctx context.Context, id ids.CategoryID) (bool, error) {
 	return s.q(ctx).IsLeafCategory(ctx, id)
 }
 
-func (s *Service) Get(ctx context.Context, id uuid.UUID) (model.Category, bool, error) {
+func (s *Service) Get(ctx context.Context, id ids.CategoryID) (model.Category, bool, error) {
 	r, err := s.q(ctx).GetCategory(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return model.Category{}, false, nil
@@ -54,7 +54,7 @@ func (s *Service) Get(ctx context.Context, id uuid.UUID) (model.Category, bool, 
 	return c, err == nil, err
 }
 
-func convert(id uuid.UUID, parent *uuid.UUID, name []byte, shopify *string, pos int32) (model.Category, error) {
+func convert(id ids.CategoryID, parent *ids.CategoryID, name []byte, shopify *string, pos int32) (model.Category, error) {
 	var n struct {
 		ZhTW string `json:"zh-TW"`
 		En   string `json:"en"`

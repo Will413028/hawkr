@@ -11,10 +11,26 @@ sql:
         emit_empty_slices: true
         emit_pointers_for_null_types: true
         overrides:
+          - column: "shipping.shipping_profiles.profile_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ShippingProfileID"
           - column: "shipping.shipping_profiles.store_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "StoreID"
+          - column: "shipping.shipping_rates.option_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ShippingOptionID"
+          - column: "shipping.shipping_zones.profile_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ShippingProfileID"
+          - column: "shipping.store_shipping_options.option_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ShippingOptionID"
           - column: "shipping.store_shipping_options.store_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"

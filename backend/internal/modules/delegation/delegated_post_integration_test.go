@@ -71,17 +71,17 @@ func (f *fixture) op(reason string) uuid.UUID {
 	return uuid.New()
 }
 
-func (f *fixture) auditRows(t *testing.T, sessionID uuid.UUID, action string) int {
+func (f *fixture) auditRows(t *testing.T, sessionID ids.DelegationSessionID, action string) int {
 	t.Helper()
 	return f.count(t, `SELECT count(*) FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND action = $2`, sessionID, action)
 }
 
-func (f *fixture) succeededRowsOfRequest(t *testing.T, sessionID uuid.UUID, requestID string) int {
+func (f *fixture) succeededRowsOfRequest(t *testing.T, sessionID ids.DelegationSessionID, requestID string) int {
 	t.Helper()
 	return f.count(t, `SELECT count(*) FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND request_id = $2 AND result = 'SUCCEEDED'`, sessionID, requestID)
 }
 
-func (f *fixture) resultRows(t *testing.T, sessionID uuid.UUID, result string) int {
+func (f *fixture) resultRows(t *testing.T, sessionID ids.DelegationSessionID, result string) int {
 	t.Helper()
 	return f.count(t, `SELECT count(*) FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND result = $2`, sessionID, result)
 }
@@ -97,7 +97,7 @@ type failedRow struct {
 	n                          int
 }
 
-func (f *fixture) failedRow(t *testing.T, sessionID uuid.UUID, action string) failedRow {
+func (f *fixture) failedRow(t *testing.T, sessionID ids.DelegationSessionID, action string) failedRow {
 	t.Helper()
 	var r failedRow
 	r.n = f.count(t, `SELECT count(*) FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND action = $2 AND result = 'FAILED'`, sessionID, action)
@@ -648,7 +648,7 @@ func TestFailureReasonCheckRejectsUnknownCodes(t *testing.T) {
 func TestAuditLogRejectsRemovedCodesAndUnknownSessions(t *testing.T) {
 	f := build(t, true)
 	o := f.newOperator(t, "audit-codes")
-	insert := func(sessionID uuid.UUID, capability, action string) error {
+	insert := func(sessionID ids.DelegationSessionID, capability, action string) error {
 		_, err := f.db.Pool().Exec(context.Background(), `INSERT INTO delegation.admin_operation_audit_logs
 			(id, session_id, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name,
 			 origin, capability, action, resource_type, result, request_id, correlation_id, risk_level, created_at)
@@ -663,7 +663,7 @@ func TestAuditLogRejectsRemovedCodesAndUnknownSessions(t *testing.T) {
 	}{
 		"a lowercase capability": {insert(session, "products.delete", "POST_CREATE"), "admin_operation_audit_logs_capability_check"},
 		"a removed action":       {insert(session, "POSTS_WRITE", "STOREFRONT_LOGO_UPDATE"), "admin_operation_audit_logs_action_check"},
-		"an unknown session":     {insert(uuid.NewV7(), "POSTS_WRITE", "POST_CREATE"), "admin_operation_audit_logs_session_id_fkey"},
+		"an unknown session":     {insert(ids.New[ids.DelegationSessionID](uuid.NewV7), "POSTS_WRITE", "POST_CREATE"), "admin_operation_audit_logs_session_id_fkey"},
 	} {
 		if tc.err == nil || !strings.Contains(tc.err.Error(), tc.constraint) {
 			t.Errorf("%s：%v", name, tc.err)

@@ -131,7 +131,7 @@ func requestPendingDeletion(t *testing.T, d *db.DB, accountID ids.AccountID) {
 func recordSeedProductView(t *testing.T, d *db.DB, storeID ids.StoreID) {
 	t.Helper()
 	ctx := context.Background()
-	var categoryID uuid.UUID
+	var categoryID ids.CategoryID
 	if err := d.Pool().QueryRow(ctx, `SELECT id FROM catalog.categories WHERE parent_id IS NOT NULL ORDER BY id LIMIT 1`).Scan(&categoryID); err != nil {
 		t.Fatal(err)
 	}

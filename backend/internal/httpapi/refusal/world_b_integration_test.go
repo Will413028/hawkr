@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"testing"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1/catalogv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/coupon/v1/couponv1connect"
@@ -16,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/media/v1/mediav1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1/procurementv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1/sellerv1connect"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/orderfixture"
 )
 
@@ -58,9 +58,9 @@ func (w *world) completedOrder(t *testing.T, buyer, seller actor) string {
 	return w.text(t, "SELECT order_no FROM ordering.orders WHERE id = $1", id)
 }
 
-func (w *world) leafCategory(t *testing.T) uuid.UUID {
+func (w *world) leafCategory(t *testing.T) ids.CategoryID {
 	t.Helper()
-	return parsed(t, w.text(t, "SELECT id::text FROM catalog.categories WHERE parent_id IS NOT NULL ORDER BY id LIMIT 1"))
+	return ids.From[ids.CategoryID](parsed(t, w.text(t, "SELECT id::text FROM catalog.categories WHERE parent_id IS NOT NULL ORDER BY id LIMIT 1")))
 }
 
 func storeKey(a actor) string { return fmt.Sprint(a.store) }

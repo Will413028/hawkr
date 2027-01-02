@@ -20,7 +20,7 @@ type DelegationActor struct {
 }
 
 type DelegationSession struct {
-	ID            uuid.UUID
+	ID            ids.DelegationSessionID
 	DisplayCode   string
 	Actor         DelegationActor
 	Target        DelegationTarget
@@ -84,7 +84,7 @@ type StartedDelegation struct {
 }
 
 type RevokeDelegationInput struct {
-	SessionID uuid.UUID
+	SessionID ids.DelegationSessionID
 
 	AdminID ids.AdminID
 
@@ -98,7 +98,7 @@ type RevokeStoreSessionsInput struct {
 }
 
 type AuditSessionInput struct {
-	ID  uuid.UUID
+	ID  ids.DelegationSessionID
 	Now time.Time
 }
 
@@ -131,7 +131,7 @@ type SessionEnded struct {
 	EventID    uuid.UUID
 	OccurredAt time.Time
 
-	SessionID       uuid.UUID
+	SessionID       ids.DelegationSessionID
 	StoreID         ids.StoreID
 	SellerAccountID ids.AccountID
 	Reason          DelegationReason
@@ -143,7 +143,7 @@ type SessionEnded struct {
 }
 
 type SellerSession struct {
-	ID            uuid.UUID
+	ID            ids.DelegationSessionID
 	DisplayCode   string
 	AdminName     string
 	Reason        DelegationReason

@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"time"
-	"uuid"
 
 	"connectrpc.com/connect"
 
@@ -114,7 +113,7 @@ func (h *Public) ListCollectionProducts(ctx context.Context, req *connect.Reques
 	if err := checkPageSize(msg.GetPageSize()); err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseUUID("collection_id", msg.GetCollectionId())
+	id, err := rpc.ParseEntityUUID[ids.CollectionID]("collection_id", msg.GetCollectionId())
 	if err != nil {
 		return nil, err
 	}
@@ -226,7 +225,7 @@ func hashtagCounts(in []catalog.HashtagCount) []*pb.HashtagCount {
 	return out
 }
 
-func (h *Public) CollectionFirstPage(ctx context.Context, id uuid.UUID, size int32) ([]*pb.ProductSummary, string, error) {
+func (h *Public) CollectionFirstPage(ctx context.Context, id ids.CollectionID, size int32) ([]*pb.ProductSummary, string, error) {
 	if size < 0 {
 		return nil, "", fmt.Errorf("negative collection page size: %d", size)
 	}
@@ -237,7 +236,7 @@ func (h *Public) CollectionFirstPage(ctx context.Context, id uuid.UUID, size int
 	return h.collectionSummaries(ctx, collectionScope(id), page, version)
 }
 
-func collectionScope(id uuid.UUID) string {
+func collectionScope(id ids.CollectionID) string {
 	return rpc.FilterScope(catalogv1connect.CatalogPublicServiceListCollectionProductsProcedure, id.String())
 }
 

@@ -85,7 +85,7 @@ type ShortlistEntry struct {
 }
 
 type Acceptance struct {
-	ID                uuid.UUID
+	ID                ids.QuoteAcceptanceID
 	SellerResponseID  uuid.UUID
 	Version           int32
 	Currency          string

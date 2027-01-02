@@ -9,7 +9,6 @@ import (
 	"sync"
 	"testing"
 	"time"
-	"uuid"
 
 	"connectrpc.com/connect"
 
@@ -21,6 +20,7 @@ import (
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 	modcatalog "github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	discoverymod "github.com/Will413028/hawkr/backend/internal/modules/discovery"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type mountedHomeLayout struct {
@@ -33,10 +33,10 @@ func (m mountedHomeLayout) HomeLayout(context.Context) (discoverymod.HomeLayout,
 }
 
 type mountedCollectionProducts struct {
-	read func(context.Context, uuid.UUID, int32) ([]*catalogpb.ProductSummary, string, error)
+	read func(context.Context, ids.CollectionID, int32) ([]*catalogpb.ProductSummary, string, error)
 }
 
-func (m mountedCollectionProducts) CollectionFirstPage(ctx context.Context, id uuid.UUID, size int32) ([]*catalogpb.ProductSummary, string, error) {
+func (m mountedCollectionProducts) CollectionFirstPage(ctx context.Context, id ids.CollectionID, size int32) ([]*catalogpb.ProductSummary, string, error) {
 	return m.read(ctx, id, size)
 }
 
@@ -83,11 +83,11 @@ func mountedDiscoveryClient(t *testing.T, home mountedHomeLayout, products mount
 
 func TestMountedListHomeBlocksReturnsSuccessfulBlocksAlongsideFailure(t *testing.T) {
 	home := mountedHomeLayout{layout: discoverymod.HomeLayout{Blocks: []discoverymod.HomeBlock{
-		{Position: 1, Kind: discoverymod.HomeBlockCollection, CollectionID: uuidPtr("01a21100-0000-7000-8000-000000000911"), TitleZhTW: "第一", TitleEn: "First"},
-		{Position: 2, Kind: discoverymod.HomeBlockCollection, CollectionID: uuidPtr("01a21100-0000-7000-8000-000000000912"), TitleZhTW: "失敗", TitleEn: "Failed"},
+		{Position: 1, Kind: discoverymod.HomeBlockCollection, CollectionID: collectionIDPtr("01a21100-0000-7000-8000-000000000911"), TitleZhTW: "第一", TitleEn: "First"},
+		{Position: 2, Kind: discoverymod.HomeBlockCollection, CollectionID: collectionIDPtr("01a21100-0000-7000-8000-000000000912"), TitleZhTW: "失敗", TitleEn: "Failed"},
 		{Position: 3, Kind: discoverymod.HomeBlockPosts, TitleZhTW: "動態", TitleEn: "Posts"},
 	}}}
-	products := mountedCollectionProducts{read: func(_ context.Context, id uuid.UUID, _ int32) ([]*catalogpb.ProductSummary, string, error) {
+	products := mountedCollectionProducts{read: func(_ context.Context, id ids.CollectionID, _ int32) ([]*catalogpb.ProductSummary, string, error) {
 		if id.String() == "01a21100-0000-7000-8000-000000000912" {
 			return nil, "", errors.New("collection read failed")
 		}
@@ -112,10 +112,10 @@ func TestMountedListHomeBlocksReturnsSuccessfulBlocksAlongsideFailure(t *testing
 
 func TestMountedListHomeBlocksReturnsUnavailableWhenAllCollectionReadsFail(t *testing.T) {
 	home := mountedHomeLayout{layout: discoverymod.HomeLayout{Blocks: []discoverymod.HomeBlock{
-		{Position: 1, Kind: discoverymod.HomeBlockCollection, CollectionID: uuidPtr("01a21100-0000-7000-8000-000000000913")},
-		{Position: 2, Kind: discoverymod.HomeBlockCollection, CollectionID: uuidPtr("01a21100-0000-7000-8000-000000000914")},
+		{Position: 1, Kind: discoverymod.HomeBlockCollection, CollectionID: collectionIDPtr("01a21100-0000-7000-8000-000000000913")},
+		{Position: 2, Kind: discoverymod.HomeBlockCollection, CollectionID: collectionIDPtr("01a21100-0000-7000-8000-000000000914")},
 	}}}
-	products := mountedCollectionProducts{read: func(context.Context, uuid.UUID, int32) ([]*catalogpb.ProductSummary, string, error) {
+	products := mountedCollectionProducts{read: func(context.Context, ids.CollectionID, int32) ([]*catalogpb.ProductSummary, string, error) {
 		return nil, "", errors.New("collection read failed")
 	}}
 	client, _ := mountedDiscoveryClient(t, home, products)
@@ -127,9 +127,9 @@ func TestMountedListHomeBlocksReturnsUnavailableWhenAllCollectionReadsFail(t *te
 
 func TestMountedListHomeBlocksOmitsMissingCollectionWithoutPartial(t *testing.T) {
 	home := mountedHomeLayout{layout: discoverymod.HomeLayout{Blocks: []discoverymod.HomeBlock{
-		{Position: 1, Kind: discoverymod.HomeBlockCollection, CollectionID: uuidPtr("01a21100-0000-7000-8000-000000000915")},
+		{Position: 1, Kind: discoverymod.HomeBlockCollection, CollectionID: collectionIDPtr("01a21100-0000-7000-8000-000000000915")},
 	}}}
-	products := mountedCollectionProducts{read: func(context.Context, uuid.UUID, int32) ([]*catalogpb.ProductSummary, string, error) {
+	products := mountedCollectionProducts{read: func(context.Context, ids.CollectionID, int32) ([]*catalogpb.ProductSummary, string, error) {
 		return nil, "", modcatalog.ErrCollectionNotFound
 	}}
 	client, _ := mountedDiscoveryClient(t, home, products)
@@ -158,13 +158,13 @@ func TestMountedListHomeBlocksMapsCanceledAndDeadlineContexts(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			started := make(chan struct{})
-			products := mountedCollectionProducts{read: func(ctx context.Context, _ uuid.UUID, _ int32) ([]*catalogpb.ProductSummary, string, error) {
+			products := mountedCollectionProducts{read: func(ctx context.Context, _ ids.CollectionID, _ int32) ([]*catalogpb.ProductSummary, string, error) {
 				close(started)
 				<-ctx.Done()
 				return nil, "", ctx.Err()
 			}}
 			home := mountedHomeLayout{layout: discoverymod.HomeLayout{Blocks: []discoverymod.HomeBlock{{
-				Position: 1, Kind: discoverymod.HomeBlockCollection, CollectionID: uuidPtr("01a21100-0000-7000-8000-000000000916"),
+				Position: 1, Kind: discoverymod.HomeBlockCollection, CollectionID: collectionIDPtr("01a21100-0000-7000-8000-000000000916"),
 			}}}}
 			client, _ := mountedDiscoveryClient(t, home, products)
 			ctx, cancel, want := test.ctx()
@@ -194,7 +194,7 @@ func TestMountedListHomeBlocksMapsCanceledAndDeadlineContexts(t *testing.T) {
 	}
 }
 
-func uuidPtr(value string) *uuid.UUID {
-	id := uuid.MustParse(value)
+func collectionIDPtr(value string) *ids.CollectionID {
+	id := ids.MustParse[ids.CollectionID](value)
 	return &id
 }

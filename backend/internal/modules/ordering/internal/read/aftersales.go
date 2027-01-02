@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
@@ -19,11 +20,11 @@ type afterSaleKey struct {
 	orderID ids.OrderID
 }
 
-func (s *Service) BuyerAfterSales(ctx context.Context, buyerID ids.BuyerID, openOnly bool, after *model.OrderCursor, size int32) (model.AfterSalePage, error) {
+func (s *Service) BuyerAfterSales(ctx context.Context, buyerID ids.BuyerID, openOnly bool, after *model.AfterSaleCursor, size int32) (model.AfterSalePage, error) {
 	if err := checkAfterSalePage(buyerID, size); err != nil {
 		return model.AfterSalePage{}, err
 	}
-	at, id := seek(after)
+	at, id := seekAfterSale(after)
 	rows, err := s.q(ctx).ListBuyerAfterSalePage(ctx, store.ListBuyerAfterSalePageParams{
 		BuyerID: buyerID, OpenOnly: openOnly, AfterCreatedAt: at, AfterID: id, PageLimit: size + 1,
 	})
@@ -37,11 +38,11 @@ func (s *Service) BuyerAfterSales(ctx context.Context, buyerID ids.BuyerID, open
 	return s.afterSalePage(ctx, keys, size)
 }
 
-func (s *Service) StoreAfterSales(ctx context.Context, storeID ids.StoreID, openOnly bool, after *model.OrderCursor, size int32) (model.AfterSalePage, error) {
+func (s *Service) StoreAfterSales(ctx context.Context, storeID ids.StoreID, openOnly bool, after *model.AfterSaleCursor, size int32) (model.AfterSalePage, error) {
 	if err := checkAfterSalePage(storeID, size); err != nil {
 		return model.AfterSalePage{}, err
 	}
-	at, id := seek(after)
+	at, id := seekAfterSale(after)
 	rows, err := s.q(ctx).ListStoreAfterSalePage(ctx, store.ListStoreAfterSalePageParams{
 		StoreID: storeID, OpenOnly: openOnly, AfterCreatedAt: at, AfterID: id, PageLimit: size + 1,
 	})
@@ -60,6 +61,13 @@ func (s *Service) StoreAfterSales(ctx context.Context, storeID ids.StoreID, open
 		maskForStore(&page.Items[i].Order)
 	}
 	return page, nil
+}
+
+func seekAfterSale(after *model.AfterSaleCursor) (time.Time, uuid.UUID) {
+	if after == nil {
+		return latestPlacedAt, lastAfterSaleID
+	}
+	return after.CreatedAt, after.ID
 }
 
 func checkAfterSalePage[I comparable](owner I, size int32) error {
@@ -82,7 +90,7 @@ func (s *Service) afterSalePage(ctx context.Context, keys []afterSaleKey, size i
 	out := model.AfterSalePage{Items: views}
 	if more && len(views) > 0 {
 		last := views[len(views)-1].AfterSale
-		out.Next = &model.OrderCursor{PlacedAt: last.CreatedAt, ID: last.ID}
+		out.Next = &model.AfterSaleCursor{CreatedAt: last.CreatedAt, ID: last.ID}
 	}
 	return out, nil
 }

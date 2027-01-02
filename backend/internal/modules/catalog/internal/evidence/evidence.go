@@ -83,7 +83,7 @@ type Snapshot struct {
 
 type SnapshotContent struct {
 	Title       string          `json:"title"`
-	CategoryID  uuid.UUID       `json:"category_id"`
+	CategoryID  ids.CategoryID  `json:"category_id"`
 	MinPrice    int64           `json:"min_price"`
 	MaxPrice    int64           `json:"max_price"`
 	Currency    string          `json:"currency"`

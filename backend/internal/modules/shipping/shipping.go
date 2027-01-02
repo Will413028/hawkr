@@ -114,7 +114,7 @@ func (m *Module) ShippingProfiles(ctx context.Context, storeID ids.StoreID) ([]S
 	return m.shipProfile.List(ctx, storeID)
 }
 
-func (m *Module) ShippingProfile(ctx context.Context, storeID ids.StoreID, profileID uuid.UUID) (ShippingProfile, error) {
+func (m *Module) ShippingProfile(ctx context.Context, storeID ids.StoreID, profileID ids.ShippingProfileID) (ShippingProfile, error) {
 	return m.shipProfile.Get(ctx, storeID, profileID)
 }
 
@@ -130,7 +130,7 @@ func (m *Module) UpdateShippingOption(ctx context.Context, in ShippingOptionInpu
 	return m.shipProfile.UpdateOption(ctx, in)
 }
 
-func (m *Module) DeleteShippingOption(ctx context.Context, storeID ids.StoreID, optionID uuid.UUID, expectedVersion int64) error {
+func (m *Module) DeleteShippingOption(ctx context.Context, storeID ids.StoreID, optionID ids.ShippingOptionID, expectedVersion int64) error {
 	return m.shipProfile.DeleteOption(ctx, storeID, optionID, expectedVersion)
 }
 
@@ -138,7 +138,7 @@ func (m *Module) ShippingFeeConfigured(ctx context.Context, storeID ids.StoreID)
 	return m.shipProfile.Configured(ctx, storeID)
 }
 
-func (m *Module) ShippingProfileInStore(ctx context.Context, storeID ids.StoreID, profileID uuid.UUID) (bool, error) {
+func (m *Module) ShippingProfileInStore(ctx context.Context, storeID ids.StoreID, profileID ids.ShippingProfileID) (bool, error) {
 	return m.shipProfile.InStore(ctx, storeID, profileID)
 }
 
@@ -150,7 +150,7 @@ func (m *Module) UpdateShippingProfile(ctx context.Context, in ShippingProfileIn
 	return m.shipProfile.Update(ctx, in)
 }
 
-func (m *Module) DeleteShippingProfile(ctx context.Context, storeID ids.StoreID, profileID uuid.UUID, expectedVersion int64) error {
+func (m *Module) DeleteShippingProfile(ctx context.Context, storeID ids.StoreID, profileID ids.ShippingProfileID, expectedVersion int64) error {
 	return m.shipProfile.Delete(ctx, storeID, profileID, expectedVersion)
 }
 

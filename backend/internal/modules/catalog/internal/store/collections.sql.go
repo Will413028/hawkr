@@ -27,7 +27,7 @@ FROM (
 
 type CountPublicCollectionProductsParams struct {
 	At           time.Time
-	CollectionID uuid.UUID
+	CollectionID ids.CollectionID
 	CountLimit   int32
 }
 
@@ -42,7 +42,7 @@ const deleteCollection = `-- name: DeleteCollection :execrows
 DELETE FROM catalog.product_collections WHERE id = $1
 `
 
-func (q *Queries) DeleteCollection(ctx context.Context, id uuid.UUID) (int64, error) {
+func (q *Queries) DeleteCollection(ctx context.Context, id ids.CollectionID) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteCollection, id)
 	if err != nil {
 		return 0, err
@@ -54,7 +54,7 @@ const deleteCollectionItems = `-- name: DeleteCollectionItems :exec
 DELETE FROM catalog.product_collection_items WHERE collection_id = $1
 `
 
-func (q *Queries) DeleteCollectionItems(ctx context.Context, collectionID uuid.UUID) error {
+func (q *Queries) DeleteCollectionItems(ctx context.Context, collectionID ids.CollectionID) error {
 	_, err := q.db.Exec(ctx, deleteCollectionItems, collectionID)
 	return err
 }
@@ -63,7 +63,7 @@ const getCollection = `-- name: GetCollection :one
 SELECT id, kind, name, category_ids, price_min, price_max, currency, hashtags, hashtag_all, store_ids, on_sale, sort, version, created_at, updated_at FROM catalog.product_collections WHERE id = $1
 `
 
-func (q *Queries) GetCollection(ctx context.Context, id uuid.UUID) (CatalogProductCollection, error) {
+func (q *Queries) GetCollection(ctx context.Context, id ids.CollectionID) (CatalogProductCollection, error) {
 	row := q.db.QueryRow(ctx, getCollection, id)
 	var i CatalogProductCollection
 	err := row.Scan(
@@ -93,7 +93,7 @@ RETURNING id, kind, name, category_ids, price_min, price_max, currency, hashtags
 `
 
 type InsertCollectionParams struct {
-	ID          uuid.UUID
+	ID          ids.CollectionID
 	Kind        string
 	Name        string
 	CategoryIds []uuid.UUID
@@ -171,7 +171,7 @@ JOIN catalog.products AS p ON p.id = ci.product_id AND p.deleted_at IS NULL
 WHERE ci.collection_id = $1 ORDER BY ci.position
 `
 
-func (q *Queries) ListCollectionItemIDs(ctx context.Context, collectionID uuid.UUID) ([]ids.ProductID, error) {
+func (q *Queries) ListCollectionItemIDs(ctx context.Context, collectionID ids.CollectionID) ([]ids.ProductID, error) {
 	rows, err := q.db.Query(ctx, listCollectionItemIDs, collectionID)
 	if err != nil {
 		return nil, err
@@ -264,7 +264,7 @@ LIMIT $4
 
 type ListPublicCollectionProductsParams struct {
 	At           time.Time
-	CollectionID uuid.UUID
+	CollectionID ids.CollectionID
 	AfterKey     *int64
 	RowLimit     int32
 }
@@ -272,7 +272,7 @@ type ListPublicCollectionProductsParams struct {
 type ListPublicCollectionProductsRow struct {
 	ID                ids.ProductID
 	StoreID           ids.StoreID
-	CategoryID        uuid.UUID
+	CategoryID        ids.CategoryID
 	Title             string
 	Status            string
 	FirstPublishedAt  *time.Time
@@ -346,7 +346,7 @@ const lockCollection = `-- name: LockCollection :one
 SELECT id, kind, name, category_ids, price_min, price_max, currency, hashtags, hashtag_all, store_ids, on_sale, sort, version, created_at, updated_at FROM catalog.product_collections WHERE id = $1 FOR UPDATE
 `
 
-func (q *Queries) LockCollection(ctx context.Context, id uuid.UUID) (CatalogProductCollection, error) {
+func (q *Queries) LockCollection(ctx context.Context, id ids.CollectionID) (CatalogProductCollection, error) {
 	row := q.db.QueryRow(ctx, lockCollection, id)
 	var i CatalogProductCollection
 	err := row.Scan(
@@ -390,7 +390,7 @@ type UpdateCollectionParams struct {
 	OnSale      bool
 	Sort        *string
 	At          time.Time
-	ID          uuid.UUID
+	ID          ids.CollectionID
 }
 
 func (q *Queries) UpdateCollection(ctx context.Context, arg UpdateCollectionParams) (CatalogProductCollection, error) {

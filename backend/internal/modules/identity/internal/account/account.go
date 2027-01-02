@@ -321,7 +321,7 @@ func (m *Service) SuspendAccount(ctx context.Context, in model.SuspendInput) err
 			return fmt.Errorf("identity：停權時刪除 session：%w", err)
 		}
 		return events.Publish(ctx, m.d.Events, model.AccountSuspended{
-			AccountID: in.AccountID, SuspensionID: in.MeasureID.UUID(), SuspendedAt: in.At,
+			AccountID: in.AccountID, SuspensionID: in.MeasureID, SuspendedAt: in.At,
 		})
 	})
 }

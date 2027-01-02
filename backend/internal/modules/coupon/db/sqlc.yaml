@@ -69,6 +69,11 @@ sql:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "StoreID"
               pointer: true
+          - column: "coupon.coupon_redemption_logs.voucher_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "VoucherID"
+              pointer: true
           - column: "coupon.coupon_target_accounts.buyer_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -77,14 +82,26 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "BuyerID"
+          - column: "coupon.coupon_vouchers.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "VoucherID"
           - column: "coupon.seller_coupon_quotas.store_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "StoreID"
+          - column: "coupon.voucher_expiry_reminders.voucher_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "VoucherID"
           - column: "coupon.voucher_orders.store_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "StoreID"
+          - column: "coupon.voucher_orders.voucher_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "VoucherID"
           - db_type: "uuid"
             go_type:
               import: "uuid"

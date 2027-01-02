@@ -2,14 +2,13 @@ package model
 
 import (
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type AuditLogFilter struct {
-	SessionID    *uuid.UUID
+	SessionID    *ids.DelegationSessionID
 	AdminID      *ids.AdminID
 	StoreID      *ids.StoreID
 	Action       AuditAction

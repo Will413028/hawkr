@@ -8,7 +8,6 @@ import (
 	"slices"
 	"testing"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -38,15 +37,15 @@ var (
 type fakeSessions struct {
 	sessions map[string]moddelegation.DelegationSession
 	denied   []moddelegation.DelegatedMethod
-	touched  []uuid.UUID
+	touched  []ids.DelegationSessionID
 }
 
-func (f *fakeSessions) TouchDelegation(_ context.Context, id uuid.UUID) error {
+func (f *fakeSessions) TouchDelegation(_ context.Context, id ids.DelegationSessionID) error {
 	f.touched = append(f.touched, id)
 	return nil
 }
 
-func (f *fakeSessions) OwnDelegationSession(_ context.Context, id uuid.UUID, _ ids.AdminID) (moddelegation.DelegationSession, error) {
+func (f *fakeSessions) OwnDelegationSession(_ context.Context, id ids.DelegationSessionID, _ ids.AdminID) (moddelegation.DelegationSession, error) {
 	v, ok := f.sessions[id.String()]
 	if !ok {
 		return moddelegation.DelegationSession{}, apperr.DeveloperOnly(apperr.KindNotFound, "delegation session not found")
@@ -133,7 +132,7 @@ type delegatedEnv struct {
 func newDelegatedEnv(t *testing.T, caps ...moddelegation.Capability) *delegatedEnv {
 	t.Helper()
 	s := &fakeSessions{sessions: map[string]moddelegation.DelegationSession{
-		delegatedSessionRef: {ID: uuid.MustParse(delegatedSessionRef), Status: moddelegation.DelegationActive, Capabilities: caps,
+		delegatedSessionRef: {ID: ids.MustParse[ids.DelegationSessionID](delegatedSessionRef), Status: moddelegation.DelegationActive, Capabilities: caps,
 			Actor: moddelegation.DelegationActor{AdminID: delegatedAdminID}, Target: moddelegation.DelegationTarget{StoreID: delegatedStoreID}},
 	}}
 	r, b := &fakeRunner{}, &fakeBegin{}

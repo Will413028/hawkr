@@ -103,7 +103,7 @@ func (s Service) acceptOnce(ctx context.Context, in AcceptInput, hash []byte) (m
 		if err != nil {
 			return err
 		}
-		acceptanceID := uuid.NewV7()
+		acceptanceID := ids.New[ids.QuoteAcceptanceID](uuid.NewV7)
 		order, err := orderInput(published, in.Recipient)
 		if err != nil {
 			return err
@@ -186,7 +186,7 @@ func conversationGone(ctx context.Context) error {
 	return apperr.ForUser(apperr.KindNotFound, proctext.ErrorRequestConversationNotFound(uitext.LocaleFrom(ctx)))
 }
 
-func acceptanceOf(id, responseID uuid.UUID, version int32, currency string, price int64, acceptedAt time.Time, orderNo string, deadline time.Time) model.Acceptance {
+func acceptanceOf(id ids.QuoteAcceptanceID, responseID uuid.UUID, version int32, currency string, price int64, acceptedAt time.Time, orderNo string, deadline time.Time) model.Acceptance {
 	out := model.Acceptance{
 		ID: id, SellerResponseID: responseID, Version: version, Currency: currency, AcceptedDealPrice: price, AcceptedAt: acceptedAt, OrderNo: orderNo,
 	}

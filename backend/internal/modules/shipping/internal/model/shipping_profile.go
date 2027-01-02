@@ -45,12 +45,12 @@ const ShippingProfileCatalogSubscriber = "catalog.shipping_profile_deleted"
 
 type ShippingProfileDeleted struct {
 	StoreID   ids.StoreID
-	ProfileID uuid.UUID
+	ProfileID ids.ShippingProfileID
 }
 
 type ShippingProfileInput struct {
 	StoreID         ids.StoreID
-	ProfileID       uuid.UUID
+	ProfileID       ids.ShippingProfileID
 	ExpectedVersion int64
 	Name            string
 	IsDefault       bool
@@ -59,7 +59,7 @@ type ShippingProfileInput struct {
 }
 
 type ShippingOption struct {
-	ID        uuid.UUID
+	ID        ids.ShippingOptionID
 	StoreID   ids.StoreID
 	Name      string
 	Version   int64
@@ -70,24 +70,24 @@ type ShippingOption struct {
 
 type ShippingOptionInput struct {
 	StoreID         ids.StoreID
-	OptionID        uuid.UUID
+	OptionID        ids.ShippingOptionID
 	ExpectedVersion int64
 	Name            string
 }
 
 type QuoteLine struct {
 	ProductID         ids.ProductID
-	ShippingProfileID *uuid.UUID
+	ShippingProfileID *ids.ShippingProfileID
 	Quantity          int32
 	Subtotal          int64
 }
 
 type ProfileQuote struct {
-	ProfileID             uuid.UUID
+	ProfileID             ids.ShippingProfileID
 	ProfileVersion        int64
 	ZoneName              string
 	IsRestOfWorld         bool
-	OptionID              uuid.UUID
+	OptionID              ids.ShippingOptionID
 	OptionName            string
 	Kind                  zone.RateKind
 	Fee                   int64
@@ -100,7 +100,7 @@ type ProfileQuote struct {
 
 type OptionQuote struct {
 	Handle   string
-	OptionID uuid.UUID
+	OptionID ids.ShippingOptionID
 	Combined bool
 	Name     string
 	Fee      int64

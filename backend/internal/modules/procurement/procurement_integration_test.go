@@ -60,7 +60,8 @@ type chain struct {
 	buyer                                               ids.BuyerID
 	request, revision, conversation, turn, candidateSet uuid.UUID
 	candidate, approval, publication                    uuid.UUID
-	invite, sellerResponse, acceptance, run             uuid.UUID
+	invite, sellerResponse, run                         uuid.UUID
+	acceptance                                          ids.QuoteAcceptanceID
 	acceptanceClientRequest                             uuid.UUID
 }
 
@@ -113,7 +114,7 @@ func seed(ctx context.Context, t *testing.T, q *store.Queries, buyerID ids.Buyer
 	if !published {
 		return c
 	}
-	c.approval, c.publication, c.invite, c.sellerResponse, c.acceptance = id(), id(), id(), id(), id()
+	c.approval, c.publication, c.invite, c.sellerResponse, c.acceptance = id(), id(), id(), id(), ids.From[ids.QuoteAcceptanceID](id())
 	n, err = q.InsertApproval(ctx, store.InsertApprovalParams{
 		ID: c.approval, BuyerID: &buyerID, RequestID: c.request, RequestRevisionID: c.revision, Currency: "TWD", RangeLowerAmount: 400, RangeUpperAmount: 600, BuyerNote: "請盡快", CandidateSetID: c.candidateSet,
 		SchemaVersion: "v3", ClientRequestID: id(), Now: epoch, ExpiresAt: epoch.Add(time.Hour), ResponseDeadline: epoch.AddDate(0, 0, 30),
@@ -133,7 +134,7 @@ func seed(ctx context.Context, t *testing.T, q *store.Queries, buyerID ids.Buyer
 	return c
 }
 
-func acceptanceParams(c chain, buyerID ids.BuyerID, acceptanceID, clientRequest uuid.UUID) store.InsertAcceptanceParams {
+func acceptanceParams(c chain, buyerID ids.BuyerID, acceptanceID ids.QuoteAcceptanceID, clientRequest uuid.UUID) store.InsertAcceptanceParams {
 	return store.InsertAcceptanceParams{
 		ID: acceptanceID, BuyerID: &buyerID, RequestID: c.request, PublicationID: c.publication, SellerResponseID: c.sellerResponse, SellerResponseVersion: 1,
 		SellerResponsePayloadHash: "h1", SellerFacingHash: "h2", StoreID: storeID, Currency: "TWD", GoodsAmount: 1000, ShippingAmount: 100,
@@ -355,7 +356,7 @@ func TestStoreQueriesRoundTrip(t *testing.T) {
 		t.Fatalf("GetSellerResponse = %+v, %v", got, err)
 	}
 
-	if dup, err := q.InsertAcceptance(ctx, acceptanceParams(c, c.buyer, id(), c.acceptanceClientRequest)); err != nil || dup != 0 {
+	if dup, err := q.InsertAcceptance(ctx, acceptanceParams(c, c.buyer, ids.From[ids.QuoteAcceptanceID](id()), c.acceptanceClientRequest)); err != nil || dup != 0 {
 		t.Fatalf("重送的 InsertAcceptance n=%d err=%v", dup, err)
 	}
 	if got, err := q.GetAcceptanceByClientRequest(ctx, store.GetAcceptanceByClientRequestParams{BuyerID: &c.buyer, ClientRequestID: c.acceptanceClientRequest}); err != nil || got.ID != c.acceptance {
@@ -386,7 +387,7 @@ func TestLiveLockOnlyBlocksActiveAcceptances(t *testing.T) {
 	c := seed(ctx, t, q, idfixture.Buyer(21), true)
 
 	second := id()
-	if n, err := q.InsertAcceptance(ctx, acceptanceParams(c, c.buyer, second, id())); err != nil || n != 0 {
+	if n, err := q.InsertAcceptance(ctx, acceptanceParams(c, c.buyer, ids.From[ids.QuoteAcceptanceID](second), id())); err != nil || n != 0 {
 		t.Fatalf("已有 ACTIVE 接受單時第二份要被擋：n=%d err=%v", n, err)
 	}
 	if n, err := q.CancelAcceptanceByOrderNo(ctx, store.CancelAcceptanceByOrderNoParams{OrderNo: "O-" + c.acceptance.String(), Now: epoch}); err != nil || n != 1 {
@@ -398,7 +399,7 @@ func TestLiveLockOnlyBlocksActiveAcceptances(t *testing.T) {
 	if _, err := q.GetLiveAcceptance(ctx, store.GetLiveAcceptanceParams{RequestID: c.request, BuyerID: &c.buyer}); !errors.Is(err, pgx.ErrNoRows) {
 		t.Fatalf("訂單取消後沒有 live 接受單：%v", err)
 	}
-	if n, err := q.InsertAcceptance(ctx, acceptanceParams(c, c.buyer, second, id())); err != nil || n != 1 {
+	if n, err := q.InsertAcceptance(ctx, acceptanceParams(c, c.buyer, ids.From[ids.QuoteAcceptanceID](second), id())); err != nil || n != 1 {
 		t.Fatalf("解除鎖後買家可以再接受：n=%d err=%v", n, err)
 	}
 	for _, bad := range []string{"ORDER_FAILED", "EXPIRED", "PAYMENT_FINALIZED"} {

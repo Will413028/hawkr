@@ -85,7 +85,7 @@ func TestDiscoveryOrdersMapsTheOrderingStats(t *testing.T) {
 
 type collectionSource struct{ err error }
 
-func (f collectionSource) AdminGetCollection(context.Context, uuid.UUID) (catalog.Collection, error) {
+func (f collectionSource) AdminGetCollection(context.Context, ids.CollectionID) (catalog.Collection, error) {
 	return catalog.Collection{}, f.err
 }
 
@@ -100,7 +100,7 @@ func TestDiscoveryCollectionsTellsAbsenceFromFailure(t *testing.T) {
 		"不存在":  {catalog.ErrCollectionNotFound, false, nil},
 		"讀取失敗": {boom, false, boom},
 	} {
-		exists, err := discoveryCollections{collectionSource{c.err}}.CollectionExists(t.Context(), uuid.UUID{15: 1})
+		exists, err := discoveryCollections{collectionSource{c.err}}.CollectionExists(t.Context(), ids.From[ids.CollectionID](uuid.UUID{15: 1}))
 		if exists != c.exists || !errors.Is(err, c.want) {
 			t.Errorf("%s：exists=%v err=%v", name, exists, err)
 		}

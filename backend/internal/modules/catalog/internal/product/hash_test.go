@@ -7,11 +7,12 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func baseInput() model.ProductInput {
 	return model.ProductInput{
-		Title: "山藥", CategoryID: uuid.NewV7(), Hashtags: []string{"#a"},
+		Title: "山藥", CategoryID: ids.New[ids.CategoryID](uuid.NewV7), Hashtags: []string{"#a"},
 		Gallery: []model.Image{{Token: "t1"}},
 		Skus:    []model.SkuInput{{Currency: "TWD", Price: 100, StockQty: 3}},
 	}

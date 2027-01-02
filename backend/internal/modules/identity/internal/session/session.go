@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"log/slog"
 	"time"
-	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
@@ -77,7 +76,7 @@ func Hash(secret string) []byte {
 
 type Issued struct {
 	Token             string
-	ID                uuid.UUID
+	ID                ids.SessionID
 	AbsoluteExpiresAt time.Time
 }
 
@@ -171,7 +170,7 @@ func (s *Service) List(ctx context.Context, accountID ids.AccountID) ([]model.Se
 	return out, nil
 }
 
-func (s *Service) Revoke(ctx context.Context, accountID ids.AccountID, id uuid.UUID) error {
+func (s *Service) Revoke(ctx context.Context, accountID ids.AccountID, id ids.SessionID) error {
 	n, err := s.q(ctx).DeleteSessionOfAccount(ctx, store.DeleteSessionOfAccountParams{ID: id, AccountID: accountID})
 	if err != nil {
 		return fmt.Errorf("identity：終止 session：%w", err)

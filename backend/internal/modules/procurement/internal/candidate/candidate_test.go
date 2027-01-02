@@ -155,7 +155,7 @@ func seq(from ids.StoreID, to ids.StoreID) []Hit {
 
 func search(t *testing.T, s Searcher, open OpenStores, b BlockedStores) ([]Hit, error) {
 	t.Helper()
-	return Search(context.Background(), s, open, b, idfixture.Buyer(5), Query{CategoryID: productID(9).UUID()})
+	return Search(context.Background(), s, open, b, idfixture.Buyer(5), Query{CategoryID: ids.From[ids.CategoryID](productID(9).UUID())})
 }
 
 func TestSearchStopsOnceTwentyStoresAreKept(t *testing.T) {

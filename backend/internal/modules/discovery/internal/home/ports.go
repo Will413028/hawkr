@@ -2,11 +2,12 @@ package home
 
 import (
 	"context"
-	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type Collections interface {
-	CollectionExists(ctx context.Context, id uuid.UUID) (bool, error)
+	CollectionExists(ctx context.Context, id ids.CollectionID) (bool, error)
 }
 
 type LayoutProblem string

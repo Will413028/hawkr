@@ -73,7 +73,7 @@ type OrderForReview struct {
 }
 
 type OrderItem struct {
-	OrderItemID uuid.UUID
+	OrderItemID ids.OrderItemID
 	ProductID   ids.ProductID
 	SkuName     string
 	Price       int64
@@ -88,7 +88,7 @@ const (
 )
 
 type StateCandidate struct {
-	OrderItemID   uuid.UUID
+	OrderItemID   ids.OrderItemID
 	OrderStatus   string
 	CompletedAt   time.Time
 	FullyRefunded bool
@@ -112,7 +112,7 @@ type Reply struct {
 type Review struct {
 	ID          uuid.UUID
 	OrderNo     string
-	OrderItemID uuid.UUID
+	OrderItemID ids.OrderItemID
 	BuyerID     ids.BuyerID
 	StoreID     ids.StoreID
 	ProductID   ids.ProductID
@@ -162,7 +162,7 @@ type Filter struct {
 type SubmitInput struct {
 	BuyerID      ids.BuyerID
 	OrderNo      string
-	OrderItemID  uuid.UUID
+	OrderItemID  ids.OrderItemID
 	Rating       int
 	Content      string
 	StagedTokens []string

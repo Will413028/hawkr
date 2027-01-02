@@ -188,7 +188,7 @@ func (w *quoteWorld) orderStatus(orderNo string) string {
 	return status
 }
 
-func (w *quoteWorld) acceptanceState(id uuid.UUID) string {
+func (w *quoteWorld) acceptanceState(id ids.QuoteAcceptanceID) string {
 	w.t.Helper()
 	var state string
 	w.must(w.d.Pool().QueryRow(w.ctx, `SELECT state FROM procurement.buyer_quote_acceptances WHERE id = $1`, id).Scan(&state))
@@ -237,7 +237,7 @@ func TestAcceptSellerQuoteCreatesTheOrderWithTheQuotedFieldsAndReplaysIt(t *test
 	var source, status, name, phone, postal, line1, line2, area, locality, title, sku, quantity, unit string
 	var subtotal, shipping, payable, lineTotal int64
 	var handling int32
-	var acceptanceID uuid.UUID
+	var acceptanceID ids.QuoteAcceptanceID
 	var skuNil, productNil, priceNil bool
 	var due time.Time
 	w.must(w.d.Pool().QueryRow(w.ctx, `SELECT o.source_kind, o.status, o.receiver_name, o.receiver_phone, o.postal_code, o.address_line1, o.address_line2, o.administrative_area, o.locality,

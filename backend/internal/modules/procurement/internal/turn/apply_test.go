@@ -8,7 +8,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
-	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/planner"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/reply"
@@ -150,7 +151,7 @@ func TestApplyGroupChoice(t *testing.T) {
 		for i := 0; i < 7; i++ {
 			leaves = append(leaves, match(int64(500+i), fmt.Sprintf("葉%d", i), fmt.Sprintf("水果 > 葉%d", i)))
 		}
-		rs := &fakeResolver{res: resolver.Resolution{Matches: all[1:2]}, leaves: map[uuid.UUID][]resolver.Match{rootID("水果"): leaves}}
+		rs := &fakeResolver{res: resolver.Resolution{Matches: all[1:2]}, leaves: map[ids.CategoryID][]resolver.Match{rootID("水果"): leaves}}
 		o := apply(t, rs, groupPayload(t), Answer{OptionID: groupOpt("水果")})
 		if o.Kind != OutcomeInterrupt || o.Next.Stage != StageItem || len(o.Next.Candidates) != 5 || o.Next.Candidates[0].CategoryID != catID(500) || o.Next.Candidates[4].CategoryID != catID(504) {
 			t.Fatalf("要列末層前 5：%+v", o)
@@ -245,7 +246,7 @@ func TestApplyFreeText(t *testing.T) {
 		"many hits ask an item card":        {itemPayload(t), "梨", OutcomeInterrupt, func(o Outcome) bool { return o.Next.Stage == StageItem && o.Next.Query == "梨" }},
 		"many hits across groups ask group": {describe, "海", OutcomeInterrupt, func(o Outcome) bool { return o.Next.Stage == StageGroup && o.Next.Query == "海" }},
 		"describe: no hit is buyer described": {describe, "  神秘 水果 ", OutcomeResolved, func(o Outcome) bool {
-			return o.Resolution.Kind == slots.BuyerDescribed && o.Resolution.CategoryID == uuid.Nil() && o.Resolution.Label == "神秘 水果"
+			return o.Resolution.Kind == slots.BuyerDescribed && o.Resolution.CategoryID.IsZero() && o.Resolution.Label == "神秘 水果"
 		}},
 		"item: no hit goes to describe": {itemPayload(t), "神秘", OutcomeInterrupt, func(o Outcome) bool {
 			return o.Next.Stage == StageDescribe && o.Next.Query == "蘋果"
@@ -371,7 +372,7 @@ func TestChildlessRootGroupPickDoesNotConfirmTheGroup(t *testing.T) {
 	root.RootID = catID(5000)
 	leaf := match(100, "品0", "孤兒 > 品0")
 	leaf.RootID = catID(5000)
-	rs := &fakeResolver{res: resolver.Resolution{Matches: []resolver.Match{root, leaf}}, leaves: map[uuid.UUID][]resolver.Match{catID(5000): nil}}
+	rs := &fakeResolver{res: resolver.Resolution{Matches: []resolver.Match{root, leaf}}, leaves: map[ids.CategoryID][]resolver.Match{catID(5000): nil}}
 	p := InterruptPayload{Stage: StageGroup, Query: "蘋果", Candidates: []PayloadCandidate{{CategoryID: catID(5000), Label: "孤兒", Path: "孤兒"}}}
 	p.Question = *questionWire(reply.Question(uitext.ZhTW, planner.BuildGroupDisambiguation([]planner.ItemCandidate{{CategoryID: catID(5000), Label: "孤兒", Path: "孤兒"}})))
 	o := apply(t, rs, p, Answer{OptionID: optID(5000)})
@@ -406,7 +407,7 @@ func TestOptionWithWhitespaceOnlyTextIsAnOptionAnswer(t *testing.T) {
 
 func TestLeafListCardPickConfirms(t *testing.T) {
 	l1, l2 := match(100, "品0", "水果 > 品0"), match(101, "品1", "水果 > 品1")
-	rs := &fakeResolver{res: resolver.Resolution{}, leaves: map[uuid.UUID][]resolver.Match{rootID("水果"): {l1, l2}}}
+	rs := &fakeResolver{res: resolver.Resolution{}, leaves: map[ids.CategoryID][]resolver.Match{rootID("水果"): {l1, l2}}}
 	o := apply(t, rs, groupPayload(t), Answer{OptionID: groupOpt("水果")})
 	if o.Kind != OutcomeInterrupt || o.Next.Stage != StageItem {
 		t.Fatalf("前置：要是末層清單 ITEM 卡：%+v", o)

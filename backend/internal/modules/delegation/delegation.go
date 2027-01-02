@@ -58,7 +58,7 @@ type auditor interface {
 	RecordFailure(ctx context.Context, in model.FailureAuditInput) error
 	DelegationAuditLogs(ctx context.Context, f model.AuditLogFilter, p model.DelegationPaging) (model.AuditLogPage, error)
 	RecordScheduledPublish(ctx context.Context, in model.ScheduledPublishAuditInput) error
-	StoreSessionActions(ctx context.Context, storeID ids.StoreID, sessionID uuid.UUID, p model.DelegationPaging) (model.SellerActionPage, error)
+	StoreSessionActions(ctx context.Context, storeID ids.StoreID, sessionID ids.DelegationSessionID, p model.DelegationPaging) (model.SellerActionPage, error)
 	PurgeExpired(ctx context.Context) (int64, error)
 }
 
@@ -385,7 +385,7 @@ func (m *Module) DelegationAuthorizationHistory(ctx context.Context, in Delegati
 	return m.authorization.DelegationAuthorizationHistory(ctx, in)
 }
 
-func (m *Module) DelegationSessionSummary(ctx context.Context, id uuid.UUID) (DelegationSummary, error) {
+func (m *Module) DelegationSessionSummary(ctx context.Context, id ids.DelegationSessionID) (DelegationSummary, error) {
 	return m.session.DelegationSessionSummary(ctx, id)
 }
 
@@ -401,15 +401,15 @@ func (m *Module) StartDelegation(ctx context.Context, in StartDelegationInput) (
 	return m.session.StartDelegation(ctx, in)
 }
 
-func (m *Module) OwnDelegationSession(ctx context.Context, sessionID uuid.UUID, adminID ids.AdminID) (DelegationSession, error) {
+func (m *Module) OwnDelegationSession(ctx context.Context, sessionID ids.DelegationSessionID, adminID ids.AdminID) (DelegationSession, error) {
 	return m.session.OwnSession(ctx, sessionID, adminID)
 }
 
-func (m *Module) EndOwnDelegationSession(ctx context.Context, sessionID uuid.UUID, adminID ids.AdminID) (DelegationSession, error) {
+func (m *Module) EndOwnDelegationSession(ctx context.Context, sessionID ids.DelegationSessionID, adminID ids.AdminID) (DelegationSession, error) {
 	return m.session.EndOwnSession(ctx, sessionID, adminID)
 }
 
-func (m *Module) TouchDelegation(ctx context.Context, sessionID uuid.UUID) error {
+func (m *Module) TouchDelegation(ctx context.Context, sessionID ids.DelegationSessionID) error {
 	return m.session.TouchDelegation(ctx, sessionID)
 }
 
@@ -464,10 +464,10 @@ func (m *Module) OnPostPublished(ctx context.Context, e social.PostPublished) er
 	})
 }
 
-func parseSessionRef(ref string) (uuid.UUID, bool) {
-	id, err := uuid.Parse(ref)
+func parseSessionRef(ref string) (ids.DelegationSessionID, bool) {
+	id, err := ids.Parse[ids.DelegationSessionID](ref)
 	if err != nil || len(ref) != 36 {
-		return uuid.UUID{}, false
+		return ids.DelegationSessionID{}, false
 	}
 	return id, true
 }

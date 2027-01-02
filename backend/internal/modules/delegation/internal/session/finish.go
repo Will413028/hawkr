@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/store"
@@ -28,7 +27,7 @@ type revocation struct {
 type finishInput struct {
 	Scope        finishScope
 	Reason       model.EndReason
-	ID           *uuid.UUID
+	ID           *ids.DelegationSessionID
 	ActorAdminID *ids.AdminID
 	StoreID      *ids.StoreID
 	Revoke       *revocation
@@ -41,8 +40,8 @@ func endReasonOf(s *string) model.EndReason {
 	return model.EndReason(*s)
 }
 
-func idsOf(rows []store.DelegationDelegatedOperationSession) []uuid.UUID {
-	ids := make([]uuid.UUID, len(rows))
+func idsOf(rows []store.DelegationDelegatedOperationSession) []ids.DelegationSessionID {
+	ids := make([]ids.DelegationSessionID, len(rows))
 	for i, r := range rows {
 		ids[i] = r.ID
 	}
@@ -63,7 +62,7 @@ func (m *Module) finish(ctx context.Context, in finishInput) ([]store.Delegation
 		p := store.FinishDelegationSessionsParams{
 			Scope: string(in.Scope), IdleSeconds: int32(model.DelegationIdleTimeout / time.Second), //nolint:gosec // 900
 			Now: now, IdleSince: model.IdleSince(now), EndReason: string(in.Reason),
-			ID: in.ID, ActorAdminID: ids.UUIDPtr(in.ActorAdminID), TargetStoreID: ids.UUIDPtr(in.StoreID),
+			ID: ids.UUIDPtr(in.ID), ActorAdminID: ids.UUIDPtr(in.ActorAdminID), TargetStoreID: ids.UUIDPtr(in.StoreID),
 		}
 		if in.Revoke != nil {
 			p.Revoke = true

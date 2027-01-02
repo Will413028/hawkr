@@ -7,7 +7,6 @@ import (
 	"log/slog"
 	"slices"
 	"time"
-	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -208,11 +207,11 @@ func (h *App) LinkIdentity(ctx context.Context, req *connect.Request[pb.LinkIden
 }
 
 type sessionCursor struct {
-	Time time.Time `json:"t"`
-	ID   uuid.UUID `json:"i"`
+	Time time.Time     `json:"t"`
+	ID   ids.SessionID `json:"i"`
 }
 
-func (c sessionCursor) Valid() bool { return !c.Time.IsZero() && c.ID != uuid.Nil() }
+func (c sessionCursor) Valid() bool { return !c.Time.IsZero() && !c.ID.IsZero() }
 
 func (c sessionCursor) after(s identity.SessionInfo) bool {
 	return s.CreatedAt.Before(c.Time) || s.CreatedAt.Equal(c.Time) && s.ID.Compare(c.ID) < 0
@@ -281,7 +280,7 @@ func (h *App) RevokeSession(ctx context.Context, req *connect.Request[pb.RevokeS
 	if err != nil {
 		return nil, err
 	}
-	target, err := rpc.ParseUUID("session_id", req.Msg.GetSessionId())
+	target, err := rpc.ParseEntityUUID[ids.SessionID]("session_id", req.Msg.GetSessionId())
 	if err != nil {
 		return nil, err
 	}

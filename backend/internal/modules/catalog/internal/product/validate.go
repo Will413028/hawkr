@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"slices"
 	"unicode/utf8"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/description"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/model"
@@ -16,14 +15,14 @@ import (
 
 type prepared struct {
 	title      string
-	categoryID uuid.UUID
+	categoryID ids.CategoryID
 	desc       []model.Block
 	gallery    []model.Image
 	axes       []model.Axis
 	skus       []model.SkuInput
 	tags       []hashtag.Tag
 	lowStock   *int32
-	profileID  *uuid.UUID
+	profileID  *ids.ShippingProfileID
 	confirmed  map[ids.AssetID]bool
 }
 
@@ -36,7 +35,7 @@ func prepare(in model.ProductInput) (prepared, error) {
 	if utf8.RuneCountInString(p.title) > model.MaxProductInputTitleRunes {
 		return p, model.Invalid("Title", model.ReasonTooLong)
 	}
-	if in.CategoryID == uuid.Nil() {
+	if in.CategoryID.IsZero() {
 		return p, model.Invalid("CategoryID", model.ReasonRequired)
 	}
 	p.categoryID = in.CategoryID
@@ -47,7 +46,7 @@ func prepare(in model.ProductInput) (prepared, error) {
 		p.lowStock = t
 	}
 	if id := in.ShippingProfileID; id != nil {
-		if *id == uuid.Nil() {
+		if id.IsZero() {
 			return p, model.Invalid("ShippingProfileID", model.ReasonInvalid)
 		}
 		p.profileID = id

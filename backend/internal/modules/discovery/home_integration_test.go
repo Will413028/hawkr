@@ -8,9 +8,9 @@ import (
 	"errors"
 	"strings"
 	"testing"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -58,7 +58,7 @@ func TestReplaceHomeLayoutChecksVersionAndRecordsOrderedAudit(t *testing.T) {
 func TestTwentyBlockHomeLayoutAuditFits(t *testing.T) {
 	t.Parallel()
 	x := newFixture(t)
-	collectionID := uuid.MustParse("01a21100-0000-7000-8000-000000000301")
+	collectionID := ids.MustParse[ids.CollectionID]("01a21100-0000-7000-8000-000000000301")
 	x.collections.exists[collectionID] = true
 	text := strings.Repeat("a", 100)
 	blocks := make([]HomeBlockInput, MaxHomeBlocks)

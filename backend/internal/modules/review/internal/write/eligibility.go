@@ -3,7 +3,6 @@ package write
 import (
 	"context"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/review/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -38,21 +37,21 @@ func productRefusal(productID ids.ProductID) error {
 	return nil
 }
 
-func (s *Service) ItemStates(ctx context.Context, buyerID ids.BuyerID, items []model.StateCandidate) (map[uuid.UUID]model.ItemState, error) {
-	out := make(map[uuid.UUID]model.ItemState, len(items))
+func (s *Service) ItemStates(ctx context.Context, buyerID ids.BuyerID, items []model.StateCandidate) (map[ids.OrderItemID]model.ItemState, error) {
+	out := make(map[ids.OrderItemID]model.ItemState, len(items))
 	if len(items) == 0 {
 		return out, nil
 	}
-	ids := make([]uuid.UUID, len(items))
+	itemIDs := make([]ids.OrderItemID, len(items))
 	for i, it := range items {
-		ids[i] = it.OrderItemID
+		itemIDs[i] = it.OrderItemID
 	}
 	q := s.q(ctx)
-	reviewed, err := q.ListReviewedOrderItems(ctx, ids)
+	reviewed, err := q.ListReviewedOrderItems(ctx, ids.UUIDs(itemIDs))
 	if err != nil {
 		return nil, err
 	}
-	written := make(map[uuid.UUID]bool, len(reviewed))
+	written := make(map[ids.OrderItemID]bool, len(reviewed))
 	for _, id := range reviewed {
 		written[id] = true
 	}

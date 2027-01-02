@@ -3,7 +3,6 @@ package discovery
 import (
 	"context"
 	"errors"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
@@ -12,12 +11,12 @@ import (
 )
 
 type collectionGetter interface {
-	AdminGetCollection(ctx context.Context, id uuid.UUID) (catalog.Collection, error)
+	AdminGetCollection(ctx context.Context, id ids.CollectionID) (catalog.Collection, error)
 }
 
 type discoveryCollections struct{ client collectionGetter }
 
-func (c discoveryCollections) CollectionExists(ctx context.Context, id uuid.UUID) (bool, error) {
+func (c discoveryCollections) CollectionExists(ctx context.Context, id ids.CollectionID) (bool, error) {
 	_, err := c.client.AdminGetCollection(ctx, id)
 	if errors.Is(err, catalog.ErrCollectionNotFound) {
 		return false, nil

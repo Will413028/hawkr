@@ -60,7 +60,7 @@ type fakeReads struct {
 	viewer  ids.BuyerID
 	id      uuid.UUID
 	filter  review.Filter
-	item    *uuid.UUID
+	item    *ids.OrderItemID
 	after   *review.Cursor
 	size    int32
 	gotID   uuid.UUID
@@ -93,7 +93,7 @@ func (f *fakeReads) ListOwnStoreReviews(_ context.Context, storeID ids.StoreID, 
 	return f.rec("ListOwnStoreReviews", storeID.UUID(), ids.BuyerID{}, flt, after, size)
 }
 
-func (f *fakeReads) ListMyReviews(_ context.Context, buyerID ids.BuyerID, orderItemID *uuid.UUID, after *review.Cursor, size int32) (review.Page, error) {
+func (f *fakeReads) ListMyReviews(_ context.Context, buyerID ids.BuyerID, orderItemID *ids.OrderItemID, after *review.Cursor, size int32) (review.Page, error) {
 	f.item = orderItemID
 	return f.rec("ListMyReviews", buyerID.UUID(), ids.BuyerID{}, review.Filter{}, after, size)
 }
@@ -184,7 +184,7 @@ func (f *fakeProducts) ProductCards(_ context.Context, _ time.Time, idList []ids
 	return out, f.err
 }
 
-var orderItem501 = uuid.UUID{15: 0x51}
+var orderItem501 = ids.From[ids.OrderItemID](uuid.UUID{15: 0x51})
 
 type fakeStores struct {
 	own  *seller.Store

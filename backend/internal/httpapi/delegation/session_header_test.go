@@ -19,10 +19,10 @@ import (
 
 type noSuchSession struct {
 	Sessions
-	asked []uuid.UUID
+	asked []ids.DelegationSessionID
 }
 
-func (s *noSuchSession) OwnDelegationSession(ctx context.Context, id uuid.UUID, _ ids.AdminID) (moddelegation.DelegationSession, error) {
+func (s *noSuchSession) OwnDelegationSession(ctx context.Context, id ids.DelegationSessionID, _ ids.AdminID) (moddelegation.DelegationSession, error) {
 	s.asked = append(s.asked, id)
 	return moddelegation.DelegationSession{}, moddelegation.DenySessionNotFound(ctx)
 }
@@ -36,7 +36,7 @@ func TestAMalformedSessionHeaderIsTheSameDenialAsAMissingSession(t *testing.T) {
 		_, err := Authorize(ctx, sessions, moddelegation.DelegatedMethod{}, header)
 		return err
 	}
-	id := uuid.NewV7()
+	id := ids.New[ids.DelegationSessionID](uuid.NewV7)
 	missing := deny(id.String())
 	if len(sessions.asked) != 1 || sessions.asked[0] != id {
 		t.Fatalf("合法的 ID 要查工作階段：%v", sessions.asked)

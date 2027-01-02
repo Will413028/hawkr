@@ -72,7 +72,7 @@ type PreviewCheckoutInput struct {
 	Items           []CheckoutItemInput
 	Destination     postaladdr.Address
 	StoreSelections []PreviewStoreSelection
-	VoucherID       *uuid.UUID
+	VoucherID       *ids.VoucherID
 }
 
 type CheckoutItemPreview struct {
@@ -125,7 +125,7 @@ type ConfirmCheckoutInput struct {
 	ReceiverPhone   string
 	Destination     postaladdr.Address
 	StoreSelections []ConfirmStoreSelection
-	VoucherID       *uuid.UUID
+	VoucherID       *ids.VoucherID
 }
 
 type CreatedOrder struct {
@@ -167,7 +167,7 @@ func (r ShippingRecipient) AddressLines() (string, *string) {
 }
 
 type AcceptanceOrderInput struct {
-	AcceptanceID   uuid.UUID
+	AcceptanceID   ids.QuoteAcceptanceID
 	BuyerID        ids.BuyerID
 	StoreID        ids.StoreID
 	Currency       string
@@ -246,7 +246,7 @@ type OrderCancelled struct {
 type OrderPersonalDataCleared struct {
 	OrderID           ids.OrderID
 	OrderNo           string
-	QuoteAcceptanceID *uuid.UUID
+	QuoteAcceptanceID *ids.QuoteAcceptanceID
 	OccurredAt        time.Time
 }
 

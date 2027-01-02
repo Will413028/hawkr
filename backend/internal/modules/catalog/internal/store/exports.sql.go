@@ -62,7 +62,7 @@ type GetProductCardsParams struct {
 type GetProductCardsRow struct {
 	ID                ids.ProductID
 	StoreID           ids.StoreID
-	CategoryID        uuid.UUID
+	CategoryID        ids.CategoryID
 	Title             string
 	Status            string
 	FirstPublishedAt  *time.Time
@@ -182,7 +182,7 @@ type GetSkuSnapshotsRow struct {
 	SkuID             ids.SkuID
 	ProductID         ids.ProductID
 	StoreID           ids.StoreID
-	ShippingProfileID *uuid.UUID
+	ShippingProfileID *ids.ShippingProfileID
 	Title             string
 	Status            string
 	ProductDeleted    bool

@@ -86,7 +86,7 @@ func (f *lifecycleFixture) quoteOrder(t *testing.T, key string) fulfillmentOrder
 	if err := f.d.InTx(ctx, func(ctx context.Context) error {
 		var err error
 		res, err = f.ordering.CreateFromAcceptance(ctx, AcceptanceOrderInput{
-			AcceptanceID: uuid.NewV7(), BuyerID: buyerOwner.BuyerID, StoreID: storeID, Currency: "TWD",
+			AcceptanceID: ids.New[ids.QuoteAcceptanceID](uuid.NewV7), BuyerID: buyerOwner.BuyerID, StoreID: storeID, Currency: "TWD",
 			GoodsAmount: 900, ShippingAmount: 60, DealPrice: 960,
 			Recipient:    ShippingRecipient{ReceiverName: "王小明", ReceiverPhone: "0912345678", Destination: checkoutTWDest()},
 			HandlingDays: 3, ProductTitle: "訂製品", Quantity: 1, Unit: "PIECE", AcceptedAt: f.now,
@@ -143,7 +143,7 @@ func TestStep10BuyerCancelsAPaidOrderRestoringStockAndVoucherWithOneRefund(t *te
 	t.Parallel()
 	f := setupLifecycleFixture(t, 2026, 2027)
 	ctx := context.Background()
-	var voucher uuid.UUID
+	var voucher ids.VoucherID
 	o := f.paidOrder(t, "s10-paid", &voucher, 2)
 
 	first, err := f.ordering.CancelOrder(ctx, o.Owner.BuyerID, o.No)

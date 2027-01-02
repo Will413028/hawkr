@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"uuid"
 
 	"connectrpc.com/connect"
 
@@ -17,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/discovery"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -64,10 +64,10 @@ func (h *Admin) ReplaceHomeLayout(ctx context.Context, req *connect.Request[admi
 		if block == nil {
 			return nil, mapBlockFieldError(fmt.Sprintf("blocks[%d]", i), rpc.DeveloperFieldError(fmt.Sprintf("blocks[%d]", i), "block is required"))
 		}
-		var collectionID *uuid.UUID
+		var collectionID *ids.CollectionID
 		if block.CollectionId != nil {
 			path := fmt.Sprintf("blocks[%d].collection_id", i)
-			id, err := rpc.ParseUUID(path, block.GetCollectionId())
+			id, err := rpc.ParseEntityUUID[ids.CollectionID](path, block.GetCollectionId())
 			if err != nil {
 				return nil, mapBlockFieldError(path, err)
 			}

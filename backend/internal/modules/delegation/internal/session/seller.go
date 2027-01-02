@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"time"
-	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
@@ -60,15 +59,15 @@ func (m *Module) StoreSessions(ctx context.Context, storeID ids.StoreID, p model
 	rows, next := model.TrimPage(rows, p, func(r store.DelegationDelegatedOperationSession) model.PageKey {
 		return model.PageKey{CreatedAt: r.CreatedAt, ID: r.ID.String()}
 	})
-	ids := make([]uuid.UUID, len(rows))
+	sessionIDs := make([]ids.DelegationSessionID, len(rows))
 	for i, r := range rows {
-		ids[i] = r.ID
+		sessionIDs[i] = r.ID
 	}
-	counts, err := q.SessionActionCountsOf(ctx, store.SessionActionCountsOfParams{SessionIds: ids, ReadActions: model.ReadAuditActions()})
+	counts, err := q.SessionActionCountsOf(ctx, store.SessionActionCountsOfParams{SessionIds: ids.UUIDs(sessionIDs), ReadActions: model.ReadAuditActions()})
 	if err != nil {
 		return model.SellerSessionPage{}, fmt.Errorf("delegation：計算本店代行的動作數：%w", err)
 	}
-	byID := make(map[uuid.UUID]store.SessionActionCountsOfRow, len(counts))
+	byID := make(map[ids.DelegationSessionID]store.SessionActionCountsOfRow, len(counts))
 	for _, c := range counts {
 		byID[c.SessionID] = c
 	}
@@ -80,7 +79,7 @@ func (m *Module) StoreSessions(ctx context.Context, storeID ids.StoreID, p model
 	return out, nil
 }
 
-func (m *Module) StoreSession(ctx context.Context, storeID ids.StoreID, sessionID uuid.UUID) (model.SellerSession, error) {
+func (m *Module) StoreSession(ctx context.Context, storeID ids.StoreID, sessionID ids.DelegationSessionID) (model.SellerSession, error) {
 	q := m.q(ctx)
 	r, err := q.GetStoreDelegationSession(ctx, store.GetStoreDelegationSessionParams{ID: sessionID, TargetStoreID: storeID})
 	if errors.Is(err, pgx.ErrNoRows) {

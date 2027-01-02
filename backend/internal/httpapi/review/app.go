@@ -110,7 +110,7 @@ func (h *App) ReplyReview(ctx context.Context, req *connect.Request[pb.ReplyRevi
 
 func (h *App) CreateReview(ctx context.Context, req *connect.Request[pb.CreateReviewRequest]) (*connect.Response[pb.CreateReviewResponse], error) {
 	msg := req.Msg
-	itemID, err := rpc.ParseUUID("order_item_id", msg.GetOrderItemId())
+	itemID, err := rpc.ParseEntityUUID[ids.OrderItemID]("order_item_id", msg.GetOrderItemId())
 	if err != nil {
 		return nil, err
 	}
@@ -134,10 +134,10 @@ func (h *App) CreateReview(ctx context.Context, req *connect.Request[pb.CreateRe
 
 func (h *App) ListMyReviews(ctx context.Context, req *connect.Request[pb.ListMyReviewsRequest]) (*connect.Response[pb.ListMyReviewsResponse], error) {
 	msg := req.Msg
-	var itemID *uuid.UUID
+	var itemID *ids.OrderItemID
 	var itemScope string
 	if msg.OrderItemId != nil {
-		id, err := rpc.ParseUUID("order_item_id", msg.GetOrderItemId())
+		id, err := rpc.ParseEntityUUID[ids.OrderItemID]("order_item_id", msg.GetOrderItemId())
 		if err != nil {
 			return nil, err
 		}

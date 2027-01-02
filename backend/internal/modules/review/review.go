@@ -193,7 +193,7 @@ func (m *Module) Submit(ctx context.Context, in SubmitInput) (Review, error) {
 	return m.write.Submit(ctx, in)
 }
 
-func (m *Module) ItemStates(ctx context.Context, buyerID ids.BuyerID, items []StateCandidate) (map[uuid.UUID]ItemState, error) {
+func (m *Module) ItemStates(ctx context.Context, buyerID ids.BuyerID, items []StateCandidate) (map[ids.OrderItemID]ItemState, error) {
 	return m.write.ItemStates(ctx, buyerID, items)
 }
 
@@ -217,7 +217,7 @@ func (m *Module) ListOwnStoreReviews(ctx context.Context, storeID ids.StoreID, f
 	return m.read.ListOwnStoreReviews(ctx, storeID, f, after, size)
 }
 
-func (m *Module) ListMyReviews(ctx context.Context, buyerID ids.BuyerID, orderItemID *uuid.UUID, after *Cursor, size int32) (Page, error) {
+func (m *Module) ListMyReviews(ctx context.Context, buyerID ids.BuyerID, orderItemID *ids.OrderItemID, after *Cursor, size int32) (Page, error) {
 	return m.read.ListMyReviews(ctx, buyerID, orderItemID, after, size)
 }
 

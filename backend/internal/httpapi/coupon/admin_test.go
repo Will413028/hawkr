@@ -497,7 +497,7 @@ func TestAdminListCampaignsFiltersAndBindsThePageTokenToThem(t *testing.T) {
 	ctx := context.Background()
 	r.module.list = coupon.AdminCampaignPage{
 		Campaigns: []coupon.SellerCampaign{{Campaign: platformCampaign(), Expired: true}, {Campaign: campaign()}},
-		Next:      &coupon.Cursor{At: now, ID: voucherA},
+		Next:      &coupon.Cursor{At: now, ID: voucherA.UUID()},
 	}
 	ended := pb.CampaignStatus_CAMPAIGN_STATUS_ENDED
 	platform := &adminpb.IssuerFilter{Issuer: &adminpb.IssuerFilter_Platform{Platform: &adminpb.PlatformIssuer{}}}
@@ -530,7 +530,7 @@ func TestAdminListCampaignsFiltersAndBindsThePageTokenToThem(t *testing.T) {
 	if _, err = r.client.ListCampaigns(ctx, connect.NewRequest(&adminpb.ListCampaignsRequest{PageSize: 2, Status: &ended, Issuer: platform, PageToken: token})); err != nil {
 		t.Fatalf("同一組篩選用 token：%v", err)
 	}
-	if r.module.listIn.After == nil || r.module.listIn.After.ID != voucherA {
+	if r.module.listIn.After == nil || r.module.listIn.After.ID != voucherA.UUID() {
 		t.Fatalf("After = %+v", r.module.listIn.After)
 	}
 	active := pb.CampaignStatus_CAMPAIGN_STATUS_ACTIVE
@@ -643,7 +643,7 @@ func TestAdminListBuyerVouchersMapsEveryVoucherField(t *testing.T) {
 		ID: voucherA, CampaignID: campID, BuyerID: idfixture.Buyer(9), Origin: coupon.OriginGrant, Status: coupon.VoucherLocked, OrderNos: []string{"ORD-1", "ORD-2"},
 		LockedAt: &locked, RedeemedAt: &redeemed, VoidedAt: &voided, CreatedAt: now,
 	}
-	r.module.page = coupon.VoucherPage{Vouchers: []coupon.VoucherView{{Voucher: v, Campaign: campaign(), Expired: true}}, Next: &coupon.Cursor{At: now, ID: voucherA}}
+	r.module.page = coupon.VoucherPage{Vouchers: []coupon.VoucherView{{Voucher: v, Campaign: campaign(), Expired: true}}, Next: &coupon.Cursor{At: now, ID: voucherA.UUID()}}
 	locked2 := pb.VoucherStatus_VOUCHER_STATUS_LOCKED
 	res, err := r.client.ListBuyerVouchers(context.Background(), connect.NewRequest(&adminpb.ListBuyerVouchersRequest{
 		BuyerId: idfixture.Buyer(9).String(), PageSize: 5, Statuses: []pb.VoucherStatus{locked2, locked2, pb.VoucherStatus_VOUCHER_STATUS_AVAILABLE},

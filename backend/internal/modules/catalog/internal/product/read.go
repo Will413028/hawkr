@@ -23,7 +23,7 @@ import (
 type head struct {
 	ID                ids.ProductID
 	StoreID           ids.StoreID
-	CategoryID        uuid.UUID
+	CategoryID        ids.CategoryID
 	Title             string
 	Description       []byte
 	Status            string
@@ -36,7 +36,7 @@ type head struct {
 	RatingAverage     float64
 	ReviewCount       int32
 	LowStockThreshold *int32
-	ShippingProfileID *uuid.UUID
+	ShippingProfileID *ids.ShippingProfileID
 	ContentVersion    int64
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
@@ -199,7 +199,7 @@ func pageSize(size int32) int32 {
 type summaryRow struct {
 	ID                ids.ProductID
 	StoreID           ids.StoreID
-	CategoryID        uuid.UUID
+	CategoryID        ids.CategoryID
 	Title             string
 	Status            string
 	FirstPublishedAt  *time.Time
@@ -388,7 +388,7 @@ func (s *Service) ListPublic(ctx context.Context, at time.Time, f model.PublicFi
 		akey, aid = &after.Key, &after.ID
 	}
 	params := store.ListPublicProductsLatestParams{
-		At: at, CategoryIds: nonNil(f.CategoryIDs), PriceMin: f.PriceMin, PriceMax: f.PriceMax, PriceCurrency: priceCurrency(f),
+		At: at, CategoryIds: ids.UUIDs(nonNil(f.CategoryIDs)), PriceMin: f.PriceMin, PriceMax: f.PriceMax, PriceCurrency: priceCurrency(f),
 		Hashtags: nonNil(names), HashtagAll: f.HashtagAll, StoreIds: ids.UUIDs(nonNil(f.StoreIDs)), OnSale: f.OnSale, QueryPattern: likePattern(f.Query),
 		AfterKey: akey, AfterID: aid, RowLimit: size + 1,
 	}
@@ -461,7 +461,7 @@ func (s *Service) CountPublic(ctx context.Context, at time.Time, f model.PublicF
 		return model.CappedCount{}, err
 	}
 	n, err := s.q(ctx).CountPublicProducts(ctx, store.CountPublicProductsParams{
-		At: at, CategoryIds: nonNil(f.CategoryIDs), PriceMin: f.PriceMin, PriceMax: f.PriceMax, PriceCurrency: priceCurrency(f),
+		At: at, CategoryIds: ids.UUIDs(nonNil(f.CategoryIDs)), PriceMin: f.PriceMin, PriceMax: f.PriceMax, PriceCurrency: priceCurrency(f),
 		Hashtags: nonNil(names), HashtagAll: f.HashtagAll, StoreIds: ids.UUIDs(nonNil(f.StoreIDs)), OnSale: f.OnSale, QueryPattern: likePattern(f.Query),
 		CountLimit: limit + 1,
 	})
@@ -478,7 +478,7 @@ func capped(n, limit int32) model.CappedCount {
 	return model.CappedCount{Size: n}
 }
 
-func (s *Service) CountPublicManual(ctx context.Context, at time.Time, collectionID uuid.UUID, limit int32) (model.CappedCount, error) {
+func (s *Service) CountPublicManual(ctx context.Context, at time.Time, collectionID ids.CollectionID, limit int32) (model.CappedCount, error) {
 	if limit <= 0 {
 		return model.CappedCount{}, model.Invalid("Limit", model.ReasonInvalid)
 	}
@@ -501,7 +501,7 @@ func (s *Service) PublicFilterOptions(ctx context.Context, at time.Time, f model
 		return model.FilterOptions{}, err
 	}
 	rows, err := s.q(ctx).ListPublicFilterOptionRows(ctx, store.ListPublicFilterOptionRowsParams{
-		At: at, CategoryIds: nonNil(f.CategoryIDs), PriceMin: f.PriceMin, PriceMax: f.PriceMax, PriceCurrency: priceCurrency(f),
+		At: at, CategoryIds: ids.UUIDs(nonNil(f.CategoryIDs)), PriceMin: f.PriceMin, PriceMax: f.PriceMax, PriceCurrency: priceCurrency(f),
 		Hashtags: nonNil(names), HashtagAll: f.HashtagAll, StoreIds: ids.UUIDs(nonNil(f.StoreIDs)), OnSale: f.OnSale, QueryPattern: likePattern(f.Query),
 		BuyerCurrency: buyerCurrency,
 	})
@@ -520,7 +520,7 @@ func (s *Service) PublicFilterOptions(ctx context.Context, at time.Time, f model
 			out.Price.Min, out.Price.Max = min(out.Price.Min, r.MinPrice), max(out.Price.Max, r.MaxPrice)
 		}
 		if r.CategoryCount > 0 {
-			out.Categories = append(out.Categories, model.CategoryCount{CategoryID: r.CategoryID, Count: r.CategoryCount})
+			out.Categories = append(out.Categories, model.CategoryCount{CategoryID: ids.From[ids.CategoryID](r.CategoryID), Count: r.CategoryCount})
 		}
 	}
 	out.OnSaleCount = int32(min(onSale, math.MaxInt32))
@@ -598,7 +598,7 @@ func clamp(n, def, upper int32) int32 {
 	return n
 }
 
-func (s *Service) ListPublicManual(ctx context.Context, at time.Time, collectionID uuid.UUID, after *model.ListCursor, size int32) (model.ProductPage, error) {
+func (s *Service) ListPublicManual(ctx context.Context, at time.Time, collectionID ids.CollectionID, after *model.ListCursor, size int32) (model.ProductPage, error) {
 	size = pageSize(size)
 	var akey *int64
 	if after != nil {

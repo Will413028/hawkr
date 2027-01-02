@@ -11,6 +11,7 @@ import (
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1"
 	modordering "github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -20,10 +21,10 @@ func TestBuyerListAsksReviewOnceForEveryLineAndShowsEachState(t *testing.T) {
 	done := sampleOrder()
 	done.Status, done.CompletedAt = modordering.StatusCompleted, &completed
 	product := *done.Items[0].ProductID
-	done.Items = append(done.Items, modordering.OrderLine{ID: uuid.NewV7(), ProductID: &product}, modordering.OrderLine{ID: uuid.NewV7()})
+	done.Items = append(done.Items, modordering.OrderLine{ID: ids.New[ids.OrderItemID](uuid.NewV7), ProductID: &product}, modordering.OrderLine{ID: ids.New[ids.OrderItemID](uuid.NewV7)})
 	open := sampleOrder()
 	f.m.page = modordering.OrderPage{Orders: []modordering.Order{done, open}}
-	f.reviews.states = map[uuid.UUID]review.ItemState{
+	f.reviews.states = map[ids.OrderItemID]review.ItemState{
 		done.Items[0].ID: review.ItemReviewable, done.Items[1].ID: review.ItemReviewed, done.Items[2].ID: review.ItemNotReviewable,
 	}
 
@@ -53,7 +54,7 @@ func TestBuyerListAsksReviewOnceForEveryLineAndShowsEachState(t *testing.T) {
 
 func TestBuyerDetailShowsTheReviewStateAndSellerReadsDoNot(t *testing.T) {
 	f := newQueryFixture(t)
-	f.reviews.states = map[uuid.UUID]review.ItemState{f.m.detail.Items[0].ID: review.ItemReviewed}
+	f.reviews.states = map[ids.OrderItemID]review.ItemState{f.m.detail.Items[0].ID: review.ItemReviewed}
 	detail, err := f.app.GetOrder(accessCtx("GetOrder", accountCtx(idfixture.Account(5))), connect.NewRequest(&pb.GetOrderRequest{OrderNo: "O1"}))
 	if err != nil {
 		t.Fatal(err)

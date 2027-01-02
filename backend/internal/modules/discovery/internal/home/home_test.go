@@ -5,9 +5,9 @@ import (
 	"errors"
 	"strings"
 	"testing"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/discovery/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type fakeCollections struct {
@@ -15,7 +15,7 @@ type fakeCollections struct {
 	calls  int
 }
 
-func (f *fakeCollections) CollectionExists(context.Context, uuid.UUID) (bool, error) {
+func (f *fakeCollections) CollectionExists(context.Context, ids.CollectionID) (bool, error) {
 	f.calls++
 	return f.exists, nil
 }
@@ -52,7 +52,7 @@ func TestNormalizeRejectsMoreThanTwentyBlocks(t *testing.T) {
 func TestNormalizeReportsMissingCollectionAtItsBlockField(t *testing.T) {
 	f := &fakeCollections{exists: false}
 	s := &Service{d: Deps{Collections: f}}
-	id := uuid.MustParse("01a21100-0000-7000-8000-000000000101")
+	id := ids.MustParse[ids.CollectionID]("01a21100-0000-7000-8000-000000000101")
 	input := []model.HomeBlockInput{
 		{Kind: model.HomeBlockPosts, TitleZhTW: "動態", TitleEn: "posts"},
 		{Kind: model.HomeBlockCollection, CollectionID: &id, TitleZhTW: "推薦", TitleEn: "picks"},

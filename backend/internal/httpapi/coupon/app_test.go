@@ -42,7 +42,7 @@ var (
 var (
 	now      = time.Date(2026, 11, 24, 3, 0, 0, 0, time.UTC)
 	campID   = uuid.UUID{7}
-	voucherA = uuid.UUID{8}
+	voucherA = ids.From[ids.VoucherID](uuid.UUID{8})
 )
 
 type fakeModule struct {
@@ -79,7 +79,7 @@ func (f *fakeModule) ListClaimable(_ context.Context, in coupon.ClaimableInput) 
 	return f.claimable, f.err
 }
 
-func (f *fakeModule) GetVoucher(context.Context, ids.BuyerID, uuid.UUID) (coupon.VoucherView, error) {
+func (f *fakeModule) GetVoucher(context.Context, ids.BuyerID, ids.VoucherID) (coupon.VoucherView, error) {
 	f.calls = append(f.calls, "GetVoucher")
 	if f.events != nil {
 		*f.events = append(*f.events, "GetVoucher")
@@ -790,7 +790,7 @@ func (h *countLogHandler) WithGroup(string) slog.Handler      { return h }
 
 func TestPageTokenIsBoundToTheFilter(t *testing.T) {
 	r := newRig(t)
-	next := &coupon.Cursor{At: now, ID: voucherA}
+	next := &coupon.Cursor{At: now, ID: voucherA.UUID()}
 	r.module.claimable = coupon.CampaignPage{Campaigns: []coupon.Campaign{campaign()}, Next: next}
 	first, err := r.public.ListClaimableCampaigns(declaredPublic(signedIn()), connect.NewRequest(&pb.ListClaimableCampaignsRequest{PageSize: 1}))
 	if err != nil || first.Msg.GetNextPageToken() == "" {
@@ -804,7 +804,7 @@ func TestPageTokenIsBoundToTheFilter(t *testing.T) {
 	if _, err = r.public.ListClaimableCampaigns(declaredPublic(signedIn()), connect.NewRequest(&pb.ListClaimableCampaignsRequest{PageToken: first.Msg.GetNextPageToken()})); err != nil {
 		t.Fatal(err)
 	}
-	if r.module.claimableIn.After == nil || r.module.claimableIn.After.ID != voucherA {
+	if r.module.claimableIn.After == nil || r.module.claimableIn.After.ID != voucherA.UUID() {
 		t.Fatalf("After = %+v", r.module.claimableIn.After)
 	}
 }
@@ -910,7 +910,7 @@ func TestGuestsAndAdminsListClaimableAsNobody(t *testing.T) {
 
 func TestClaimablePageTokenDoesNotCrossTheSignedInBoundary(t *testing.T) {
 	r := newRig(t)
-	r.module.claimable = coupon.CampaignPage{Campaigns: []coupon.Campaign{campaign()}, Next: &coupon.Cursor{At: now, ID: voucherA}}
+	r.module.claimable = coupon.CampaignPage{Campaigns: []coupon.Campaign{campaign()}, Next: &coupon.Cursor{At: now, ID: voucherA.UUID()}}
 	for name, pair := range map[string][2]context.Context{"訪客到登入": {context.Background(), signedIn()}, "登入到訪客": {signedIn(), context.Background()}} {
 		first, err := r.public.ListClaimableCampaigns(declaredPublic(pair[0]), connect.NewRequest(&pb.ListClaimableCampaignsRequest{PageSize: 1}))
 		if err != nil || first.Msg.GetNextPageToken() == "" {

@@ -21,8 +21,8 @@ func (f *fixture) sellerCampaign(store ids.StoreID, mod ...func(*coupon.CreateCa
 	}}, mod...)...)
 }
 
-func idsOf(vs []coupon.VoucherView) []uuid.UUID {
-	out := make([]uuid.UUID, len(vs))
+func idsOf(vs []coupon.VoucherView) []ids.VoucherID {
+	out := make([]ids.VoucherID, len(vs))
 	for i, v := range vs {
 		out[i] = v.Voucher.ID
 	}
@@ -31,12 +31,12 @@ func idsOf(vs []coupon.VoucherView) []uuid.UUID {
 
 func TestListVouchersPagesNewestFirstWithoutGapsOrRepeats(t *testing.T) {
 	f := setup(t)
-	var want []uuid.UUID
+	var want []ids.VoucherID
 	for range 5 {
 		f.advance(time.Second)
-		want = append([]uuid.UUID{f.claim(f.campaign(), buyer1).ID}, want...)
+		want = append([]ids.VoucherID{f.claim(f.campaign(), buyer1).ID}, want...)
 	}
-	var got []uuid.UUID
+	var got []ids.VoucherID
 	var after *coupon.Cursor
 	for pages := 0; ; pages++ {
 		if pages > 5 {

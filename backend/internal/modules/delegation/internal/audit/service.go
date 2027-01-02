@@ -9,6 +9,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
@@ -23,7 +24,7 @@ type Deps struct {
 }
 
 type Sessions interface {
-	Session(ctx context.Context, id uuid.UUID) (model.DelegationSession, error)
+	Session(ctx context.Context, id ids.DelegationSessionID) (model.DelegationSession, error)
 	SessionForAudit(ctx context.Context, in model.AuditSessionInput) (model.DelegationSession, error)
 }
 

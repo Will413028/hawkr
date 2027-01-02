@@ -5,6 +5,8 @@ import (
 	"slices"
 	"time"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type AuditAction string
@@ -165,7 +167,7 @@ type ChangedField struct {
 type AuditLog struct {
 	Items        []AuditItem
 	ID           uuid.UUID
-	SessionID    uuid.UUID
+	SessionID    ids.DelegationSessionID
 	Actor        DelegationActor
 	Target       DelegationTarget
 	Origin       AuditOrigin
@@ -194,7 +196,7 @@ type AuditLog struct {
 const ResourceNameMaxRunes = 160
 
 type ScheduledPublishAuditInput struct {
-	SessionID  uuid.UUID
+	SessionID  ids.DelegationSessionID
 	ScheduleID uuid.UUID
 	PostID     uuid.UUID
 
@@ -206,7 +208,7 @@ func ScheduledPublishRequestID(scheduleID uuid.UUID) string {
 }
 
 type OperationAuditInput struct {
-	SessionID    uuid.UUID
+	SessionID    ids.DelegationSessionID
 	Capability   Capability
 	Action       AuditAction
 	ResourceType AuditResourceType

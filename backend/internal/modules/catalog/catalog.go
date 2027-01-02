@@ -306,7 +306,7 @@ type ports struct {
 	MeasureLinkedAccountIDs func(context.Context, db.DBTX, ids.AccountID) ([]ids.AccountID, error)
 	Events                  *events.Bus
 	ShippingFeeConfigured   func(context.Context, ids.StoreID) (bool, error)
-	ShippingProfileInStore  func(context.Context, ids.StoreID, uuid.UUID) (bool, error)
+	ShippingProfileInStore  func(context.Context, ids.StoreID, ids.ShippingProfileID) (bool, error)
 	StoreAccount            func(context.Context, ids.StoreID) (ids.AccountID, error)
 	StoreAccounts           func(context.Context, []ids.StoreID) (map[ids.StoreID]ids.AccountID, error)
 	RequireStoreNotRetired  func(context.Context, ids.StoreID) error
@@ -690,7 +690,7 @@ func (m *Module) VerifyLinkable(ctx context.Context, productID ids.ProductID, st
 	return m.product.VerifyLinkable(ctx, productID, storeID)
 }
 
-func (m *Module) ShippingProfileUsage(ctx context.Context, storeID ids.StoreID) (map[uuid.UUID]int64, error) {
+func (m *Module) ShippingProfileUsage(ctx context.Context, storeID ids.StoreID) (map[ids.ShippingProfileID]int64, error) {
 	return m.product.ProfileUsage(ctx, storeID)
 }
 
@@ -758,7 +758,7 @@ func (m *Module) OnFavoriteRemoved(ctx context.Context, e buyer.FavoriteRemoved)
 
 func (m *Module) Categories(ctx context.Context) ([]Category, error) { return m.taxonomy.List(ctx) }
 
-func (m *Module) IsLeafCategory(ctx context.Context, id uuid.UUID) (bool, error) {
+func (m *Module) IsLeafCategory(ctx context.Context, id ids.CategoryID) (bool, error) {
 	return m.taxonomy.RequireLeaf(ctx, id)
 }
 
@@ -849,15 +849,15 @@ func (m *Module) AdminCreateCollection(ctx context.Context, actor adminaudit.Act
 	return m.collection.Create(ctx, actor, in)
 }
 
-func (m *Module) AdminUpdateCollection(ctx context.Context, actor adminaudit.Actor, id uuid.UUID, version int64, in CollectionInput) (Collection, error) {
+func (m *Module) AdminUpdateCollection(ctx context.Context, actor adminaudit.Actor, id ids.CollectionID, version int64, in CollectionInput) (Collection, error) {
 	return m.collection.Update(ctx, actor, id, version, in)
 }
 
-func (m *Module) AdminDeleteCollection(ctx context.Context, actor adminaudit.Actor, id uuid.UUID, version int64) error {
+func (m *Module) AdminDeleteCollection(ctx context.Context, actor adminaudit.Actor, id ids.CollectionID, version int64) error {
 	return m.collection.Delete(ctx, actor, id, version)
 }
 
-func (m *Module) AdminGetCollection(ctx context.Context, id uuid.UUID) (Collection, error) {
+func (m *Module) AdminGetCollection(ctx context.Context, id ids.CollectionID) (Collection, error) {
 	return m.collection.Get(ctx, id)
 }
 
@@ -865,11 +865,11 @@ func (m *Module) AdminListCollections(ctx context.Context, after *ListCursor, si
 	return m.collection.List(ctx, after, size)
 }
 
-func (m *Module) ListCollectionProducts(ctx context.Context, at time.Time, id uuid.UUID, after *CollectionCursor, size int32) (ProductPage, int64, error) {
+func (m *Module) ListCollectionProducts(ctx context.Context, at time.Time, id ids.CollectionID, after *CollectionCursor, size int32) (ProductPage, int64, error) {
 	return m.collection.ListProducts(ctx, at, id, after, size)
 }
 
-func (m *Module) ListCollectionProductsWithTotal(ctx context.Context, at time.Time, id uuid.UUID, after *CollectionCursor, size, totalLimit int32) (ProductPage, int64, CappedCount, error) {
+func (m *Module) ListCollectionProductsWithTotal(ctx context.Context, at time.Time, id ids.CollectionID, after *CollectionCursor, size, totalLimit int32) (ProductPage, int64, CappedCount, error) {
 	return m.collection.ListProductsWithTotal(ctx, at, id, after, size, totalLimit)
 }
 

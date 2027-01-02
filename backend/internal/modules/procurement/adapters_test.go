@@ -74,7 +74,7 @@ func TestProductSearchKeysetPagesNeitherRepeatNorSkip(t *testing.T) {
 	const total = searchPageSize*2 + 20
 	f := newFakeCatalog(total)
 	s := searcherOf(f)
-	q := SearchQuery{CategoryID: searchUUID(900)}
+	q := SearchQuery{CategoryID: ids.From[ids.CategoryID](searchUUID(900))}
 
 	seen := map[ids.ProductID]bool{}
 	var after SearchCursor
@@ -120,9 +120,9 @@ func TestProductSearchOnlyAFullPageHasANextCursor(t *testing.T) {
 }
 
 func TestProductSearchMapsTheQueryOntoCatalogsFilter(t *testing.T) {
-	cat := searchUUID(18)
+	cat := ids.From[ids.CategoryID](searchUUID(18))
 	f := newFakeCatalog(3)
-	pg, err := searcherOf(f).Page(context.Background(), SearchQuery{CategoryID: cat}, "")
+	pg, err := searcherOf(f).Page(context.Background(), SearchQuery{CategoryID: ids.From[ids.CategoryID](cat.UUID())}, "")
 	if err != nil || len(pg.Hits) != 3 {
 		t.Fatalf("hits=%v err=%v", pg.Hits, err)
 	}
@@ -152,7 +152,7 @@ func TestProductSearchRejectsAnAmbiguousQueryAndABrokenCursor(t *testing.T) {
 	}{
 		"neither":         {SearchQuery{}, ""},
 		"blank keyword":   {SearchQuery{Keyword: "  "}, ""},
-		"both":            {SearchQuery{CategoryID: searchUUID(1), Keyword: "x"}, ""},
+		"both":            {SearchQuery{CategoryID: ids.From[ids.CategoryID](searchUUID(1)), Keyword: "x"}, ""},
 		"no separator":    {SearchQuery{Keyword: "x"}, "garbage"},
 		"key not integer": {SearchQuery{Keyword: "x"}, SearchCursor("k:" + searchUUID(1).String())},
 		"id not uuid":     {SearchQuery{Keyword: "x"}, "5:nope"},
@@ -184,10 +184,10 @@ type fakeCategories struct {
 func (f fakeCategories) Categories(context.Context) ([]catalog.Category, error) { return f.cats, f.err }
 
 func TestTaxonomyMapsCatalogCategoriesToNodes(t *testing.T) {
-	root, leaf := searchUUID(1), searchUUID(2)
+	root, leaf := ids.From[ids.CategoryID](searchUUID(1)), ids.From[ids.CategoryID](searchUUID(2))
 	nodes, err := catalogTaxonomy{fakeCategories{cats: []catalog.Category{
-		{ID: root, NameZhTW: "水果", NameEn: "Fruit"},
-		{ID: leaf, ParentID: &root, NameZhTW: "蘋果", NameEn: "Apple"},
+		{ID: ids.From[ids.CategoryID](root.UUID()), NameZhTW: "水果", NameEn: "Fruit"},
+		{ID: ids.From[ids.CategoryID](leaf.UUID()), ParentID: &root, NameZhTW: "蘋果", NameEn: "Apple"},
 	}}}.CategoryTree(context.Background())
 	if err != nil || len(nodes) != 2 {
 		t.Fatalf("nodes=%v err=%v", nodes, err)

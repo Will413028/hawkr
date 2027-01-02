@@ -39,8 +39,8 @@ type AfterSales interface {
 	RejectNotReceivedReport(ctx context.Context, storeID ids.StoreID, id uuid.UUID, reason string) error
 	RefundSellerOrder(ctx context.Context, in modordering.RefundSellerOrderInput) (modordering.SellerRefund, error)
 	OrderAfterSales(ctx context.Context, orderIDs []ids.OrderID) (map[ids.OrderID]modordering.AfterSales, error)
-	BuyerAfterSales(ctx context.Context, buyerID ids.BuyerID, openOnly bool, after *modordering.OrderCursor, size int32) (modordering.AfterSalePage, error)
-	StoreAfterSales(ctx context.Context, storeID ids.StoreID, openOnly bool, after *modordering.OrderCursor, size int32) (modordering.AfterSalePage, error)
+	BuyerAfterSales(ctx context.Context, buyerID ids.BuyerID, openOnly bool, after *modordering.AfterSaleCursor, size int32) (modordering.AfterSalePage, error)
+	StoreAfterSales(ctx context.Context, storeID ids.StoreID, openOnly bool, after *modordering.AfterSaleCursor, size int32) (modordering.AfterSalePage, error)
 	BuyerAfterSale(ctx context.Context, buyerID ids.BuyerID, id uuid.UUID) (modordering.AfterSaleView, error)
 	StoreAfterSale(ctx context.Context, storeID ids.StoreID, id uuid.UUID) (modordering.AfterSaleView, error)
 }
@@ -385,7 +385,7 @@ func (h *App) ListAfterSales(ctx context.Context, req *connect.Request[pb.ListAf
 		return nil, err
 	}
 	scope := rpc.FilterScope(orderingv1connect.OrderingAppServiceListAfterSalesProcedure, buyerID.String(), openKey(msg.GetOpenOnly()))
-	after, err := decodeCursor(scope, msg.GetPageToken())
+	after, err := decodeAfterSaleCursor(scope, msg.GetPageToken())
 	if err != nil {
 		return nil, err
 	}
@@ -397,7 +397,7 @@ func (h *App) ListAfterSales(ctx context.Context, req *connect.Request[pb.ListAf
 	if err != nil {
 		return nil, err
 	}
-	out := &pb.ListAfterSalesResponse{NextPageToken: nextToken(scope, page.Next)}
+	out := &pb.ListAfterSalesResponse{NextPageToken: nextAfterSaleToken(scope, page.Next)}
 	for _, v := range page.Items {
 		out.AfterSales = append(out.AfterSales, &pb.BuyerAfterSaleListItem{Summary: toAfterSaleSummary(v.AfterSale), Store: cards[v.Order.StoreID]})
 	}
@@ -423,7 +423,7 @@ func (h *App) ListSellerAfterSales(ctx context.Context, req *connect.Request[pb.
 		return nil, err
 	}
 	scope := rpc.FilterScope(orderingv1connect.OrderingAppServiceListSellerAfterSalesProcedure, st.StoreID.String(), openKey(msg.GetOpenOnly()))
-	after, err := decodeCursor(scope, msg.GetPageToken())
+	after, err := decodeAfterSaleCursor(scope, msg.GetPageToken())
 	if err != nil {
 		return nil, err
 	}
@@ -435,7 +435,7 @@ func (h *App) ListSellerAfterSales(ctx context.Context, req *connect.Request[pb.
 	if err != nil {
 		return nil, err
 	}
-	out := &pb.ListSellerAfterSalesResponse{NextPageToken: nextToken(scope, page.Next)}
+	out := &pb.ListSellerAfterSalesResponse{NextPageToken: nextAfterSaleToken(scope, page.Next)}
 	for _, v := range page.Items {
 		out.AfterSales = append(out.AfterSales, &pb.SellerAfterSaleListItem{Summary: toAfterSaleSummary(v.AfterSale), Buyer: buyers[v.Order.BuyerID]})
 	}

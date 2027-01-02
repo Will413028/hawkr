@@ -86,7 +86,7 @@ SELECT EXISTS (
 `
 
 type DelegationSessionOwnedByAnotherParams struct {
-	ID           uuid.UUID
+	ID           ids.DelegationSessionID
 	ActorAdminID ids.AdminID
 }
 
@@ -313,7 +313,7 @@ const getDelegationSession = `-- name: GetDelegationSession :one
 SELECT id, display_code, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name, reason_code, case_reference, capabilities, issued_at, expires_at, last_active_at, ended_at, end_reason, revoked_at, revoked_by_admin_id, revoke_reason, status, revision, create_request_id, create_correlation_id, create_user_agent, created_at, updated_at FROM delegation.delegated_operation_sessions WHERE id = $1
 `
 
-func (q *Queries) GetDelegationSession(ctx context.Context, id uuid.UUID) (DelegationDelegatedOperationSession, error) {
+func (q *Queries) GetDelegationSession(ctx context.Context, id ids.DelegationSessionID) (DelegationDelegatedOperationSession, error) {
 	row := q.db.QueryRow(ctx, getDelegationSession, id)
 	var i DelegationDelegatedOperationSession
 	err := row.Scan(
@@ -352,7 +352,7 @@ WHERE id = $1 AND actor_admin_id = $2
 `
 
 type GetOwnDelegationSessionParams struct {
-	ID           uuid.UUID
+	ID           ids.DelegationSessionID
 	ActorAdminID ids.AdminID
 }
 
@@ -395,7 +395,7 @@ WHERE id = $1 AND target_store_id = $2
 `
 
 type GetStoreDelegationSessionParams struct {
-	ID            uuid.UUID
+	ID            ids.DelegationSessionID
 	TargetStoreID ids.StoreID
 }
 
@@ -454,7 +454,7 @@ RETURNING id, display_code, actor_admin_id, actor_display_name, target_store_id,
 `
 
 type InsertDelegationSessionParams struct {
-	ID                    uuid.UUID
+	ID                    ids.DelegationSessionID
 	DisplayCode           string
 	ActorAdminID          ids.AdminID
 	ActorDisplayName      string
@@ -680,15 +680,15 @@ type ListUnrevokedDelegationSessionIDsOfActorParams struct {
 	Ids          []uuid.UUID
 }
 
-func (q *Queries) ListUnrevokedDelegationSessionIDsOfActor(ctx context.Context, arg ListUnrevokedDelegationSessionIDsOfActorParams) ([]uuid.UUID, error) {
+func (q *Queries) ListUnrevokedDelegationSessionIDsOfActor(ctx context.Context, arg ListUnrevokedDelegationSessionIDsOfActorParams) ([]ids.DelegationSessionID, error) {
 	rows, err := q.db.Query(ctx, listUnrevokedDelegationSessionIDsOfActor, arg.ActorAdminID, arg.Ids)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.DelegationSessionID{}
 	for rows.Next() {
-		var id uuid.UUID
+		var id ids.DelegationSessionID
 		if err := rows.Scan(&id); err != nil {
 			return nil, err
 		}
@@ -716,7 +716,7 @@ type MarkEndedDelegationRevokedParams struct {
 	Now              time.Time
 	RevokeReason     string
 	RevokedByAdminID uuid.UUID
-	ID               uuid.UUID
+	ID               ids.DelegationSessionID
 }
 
 func (q *Queries) MarkEndedDelegationRevoked(ctx context.Context, arg MarkEndedDelegationRevokedParams) (DelegationDelegatedOperationSession, error) {
@@ -768,7 +768,7 @@ WHERE id = $2
 
 type TouchDelegationSessionByIDParams struct {
 	Now       time.Time
-	ID        uuid.UUID
+	ID        ids.DelegationSessionID
 	IdleSince time.Time
 }
 

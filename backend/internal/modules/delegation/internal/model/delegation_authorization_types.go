@@ -168,7 +168,7 @@ type RevokedAuthorization struct {
 
 	AlreadyRevoked bool
 
-	RevokedSessions []uuid.UUID
+	RevokedSessions []ids.DelegationSessionID
 }
 
 type AuthorizationHistoryPage struct {

@@ -86,7 +86,7 @@ func (w *quoteWorld) wantAcceptanceData(a procurement.QuoteAcceptance, cleared b
 	}
 }
 
-func (w *quoteWorld) publishCleared(acceptanceID *uuid.UUID) {
+func (w *quoteWorld) publishCleared(acceptanceID *ids.QuoteAcceptanceID) {
 	w.t.Helper()
 	w.must(w.d.InTx(w.ctx, func(ctx context.Context) error {
 		return events.Publish(ctx, w.modules.bus, ordering.OrderPersonalDataCleared{
@@ -240,7 +240,7 @@ func TestOnlyAQuoteOrderQueuesTheAcceptanceDataClearOncePerAcceptance(t *testing
 	if n := w.count(clearAcceptanceJobs); n != 0 {
 		t.Fatalf("非詢價訂單排了 %d 個清除 job", n)
 	}
-	id := uuid.NewV7()
+	id := ids.New[ids.QuoteAcceptanceID](uuid.NewV7)
 	w.publishCleared(&id)
 	w.publishCleared(&id)
 	if n := w.count(clearAcceptanceJobs); n != 1 {

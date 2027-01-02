@@ -92,7 +92,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	if _, err := socialModule.CreateForumEntry(ctx, social.Caller{BuyerID: buyerProfile.BuyerID}, social.ForumInput{StoreID: store.StoreID, Body: "鎖順序測試討論"}); err != nil {
 		t.Fatal(err)
 	}
-	reviewItemID := uuid.NewV7()
+	reviewItemID := ids.New[ids.OrderItemID](uuid.NewV7)
 	reviewOrderID, err := orderfixture.Insert(ctx, d, orderfixture.Order{StoreID: store.StoreID, BuyerID: buyerProfile.BuyerID, Payable: 100, CompletedAt: time.Now().UTC()})
 	if err != nil {
 		t.Fatal(err)
@@ -272,7 +272,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var leaf uuid.UUID
+	var leaf ids.CategoryID
 	for _, c := range categories {
 		if c.IsLeaf() {
 			leaf = c.ID

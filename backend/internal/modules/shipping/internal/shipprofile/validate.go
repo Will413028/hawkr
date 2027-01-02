@@ -1,8 +1,6 @@
 package shipprofile
 
 import (
-	"uuid"
-
 	"context"
 	"fmt"
 	"strings"
@@ -12,6 +10,7 @@ import (
 	shippingtext "github.com/Will413028/hawkr/backend/internal/modules/shipping/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/modules/shipping/internal/zone"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -99,7 +98,7 @@ func validateZone(l uitext.Locale, c *collector, i int, z zone.Zone, currency st
 	if len(z.Rates) < 1 || len(z.Rates) > model.MaxRatesPerZone {
 		c.add(at("Rates"), shippingtext.ShippingFeeRatesRequired(l))
 	}
-	seen := map[uuid.UUID]bool{}
+	seen := map[ids.ShippingOptionID]bool{}
 	for j, r := range z.Rates {
 		if seen[r.OptionID] {
 			c.add(fmt.Sprintf("Zones[%d].Rates[%d].OptionID", i, j), shippingtext.ShippingFeeRatesRequired(l))
@@ -111,7 +110,7 @@ func validateZone(l uitext.Locale, c *collector, i int, z zone.Zone, currency st
 
 func validateRate(l uitext.Locale, c *collector, i, j int, r zone.Rate, currency string) {
 	at := func(field string) string { return fmt.Sprintf("Zones[%d].Rates[%d].%s", i, j, field) }
-	if r.OptionID == uuid.Nil() {
+	if r.OptionID.IsZero() {
 		c.add(at("OptionID"), shippingtext.ShippingFeeOptionUnknown(l))
 	}
 	if r.TransitDaysMin < model.MinTransitDays || r.TransitDaysMax > model.MaxTransitDays || r.TransitDaysMax < r.TransitDaysMin {

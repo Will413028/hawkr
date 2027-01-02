@@ -3,7 +3,6 @@ package model
 import (
 	"errors"
 	"fmt"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
@@ -35,8 +34,8 @@ func (e *InsufficientStockError) Error() string {
 }
 
 type Category struct {
-	ID                uuid.UUID
-	ParentID          *uuid.UUID
+	ID                ids.CategoryID
+	ParentID          *ids.CategoryID
 	NameZhTW          string
 	NameEn            string
 	ShopifyTaxonomyID string

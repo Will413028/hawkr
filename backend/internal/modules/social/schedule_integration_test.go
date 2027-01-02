@@ -41,7 +41,7 @@ func scheduler(storeID ids.StoreID, by social.ScheduledBy) *delegatedactor.Actor
 	if by.Kind != social.ScheduleByDelegation {
 		return nil
 	}
-	return &delegatedactor.Actor{SessionID: uuid.MustParse("0196a2b0-0000-7000-8000-000000000009"), StoreID: storeID, RequestID: "schedule"}
+	return &delegatedactor.Actor{SessionID: ids.MustParse[ids.DelegationSessionID]("0196a2b0-0000-7000-8000-000000000009"), StoreID: storeID, RequestID: "schedule"}
 }
 
 func (f *fixture) runDue(ctx context.Context, id uuid.UUID) error {

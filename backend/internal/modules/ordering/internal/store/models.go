@@ -87,7 +87,7 @@ type OrderingOrder struct {
 	ID                     ids.OrderID
 	SourceKind             string
 	CheckoutID             *uuid.UUID
-	QuoteAcceptanceID      *uuid.UUID
+	QuoteAcceptanceID      *ids.QuoteAcceptanceID
 	OrderNo                string
 	BuyerID                ids.BuyerID
 	StoreID                ids.StoreID
@@ -97,7 +97,7 @@ type OrderingOrder struct {
 	ShippingFee            int64
 	DiscountAmount         int64
 	PayableAmount          int64
-	VoucherID              *uuid.UUID
+	VoucherID              *ids.VoucherID
 	ReceiverName           *string
 	ReceiverPhone          *string
 	RegionCode             string
@@ -128,7 +128,7 @@ type OrderingOrder struct {
 }
 
 type OrderingOrderItem struct {
-	ID           uuid.UUID
+	ID           ids.OrderItemID
 	OrderID      ids.OrderID
 	SkuID        *ids.SkuID
 	ProductID    *ids.ProductID
@@ -162,11 +162,11 @@ type OrderingOrderRefund struct {
 type OrderingOrderShippingProfile struct {
 	ID                  uuid.UUID
 	OrderID             ids.OrderID
-	ProfileID           uuid.UUID
+	ProfileID           ids.ShippingProfileID
 	ProfileVersion      int64
 	ZoneName            string
 	IsRestOfWorld       bool
-	OptionID            uuid.UUID
+	OptionID            ids.ShippingOptionID
 	OptionName          string
 	RateKind            string
 	Fee                 int64

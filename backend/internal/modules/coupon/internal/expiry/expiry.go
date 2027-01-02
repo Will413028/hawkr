@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
 )
@@ -52,18 +53,18 @@ func (s *Service) Run(ctx context.Context) (int, error) {
 	now := s.d.Now()
 	total := 0
 	var failures []error
-	after := uuid.Nil()
+	after := ids.VoucherID{}
 	for {
-		ids, n, err := s.process(ctx, now, after, nil, s.d.BatchSize)
+		claimed, n, err := s.process(ctx, now, after, nil, s.d.BatchSize)
 		if err != nil {
-			if len(ids) == 0 {
+			if len(claimed) == 0 {
 				return total, errors.Join(append(failures, err)...)
 			}
-			for _, id := range ids {
+			for _, id := range claimed {
 				if ctx.Err() != nil {
 					return total, errors.Join(append(failures, ctx.Err())...)
 				}
-				_, one, err := s.process(ctx, now, uuid.Nil(), &id, 1)
+				_, one, err := s.process(ctx, now, ids.VoucherID{}, &id, 1)
 				if err != nil {
 					s.d.Logger.WarnContext(ctx, "coupon.expiry_reminder_failed", "voucher_id", id, "error", err)
 					failures = append(failures, fmt.Errorf("voucher %s：%w", id, err))
@@ -73,25 +74,25 @@ func (s *Service) Run(ctx context.Context) (int, error) {
 			}
 		}
 		total += n
-		if len(ids) < int(s.d.BatchSize) {
+		if len(claimed) < int(s.d.BatchSize) {
 			return total, errors.Join(failures...)
 		}
-		after = ids[len(ids)-1]
+		after = claimed[len(claimed)-1]
 	}
 }
 
-func (s *Service) process(ctx context.Context, now time.Time, after uuid.UUID, only *uuid.UUID, limit int32) (ids []uuid.UUID, emitted int, err error) {
+func (s *Service) process(ctx context.Context, now time.Time, after ids.VoucherID, only *ids.VoucherID, limit int32) (claimed []ids.VoucherID, emitted int, err error) {
 	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
-		ids = ids[:0]
+		claimed = claimed[:0]
 		q := store.New(s.d.DB.Conn(ctx))
 		list, err := q.ClaimExpiringVouchers(ctx, store.ClaimExpiringVouchersParams{
-			Now: now, LeadSeconds: LeadTime.Seconds(), AfterID: after, OnlyID: only, BatchSize: limit,
+			Now: now, LeadSeconds: LeadTime.Seconds(), AfterID: after.UUID(), OnlyID: ids.UUIDPtr(only), BatchSize: limit,
 		})
 		if err != nil {
 			return err
 		}
 		for _, v := range list {
-			ids = append(ids, v.ID)
+			claimed = append(claimed, v.ID)
 		}
 		for _, v := range list {
 			if err := q.InsertExpiryReminder(ctx, store.InsertExpiryReminderParams{VoucherID: v.ID, RemindedAt: now}); err != nil {
@@ -110,7 +111,7 @@ func (s *Service) process(ctx context.Context, now time.Time, after uuid.UUID, o
 	if err != nil {
 		emitted = 0
 	}
-	return ids, emitted, err
+	return claimed, emitted, err
 }
 
 type Args struct{}

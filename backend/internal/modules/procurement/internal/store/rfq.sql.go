@@ -447,7 +447,7 @@ ON CONFLICT DO NOTHING
 `
 
 type InsertAcceptanceParams struct {
-	ID                        uuid.UUID
+	ID                        ids.QuoteAcceptanceID
 	BuyerID                   *ids.BuyerID
 	RequestID                 uuid.UUID
 	PublicationID             uuid.UUID

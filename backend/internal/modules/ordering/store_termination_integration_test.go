@@ -5,7 +5,6 @@ package ordering
 import (
 	"context"
 	"testing"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
@@ -15,7 +14,7 @@ func TestTerminatedStoreCancelsPaidUnshippedOrdersAndLeavesShippedOnes(t *testin
 	t.Parallel()
 	f := setupLifecycleFixture(t, 2026, 2027)
 	ctx := context.Background()
-	var voucher uuid.UUID
+	var voucher ids.VoucherID
 	paid := f.paidOrder(t, "term-paid", &voucher, 2)
 	var storeID ids.StoreID
 	if err := f.d.Pool().QueryRow(ctx, `SELECT store_id FROM ordering.orders WHERE id = $1`, paid.ID).Scan(&storeID); err != nil {

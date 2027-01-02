@@ -23,7 +23,7 @@ import (
 
 var taipei = postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000010"}
 
-func (f *fixture) standardOption(t *testing.T, storeID ids.StoreID) uuid.UUID {
+func (f *fixture) standardOption(t *testing.T, storeID ids.StoreID) ids.ShippingOptionID {
 	t.Helper()
 	options, err := f.module.ShippingOptions(context.Background(), storeID)
 	must(t, err)
@@ -40,7 +40,7 @@ func (f *fixture) profileInput(t *testing.T, storeID ids.StoreID, name string, i
 	for i := range zones {
 		zones[i].Rates = slices.Clone(zones[i].Rates)
 		for j := range zones[i].Rates {
-			if zones[i].Rates[j].OptionID == uuid.Nil() {
+			if zones[i].Rates[j].OptionID.IsZero() {
 				zones[i].Rates[j].OptionID = option
 			}
 		}
@@ -337,7 +337,7 @@ func (f *fixture) newOption(t *testing.T, storeID ids.StoreID, name string) Ship
 	return o
 }
 
-func twoOptionZone(name string, std, express int64, expressOption uuid.UUID) Zone {
+func twoOptionZone(name string, std, express int64, expressOption ids.ShippingOptionID) Zone {
 	z := twZone(name, std)
 	z.Rates = append(z.Rates, Rate{OptionID: expressOption, Kind: RateFlat, Currency: "TWD", Amount: express, TransitDaysMin: 1, TransitDaysMax: 1})
 	return z
@@ -472,7 +472,7 @@ func TestShippingProfileRatesMustUseOptionsOfTheSameStore(t *testing.T) {
 		t.Fatalf("別家店的選項：%v", err)
 	}
 	gone := twZone("台灣", 60)
-	gone.Rates[0].OptionID = uuid.NewV7()
+	gone.Rates[0].OptionID = ids.New[ids.ShippingOptionID](uuid.NewV7)
 	if _, err := f.module.CreateShippingProfile(ctx, f.profileInput(t, s.StoreID, "一般", true, gone)); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("不存在的選項：%v", err)
 	}
@@ -521,7 +521,7 @@ func TestQuoteStoreShippingFeeMergesProfilesByOptionAndSynthesizesCombined(t *te
 		{ShippingProfileID: &only.ID, Quantity: 1, Subtotal: 100},
 	}, tw)
 	must(t, err)
-	if len(q.Options) != 1 || !q.Options[0].Combined || q.Options[0].Handle != CombinedOptionHandle || q.Options[0].OptionID != uuid.Nil() || q.Options[0].Fee != 140 {
+	if len(q.Options) != 1 || !q.Options[0].Combined || q.Options[0].Handle != CombinedOptionHandle || !q.Options[0].OptionID.IsZero() || q.Options[0].Fee != 140 {
 		t.Fatalf("沒有共同選項：各設定檔最便宜者加總 60 + 80：%+v", q.Options)
 	}
 }

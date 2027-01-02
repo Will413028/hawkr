@@ -59,7 +59,7 @@ func (f *fixture) draftPost(t *testing.T, storeID ids.StoreID) social.Post {
 	return p
 }
 
-func (f *fixture) scheduledPost(t *testing.T, storeID ids.StoreID, sessionID uuid.UUID, lead time.Duration) (social.Post, social.Schedule) {
+func (f *fixture) scheduledPost(t *testing.T, storeID ids.StoreID, sessionID ids.DelegationSessionID, lead time.Duration) (social.Post, social.Schedule) {
 	t.Helper()
 	p := f.draftPost(t, storeID)
 	st, err := f.sellers.Store(context.Background(), storeID)

@@ -64,7 +64,7 @@ ORDER BY action
 `
 
 type DelegationAuditActionCountsParams struct {
-	SessionID   uuid.UUID
+	SessionID   ids.DelegationSessionID
 	ReadActions []string
 }
 
@@ -103,7 +103,7 @@ WHERE session_id = $2
 
 type DelegationAuditSummaryParams struct {
 	ReadActions []string
-	SessionID   uuid.UUID
+	SessionID   ids.DelegationSessionID
 }
 
 type DelegationAuditSummaryRow struct {
@@ -147,7 +147,7 @@ LIMIT 1
 `
 
 type GetFirstSucceededOperationByRequestParams struct {
-	SessionID uuid.UUID
+	SessionID ids.DelegationSessionID
 	RequestID string
 	Action    string
 }
@@ -227,7 +227,7 @@ INSERT INTO delegation.admin_operation_audit_logs (
 
 type InsertFailedAuditLogParams struct {
 	ID                    uuid.UUID
-	SessionID             uuid.UUID
+	SessionID             ids.DelegationSessionID
 	ActorAdminID          ids.AdminID
 	ActorDisplayName      string
 	TargetStoreID         ids.StoreID
@@ -294,7 +294,7 @@ INSERT INTO delegation.admin_operation_audit_logs (
 
 type InsertOperationAuditLogParams struct {
 	ID                    uuid.UUID
-	SessionID             uuid.UUID
+	SessionID             ids.DelegationSessionID
 	ActorAdminID          ids.AdminID
 	ActorDisplayName      string
 	TargetStoreID         ids.StoreID
@@ -363,7 +363,7 @@ INSERT INTO delegation.admin_operation_audit_logs (
 
 type InsertScheduledPublishAuditLogParams struct {
 	ID                    uuid.UUID
-	SessionID             uuid.UUID
+	SessionID             ids.DelegationSessionID
 	ActorAdminID          ids.AdminID
 	ActorDisplayName      string
 	TargetStoreID         ids.StoreID
@@ -592,7 +592,7 @@ LIMIT $5
 `
 
 type ListStoreSessionActionsParams struct {
-	SessionID      uuid.UUID
+	SessionID      ids.DelegationSessionID
 	TargetStoreID  ids.StoreID
 	AfterCreatedAt *time.Time
 	AfterID        *uuid.UUID
@@ -660,7 +660,7 @@ WHERE session_id = $2
 
 type SessionActionCountsParams struct {
 	ReadActions []string
-	SessionID   uuid.UUID
+	SessionID   ids.DelegationSessionID
 }
 
 type SessionActionCountsRow struct {
@@ -692,7 +692,7 @@ type SessionActionCountsOfParams struct {
 }
 
 type SessionActionCountsOfRow struct {
-	SessionID   uuid.UUID
+	SessionID   ids.DelegationSessionID
 	ReadCount   int64
 	RevealCount int64
 	ChangeCount int64

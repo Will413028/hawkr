@@ -39,6 +39,15 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "BuyerID"
+          - column: "catalog.categories.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "CategoryID"
+          - column: "catalog.categories.parent_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "CategoryID"
+              pointer: true
           - column: "catalog.content_takedowns.measure_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -59,10 +68,23 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "ProductID"
+          - column: "catalog.product_collection_items.collection_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "CollectionID"
           - column: "catalog.product_collection_items.product_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "ProductID"
+          - column: "catalog.product_collections.category_ids"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "CategoryID"
+              slice: true
+          - column: "catalog.product_collections.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "CollectionID"
           - column: "catalog.product_collections.store_ids"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -104,10 +126,19 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "StoreID"
+          - column: "catalog.products.category_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "CategoryID"
           - column: "catalog.products.id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "ProductID"
+          - column: "catalog.products.shipping_profile_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ShippingProfileID"
+              pointer: true
           - column: "catalog.products.store_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"

@@ -37,7 +37,7 @@ func (f *fixture) delegatedDo(c DelegatedCaller, op uuid.UUID, id ids.ProductID,
 	return err
 }
 
-func (f *fixture) productAuditRow(t *testing.T, sid uuid.UUID, action string) (result, capability, resourceID string, after *int64) {
+func (f *fixture) productAuditRow(t *testing.T, sid ids.DelegationSessionID, action string) (result, capability, resourceID string, after *int64) {
 	t.Helper()
 	if n := f.auditRows(t, sid, action); n != 1 {
 		t.Fatalf("%s 的稽核要恰好一列：%d", action, n)
@@ -49,7 +49,7 @@ func (f *fixture) productAuditRow(t *testing.T, sid uuid.UUID, action string) (r
 	return result, capability, resourceID, after
 }
 
-func (f *fixture) requireStockFields(t *testing.T, sid uuid.UUID, action string, sku ids.SkuID, before, after int32) {
+func (f *fixture) requireStockFields(t *testing.T, sid ids.DelegationSessionID, action string, sku ids.SkuID, before, after int32) {
 	t.Helper()
 	var raw []byte
 	if err := f.db.Pool().QueryRow(context.Background(), `SELECT changed_fields FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND action = $2`, sid, action).Scan(&raw); err != nil {
@@ -153,7 +153,7 @@ func TestDeleteWithoutTheDeleteCapabilityIsDeniedAndTheProductStays(t *testing.T
 	}
 }
 
-func (f *fixture) firstProductAuditRow(t *testing.T, sid uuid.UUID, action string) (result, capability, resourceID string, after *int64) {
+func (f *fixture) firstProductAuditRow(t *testing.T, sid ids.DelegationSessionID, action string) (result, capability, resourceID string, after *int64) {
 	t.Helper()
 	if err := f.db.Pool().QueryRow(context.Background(), `SELECT result, capability, coalesce(resource_id, ''), resource_version_after
 		FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND action = $2 ORDER BY id LIMIT 1`, sid, action).Scan(&result, &capability, &resourceID, &after); err != nil {

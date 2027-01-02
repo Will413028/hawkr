@@ -193,7 +193,7 @@ func TestDeletingAShippingProfileClearsTheProductsThatUsedItInTheSameTransaction
 	if err != nil {
 		t.Fatal(err)
 	}
-	var leaf uuid.UUID
+	var leaf ids.CategoryID
 	for _, c := range cats {
 		if c.IsLeaf() {
 			leaf = c.ID
@@ -435,7 +435,7 @@ func (f *visibilityFixture) product(storeID ids.StoreID, accountID ids.AccountID
 	if err != nil {
 		f.t.Fatal(err)
 	}
-	var leaf uuid.UUID
+	var leaf ids.CategoryID
 	for _, c := range cats {
 		if c.IsLeaf() {
 			leaf = c.ID
@@ -468,7 +468,7 @@ func (f *visibilityFixture) productWithoutImages(storeID ids.StoreID, accountID 
 	if err != nil {
 		f.t.Fatal(err)
 	}
-	var leaf uuid.UUID
+	var leaf ids.CategoryID
 	for _, c := range cats {
 		if c.IsLeaf() {
 			leaf = c.ID

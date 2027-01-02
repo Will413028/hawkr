@@ -9,7 +9,6 @@ import (
 	"sync"
 	"testing"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
@@ -84,9 +83,9 @@ func (w *CatalogWorld) SetExposable(storeID ids.StoreID, ok bool) {
 	}
 }
 
-func (w *CatalogWorld) Leaf() uuid.UUID {
+func (w *CatalogWorld) Leaf() ids.CategoryID {
 	w.T.Helper()
-	var id uuid.UUID
+	var id ids.CategoryID
 	if err := w.DB.Pool().QueryRow(context.Background(), `SELECT id FROM catalog.categories WHERE parent_id IS NOT NULL ORDER BY id LIMIT 1`).Scan(&id); err != nil {
 		w.T.Fatal(err)
 	}

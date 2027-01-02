@@ -102,13 +102,13 @@ func (m *fakeModule) ConfirmCheckout(_ context.Context, in modordering.ConfirmCh
 }
 
 type fakeReviews struct {
-	states map[uuid.UUID]review.ItemState
+	states map[ids.OrderItemID]review.ItemState
 	buyers []ids.BuyerID
 	asked  [][]review.StateCandidate
 	err    error
 }
 
-func (f *fakeReviews) ItemStates(_ context.Context, buyerID ids.BuyerID, items []review.StateCandidate) (map[uuid.UUID]review.ItemState, error) {
+func (f *fakeReviews) ItemStates(_ context.Context, buyerID ids.BuyerID, items []review.StateCandidate) (map[ids.OrderItemID]review.ItemState, error) {
 	f.buyers, f.asked = append(f.buyers, buyerID), append(f.asked, items)
 	return f.states, f.err
 }
@@ -258,7 +258,7 @@ func TestPreviewCheckoutMapsRequestAndResponseWithLiveCoverImage(t *testing.T) {
 	t.Parallel()
 	skuID := ids.New[ids.SkuID](uuid.NewV7)
 	prodID := ids.New[ids.ProductID](uuid.NewV7)
-	voucherID := uuid.NewV7()
+	voucherID := ids.New[ids.VoucherID](uuid.NewV7)
 	storeName := "好店"
 	m := &fakeModule{
 		previewRes: modordering.PreviewCheckoutResult{

@@ -46,7 +46,7 @@ func (w *world) bought(t *testing.T, buyer, seller actor) bought {
 		t.Fatal(err)
 	}
 	item := uuid.NewV7()
-	if err := orderfixture.Item(ctx, w.d, id, item, ids.New[ids.ProductID](uuid.NewV7), "帆布袋"+nonce(), 460); err != nil {
+	if err := orderfixture.Item(ctx, w.d, id, ids.From[ids.OrderItemID](item), ids.New[ids.ProductID](uuid.NewV7), "帆布袋"+nonce(), 460); err != nil {
 		t.Fatal(err)
 	}
 	return bought{orderNo: w.text(t, "SELECT order_no FROM ordering.orders WHERE id = $1", id), item: item.String()}

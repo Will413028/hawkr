@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/reply"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/run"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/slots"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/money"
 )
 
@@ -225,12 +226,12 @@ type InterruptPayload struct {
 	Query      string             `json:"query"`
 	Candidates []PayloadCandidate `json:"candidates"`
 
-	Root     *uuid.UUID   `json:"rootId,omitempty"`
-	Question QuestionJSON `json:"question"`
+	Root     *ids.CategoryID `json:"rootId,omitempty"`
+	Question QuestionJSON    `json:"question"`
 }
 
 type PayloadCandidate struct {
-	CategoryID uuid.UUID `json:"categoryId"`
-	Label      string    `json:"label"`
-	Path       string    `json:"path"`
+	CategoryID ids.CategoryID `json:"categoryId"`
+	Label      string         `json:"label"`
+	Path       string         `json:"path"`
 }

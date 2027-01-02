@@ -6,13 +6,13 @@ import (
 	"slices"
 	"time"
 	"unicode/utf8"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/planner"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/reply"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/resolver"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/slots"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -20,9 +20,9 @@ import (
 type Resolver interface {
 	Resolve(ctx context.Context, term string) (resolver.Resolution, error)
 
-	Leaves(ctx context.Context, rootID uuid.UUID) ([]resolver.Match, error)
+	Leaves(ctx context.Context, rootID ids.CategoryID) ([]resolver.Match, error)
 
-	Leaf(ctx context.Context, categoryID uuid.UUID) (resolver.Match, bool, error)
+	Leaf(ctx context.Context, categoryID ids.CategoryID) (resolver.Match, bool, error)
 }
 
 const (

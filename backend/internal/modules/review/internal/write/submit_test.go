@@ -36,7 +36,7 @@ func service(o *orders) *Service {
 }
 
 func valid() model.SubmitInput {
-	return model.SubmitInput{BuyerID: idfixture.Buyer(11), OrderNo: "N1", OrderItemID: uuid.UUID{15: 5}, Rating: 5, Content: "很好喝"}
+	return model.SubmitInput{BuyerID: idfixture.Buyer(11), OrderNo: "N1", OrderItemID: ids.From[ids.OrderItemID](uuid.UUID{15: 5}), Rating: 5, Content: "很好喝"}
 }
 
 func TestSubmitCountsRunesNotBytes(t *testing.T) {
@@ -98,7 +98,7 @@ func TestSubmitSeparatesOrderNotFoundFromUnavailable(t *testing.T) {
 
 func TestSubmitForeignOrderIsIndistinguishableFromAbsent(t *testing.T) {
 	completed := now.Add(-time.Hour)
-	order := model.OrderForReview{OrderNo: "N1", BuyerID: idfixture.Buyer(99), StoreID: idfixture.Store(22), Status: model.OrderStatusCompleted, CompletedAt: completed, Items: []model.OrderItem{{OrderItemID: uuid.UUID{15: 5}, ProductID: ids.From[ids.ProductID](uuid.UUID{15: 7}), SkuName: "紅茶", Price: 100}}}
+	order := model.OrderForReview{OrderNo: "N1", BuyerID: idfixture.Buyer(99), StoreID: idfixture.Store(22), Status: model.OrderStatusCompleted, CompletedAt: completed, Items: []model.OrderItem{{OrderItemID: ids.From[ids.OrderItemID](uuid.UUID{15: 5}), ProductID: ids.From[ids.ProductID](uuid.UUID{15: 7}), SkuName: "紅茶", Price: 100}}}
 
 	_, absent := service(&orders{err: model.ErrOrderNotFound}).Submit(context.Background(), valid())
 
@@ -128,7 +128,7 @@ func TestSubmitForeignOrderIsIndistinguishableFromAbsent(t *testing.T) {
 
 func TestSubmitRefusesAFullyRefundedOrder(t *testing.T) {
 	order := model.OrderForReview{OrderNo: "N1", BuyerID: idfixture.Buyer(11), StoreID: idfixture.Store(22), Status: model.OrderStatusCompleted, CompletedAt: now.Add(-time.Hour), FullyRefunded: true,
-		Items: []model.OrderItem{{OrderItemID: uuid.UUID{15: 5}, ProductID: ids.From[ids.ProductID](uuid.UUID{15: 7}), SkuName: "紅茶", Price: 100}}}
+		Items: []model.OrderItem{{OrderItemID: ids.From[ids.OrderItemID](uuid.UUID{15: 5}), ProductID: ids.From[ids.ProductID](uuid.UUID{15: 7}), SkuName: "紅茶", Price: 100}}}
 	_, err := service(&orders{order: order}).Submit(context.Background(), valid())
 	if apperr.KindOf(err) != apperr.KindFailedPrecondition || model.ReasonOf(err) != model.ReasonOrderNotReviewable {
 		t.Fatalf("全額退款的訂單要被拒絕：%v", err)
@@ -149,7 +149,7 @@ func TestSubmitValidatesInputBeforeAnyCall(t *testing.T) {
 		{"rating 6", func(i *model.SubmitInput) { i.Rating = 6 }, "Rating"},
 		{"five tokens", func(i *model.SubmitInput) { i.StagedTokens = []string{"a", "b", "c", "d", "e"} }, "StagedTokens"},
 		{"no order", func(i *model.SubmitInput) { i.OrderNo = "" }, "OrderNo"},
-		{"bad item", func(i *model.SubmitInput) { i.OrderItemID = uuid.Nil() }, "OrderItemID"},
+		{"bad item", func(i *model.SubmitInput) { i.OrderItemID = ids.OrderItemID{} }, "OrderItemID"},
 		{"invalid utf8", func(i *model.SubmitInput) { i.Content = "\xff" }, "Content"},
 		{"dictionary", func(i *model.SubmitInput) { i.Content = dirty }, "Content"},
 	}

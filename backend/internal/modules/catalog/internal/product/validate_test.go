@@ -8,13 +8,14 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/hashtag"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func ptr[T any](v T) *T { return &v }
 
 func base() model.ProductInput {
 	return model.ProductInput{
-		Title: " 蘋果 ", CategoryID: uuid.NewV7(),
+		Title: " 蘋果 ", CategoryID: ids.New[ids.CategoryID](uuid.NewV7),
 		Skus: []model.SkuInput{{Currency: "TWD", Price: 100}},
 	}
 }

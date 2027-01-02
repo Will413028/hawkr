@@ -5,7 +5,6 @@ import (
 	"errors"
 	"slices"
 	"testing"
-	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/api/annotations"
@@ -20,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/discovery"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -80,7 +80,7 @@ func homeAdminContext() context.Context {
 }
 
 func TestReplaceHomeLayoutPassesEtagAndOptionalCollectionID(t *testing.T) {
-	id := uuid.MustParse("01a21100-0000-7000-8000-000000000901")
+	id := ids.MustParse[ids.CollectionID]("01a21100-0000-7000-8000-000000000901")
 	f := &adminFake{layout: discovery.HomeLayout{Version: 8}}
 	h, err := NewAdmin(f)
 	if err != nil {
@@ -105,7 +105,7 @@ func TestReplaceHomeLayoutPassesEtagAndOptionalCollectionID(t *testing.T) {
 }
 
 func TestReplaceHomeLayoutRoundTripsCollectionKind(t *testing.T) {
-	id := uuid.MustParse("01a21100-0000-7000-8000-000000000902")
+	id := ids.MustParse[ids.CollectionID]("01a21100-0000-7000-8000-000000000902")
 	f := &adminFake{layout: discovery.HomeLayout{Version: 2, Blocks: []discovery.HomeBlock{{
 		Position: 1, Kind: discovery.HomeBlockCollection, CollectionID: &id,
 		TitleZhTW: "編輯推薦", TitleEn: "Editor's picks",

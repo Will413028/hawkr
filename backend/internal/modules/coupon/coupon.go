@@ -300,7 +300,7 @@ func (m *Module) GetSellerCampaign(ctx context.Context, storeID ids.StoreID, id 
 	return m.read.GetSellerCampaign(ctx, storeID, id)
 }
 
-func (m *Module) GetVoucher(ctx context.Context, buyerID ids.BuyerID, id uuid.UUID) (VoucherView, error) {
+func (m *Module) GetVoucher(ctx context.Context, buyerID ids.BuyerID, id ids.VoucherID) (VoucherView, error) {
 	return m.read.GetVoucher(ctx, buyerID, id)
 }
 

@@ -47,7 +47,7 @@ func withMatchStubs(d ports) ports {
 		d.StoreIDsByAccount = func(context.Context, ids.AccountID) ([]ids.StoreID, error) { return nil, nil }
 	}
 	if d.ShippingProfileInStore == nil {
-		d.ShippingProfileInStore = func(context.Context, ids.StoreID, uuid.UUID) (bool, error) { return true, nil }
+		d.ShippingProfileInStore = func(context.Context, ids.StoreID, ids.ShippingProfileID) (bool, error) { return true, nil }
 	}
 	if d.StoreCurrency == nil {
 		d.StoreCurrency = func(context.Context, ids.StoreID) (string, error) { return "TWD", nil }

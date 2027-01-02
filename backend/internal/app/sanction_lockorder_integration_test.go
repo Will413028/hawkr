@@ -38,7 +38,7 @@ type delegatedScheduleWorld struct {
 	storeID     ids.StoreID
 	reportBuyer ids.BuyerID
 	scheduleID  uuid.UUID
-	sessionID   uuid.UUID
+	sessionID   ids.DelegationSessionID
 }
 
 func newDelegatedScheduleWorld(t *testing.T) delegatedScheduleWorld {

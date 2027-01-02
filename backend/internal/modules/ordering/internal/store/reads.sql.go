@@ -1168,7 +1168,7 @@ ORDER BY id ASC
 `
 
 type ListReviewItemsRow struct {
-	ID        uuid.UUID
+	ID        ids.OrderItemID
 	ProductID *ids.ProductID
 	SkuName   string
 	UnitPrice *int64

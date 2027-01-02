@@ -230,7 +230,7 @@ WHERE buyer_id = $1
 
 type ListShippingSelectionsRow struct {
 	StoreID  ids.StoreID
-	OptionID *uuid.UUID
+	OptionID *ids.ShippingOptionID
 }
 
 func (q *Queries) ListShippingSelections(ctx context.Context, buyerID ids.BuyerID) ([]ListShippingSelectionsRow, error) {
@@ -358,7 +358,7 @@ ON CONFLICT (buyer_id, store_id) DO UPDATE SET option_id = EXCLUDED.option_id, u
 type UpsertShippingSelectionParams struct {
 	BuyerID  ids.BuyerID
 	StoreID  ids.StoreID
-	OptionID *uuid.UUID
+	OptionID *ids.ShippingOptionID
 	Now      time.Time
 }
 

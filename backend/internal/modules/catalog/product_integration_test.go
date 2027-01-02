@@ -129,9 +129,9 @@ func (f *productFixture) count(sql string, args ...any) int {
 	return n
 }
 
-func (f *productFixture) leaf() uuid.UUID {
+func (f *productFixture) leaf() ids.CategoryID {
 	f.t.Helper()
-	var id uuid.UUID
+	var id ids.CategoryID
 	if err := f.d.Pool().QueryRow(f.ct, `SELECT id FROM catalog.categories WHERE parent_id IS NOT NULL ORDER BY id LIMIT 1`).Scan(&id); err != nil {
 		f.t.Fatal(err)
 	}
@@ -623,12 +623,12 @@ func TestPublicListOnlyActiveProductsOfExposableStores(t *testing.T) {
 		t.Fatalf("an exposable store's active product appears again: %v", f.ids(page))
 	}
 	cat := f.leaf()
-	page, _ = f.m.ListPublicProducts(f.ct, f.clock(), PublicFilter{CategoryIDs: []uuid.UUID{cat}}, "", nil, 50)
+	page, _ = f.m.ListPublicProducts(f.ct, f.clock(), PublicFilter{CategoryIDs: []ids.CategoryID{cat}}, "", nil, 50)
 	if len(page.Items) != 2 {
 		t.Fatalf("category filter: %v", f.ids(page))
 	}
-	other := uuid.NewV7()
-	if page, _ = f.m.ListPublicProducts(f.ct, f.clock(), PublicFilter{CategoryIDs: []uuid.UUID{other}}, "", nil, 50); len(page.Items) != 0 {
+	other := ids.New[ids.CategoryID](uuid.NewV7)
+	if page, _ = f.m.ListPublicProducts(f.ct, f.clock(), PublicFilter{CategoryIDs: []ids.CategoryID{other}}, "", nil, 50); len(page.Items) != 0 {
 		t.Fatalf("another category: %v", f.ids(page))
 	}
 }
@@ -719,7 +719,7 @@ func TestOnlyLeafCategoriesAcceptedOnWrite(t *testing.T) {
 	t.Parallel()
 	f := newProductFixture(t)
 	storeID, acct := f.store()
-	var top uuid.UUID
+	var top ids.CategoryID
 	if err := f.d.Pool().QueryRow(f.ct, `SELECT id FROM catalog.categories WHERE parent_id IS NULL LIMIT 1`).Scan(&top); err != nil {
 		t.Fatal(err)
 	}

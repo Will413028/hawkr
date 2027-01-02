@@ -28,7 +28,7 @@ const (
 	devSeedProductTitle = "檢舉種子商品"
 )
 
-var devSeedCategoryID = uuid.MustParse("01a21000-8800-79f0-854d-09f50d6a2ba8")
+var devSeedCategoryID = ids.MustParse[ids.CategoryID]("01a21000-8800-79f0-854d-09f50d6a2ba8")
 
 func seedDevReports(ctx context.Context, c *sellerCommand, out io.Writer) error {
 	adminID, found, err := c.Identity.AdminIDOfSubject(ctx, devSeedAdminSubject)

@@ -47,22 +47,22 @@ var (
 	delegatedAdmin = idfixture.Admin(31)
 )
 
-var delegatedSessID = uuid.MustParse(goodSession)
+var delegatedSessID = ids.MustParse[ids.DelegationSessionID](goodSession)
 
 type fakeSessions struct {
 	sessions map[string]moddelegation.DelegationSession
 	resolved []string
 	admins   []ids.AdminID
 	denied   []string
-	touched  []uuid.UUID
+	touched  []ids.DelegationSessionID
 }
 
-func (f *fakeSessions) TouchDelegation(_ context.Context, id uuid.UUID) error {
+func (f *fakeSessions) TouchDelegation(_ context.Context, id ids.DelegationSessionID) error {
 	f.touched = append(f.touched, id)
 	return nil
 }
 
-func (f *fakeSessions) OwnDelegationSession(_ context.Context, id uuid.UUID, adminID ids.AdminID) (moddelegation.DelegationSession, error) {
+func (f *fakeSessions) OwnDelegationSession(_ context.Context, id ids.DelegationSessionID, adminID ids.AdminID) (moddelegation.DelegationSession, error) {
 	f.resolved = append(f.resolved, id.String())
 	f.admins = append(f.admins, adminID)
 	v, ok := f.sessions[id.String()]

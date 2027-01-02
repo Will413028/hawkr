@@ -13,9 +13,10 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
-func (f *fixture) lastActive(t *testing.T, id uuid.UUID) time.Time {
+func (f *fixture) lastActive(t *testing.T, id ids.DelegationSessionID) time.Time {
 	t.Helper()
 	var at time.Time
 	if err := f.db.Pool().QueryRow(context.Background(), `SELECT last_active_at FROM delegation.delegated_operation_sessions WHERE id = $1`, id).Scan(&at); err != nil {
@@ -36,7 +37,7 @@ func TestAnotherAdminsSessionIsIndistinguishableFromAMissingOne(t *testing.T) {
 	deps := f.deps()
 	deps.Logger = slog.New(slog.NewTextHandler(&logs, nil))
 	m := newModule(deps)
-	missing := uuid.NewV7()
+	missing := ids.New[ids.DelegationSessionID](uuid.NewV7)
 
 	_, otherRead := m.OwnDelegationSession(ctx, s.Session.ID, other)
 	_, missingRead := m.OwnDelegationSession(ctx, missing, other)

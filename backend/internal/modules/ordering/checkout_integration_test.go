@@ -210,7 +210,7 @@ func (f *checkoutFixture) newAccountAndBuyer(t *testing.T, subject string) Owner
 	return Owner{BuyerID: prof.BuyerID, AccountID: login.AccountID}
 }
 
-func (f *checkoutFixture) leafCategory(t *testing.T) uuid.UUID {
+func (f *checkoutFixture) leafCategory(t *testing.T) ids.CategoryID {
 	t.Helper()
 	cats, err := f.catalog.Categories(context.Background())
 	if err != nil {
@@ -222,7 +222,7 @@ func (f *checkoutFixture) leafCategory(t *testing.T) uuid.UUID {
 		}
 	}
 	t.Fatal("no leaf category")
-	return uuid.Nil()
+	return ids.CategoryID{}
 }
 
 func (f *checkoutFixture) createStoreAndProduct(t *testing.T, subject, storeName, productTitle string, price int64, stock int32) (sellerAccount ids.AccountID, storeID ids.StoreID, prod catalog.Product, skuID ids.SkuID, optionHandle string) {
@@ -362,7 +362,7 @@ func TestCheckoutIntegrationHappyPathExactStockAndCoupon(t *testing.T) {
 	if err != nil || len(profsB) == 0 {
 		t.Fatalf("ShippingProfiles(%s): profs=%v err=%v", storeB, profsB, err)
 	}
-	optBID, err := uuid.Parse(optB)
+	optBID, err := ids.Parse[ids.ShippingOptionID](optB)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -570,7 +570,7 @@ func TestCheckoutIntegrationPrechecksPriceFeeSelfBuyMultiStoreDestAndCalendar(t 
 	if err != nil || len(profs) == 0 {
 		t.Fatal(err)
 	}
-	optBID, _ := uuid.Parse(optB)
+	optBID, _ := ids.Parse[ids.ShippingOptionID](optB)
 	if _, err := f.shippings.UpdateShippingProfile(ctx, shipping.ShippingProfileInput{
 		StoreID:         storeB,
 		ProfileID:       profs[0].ID,
@@ -840,7 +840,7 @@ func TestCheckoutIntegrationShippingProfilesCombinedAndSnapshotImmutability(t *t
 	defer rows.Close()
 	var count int
 	for rows.Next() {
-		var pID uuid.UUID
+		var pID ids.ShippingProfileID
 		var pVer, fee int64
 		var zone string
 		var free bool

@@ -11,6 +11,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
 )
 
@@ -19,8 +20,8 @@ type scheduleCanceler interface {
 	PendingSchedulerRefs(ctx context.Context, kind social.ScheduleKind) ([]string, error)
 }
 
-func cancelSessionSchedules(c scheduleCanceler) func(context.Context, []uuid.UUID) error {
-	return func(ctx context.Context, sessionIDs []uuid.UUID) error {
+func cancelSessionSchedules(c scheduleCanceler) func(context.Context, []ids.DelegationSessionID) error {
+	return func(ctx context.Context, sessionIDs []ids.DelegationSessionID) error {
 		refs := make([]string, len(sessionIDs))
 		for i, id := range sessionIDs {
 			refs[i] = id.String()
@@ -30,13 +31,13 @@ func cancelSessionSchedules(c scheduleCanceler) func(context.Context, []uuid.UUI
 	}
 }
 
-func pendingScheduleSessionIDs(c scheduleCanceler) func(context.Context) ([]uuid.UUID, error) {
-	return func(ctx context.Context) ([]uuid.UUID, error) {
+func pendingScheduleSessionIDs(c scheduleCanceler) func(context.Context) ([]ids.DelegationSessionID, error) {
+	return func(ctx context.Context) ([]ids.DelegationSessionID, error) {
 		refs, err := c.PendingSchedulerRefs(ctx, social.ScheduleByDelegation)
 		if err != nil {
 			return nil, err
 		}
-		ids := make([]uuid.UUID, 0, len(refs))
+		ids := make([]ids.DelegationSessionID, 0, len(refs))
 		for _, r := range refs {
 			if id, ok := parseSessionRef(r); ok {
 				ids = append(ids, id)

@@ -34,8 +34,8 @@ type BuyerPubInactiveBuyer struct {
 }
 
 type CatalogCategory struct {
-	ID                uuid.UUID
-	ParentID          *uuid.UUID
+	ID                ids.CategoryID
+	ParentID          *ids.CategoryID
 	Name              []byte
 	ShopifyTaxonomyID *string
 	Position          int32
@@ -68,7 +68,7 @@ type CatalogMatchHold struct {
 type CatalogProduct struct {
 	ID                ids.ProductID
 	StoreID           ids.StoreID
-	CategoryID        uuid.UUID
+	CategoryID        ids.CategoryID
 	Title             string
 	Description       []byte
 	Status            string
@@ -84,16 +84,16 @@ type CatalogProduct struct {
 	SearchableText    string
 	ContentVersion    int64
 	LowStockThreshold *int32
-	ShippingProfileID *uuid.UUID
+	ShippingProfileID *ids.ShippingProfileID
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
 }
 
 type CatalogProductCollection struct {
-	ID          uuid.UUID
+	ID          ids.CollectionID
 	Kind        string
 	Name        string
-	CategoryIds []uuid.UUID
+	CategoryIds []ids.CategoryID
 	PriceMin    *int64
 	PriceMax    *int64
 	Currency    *string
@@ -108,7 +108,7 @@ type CatalogProductCollection struct {
 }
 
 type CatalogProductCollectionItem struct {
-	CollectionID uuid.UUID
+	CollectionID ids.CollectionID
 	ProductID    ids.ProductID
 	Position     int32
 }

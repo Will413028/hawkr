@@ -27,7 +27,7 @@ func revokerDisplayName(admins map[ids.AdminID]identity.Admin, id *ids.AdminID) 
 	return nil
 }
 
-func delegationSessionRow(ctx context.Context, q *store.Queries, id uuid.UUID) (store.DelegationDelegatedOperationSession, error) {
+func delegationSessionRow(ctx context.Context, q *store.Queries, id ids.DelegationSessionID) (store.DelegationDelegatedOperationSession, error) {
 	s, err := q.GetDelegationSession(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return s, model.Deny(model.DenialSessionNotFound, text.DelegationSessionNotFound(uitext.LocaleFrom(ctx)))
@@ -38,7 +38,7 @@ func delegationSessionRow(ctx context.Context, q *store.Queries, id uuid.UUID) (
 	return s, nil
 }
 
-func (m *Module) Session(ctx context.Context, id uuid.UUID) (model.DelegationSession, error) {
+func (m *Module) Session(ctx context.Context, id ids.DelegationSessionID) (model.DelegationSession, error) {
 	row, err := delegationSessionRow(ctx, m.q(ctx), id)
 	if err != nil {
 		return model.DelegationSession{}, err
@@ -68,7 +68,7 @@ func (m *Module) ActiveSessionsOfStore(ctx context.Context, storeID ids.StoreID,
 	})
 }
 
-func (m *Module) DelegationSessionSummary(ctx context.Context, id uuid.UUID) (model.DelegationSummary, error) {
+func (m *Module) DelegationSessionSummary(ctx context.Context, id ids.DelegationSessionID) (model.DelegationSummary, error) {
 	q := m.q(ctx)
 	s, err := delegationSessionRow(ctx, q, id)
 	if err != nil {

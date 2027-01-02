@@ -151,7 +151,7 @@ func (s *Service) ListVouchers(ctx context.Context, in VoucherListInput) (Vouche
 				}
 				if len(out.Vouchers) == want {
 					last := out.Vouchers[len(out.Vouchers)-1].Voucher
-					out.Next = &Cursor{At: last.CreatedAt, ID: last.ID}
+					out.Next = &Cursor{At: last.CreatedAt, ID: last.ID.UUID()}
 					return nil
 				}
 				out.Vouchers = append(out.Vouchers, view)
@@ -160,7 +160,7 @@ func (s *Service) ListVouchers(ctx context.Context, in VoucherListInput) (Vouche
 				return nil
 			}
 			last := batch[len(batch)-1]
-			after = &Cursor{At: last.CreatedAt, ID: last.ID}
+			after = &Cursor{At: last.CreatedAt, ID: last.ID.UUID()}
 		}
 	})
 	return out, err
@@ -475,7 +475,7 @@ func (s *Service) ListCampaigns(ctx context.Context, in AdminListInput) (AdminCa
 	return out, err
 }
 
-func (s *Service) GetVoucher(ctx context.Context, buyerID ids.BuyerID, id uuid.UUID) (VoucherView, error) {
+func (s *Service) GetVoucher(ctx context.Context, buyerID ids.BuyerID, id ids.VoucherID) (VoucherView, error) {
 	if buyerID.IsZero() {
 		return VoucherView{}, model.Invalid(ctx, "BuyerID", model.InvalidBuyerIDInvalid)
 	}

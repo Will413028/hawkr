@@ -41,7 +41,7 @@ var fixedNow = time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
 
 type fakeModule struct {
 	collIn       catalog.CollectionInput
-	collID       uuid.UUID
+	collID       ids.CollectionID
 	collAfter    *catalog.CollectionCursor
 	collPage     catalog.ProductPage
 	collVersion  int64
@@ -98,7 +98,7 @@ func (f *fakeModule) PublicFilterOptions(_ context.Context, at time.Time, fl cat
 	return f.options, f.err
 }
 
-func (f *fakeModule) ListCollectionProductsWithTotal(_ context.Context, at time.Time, id uuid.UUID, after *catalog.CollectionCursor, _, limit int32) (catalog.ProductPage, int64, catalog.CappedCount, error) {
+func (f *fakeModule) ListCollectionProductsWithTotal(_ context.Context, at time.Time, id ids.CollectionID, after *catalog.CollectionCursor, _, limit int32) (catalog.ProductPage, int64, catalog.CappedCount, error) {
 	f.rec("ListCollectionProductsWithTotal")
 	f.collID, f.collAfter = id, after
 	f.at, f.limits = append(f.at, at), append(f.limits, limit)
@@ -342,7 +342,7 @@ func (r catalogTestRequest) Spec() connect.Spec { return connect.Spec{Procedure:
 func (r catalogTestRequest) Any() any           { return r.message }
 
 func sampleProduct() catalog.Product {
-	return catalog.Product{ID: ids.From[ids.ProductID](uuid.UUID{1}), StoreID: callerStore, CategoryID: uuid.UUID{2}, Title: "山藥", Status: catalog.StatusActive,
+	return catalog.Product{ID: ids.From[ids.ProductID](uuid.UUID{1}), StoreID: callerStore, CategoryID: ids.From[ids.CategoryID](uuid.UUID{2}), Title: "山藥", Status: catalog.StatusActive,
 		Currency: "TWD", Skus: []catalog.Sku{{ID: ids.From[ids.SkuID](uuid.UUID{3}), Price: 100, Currency: "TWD", StockQty: 4}}, Version: 3}
 }
 
@@ -655,7 +655,7 @@ func TestPageTokenIsBoundToTheFilter(t *testing.T) {
 
 func TestCategoryTreeNamesFollowTheLocale(t *testing.T) {
 	t.Parallel()
-	top, leaf, bare := uuid.UUID{1}, uuid.UUID{2}, uuid.UUID{3}
+	top, leaf, bare := ids.From[ids.CategoryID](uuid.UUID{1}), ids.From[ids.CategoryID](uuid.UUID{2}), ids.From[ids.CategoryID](uuid.UUID{3})
 	cats := []catalog.Category{
 		{ID: top, NameZhTW: "蔬果", NameEn: "Produce"},
 		{ID: leaf, ParentID: &top, NameZhTW: "葉菜", NameEn: "Leafy"},
@@ -773,7 +773,7 @@ func TestAdminMethodsRequireAnAdmin(t *testing.T) {
 func TestAdminGetEvidenceSnapshotReturnsTypedSnapshot(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
-	snapshotID, productID, categoryID, originalID, secureID := uuid.UUID{1}, ids.From[ids.ProductID](uuid.UUID{2}), uuid.UUID{3}, ids.From[ids.AssetID](uuid.UUID{4}), ids.From[ids.AssetID](uuid.UUID{5})
+	snapshotID, productID, categoryID, originalID, secureID := uuid.UUID{1}, ids.From[ids.ProductID](uuid.UUID{2}), ids.From[ids.CategoryID](uuid.UUID{3}), ids.From[ids.AssetID](uuid.UUID{4}), ids.From[ids.AssetID](uuid.UUID{5})
 	compareAt := int64(250)
 	r.m.evidence = catalog.EvidenceSnapshot{
 		ID: snapshotID, ProductID: productID, StoreID: callerStore, CapturedAt: fixedNow, ContentVersion: 9,
@@ -1070,7 +1070,7 @@ func TestBrowsingReportsTheTotalOnEveryPageAndNeverAggregates(t *testing.T) {
 func TestGetProductFilterOptionsReturnsTheModuleAggregates(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
-	id := uuid.NewV7()
+	id := ids.New[ids.CategoryID](uuid.NewV7)
 	r.m.options = catalog.FilterOptions{Categories: []catalog.CategoryCount{{CategoryID: id, Count: 3200}}, OnSaleCount: 17, Price: &catalog.PriceRange{Min: 100, Max: 900, Currency: "TWD"}}
 	r.m.options.Total = catalog.CappedCount{Size: 1000, LowerBound: true}
 	res, err := r.pub.GetProductFilterOptions(context.Background(), connect.NewRequest(&pb.GetProductFilterOptionsRequest{Query: " 山藥 ", Filter: &pb.ProductFilter{OnSale: true}}))
@@ -1113,7 +1113,7 @@ func TestGetProductFilterOptionsLeavesThePriceUnsetWithoutProducts(t *testing.T)
 	}
 }
 
-func (f *fakeModule) ListCollectionProducts(_ context.Context, _ time.Time, id uuid.UUID, after *catalog.CollectionCursor, _ int32) (catalog.ProductPage, int64, error) {
+func (f *fakeModule) ListCollectionProducts(_ context.Context, _ time.Time, id ids.CollectionID, after *catalog.CollectionCursor, _ int32) (catalog.ProductPage, int64, error) {
 	f.rec("ListCollectionProducts")
 	f.collID, f.collAfter = id, after
 	return f.collPage, f.collVersion, f.err
@@ -1124,17 +1124,17 @@ func (f *fakeModule) AdminCreateCollection(_ context.Context, _ adminaudit.Actor
 	return f.collection, f.err
 }
 
-func (f *fakeModule) AdminUpdateCollection(_ context.Context, _ adminaudit.Actor, id uuid.UUID, _ int64, in catalog.CollectionInput) (catalog.Collection, error) {
+func (f *fakeModule) AdminUpdateCollection(_ context.Context, _ adminaudit.Actor, id ids.CollectionID, _ int64, in catalog.CollectionInput) (catalog.Collection, error) {
 	f.collID, f.collIn = id, in
 	return f.collection, f.err
 }
 
-func (f *fakeModule) AdminDeleteCollection(_ context.Context, _ adminaudit.Actor, id uuid.UUID, _ int64) error {
+func (f *fakeModule) AdminDeleteCollection(_ context.Context, _ adminaudit.Actor, id ids.CollectionID, _ int64) error {
 	f.collID = id
 	return f.err
 }
 
-func (f *fakeModule) AdminGetCollection(_ context.Context, id uuid.UUID) (catalog.Collection, error) {
+func (f *fakeModule) AdminGetCollection(_ context.Context, id ids.CollectionID) (catalog.Collection, error) {
 	f.collID = id
 	return f.collection, f.err
 }

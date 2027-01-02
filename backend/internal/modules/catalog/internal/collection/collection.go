@@ -27,7 +27,7 @@ type Audit interface {
 }
 
 type Categories interface {
-	Get(ctx context.Context, id uuid.UUID) (model.Category, bool, error)
+	Get(ctx context.Context, id ids.CategoryID) (model.Category, bool, error)
 }
 
 type Deps struct {
@@ -55,7 +55,7 @@ func (s *Service) Create(ctx context.Context, actor adminaudit.Actor, in model.C
 		q := s.q(ctx)
 		f, sort := ruleColumns(in)
 		row, err := q.InsertCollection(ctx, store.InsertCollectionParams{
-			ID: s.d.NewID(), Kind: string(in.Kind), Name: in.Name, CategoryIds: nonNil(f.CategoryIDs), PriceMin: f.PriceMin, PriceMax: f.PriceMax, Currency: currencyColumn(f),
+			ID: ids.New[ids.CollectionID](s.d.NewID), Kind: string(in.Kind), Name: in.Name, CategoryIds: ids.UUIDs(nonNil(f.CategoryIDs)), PriceMin: f.PriceMin, PriceMax: f.PriceMax, Currency: currencyColumn(f),
 			Hashtags: nonNil(f.Hashtags), HashtagAll: f.HashtagAll, StoreIds: ids.UUIDs(nonNil(f.StoreIDs)), OnSale: f.OnSale, Sort: sort, At: s.d.Now(),
 		})
 		if err != nil {
@@ -70,7 +70,7 @@ func (s *Service) Create(ctx context.Context, actor adminaudit.Actor, in model.C
 	return out, err
 }
 
-func (s *Service) Update(ctx context.Context, actor adminaudit.Actor, id uuid.UUID, version int64, in model.CollectionInput) (model.Collection, error) {
+func (s *Service) Update(ctx context.Context, actor adminaudit.Actor, id ids.CollectionID, version int64, in model.CollectionInput) (model.Collection, error) {
 	in, err := s.check(ctx, in)
 	if err != nil {
 		return model.Collection{}, err
@@ -90,7 +90,7 @@ func (s *Service) Update(ctx context.Context, actor adminaudit.Actor, id uuid.UU
 		}
 		f, sort := ruleColumns(in)
 		row, err := q.UpdateCollection(ctx, store.UpdateCollectionParams{
-			ID: id, Name: in.Name, CategoryIds: nonNil(f.CategoryIDs), PriceMin: f.PriceMin, PriceMax: f.PriceMax, Currency: currencyColumn(f),
+			ID: id, Name: in.Name, CategoryIds: ids.UUIDs(nonNil(f.CategoryIDs)), PriceMin: f.PriceMin, PriceMax: f.PriceMax, Currency: currencyColumn(f),
 			Hashtags: nonNil(f.Hashtags), HashtagAll: f.HashtagAll, StoreIds: ids.UUIDs(nonNil(f.StoreIDs)), OnSale: f.OnSale, Sort: sort, At: s.d.Now(),
 		})
 		if err != nil {
@@ -108,7 +108,7 @@ func (s *Service) Update(ctx context.Context, actor adminaudit.Actor, id uuid.UU
 	return out, err
 }
 
-func (s *Service) Delete(ctx context.Context, actor adminaudit.Actor, id uuid.UUID, version int64) error {
+func (s *Service) Delete(ctx context.Context, actor adminaudit.Actor, id ids.CollectionID, version int64) error {
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
 		cur, err := lock(ctx, q, id)
@@ -129,7 +129,7 @@ func (s *Service) Delete(ctx context.Context, actor adminaudit.Actor, id uuid.UU
 	})
 }
 
-func (s *Service) Get(ctx context.Context, id uuid.UUID) (model.Collection, error) {
+func (s *Service) Get(ctx context.Context, id ids.CollectionID) (model.Collection, error) {
 	q := s.q(ctx)
 	row, err := q.GetCollection(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -167,17 +167,17 @@ func (s *Service) List(ctx context.Context, after *model.ListCursor, size int32)
 	if len(page.Items) > int(size) {
 		page.Items = page.Items[:size]
 		last := page.Items[size-1]
-		page.Next = &model.ListCursor{Key: last.CreatedAt.UnixMicro(), ID: last.ID}
+		page.Next = &model.ListCursor{Key: last.CreatedAt.UnixMicro(), ID: last.ID.UUID()}
 	}
 	return page, nil
 }
 
-func (s *Service) ListProducts(ctx context.Context, at time.Time, id uuid.UUID, after *model.CollectionCursor, size int32) (model.ProductPage, int64, error) {
+func (s *Service) ListProducts(ctx context.Context, at time.Time, id ids.CollectionID, after *model.CollectionCursor, size int32) (model.ProductPage, int64, error) {
 	_, page, version, err := s.readPage(ctx, at, id, after, size)
 	return page, version, err
 }
 
-func (s *Service) ListProductsWithTotal(ctx context.Context, at time.Time, id uuid.UUID, after *model.CollectionCursor, size, totalLimit int32) (model.ProductPage, int64, model.CappedCount, error) {
+func (s *Service) ListProductsWithTotal(ctx context.Context, at time.Time, id ids.CollectionID, after *model.CollectionCursor, size, totalLimit int32) (model.ProductPage, int64, model.CappedCount, error) {
 	var page model.ProductPage
 	var version int64
 	var total model.CappedCount
@@ -197,7 +197,7 @@ func (s *Service) ListProductsWithTotal(ctx context.Context, at time.Time, id uu
 	return page, version, total, err
 }
 
-func (s *Service) readPage(ctx context.Context, at time.Time, id uuid.UUID, after *model.CollectionCursor, size int32) (model.Collection, model.ProductPage, int64, error) {
+func (s *Service) readPage(ctx context.Context, at time.Time, id ids.CollectionID, after *model.CollectionCursor, size int32) (model.Collection, model.ProductPage, int64, error) {
 	row, err := s.q(ctx).GetCollection(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return model.Collection{}, model.ProductPage{}, 0, model.ErrCollectionNotFound
@@ -313,11 +313,11 @@ func (s *Service) checkProducts(productIDs []ids.ProductID) error {
 	return nil
 }
 
-func (s *Service) replaceItems(ctx context.Context, q *store.Queries, id uuid.UUID, productIDs []ids.ProductID) error {
+func (s *Service) replaceItems(ctx context.Context, q *store.Queries, id ids.CollectionID, productIDs []ids.ProductID) error {
 	if len(productIDs) == 0 {
 		return nil
 	}
-	n, err := q.InsertCollectionItems(ctx, store.InsertCollectionItemsParams{CollectionID: id, ProductIds: ids.UUIDs(productIDs)})
+	n, err := q.InsertCollectionItems(ctx, store.InsertCollectionItemsParams{CollectionID: id.UUID(), ProductIds: ids.UUIDs(productIDs)})
 	if err != nil {
 		return err
 	}
@@ -337,7 +337,7 @@ func (s *Service) record(ctx context.Context, actor adminaudit.Actor, c model.Co
 	}})
 }
 
-func lock(ctx context.Context, q *store.Queries, id uuid.UUID) (store.CatalogProductCollection, error) {
+func lock(ctx context.Context, q *store.Queries, id ids.CollectionID) (store.CatalogProductCollection, error) {
 	row, err := q.LockCollection(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return row, model.ErrCollectionNotFound

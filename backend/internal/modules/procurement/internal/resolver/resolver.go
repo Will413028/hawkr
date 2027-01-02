@@ -10,14 +10,15 @@ import (
 	"sync"
 	"time"
 	"unicode"
-	"uuid"
 
 	"golang.org/x/text/unicode/norm"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type Node struct {
-	ID       uuid.UUID
-	ParentID *uuid.UUID
+	ID       ids.CategoryID
+	ParentID *ids.CategoryID
 	Name     string
 }
 
@@ -34,13 +35,13 @@ const (
 )
 
 type Match struct {
-	CategoryID uuid.UUID
+	CategoryID ids.CategoryID
 	Name       string
 
 	Path string
 	Via  Via
 
-	RootID   uuid.UUID
+	RootID   ids.CategoryID
 	RootName string
 
 	Leaf bool
@@ -144,7 +145,7 @@ func (r *Resolver) Resolve(ctx context.Context, term string) (Resolution, error)
 	return res, nil
 }
 
-func (r *Resolver) Leaves(ctx context.Context, rootID uuid.UUID) ([]Match, error) {
+func (r *Resolver) Leaves(ctx context.Context, rootID ids.CategoryID) ([]Match, error) {
 	idx, err := r.index(ctx)
 	if err != nil {
 		return nil, err
@@ -162,7 +163,7 @@ func (r *Resolver) Leaves(ctx context.Context, rootID uuid.UUID) ([]Match, error
 	return out, nil
 }
 
-func (r *Resolver) Leaf(ctx context.Context, categoryID uuid.UUID) (Match, bool, error) {
+func (r *Resolver) Leaf(ctx context.Context, categoryID ids.CategoryID) (Match, bool, error) {
 	idx, err := r.index(ctx)
 	if err != nil {
 		return Match{}, false, err
@@ -170,7 +171,7 @@ func (r *Resolver) Leaf(ctx context.Context, categoryID uuid.UUID) (Match, bool,
 	return leafIn(idx, categoryID)
 }
 
-func (r *Resolver) LeafAsOf(ctx context.Context, categoryID uuid.UUID, notBefore time.Time) (Match, bool, error) {
+func (r *Resolver) LeafAsOf(ctx context.Context, categoryID ids.CategoryID, notBefore time.Time) (Match, bool, error) {
 	idx, err := r.indexAsOf(ctx, notBefore)
 	if err != nil {
 		return Match{}, false, err
@@ -178,7 +179,7 @@ func (r *Resolver) LeafAsOf(ctx context.Context, categoryID uuid.UUID, notBefore
 	return leafIn(idx, categoryID)
 }
 
-func leafIn(idx *index, categoryID uuid.UUID) (Match, bool, error) {
+func leafIn(idx *index, categoryID ids.CategoryID) (Match, bool, error) {
 	n, ok := idx.nodes[categoryID]
 	if !ok || idx.hasChild[n.ID] {
 		return Match{}, false, nil
@@ -310,14 +311,14 @@ func (r *Resolver) load(ctx context.Context, l *treeLoad) {
 }
 
 type index struct {
-	nodes    map[uuid.UUID]Node
-	byNorm   map[string][]uuid.UUID
-	order    []uuid.UUID
-	hasChild map[uuid.UUID]bool
+	nodes    map[ids.CategoryID]Node
+	byNorm   map[string][]ids.CategoryID
+	order    []ids.CategoryID
+	hasChild map[ids.CategoryID]bool
 }
 
 func buildIndex(nodes []Node) *index {
-	idx := &index{nodes: make(map[uuid.UUID]Node, len(nodes)), byNorm: map[string][]uuid.UUID{}, hasChild: map[uuid.UUID]bool{}}
+	idx := &index{nodes: make(map[ids.CategoryID]Node, len(nodes)), byNorm: map[string][]ids.CategoryID{}, hasChild: map[ids.CategoryID]bool{}}
 	for _, n := range nodes {
 		idx.nodes[n.ID] = n
 		idx.order = append(idx.order, n.ID)
@@ -346,7 +347,7 @@ func (x *index) match(n Node, via Via) Match {
 }
 
 func (x *index) root(n Node) Node {
-	seen := map[uuid.UUID]bool{n.ID: true}
+	seen := map[ids.CategoryID]bool{n.ID: true}
 	for n.ParentID != nil && !seen[*n.ParentID] {
 		parent, ok := x.nodes[*n.ParentID]
 		if !ok {
@@ -360,7 +361,7 @@ func (x *index) root(n Node) Node {
 
 func (x *index) path(n Node) string {
 	parts := []string{n.Name}
-	seen := map[uuid.UUID]bool{n.ID: true}
+	seen := map[ids.CategoryID]bool{n.ID: true}
 	for p := n.ParentID; p != nil && !seen[*p]; {
 		parent, ok := x.nodes[*p]
 		if !ok {

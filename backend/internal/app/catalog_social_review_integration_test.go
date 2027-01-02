@@ -87,7 +87,7 @@ func newCatalogSocialReviewFixture(t *testing.T) *catalogSocialReviewFixture {
 	return f
 }
 
-func (f *catalogSocialReviewFixture) order(ctx context.Context, orderNo string, buyerID ids.BuyerID, storeID ids.StoreID, itemID uuid.UUID, productID ids.ProductID) {
+func (f *catalogSocialReviewFixture) order(ctx context.Context, orderNo string, buyerID ids.BuyerID, storeID ids.StoreID, itemID ids.OrderItemID, productID ids.ProductID) {
 	f.t.Helper()
 	id, err := orderfixture.Insert(ctx, f.d, orderfixture.Order{BuyerID: buyerID, StoreID: storeID, Payable: 120, CompletedAt: f.now})
 	if err != nil {
@@ -164,7 +164,7 @@ func (f *catalogSocialReviewFixture) createProduct(ctx context.Context, storeID 
 	if err != nil {
 		f.t.Fatal(err)
 	}
-	var leaf uuid.UUID
+	var leaf ids.CategoryID
 	for _, c := range cats {
 		if c.IsLeaf() {
 			leaf = c.ID
@@ -248,7 +248,7 @@ func TestSocialProductsVerifiesCatalogProductAndStoreOwnership(t *testing.T) {
 	}
 }
 
-func reviewItemID(n int) uuid.UUID { return uuid.UUID{15: byte(n)} }
+func reviewItemID(n int) ids.OrderItemID { return ids.From[ids.OrderItemID](uuid.UUID{15: byte(n)}) }
 
 func TestReviewProjectsRatingToCatalogAsynchronouslyAndToleratesMissingProduct(t *testing.T) {
 	t.Parallel()
@@ -372,7 +372,7 @@ func TestReviewRatingProjectionConvergesAfterConcurrentSubmits(t *testing.T) {
 	for _, tc := range []struct {
 		buyerID ids.BuyerID
 		orderNo string
-		itemID  uuid.UUID
+		itemID  ids.OrderItemID
 		rating  int
 	}{
 		{b1, "CONC-1", reviewItemID(11), 5},

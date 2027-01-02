@@ -28,7 +28,7 @@ func TestNewDelegationWritesScheduledPublishAudit(t *testing.T) {
 	}
 	t.Cleanup(d.Close)
 	var adminID ids.AdminID
-	var sessionID uuid.UUID
+	var sessionID ids.DelegationSessionID
 	if err := d.Pool().QueryRow(ctx, `INSERT INTO identity.admins (id, access_subject, email) VALUES (uuidv7(), 'sub-1', 'ops@example.com') RETURNING id`).Scan(&adminID); err != nil {
 		t.Fatal(err)
 	}

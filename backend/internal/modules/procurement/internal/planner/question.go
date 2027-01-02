@@ -1,10 +1,9 @@
 package planner
 
 import (
-	"uuid"
-
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/slots"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type Prompt string
@@ -169,7 +168,7 @@ func filled(s slots.Set, key model.SlotKey) bool {
 const MaxItemOptions = 5
 
 type ItemCandidate struct {
-	CategoryID uuid.UUID
+	CategoryID ids.CategoryID
 	Label      string
 	Path       string
 }

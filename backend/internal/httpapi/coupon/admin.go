@@ -236,7 +236,7 @@ func (h *Admin) VoidVoucher(ctx context.Context, req *connect.Request[adminpb.Vo
 	if err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseUUID("voucher_id", req.Msg.GetVoucherId())
+	id, err := rpc.ParseEntityUUID[ids.VoucherID]("voucher_id", req.Msg.GetVoucherId())
 	if err != nil {
 		return nil, err
 	}

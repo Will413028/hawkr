@@ -77,7 +77,7 @@ const getVoucher = `-- name: GetVoucher :one
 SELECT id, campaign_id, buyer_id, origin, status, lock_key, locked_at, redeemed_at, voided_at, created_at, updated_at FROM coupon.coupon_vouchers WHERE id = $1
 `
 
-func (q *Queries) GetVoucher(ctx context.Context, id uuid.UUID) (CouponCouponVoucher, error) {
+func (q *Queries) GetVoucher(ctx context.Context, id ids.VoucherID) (CouponCouponVoucher, error) {
 	row := q.db.QueryRow(ctx, getVoucher, id)
 	var i CouponCouponVoucher
 	err := row.Scan(
@@ -151,7 +151,7 @@ const getVoucherForUpdate = `-- name: GetVoucherForUpdate :one
 SELECT id, campaign_id, buyer_id, origin, status, lock_key, locked_at, redeemed_at, voided_at, created_at, updated_at FROM coupon.coupon_vouchers WHERE id = $1 FOR UPDATE
 `
 
-func (q *Queries) GetVoucherForUpdate(ctx context.Context, id uuid.UUID) (CouponCouponVoucher, error) {
+func (q *Queries) GetVoucherForUpdate(ctx context.Context, id ids.VoucherID) (CouponCouponVoucher, error) {
 	row := q.db.QueryRow(ctx, getVoucherForUpdate, id)
 	var i CouponCouponVoucher
 	err := row.Scan(
@@ -177,7 +177,7 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 
 type InsertLogParams struct {
 	CampaignID      uuid.UUID
-	VoucherID       *uuid.UUID
+	VoucherID       *ids.VoucherID
 	BuyerID         *ids.BuyerID
 	Action          string
 	OrderNo         *string
@@ -211,7 +211,7 @@ ON CONFLICT (campaign_id, buyer_id) DO NOTHING
 `
 
 type InsertVoucherParams struct {
-	ID         uuid.UUID
+	ID         ids.VoucherID
 	CampaignID uuid.UUID
 	BuyerID    ids.BuyerID
 	Origin     string
@@ -239,7 +239,7 @@ VALUES ($1, $2, $3, $4, $5, 'LOCKED')
 
 type InsertVoucherOrderParams struct {
 	LockKey        string
-	VoucherID      uuid.UUID
+	VoucherID      ids.VoucherID
 	OrderNo        string
 	StoreID        ids.StoreID
 	DiscountAmount int64
@@ -423,12 +423,12 @@ RETURNING id, campaign_id, buyer_id
 type LockVoucherParams struct {
 	LockKey *string
 	Now     *time.Time
-	ID      uuid.UUID
+	ID      ids.VoucherID
 	BuyerID ids.BuyerID
 }
 
 type LockVoucherRow struct {
-	ID         uuid.UUID
+	ID         ids.VoucherID
 	CampaignID uuid.UUID
 	BuyerID    ids.BuyerID
 }
@@ -506,12 +506,12 @@ RETURNING id, campaign_id, buyer_id
 
 type RedeemVoucherParams struct {
 	Now     *time.Time
-	ID      uuid.UUID
+	ID      ids.VoucherID
 	LockKey *string
 }
 
 type RedeemVoucherRow struct {
-	ID         uuid.UUID
+	ID         ids.VoucherID
 	CampaignID uuid.UUID
 	BuyerID    ids.BuyerID
 }
@@ -530,7 +530,7 @@ WHERE voucher_id = $1 AND lock_key = $2 AND status = 'LOCKED'
 `
 
 type ReleaseLockedVoucherOrdersByLockKeyParams struct {
-	VoucherID uuid.UUID
+	VoucherID ids.VoucherID
 	LockKey   string
 }
 
@@ -551,12 +551,12 @@ type ReleaseVoucherParams struct {
 	ToStatus string
 	VoidedAt *time.Time
 	Now      time.Time
-	ID       uuid.UUID
+	ID       ids.VoucherID
 	LockKey  *string
 }
 
 type ReleaseVoucherRow struct {
-	ID         uuid.UUID
+	ID         ids.VoucherID
 	CampaignID uuid.UUID
 	BuyerID    ids.BuyerID
 }
@@ -601,11 +601,11 @@ RETURNING id, campaign_id, buyer_id
 
 type VoidVoucherParams struct {
 	Now *time.Time
-	ID  uuid.UUID
+	ID  ids.VoucherID
 }
 
 type VoidVoucherRow struct {
-	ID         uuid.UUID
+	ID         ids.VoucherID
 	CampaignID uuid.UUID
 	BuyerID    ids.BuyerID
 }

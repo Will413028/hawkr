@@ -93,7 +93,7 @@ type IdentityLoginFlow struct {
 }
 
 type IdentitySession struct {
-	ID                uuid.UUID
+	ID                ids.SessionID
 	TokenHash         []byte
 	AccountID         ids.AccountID
 	Client            string

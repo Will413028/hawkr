@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
-	"uuid"
 )
 
 type BuyerPubBlockedBuyer struct {
@@ -49,6 +48,6 @@ type CartCartLine struct {
 type CartCartShippingSelection struct {
 	BuyerID   ids.BuyerID
 	StoreID   ids.StoreID
-	OptionID  *uuid.UUID
+	OptionID  *ids.ShippingOptionID
 	UpdatedAt time.Time
 }

@@ -48,18 +48,18 @@ type optionLister interface {
 	ShippingOptions(ctx context.Context, storeID ids.StoreID) ([]shipping.ShippingOption, error)
 }
 
-func StandardOptionID(ctx context.Context, module optionLister, storeID ids.StoreID) (uuid.UUID, error) {
+func StandardOptionID(ctx context.Context, module optionLister, storeID ids.StoreID) (ids.ShippingOptionID, error) {
 	options, err := module.ShippingOptions(ctx, storeID)
 	if err != nil {
-		return uuid.Nil(), err
+		return ids.ShippingOptionID{}, err
 	}
 	if len(options) == 0 {
-		return uuid.Nil(), fmt.Errorf("shippingfixture: store %s has no shipping option", storeID)
+		return ids.ShippingOptionID{}, fmt.Errorf("shippingfixture: store %s has no shipping option", storeID)
 	}
 	return options[0].ID, nil
 }
 
-func Profile(storeID ids.StoreID, optionID uuid.UUID) shipping.ShippingProfileInput {
+func Profile(storeID ids.StoreID, optionID ids.ShippingOptionID) shipping.ShippingProfileInput {
 	return shipping.ShippingProfileInput{
 		StoreID: storeID, Name: "預設", IsDefault: true, HandlingDays: 3,
 		Zones: []shipping.Zone{{

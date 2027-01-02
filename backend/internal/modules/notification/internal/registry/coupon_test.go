@@ -6,7 +6,6 @@ import (
 	"errors"
 	"testing"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -59,10 +58,10 @@ type fakeValidity struct {
 	available bool
 	err       error
 	gotBuyer  ids.BuyerID
-	gotID     uuid.UUID
+	gotID     ids.VoucherID
 }
 
-func (f *fakeValidity) VoucherAvailable(_ context.Context, buyerID ids.BuyerID, id uuid.UUID) (bool, error) {
+func (f *fakeValidity) VoucherAvailable(_ context.Context, buyerID ids.BuyerID, id ids.VoucherID) (bool, error) {
 	f.gotBuyer, f.gotID = buyerID, id
 	return f.available, f.err
 }

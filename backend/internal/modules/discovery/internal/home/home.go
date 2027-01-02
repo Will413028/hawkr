@@ -5,14 +5,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"unicode/utf8"
-	"uuid"
-
-	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/discovery/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/discovery/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 )
 
@@ -58,7 +56,7 @@ func (s *Service) GetLayout(ctx context.Context) (model.HomeLayout, error) {
 				return fmt.Errorf("discovery: home block %d intro: %w", row.Position, err)
 			}
 			out.Blocks[i] = model.HomeBlock{
-				Position: row.Position, Kind: model.HomeBlockKind(row.Kind), CollectionID: fromNullableUUID(row.CollectionID),
+				Position: row.Position, Kind: model.HomeBlockKind(row.Kind), CollectionID: row.CollectionID,
 				TitleZhTW: title.ZhTW, TitleEn: title.En, IntroZhTW: intro.ZhTW, IntroEn: intro.En,
 			}
 		}
@@ -99,7 +97,7 @@ func (s *Service) ReplaceLayout(ctx context.Context, actor adminaudit.Actor, exp
 				return err
 			}
 			if err := q.InsertHomeBlock(ctx, store.InsertHomeBlockParams{
-				Position: block.Position, Kind: string(block.Kind), CollectionID: toNullableUUID(block.CollectionID),
+				Position: block.Position, Kind: string(block.Kind), CollectionID: block.CollectionID,
 				Title: title, Intro: intro,
 			}); err != nil {
 				return err
@@ -124,7 +122,7 @@ func (s *Service) normalize(ctx context.Context, input []model.HomeBlockInput) (
 			return nil, inputError(i, "kind", LayoutKindInvalid)
 		}
 		if block.Kind == model.HomeBlockCollection {
-			if block.CollectionID == nil || *block.CollectionID == (uuid.UUID{}) {
+			if block.CollectionID == nil || block.CollectionID.IsZero() {
 				return nil, inputError(i, "collection_id", LayoutCollectionRequired)
 			}
 			exists, err := s.d.Collections.CollectionExists(ctx, *block.CollectionID)
@@ -179,7 +177,7 @@ func inputError(index int, field string, problem LayoutProblem) error {
 
 type auditBlock struct {
 	Kind         model.HomeBlockKind `json:"kind"`
-	CollectionID *uuid.UUID          `json:"collection_id,omitempty"`
+	CollectionID *ids.CollectionID   `json:"collection_id,omitempty"`
 }
 
 type localizedText struct {
@@ -204,19 +202,4 @@ func auditBlocks(blocks []model.HomeBlock) []auditBlock {
 		}
 	}
 	return out
-}
-
-func fromNullableUUID(value pgtype.UUID) *uuid.UUID {
-	if !value.Valid {
-		return nil
-	}
-	id := uuid.UUID(value.Bytes)
-	return &id
-}
-
-func toNullableUUID(id *uuid.UUID) pgtype.UUID {
-	if id == nil {
-		return pgtype.UUID{}
-	}
-	return pgtype.UUID{Bytes: *id, Valid: true}
 }

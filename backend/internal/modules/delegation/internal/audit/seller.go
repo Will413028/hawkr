@@ -3,14 +3,13 @@ package audit
 import (
 	"context"
 	"fmt"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
-func (m *Module) StoreSessionActions(ctx context.Context, storeID ids.StoreID, sessionID uuid.UUID, p model.DelegationPaging) (model.SellerActionPage, error) {
+func (m *Module) StoreSessionActions(ctx context.Context, storeID ids.StoreID, sessionID ids.DelegationSessionID, p model.DelegationPaging) (model.SellerActionPage, error) {
 	p, err := p.Normalize()
 	if err != nil {
 		return model.SellerActionPage{}, err

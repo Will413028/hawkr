@@ -125,6 +125,7 @@ type ChatMessageParams struct {
 
 var (
 	exampleEventID   = uuid.MustParse("0190a000-0000-7000-8000-0000000000c1")
+	exampleVoucherID = ids.MustParse[ids.VoucherID]("0190a000-0000-7000-8000-0000000000c2")
 	exampleObject    = uuid.MustParse("0190a000-0000-7000-8000-0000000000c2")
 	examplePostID    = uuid.MustParse("0190a000-0000-7000-8000-0000000000c3")
 	exampleStore     = Loaded{StoreCode: 20260001}

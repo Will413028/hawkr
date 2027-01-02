@@ -4,9 +4,9 @@ import (
 	"context"
 	"net/http"
 	"strings"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 const SessionCookie = "__Host-hk_session"
@@ -49,7 +49,7 @@ func CredentialFromHeader(h http.Header) (string, CredentialSource) {
 }
 
 type Session struct {
-	ID     uuid.UUID
+	ID     ids.SessionID
 	Client identity.ClientKind
 	Source CredentialSource
 }

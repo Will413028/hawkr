@@ -169,7 +169,7 @@ func (f *catalogBuyerFixture) product(ctx context.Context, stocks ...int32) cata
 	if err != nil {
 		f.t.Fatal(err)
 	}
-	var leaf uuid.UUID
+	var leaf ids.CategoryID
 	for _, c := range cats {
 		if c.IsLeaf() {
 			leaf = c.ID

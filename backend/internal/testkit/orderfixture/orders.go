@@ -64,7 +64,7 @@ func NotReceived(ctx context.Context, d *db.DB, orderID ids.OrderID, status stri
 	return err
 }
 
-func Item(ctx context.Context, d *db.DB, orderID ids.OrderID, itemID uuid.UUID, productID ids.ProductID, skuName string, price int64) error {
+func Item(ctx context.Context, d *db.DB, orderID ids.OrderID, itemID ids.OrderItemID, productID ids.ProductID, skuName string, price int64) error {
 	_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO ordering.order_items (id, order_id, sku_id, product_id, product_title, sku_name, unit_price, quantity, line_total)
 		VALUES ($1, $2, $3, $4, $5, $5, $6, 1, $6)`, itemID, orderID, uuid.NewV7(), productID, skuName, price)
 	return err

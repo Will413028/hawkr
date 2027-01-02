@@ -380,7 +380,7 @@ func TestSuspensionPurgesOnlyTheTokensRegisteredByThenInAJob(t *testing.T) {
 		}
 		return args
 	}
-	e := identity.AccountSuspended{AccountID: acct, SuspensionID: uuid.NewV7(), SuspendedAt: at}
+	e := identity.AccountSuspended{AccountID: acct, SuspensionID: ids.New[ids.MeasureID](uuid.NewV7), SuspendedAt: at}
 	suspend := func(e identity.AccountSuspended, outcome error) {
 		t.Helper()
 		err := f.db.InTx(ctx, func(ctx context.Context) error {
@@ -431,7 +431,7 @@ func TestSuspensionPurgesOnlyTheTokensRegisteredByThenInAJob(t *testing.T) {
 		t.Fatalf("別的帳號的 token = %v", got)
 	}
 	second := e
-	second.SuspensionID = uuid.NewV7()
+	second.SuspensionID = ids.New[ids.MeasureID](uuid.NewV7)
 	suspend(second, nil)
 	if got := queued(); len(got) != 2 {
 		t.Fatalf("同一帳號的第二次停權後共有 %d 個 job，預期 2", len(got))

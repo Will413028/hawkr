@@ -92,7 +92,7 @@ func (w *world) order(t *testing.T, buyer, seller actor, status string) placed {
 		w.exec(t, "UPDATE ordering.orders SET shipped_at = $2, completion_due_at = $3 WHERE id = $1", id, at, time.Now().Add(20*24*time.Hour))
 		w.exec(t, "INSERT INTO ordering.shipments (id, order_id, carrier_code, tracking_no, shipped_at) VALUES ($1, $2, 'BLACK_CAT', $3, $4)", newUUID(), id, "TRK-"+nonce(), at)
 	}
-	if err := orderfixture.Item(context.Background(), w.d, id, uuid.NewV7(), ids.New[ids.ProductID](uuid.NewV7), "帆布袋"+nonce(), 460); err != nil {
+	if err := orderfixture.Item(context.Background(), w.d, id, ids.From[ids.OrderItemID](uuid.NewV7()), ids.New[ids.ProductID](uuid.NewV7), "帆布袋"+nonce(), 460); err != nil {
 		t.Fatal(err)
 	}
 	return placed{id: id.String(), orderNo: w.text(t, "SELECT order_no FROM ordering.orders WHERE id = $1", id), receiver: receiver}
@@ -580,7 +580,7 @@ type checkout struct {
 func (w *world) product(t *testing.T, seller actor) catalog.Product {
 	t.Helper()
 	ctx := context.Background()
-	category := parsed(t, w.text(t, "SELECT id::text FROM catalog.categories WHERE parent_id IS NOT NULL ORDER BY id LIMIT 1"))
+	category := ids.From[ids.CategoryID](parsed(t, w.text(t, "SELECT id::text FROM catalog.categories WHERE parent_id IS NOT NULL ORDER BY id LIMIT 1")))
 	token := w.uploads.Public(t, media.Uploader{AccountID: seller.account}, "product-"+nonce()).Token
 	p, err := w.stack.Catalog.CreateProduct(ctx, seller.store, media.Uploader{AccountID: seller.account}, catalog.ProductInput{
 		Title: "帆布袋" + nonce(), CategoryID: category, Skus: []catalog.SkuInput{{Price: 100, Currency: "TWD", StockQty: 10}}, Gallery: []catalog.Image{{Token: token}},

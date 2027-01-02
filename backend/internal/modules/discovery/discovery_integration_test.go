@@ -13,7 +13,6 @@ import (
 	"sync"
 	"testing"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
@@ -168,10 +167,10 @@ type fixture struct {
 }
 
 type collectionReader struct {
-	exists map[uuid.UUID]bool
+	exists map[ids.CollectionID]bool
 }
 
-func (c *collectionReader) CollectionExists(_ context.Context, id uuid.UUID) (bool, error) {
+func (c *collectionReader) CollectionExists(_ context.Context, id ids.CollectionID) (bool, error) {
 	return c.exists[id], nil
 }
 
@@ -224,7 +223,7 @@ func newFixture(t *testing.T) *fixture {
 	t.Helper()
 	d := setup(t)
 	f := newFakes()
-	collections := &collectionReader{exists: map[uuid.UUID]bool{}}
+	collections := &collectionReader{exists: map[ids.CollectionID]bool{}}
 	x := &fixture{d: d, f: f, collections: collections, logs: &logCapture{}, now: clock}
 	x.module = newModule(ports{
 		DB: d, Orders: f, Products: f, Reviews: f, Stores: f,

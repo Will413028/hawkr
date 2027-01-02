@@ -8,8 +8,8 @@ import (
 	"sync"
 	"testing"
 	"time"
-	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
@@ -26,7 +26,7 @@ func TestExpiryReminderRetriesEachVoucherOnceAfterTheBatchWasRerun(t *testing.T)
 	bad := f.claim(c, buyer1)
 	good := f.claim(c, buyer2)
 	var mu sync.Mutex
-	calls := map[uuid.UUID]int{}
+	calls := map[ids.VoucherID]int{}
 	bus := events.NewBus()
 	events.SubscribeNamed(bus, coupon.ExpiringHandler, func(_ context.Context, e coupon.VoucherExpiring) error {
 		mu.Lock()

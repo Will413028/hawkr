@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"slices"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -50,7 +49,7 @@ type Authenticated struct {
 }
 
 type SessionRef struct {
-	ID     uuid.UUID
+	ID     ids.SessionID
 	Client ClientKind
 }
 
@@ -120,7 +119,7 @@ type AccountSuspension struct {
 
 type AccountSuspended struct {
 	AccountID    ids.AccountID
-	SuspensionID uuid.UUID
+	SuspensionID ids.MeasureID
 	SuspendedAt  time.Time
 }
 
@@ -291,7 +290,7 @@ func Locales() []uitext.Locale { return []uitext.Locale{uitext.ZhTW, uitext.EN} 
 
 type LoginResult struct {
 	Token     string
-	SessionID uuid.UUID
+	SessionID ids.SessionID
 
 	AbsoluteExpiresAt time.Time
 	AccountID         ids.AccountID
@@ -301,7 +300,7 @@ type LoginResult struct {
 }
 
 type SessionInfo struct {
-	ID                uuid.UUID
+	ID                ids.SessionID
 	AccountID         ids.AccountID
 	Client            ClientKind
 	CreatedAt         time.Time

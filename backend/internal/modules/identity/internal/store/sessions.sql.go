@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
-	"uuid"
 )
 
 const deleteExpiredSessionsOfAccount = `-- name: DeleteExpiredSessionsOfAccount :execrows
@@ -58,7 +57,7 @@ DELETE FROM identity.sessions WHERE id = $1 AND account_id = $2
 `
 
 type DeleteSessionOfAccountParams struct {
-	ID        uuid.UUID
+	ID        ids.SessionID
 	AccountID ids.AccountID
 }
 
@@ -89,12 +88,12 @@ WHERE id = $1 AND account_id = $2
 `
 
 type GetSessionOfAccountParams struct {
-	ID        uuid.UUID
+	ID        ids.SessionID
 	AccountID ids.AccountID
 }
 
 type GetSessionOfAccountRow struct {
-	ID                uuid.UUID
+	ID                ids.SessionID
 	AccountID         ids.AccountID
 	Client            string
 	CreatedAt         time.Time
@@ -132,7 +131,7 @@ type InsertSessionParams struct {
 	AbsoluteExpiresAt time.Time
 }
 
-func (q *Queries) InsertSession(ctx context.Context, arg InsertSessionParams) (uuid.UUID, error) {
+func (q *Queries) InsertSession(ctx context.Context, arg InsertSessionParams) (ids.SessionID, error) {
 	row := q.db.QueryRow(ctx, insertSession,
 		arg.TokenHash,
 		arg.AccountID,
@@ -140,7 +139,7 @@ func (q *Queries) InsertSession(ctx context.Context, arg InsertSessionParams) (u
 		arg.Now,
 		arg.AbsoluteExpiresAt,
 	)
-	var id uuid.UUID
+	var id ids.SessionID
 	err := row.Scan(&id)
 	return id, err
 }
@@ -153,7 +152,7 @@ ORDER BY created_at DESC, id DESC
 `
 
 type ListSessionsOfAccountRow struct {
-	ID                uuid.UUID
+	ID                ids.SessionID
 	AccountID         ids.AccountID
 	Client            string
 	CreatedAt         time.Time
@@ -198,7 +197,7 @@ WHERE id = $2 AND last_used_at <= $3::timestamptz
 
 type RenewSessionParams struct {
 	Now         time.Time
-	ID          uuid.UUID
+	ID          ids.SessionID
 	RenewBefore time.Time
 }
 
@@ -229,7 +228,7 @@ type ResolveSessionParams struct {
 }
 
 type ResolveSessionRow struct {
-	ID                uuid.UUID
+	ID                ids.SessionID
 	AccountID         ids.AccountID
 	Client            string
 	LastUsedAt        time.Time

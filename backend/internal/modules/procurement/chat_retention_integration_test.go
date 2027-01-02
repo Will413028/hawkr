@@ -92,7 +92,7 @@ func TestDeletingAPublishedConversationErasesItsTextAndKeepsTheRecord(t *testing
 		if n := count(ctx, t, d, "conversations", "id = $1 AND deleted_at IS NOT NULL", mine.conversation); n != 1 {
 			t.Error("已發布的需求要留下已刪除的對話列")
 		}
-		for table, where := range map[string]uuid.UUID{"requests": mine.request, "rfq_publications": mine.publication, "seller_responses": mine.sellerResponse, "buyer_quote_acceptances": mine.acceptance, "request_revisions": mine.revision} {
+		for table, where := range map[string]uuid.UUID{"requests": mine.request, "rfq_publications": mine.publication, "seller_responses": mine.sellerResponse, "buyer_quote_acceptances": mine.acceptance.UUID(), "request_revisions": mine.revision} {
 			if n := count(ctx, t, d, table, "id = $1", where); n != 1 {
 				t.Errorf("%s 要保留，有 %d 列", table, n)
 			}

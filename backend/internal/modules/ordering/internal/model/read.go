@@ -2,7 +2,6 @@ package model
 
 import (
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -24,7 +23,7 @@ type ReviewOrder struct {
 }
 
 type ReviewOrderItem struct {
-	OrderItemID uuid.UUID
+	OrderItemID ids.OrderItemID
 	ProductID   *ids.ProductID
 	SkuName     string
 	Price       int64

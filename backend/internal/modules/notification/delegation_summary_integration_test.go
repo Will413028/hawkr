@@ -8,18 +8,19 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func TestDelegationSessionEndedSendsOneSummaryPerSession(t *testing.T) {
 	f := setupGovernance(t, nil)
 	owner, storeID := f.storeOwner(t)
-	ended := func(sessionID uuid.UUID) delegation.SessionEnded {
+	ended := func(sessionID ids.DelegationSessionID) delegation.SessionEnded {
 		return delegation.SessionEnded{
 			EventID: uuid.NewV7(), OccurredAt: governanceAt, SessionID: sessionID, StoreID: storeID, SellerAccountID: owner,
 			Reason: delegation.ReasonSellerRequest, EndReason: delegation.EndedByOperator, ReadCount: 3, ChangeCount: 2, RevealCount: 1,
 		}
 	}
-	first, second := uuid.NewV7(), uuid.NewV7()
+	first, second := ids.New[ids.DelegationSessionID](uuid.NewV7), ids.New[ids.DelegationSessionID](uuid.NewV7)
 	emit(t, f, ended(first))
 	emit(t, f, ended(first))
 	if got := f.inboxTypes(t, owner); !slices.Equal(got, []string{"delegation_session_ended"}) {
