@@ -37,7 +37,7 @@
   - （新）ADR D5 的對照表、產生 override 的腳本（接進 `make sqlc`）、資料庫目錄測試與 arch 守門。對照表標出每種 ID 出現在幾個模組，步驟 6、7 的清單由它產生。`*.*.<欄名>` 不用：`order_id` 在 `moderation` 是主管機關命令，在 `ordering` 是訂單。
   - `SkuID` 全庫換完（catalog、cart、ordering）。
   - 停止條件：`SkuID` 需要在兩個手寫函式之間轉回 `uuid.UUID`；或 store 邊界的轉換超過 `SkuID` 使用處的四分之一。
-- [ ] **2. `BuyerID`**（被擋於：1）；同時處理 `retention`、`evidence`、`contentaction` 這些平台 helper 的買家參數，以及 `social` 的 go-jet 條件（ADR D3）。
+- [x] **2. `BuyerID`**（被擋於：1）；同時處理 `retention`、`evidence`、`contentaction` 這些平台 helper 的買家參數，以及 `social` 的 go-jet 條件（ADR D3）。
 - [ ] **3. `AccountID`**（被擋於：2）
 - [ ] **4. `StoreID`**（被擋於：3）；含 `social` 的 go-jet 條件與 `cmd/new-module` 樣板的 `StatusCounts`。
 - [ ] **5. `AdminID`、`AssetID`、`ProductID`、`OrderID`**（被擋於：4）：四種各自一個 commit；`AssetID` 連同 `internal/arch/deptypes.go` 的 `media.Published.Repoint` 例外。
@@ -54,8 +54,8 @@
 | 步驟 | 狀態 | 已跑的驗收 | 未跑的驗收與原因 | commit |
 |---|---|---|---|---|
 | 1 型別、守門與試做 | 完成 | lint、vet、單元測試、integration 編譯、`make sqlc` 兩次無差異、指標與切片形狀相同、守門與對照表的反例變紅；`SkuID` 的邊界轉換 13/440（3%，上限四分之一）；固定輸出一字未變；CI 含 integration 通過；`/code-review` 1 個發現（blocking 0），已修正 | 無 | PR #707 |
-| 2 買家 | 程式完成待驗收 | lint、vet、單元測試、integration 編譯、`make sqlc` 無差異、生成碼形狀相同、golden 未變、反例變紅；轉換 189/3685（5.1%）；多型的值改由 `Buyer()` 檢查種類後轉換，守門例外由 9 筆減為 3 筆 | 最後一版的 integration（等 CI） | PR #708 |
-| 3 帳號 | 未開始 | | | |
+| 2 買家 | 完成 | lint、vet、單元測試、integration 編譯、`make sqlc` 無差異、生成碼形狀相同、golden 未變、反例變紅；轉換 189/3685（5.1%）；多型的值改由 `Buyer()` 檢查種類後轉換，守門例外由 9 筆減為 3 筆；CI 含 integration 通過；`/code-review` 無發現 | 無 | PR #708 |
+| 3 帳號 | 進行中 | | | |
 | 4 店家 | 未開始 | | | |
 | 5 管理員、媒體、商品、訂單 | 未開始 | | | |
 | 6 其他跨模組 | 未開始 | | | |
