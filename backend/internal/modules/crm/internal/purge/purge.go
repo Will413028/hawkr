@@ -2,6 +2,7 @@ package purge
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -24,14 +25,32 @@ const (
 	Store Kind = "STORE"
 )
 
-func (k Kind) Valid() bool { return k == Buyer || k == Store }
-
-func (k Kind) store(id uuid.UUID) (ids.StoreID, bool) {
-	if k != Store {
-		return ids.StoreID{}, false
-	}
-	return ids.From[ids.StoreID](id), true
+type Party struct {
+	buyerID ids.BuyerID
+	storeID ids.StoreID
 }
+
+func BuyerParty(id ids.BuyerID) Party { return Party{buyerID: id} }
+
+func StoreParty(id ids.StoreID) Party { return Party{storeID: id} }
+
+func ParseParty(kind Kind, id uuid.UUID) (Party, error) {
+	if id != uuid.Nil() {
+		switch kind {
+		case Buyer:
+			return BuyerParty(ids.From[ids.BuyerID](id)), nil
+		case Store:
+			return StoreParty(ids.From[ids.StoreID](id)), nil
+		}
+	}
+	return Party{}, fmt.Errorf("crm：可清除的身分 %q/%s 不合法", kind, id)
+}
+
+func (p Party) Buyer() (ids.BuyerID, bool) { return p.buyerID, !p.buyerID.IsZero() }
+
+func (p Party) Store() (ids.StoreID, bool) { return p.storeID, !p.storeID.IsZero() }
+
+var errNoParty = errors.New("crm：沒有指定可清除的身分")
 
 const batchSize = 500
 
@@ -70,23 +89,28 @@ func (ErasePartyArgs) InsertOpts() river.InsertOpts {
 	return jobs.UniqueByArgs(10)
 }
 
-func (s *Service) EnqueueErase(ctx context.Context, kind Kind, id uuid.UUID) error {
-	if !kind.Valid() || id == uuid.Nil() {
-		return fmt.Errorf("crm：可清除的身分 %q/%s 不合法", kind, id)
+func (s *Service) EnqueueErase(ctx context.Context, party Party) error {
+	args := ErasePartyArgs{}
+	if buyerID, ok := party.Buyer(); ok {
+		args = ErasePartyArgs{PartyKind: string(Buyer), PartyID: buyerID.UUID()}
+	} else if storeID, ok := party.Store(); ok {
+		args = ErasePartyArgs{PartyKind: string(Store), PartyID: storeID.UUID()}
+	} else {
+		return errNoParty
 	}
-	return s.enqueue(ctx, kind, id)
-}
-
-func (s *Service) enqueue(ctx context.Context, kind Kind, id uuid.UUID) error {
-	opts := ErasePartyArgs{}.InsertOpts()
-	return s.d.Jobs.Enqueue(ctx, ErasePartyArgs{PartyKind: string(kind), PartyID: id}, &opts)
+	opts := args.InsertOpts()
+	return s.d.Jobs.Enqueue(ctx, args, &opts)
 }
 
 func (s *Service) Sweep(ctx context.Context) (int, error) {
 	return jobs.EnqueuePages(ctx, s.d.DB, sweepBatch, func(ctx context.Context, after store.ListErasablePartiesWithDataRow) ([]store.ListErasablePartiesWithDataRow, error) {
 		return s.q(ctx).ListErasablePartiesWithData(ctx, store.ListErasablePartiesWithDataParams{AfterKind: after.Kind, AfterID: after.PartyID, MaxRows: sweepBatch})
 	}, func(ctx context.Context, p store.ListErasablePartiesWithDataRow) error {
-		return s.enqueue(ctx, Kind(p.Kind), p.PartyID)
+		party, err := ParseParty(Kind(p.Kind), p.PartyID)
+		if err != nil {
+			return err
+		}
+		return s.EnqueueErase(ctx, party)
 	})
 }
 
@@ -109,19 +133,19 @@ func nonZero[I comparable](id I) []I {
 	return []I{id}
 }
 
-func (s *Service) Erase(ctx context.Context, kind Kind, id uuid.UUID) error {
-	if !kind.Valid() || id == uuid.Nil() {
-		return fmt.Errorf("crm：清除的身分 %q/%s 不合法", kind, id)
+func (s *Service) Erase(ctx context.Context, party Party) error {
+	if party == (Party{}) {
+		return errNoParty
 	}
 	_, err := retention.Drain(ctx, s.d.DB, s.gate, eraseHolds, batchSize,
 		func(ctx context.Context, after customer) ([]customer, error) {
-			return s.lockCustomers(ctx, kind, id, after)
+			return s.lockCustomers(ctx, party, after)
 		},
 		func(c customer) customer { return c },
 		func(ctx context.Context, free, _ []customer) (int64, error) {
-			return int64(len(free)), s.deleteCustomers(ctx, kind, id, free)
+			return int64(len(free)), s.deleteCustomers(ctx, party, free)
 		})
-	storeID, isStore := kind.store(id)
+	storeID, isStore := party.Store()
 	if err != nil || !isStore {
 		return err
 	}
@@ -136,51 +160,54 @@ func (s *Service) Erase(ctx context.Context, kind Kind, id uuid.UUID) error {
 	}
 }
 
-func (s *Service) lockCustomers(ctx context.Context, kind Kind, id uuid.UUID, after customer) ([]customer, error) {
+func (s *Service) lockCustomers(ctx context.Context, party Party, after customer) ([]customer, error) {
 	q := s.q(ctx)
-	var others []uuid.UUID
-	var err error
-	storeID, _ := kind.store(id)
-	if kind == Buyer {
-		var stores []ids.StoreID
-		stores, err = q.LockCustomersByBuyer(ctx, store.LockCustomersByBuyerParams{BuyerID: ids.From[ids.BuyerID](id), AfterID: after.storeID.UUID(), MaxRows: batchSize})
-		others = ids.UUIDs(stores)
-	} else {
-		var buyers []ids.BuyerID
-		buyers, err = q.LockCustomersByStore(ctx, store.LockCustomersByStoreParams{StoreID: storeID, AfterID: after.buyerID.UUID(), MaxRows: batchSize})
-		others = ids.UUIDs(buyers)
+	if buyerID, ok := party.Buyer(); ok {
+		stores, err := q.LockCustomersByBuyer(ctx, store.LockCustomersByBuyerParams{BuyerID: buyerID, AfterID: after.storeID.UUID(), MaxRows: batchSize})
+		if err != nil {
+			return nil, fmt.Errorf("crm：鎖定客戶列：%w", err)
+		}
+		out := make([]customer, len(stores))
+		for i, storeID := range stores {
+			out[i] = customer{buyerID: buyerID, storeID: storeID}
+		}
+		return out, nil
 	}
+	storeID, ok := party.Store()
+	if !ok {
+		return nil, errNoParty
+	}
+	buyers, err := q.LockCustomersByStore(ctx, store.LockCustomersByStoreParams{StoreID: storeID, AfterID: after.buyerID.UUID(), MaxRows: batchSize})
 	if err != nil {
 		return nil, fmt.Errorf("crm：鎖定客戶列：%w", err)
 	}
-	out := make([]customer, len(others))
-	for i, other := range others {
-		if kind == Buyer {
-			out[i] = customer{buyerID: ids.From[ids.BuyerID](id), storeID: ids.From[ids.StoreID](other)}
-		} else {
-			out[i] = customer{buyerID: ids.From[ids.BuyerID](other), storeID: storeID}
-		}
+	out := make([]customer, len(buyers))
+	for i, buyerID := range buyers {
+		out[i] = customer{buyerID: buyerID, storeID: storeID}
 	}
 	return out, nil
 }
 
-func (s *Service) deleteCustomers(ctx context.Context, kind Kind, id uuid.UUID, rows []customer) error {
+func (s *Service) deleteCustomers(ctx context.Context, party Party, rows []customer) error {
 	if len(rows) == 0 {
 		return nil
 	}
-	others := make([]uuid.UUID, len(rows))
-	for i, c := range rows {
-		if kind == Buyer {
-			others[i] = c.storeID.UUID()
-		} else {
-			others[i] = c.buyerID.UUID()
+	if buyerID, ok := party.Buyer(); ok {
+		storeIDs := make([]ids.StoreID, len(rows))
+		for i, c := range rows {
+			storeIDs[i] = c.storeID
 		}
+		return s.q(ctx).DeleteBuyerCustomers(ctx, store.DeleteBuyerCustomersParams{BuyerID: buyerID, StoreIds: ids.UUIDs(storeIDs)})
 	}
-	if kind == Buyer {
-		return s.q(ctx).DeleteBuyerCustomers(ctx, store.DeleteBuyerCustomersParams{BuyerID: ids.From[ids.BuyerID](id), StoreIds: others})
+	storeID, ok := party.Store()
+	if !ok {
+		return errNoParty
 	}
-	storeID, _ := kind.store(id)
-	return s.q(ctx).DeleteStoreCustomers(ctx, store.DeleteStoreCustomersParams{StoreID: storeID, BuyerIds: others})
+	buyerIDs := make([]ids.BuyerID, len(rows))
+	for i, c := range rows {
+		buyerIDs[i] = c.buyerID
+	}
+	return s.q(ctx).DeleteStoreCustomers(ctx, store.DeleteStoreCustomersParams{StoreID: storeID, BuyerIds: ids.UUIDs(buyerIDs)})
 }
 
 func (s *Service) eraseTagBatch(ctx context.Context, storeID ids.StoreID) (int, error) {
@@ -208,7 +235,11 @@ type worker struct {
 }
 
 func (w *worker) Work(ctx context.Context, job *river.Job[ErasePartyArgs]) error {
-	return w.svc.Erase(ctx, Kind(job.Args.PartyKind), job.Args.PartyID)
+	party, err := ParseParty(Kind(job.Args.PartyKind), job.Args.PartyID)
+	if err != nil {
+		return err
+	}
+	return w.svc.Erase(ctx, party)
 }
 
 func (w *worker) Timeout(*river.Job[ErasePartyArgs]) time.Duration { return 5 * time.Minute }

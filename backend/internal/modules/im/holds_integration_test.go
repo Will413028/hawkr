@@ -38,7 +38,7 @@ func (f *fixture) holdSubject(t *testing.T, subject preservation.Subject) (relea
 func (f *fixture) sendImage(t *testing.T, buyerID ids.BuyerID, storeID ids.StoreID) (im.Message, uuid.UUID) {
 	t.Helper()
 	token, asset := f.stage(t, idfixture.Account(idfixture.Number(idfixture.Offset(buyerID.UUID(), 1000))))
-	m, err := f.m.Send(context.Background(), im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(buyerID), CounterpartID: storeID.UUID(), Type: im.TypeImage, StagedToken: token})
+	m, err := f.m.Send(context.Background(), im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(buyerID), Counterpart: im.StoreRef(storeID), Type: im.TypeImage, StagedToken: token})
 	if err != nil {
 		t.Fatal(err)
 	}

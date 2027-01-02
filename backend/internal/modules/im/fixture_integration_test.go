@@ -383,7 +383,7 @@ func (f *fixture) storeParty(t *testing.T, id ids.StoreID) im.Party {
 
 func (f *fixture) say(t *testing.T, from im.Party, counterpart interface{ UUID() uuid.UUID }, text string) im.Message {
 	t.Helper()
-	m, err := f.m.Send(context.Background(), im.SendInput{RequestID: uuid.NewV4(), Sender: from, CounterpartID: counterpart.UUID(), Type: im.TypeText, Text: text})
+	m, err := f.m.Send(context.Background(), im.SendInput{RequestID: uuid.NewV4(), Sender: from, Counterpart: partyRef(counterpart), Type: im.TypeText, Text: text})
 	if err != nil {
 		t.Fatalf("send %q: %v", text, err)
 	}
@@ -423,4 +423,14 @@ func (f *fixture) release(ctx context.Context, measure, id uuid.UUID) error {
 	return f.db.InTx(ctx, func(ctx context.Context) error {
 		return f.m.ReleaseTakedown(ctx, contentaction.Release{MeasureID: measure, Contents: []contentkind.ContentRef{{Kind: contentkind.ChatMessage, ID: id}}})
 	})
+}
+
+func partyRef(party interface{ UUID() uuid.UUID }) im.PartyRef {
+	switch id := party.(type) {
+	case ids.BuyerID:
+		return im.BuyerRef(id)
+	case ids.StoreID:
+		return im.StoreRef(id)
+	}
+	return im.PartyRef{}
 }

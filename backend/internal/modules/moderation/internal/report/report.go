@@ -690,7 +690,9 @@ func (s *Service) openCase(ctx context.Context, q *store.Queries, in model.Submi
 	var subjectStore *ids.StoreID
 	switch subject.Kind {
 	case social.ActorBuyer:
-		subjectBuyer = new(ids.From[ids.BuyerID](subject.ID))
+		if id, ok := subject.Buyer(); ok {
+			subjectBuyer = &id
+		}
 	case social.ActorStore:
 		if id, ok := subject.Store(); ok {
 			subjectStore = &id

@@ -324,7 +324,7 @@ func TestEveryMethodSucceedsAndPassesTheDerivedPartyToTheModule(t *testing.T) {
 			t.Fatal(err)
 		}
 		assertBuyerParty(t, e.writes.send.Sender)
-		if e.writes.send.ConversationID != convID || e.writes.send.CounterpartID != uuid.Nil() {
+		if e.writes.send.ConversationID != convID || !e.writes.send.Counterpart.IsZero() {
 			t.Errorf("以對話 ID 送出：%+v", e.writes.send)
 		}
 	})
@@ -344,7 +344,7 @@ func TestEveryMethodSucceedsAndPassesTheDerivedPartyToTheModule(t *testing.T) {
 			t.Fatal(err)
 		}
 		assertBuyerParty(t, e.writes.send.Sender)
-		if e.writes.send.CounterpartID != idfixture.Store(99).UUID() || e.writes.send.ConversationID != (uuid.UUID{}) {
+		if e.writes.send.Counterpart != im.StoreRef(idfixture.Store(99)) || e.writes.send.ConversationID != (uuid.UUID{}) {
 			t.Errorf("以對方 store_id 送出：%+v", e.writes.send)
 		}
 	})
@@ -355,7 +355,7 @@ func TestEveryMethodSucceedsAndPassesTheDerivedPartyToTheModule(t *testing.T) {
 			t.Fatal(err)
 		}
 		assertStoreParty(t, e.writes.send.Sender)
-		if e.writes.send.CounterpartID != idfixture.Buyer(5).UUID() {
+		if e.writes.send.Counterpart != im.BuyerRef(idfixture.Buyer(5)) {
 			t.Errorf("以對方 buyer_id 送出：%+v", e.writes.send)
 		}
 	})
@@ -629,12 +629,12 @@ func TestModuleFieldErrorsMapToTheRequestFields(t *testing.T) {
 		}
 	}
 	e := newEnv(t, ownStore())
-	e.writes.err = apperr.DeveloperOnly(apperr.KindInvalidInput, "x").On("CounterpartID")
+	e.writes.err = apperr.DeveloperOnly(apperr.KindInvalidInput, "x").On("Counterpart")
 	if _, err := e.app.SendMessageToStore(accessCtx("SendMessageToStore", signedIn()), connect.NewRequest(&pb.SendMessageToStoreRequest{StoreId: idfixture.Store(99).String(), RequestId: reqID, Content: text("x")})); badField(err) != "store_id" {
-		t.Errorf("CounterpartID 要指向 store_id：%v", err)
+		t.Errorf("Counterpart 要指向 store_id：%v", err)
 	}
 	if _, err := e.app.SendMessageToBuyer(accessCtx("SendMessageToBuyer", signedIn()), connect.NewRequest(&pb.SendMessageToBuyerRequest{BuyerId: idfixture.Buyer(5).String(), RequestId: reqID, Content: text("x")})); badField(err) != "buyer_id" {
-		t.Errorf("CounterpartID 要指向 buyer_id：%v", err)
+		t.Errorf("Counterpart 要指向 buyer_id：%v", err)
 	}
 }
 

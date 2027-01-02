@@ -39,7 +39,7 @@ func TestResendReturnsTheFirstMessageWithoutSideEffects(t *testing.T) {
 	f := setup(t)
 	raw := f.listenRaw(t)
 	buyer := f.buyerParty(b1)
-	in := im.SendInput{RequestID: uuid.NewV4(), Sender: buyer, CounterpartID: f.s1.UUID(), Type: im.TypeText, Text: "  你好  "}
+	in := im.SendInput{RequestID: uuid.NewV4(), Sender: buyer, Counterpart: im.StoreRef(f.s1), Type: im.TypeText, Text: "  你好  "}
 	first, err := f.sendWith(t, in)
 	if err != nil {
 		t.Fatal(err)
@@ -78,7 +78,7 @@ func TestResendReturnsTheFirstMessageWithoutSideEffects(t *testing.T) {
 func TestResendSucceedsAfterALaterBlock(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
-	in := im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(b1), CounterpartID: f.s1.UUID(), Type: im.TypeText, Text: "先送出"}
+	in := im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(b1), Counterpart: im.StoreRef(f.s1), Type: im.TypeText, Text: "先送出"}
 	first, err := f.sendWith(t, in)
 	if err != nil {
 		t.Fatal(err)
@@ -99,7 +99,7 @@ func TestResendWithDifferentContentIsRejected(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	buyer := f.buyerParty(b1)
-	in := im.SendInput{RequestID: uuid.NewV4(), Sender: buyer, CounterpartID: f.s1.UUID(), Type: im.TypeText, Text: "原文"}
+	in := im.SendInput{RequestID: uuid.NewV4(), Sender: buyer, Counterpart: im.StoreRef(f.s1), Type: im.TypeText, Text: "原文"}
 	if _, err := f.sendWith(t, in); err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +116,7 @@ func TestResendWithDifferentContentIsRejected(t *testing.T) {
 		}
 	}
 	tokenA, _ := f.stage(t, idfixture.Account(idfixture.Number(idfixture.Offset(b1.UUID(), int64(1000)))))
-	img := im.SendInput{RequestID: uuid.NewV4(), Sender: buyer, CounterpartID: f.s1.UUID(), Type: im.TypeImage, StagedToken: tokenA}
+	img := im.SendInput{RequestID: uuid.NewV4(), Sender: buyer, Counterpart: im.StoreRef(f.s1), Type: im.TypeImage, StagedToken: tokenA}
 	first, err := f.sendWith(t, img)
 	if err != nil {
 		t.Fatal(err)
@@ -131,11 +131,11 @@ func TestSameRequestIDFromBothSidesCreatesTwoMessages(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	id := uuid.NewV4()
-	b, err := f.sendWith(t, im.SendInput{RequestID: id, Sender: f.buyerParty(b1), CounterpartID: f.s1.UUID(), Type: im.TypeText, Text: "買家"})
+	b, err := f.sendWith(t, im.SendInput{RequestID: id, Sender: f.buyerParty(b1), Counterpart: im.StoreRef(f.s1), Type: im.TypeText, Text: "買家"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, err := f.sendWith(t, im.SendInput{RequestID: id, Sender: f.storeParty(t, f.s1), CounterpartID: b1.UUID(), Type: im.TypeText, Text: "店家"})
+	s, err := f.sendWith(t, im.SendInput{RequestID: id, Sender: f.storeParty(t, f.s1), Counterpart: im.BuyerRef(b1), Type: im.TypeText, Text: "店家"})
 	if err != nil || s.ID == b.ID || s.Seq != 2 {
 		t.Fatalf("店家 %+v %v", s, err)
 	}
@@ -161,7 +161,7 @@ func TestConcurrentSameRequestIDWritesOnce(t *testing.T) {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
-				m, err := f.m.Send(context.Background(), im.SendInput{RequestID: ids[i], Sender: f.buyerParty(b1), CounterpartID: f.s1.UUID(), Type: im.TypeText, Text: "並行" + string(rune('A'+i))})
+				m, err := f.m.Send(context.Background(), im.SendInput{RequestID: ids[i], Sender: f.buyerParty(b1), Counterpart: im.StoreRef(f.s1), Type: im.TypeText, Text: "並行" + string(rune('A'+i))})
 				out <- result{i, m, err}
 			}()
 		}
@@ -226,7 +226,7 @@ func TestResendOfAHiddenOrErasedMessageReturnsATombstone(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	buyer := f.buyerParty(b1)
-	in := im.SendInput{RequestID: uuid.NewV4(), Sender: buyer, CounterpartID: f.s1.UUID(), Type: im.TypeText, Text: "之後被隱藏"}
+	in := im.SendInput{RequestID: uuid.NewV4(), Sender: buyer, Counterpart: im.StoreRef(f.s1), Type: im.TypeText, Text: "之後被隱藏"}
 	first, err := f.sendWith(t, in)
 	if err != nil {
 		t.Fatal(err)
@@ -263,7 +263,7 @@ func TestConcurrentSameRequestIDImageSendsConfirmOneAsset(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			m, err := f.m.Send(context.Background(), im.SendInput{RequestID: rid, Sender: f.buyerParty(b1), CounterpartID: f.s1.UUID(), Type: im.TypeImage, StagedToken: token})
+			m, err := f.m.Send(context.Background(), im.SendInput{RequestID: rid, Sender: f.buyerParty(b1), Counterpart: im.StoreRef(f.s1), Type: im.TypeImage, StagedToken: token})
 			out <- result{m, err}
 		}()
 	}
@@ -300,7 +300,7 @@ func TestSecondSendOfTheSameRequestWaitsOnTheEntryLock(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	token, asset := f.stage(t, idfixture.Account(idfixture.Number(idfixture.Offset(b1.UUID(), int64(1000)))))
-	in := im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(b1), CounterpartID: f.s1.UUID(), Type: im.TypeImage, StagedToken: token}
+	in := im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(b1), Counterpart: im.StoreRef(f.s1), Type: im.TypeImage, StagedToken: token}
 	held, rel := make(chan struct{}), make(chan struct{})
 	var releaseOnce sync.Once
 	release := func() { releaseOnce.Do(func() { close(rel) }) }
@@ -381,7 +381,7 @@ func TestSendEntryLockIsScopedToTheStore(t *testing.T) {
 	send := func(store ids.StoreID) chan error {
 		done := make(chan error, 1)
 		go func() {
-			_, err := f.m.Send(context.Background(), im.SendInput{RequestID: requestID, Sender: f.buyerParty(b1), CounterpartID: store.UUID(), Type: im.TypeText, Text: "hi"})
+			_, err := f.m.Send(context.Background(), im.SendInput{RequestID: requestID, Sender: f.buyerParty(b1), Counterpart: im.StoreRef(store), Type: im.TypeText, Text: "hi"})
 			done <- err
 		}()
 		return done

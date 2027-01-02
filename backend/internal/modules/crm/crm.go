@@ -183,15 +183,19 @@ func (m *Module) RemoveCustomerTag(ctx context.Context, storeID ids.StoreID, buy
 }
 
 func (m *Module) OnBuyerErasable(ctx context.Context, e buyer.BuyerErasable) error {
-	return m.purge.EnqueueErase(ctx, purge.Buyer, e.BuyerID.UUID())
+	return m.purge.EnqueueErase(ctx, purge.BuyerParty(e.BuyerID))
 }
 
 func (m *Module) OnStoreRetired(ctx context.Context, e seller.StoreRetired) error {
-	return m.purge.EnqueueErase(ctx, purge.Store, e.StoreID.UUID())
+	return m.purge.EnqueueErase(ctx, purge.StoreParty(e.StoreID))
 }
 
 func (m *Module) ErasePartyData(ctx context.Context, kind string, id uuid.UUID) error {
-	return m.purge.Erase(ctx, purge.Kind(kind), id)
+	party, err := purge.ParseParty(purge.Kind(kind), id)
+	if err != nil {
+		return err
+	}
+	return m.purge.Erase(ctx, party)
 }
 
 func (m *Module) SweepErase(ctx context.Context) (int, error) { return m.purge.Sweep(ctx) }

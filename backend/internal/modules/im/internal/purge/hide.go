@@ -39,7 +39,7 @@ func (s *Service) EnqueueHide(ctx context.Context, buyerID ids.BuyerID) error {
 }
 
 func (s *Service) Hide(ctx context.Context, buyerID ids.BuyerID) error {
-	account, err := s.partyAccount(ctx, model.PartyBuyer, buyerID.UUID())
+	account, err := s.partyAccount(ctx, model.BuyerRef(buyerID))
 	if err != nil {
 		return fmt.Errorf("im：讀取買家 %s 的帳號：%w", buyerID, err)
 	}

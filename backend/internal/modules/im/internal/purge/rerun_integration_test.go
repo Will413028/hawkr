@@ -61,12 +61,12 @@ func TestEraseBatchCountsNothingWhenTheRerunFindsTheMessagesErased(t *testing.T)
 		return idfixture.Account(idfixture.Number(idfixture.OffsetStore(id, int64(1000)).UUID())), nil
 	}), Now: func() time.Time { return now }})
 	testdb.BetweenAttempts(t, d, "im.messages", "40001", func() {
-		if n, err := s.EraseBatchForTest(ctx, model.PartyBuyer, idfixture.Buyer(7).UUID()); err != nil || n != 1 {
+		if n, err := s.EraseBatchForTest(ctx, model.BuyerRef(idfixture.Buyer(7))); err != nil || n != 1 {
 			t.Errorf("另一個 worker 應抹除這一則：%d %v", n, err)
 		}
 	})
 
-	n, err := s.EraseBatchForTest(ctx, model.PartyBuyer, idfixture.Buyer(7).UUID())
+	n, err := s.EraseBatchForTest(ctx, model.BuyerRef(idfixture.Buyer(7)))
 	if err != nil {
 		t.Fatal(err)
 	}

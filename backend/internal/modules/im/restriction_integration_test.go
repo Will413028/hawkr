@@ -24,7 +24,7 @@ func TestRestrictedBuyerCannotSendButTheStoreCanStillReply(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := f.scalar(t, "SELECT count(*) FROM im.messages")
-	_, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(b1), CounterpartID: f.s1.UUID(), Type: im.TypeText, Text: "受限後"})
+	_, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(b1), Counterpart: im.StoreRef(f.s1), Type: im.TypeText, Text: "受限後"})
 	var e *apperr.Error
 	if !errors.As(err, &e) || e.Kind() != apperr.KindPermissionDenied || e.Reason != apperr.ReasonBuyerRestricted {
 		t.Fatalf("受限的買家寄訊息 = %v，預期 BUYER_RESTRICTED", err)

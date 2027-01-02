@@ -2,6 +2,7 @@ package purge
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -73,23 +74,37 @@ func (ErasePartyArgs) InsertOpts() river.InsertOpts {
 	return jobs.UniqueByArgs(10)
 }
 
-func (s *Service) EnqueueErase(ctx context.Context, kind model.PartyKind, id uuid.UUID) error {
-	if !kind.Valid() || id == uuid.Nil() {
-		return fmt.Errorf("im：可清除的身分 %q/%s 不合法", kind, id)
+func ParseParty(kind model.PartyKind, id uuid.UUID) (model.PartyRef, error) {
+	if id != uuid.Nil() {
+		switch kind {
+		case model.PartyBuyer:
+			return model.BuyerRef(ids.From[ids.BuyerID](id)), nil
+		case model.PartyStore:
+			return model.StoreRef(ids.From[ids.StoreID](id)), nil
+		}
 	}
-	return s.enqueue(ctx, kind, id)
+	return model.PartyRef{}, fmt.Errorf("im：可清除的身分 %q/%s 不合法", kind, id)
 }
 
-func (s *Service) enqueue(ctx context.Context, kind model.PartyKind, id uuid.UUID) error {
+var errNoParty = errors.New("im：沒有指定可清除的身分")
+
+func (s *Service) EnqueueErase(ctx context.Context, party model.PartyRef) error {
+	if party.IsZero() {
+		return errNoParty
+	}
 	opts := ErasePartyArgs{}.InsertOpts()
-	return s.d.Jobs.Enqueue(ctx, ErasePartyArgs{PartyKind: string(kind), PartyID: id}, &opts)
+	return s.d.Jobs.Enqueue(ctx, ErasePartyArgs{PartyKind: string(party.Kind()), PartyID: party.ID()}, &opts)
 }
 
 func (s *Service) Sweep(ctx context.Context) (int, error) {
 	return jobs.EnqueuePages(ctx, s.d.DB, sweepBatch, func(ctx context.Context, after store.ListErasablePartiesWithMessagesRow) ([]store.ListErasablePartiesWithMessagesRow, error) {
 		return s.q(ctx).ListErasablePartiesWithMessages(ctx, store.ListErasablePartiesWithMessagesParams{AfterKind: after.Kind, AfterID: after.PartyID, MaxRows: sweepBatch})
 	}, func(ctx context.Context, p store.ListErasablePartiesWithMessagesRow) error {
-		return s.enqueue(ctx, model.PartyKind(p.Kind), p.PartyID)
+		party, err := ParseParty(model.PartyKind(p.Kind), p.PartyID)
+		if err != nil {
+			return err
+		}
+		return s.EnqueueErase(ctx, party)
 	})
 }
 
@@ -116,57 +131,65 @@ var eraseHolds = retention.Policy[locked]{
 	},
 }
 
-func (s *Service) Erase(ctx context.Context, kind model.PartyKind, id uuid.UUID) error {
-	if !kind.Valid() || id == uuid.Nil() {
-		return fmt.Errorf("im：抹除的身分 %q/%s 不合法", kind, id)
+func (s *Service) Erase(ctx context.Context, party model.PartyRef) error {
+	if party.IsZero() {
+		return errNoParty
 	}
 	done, err := retention.Drain(ctx, s.d.DB, s.gate, eraseHolds, batchSize,
 		func(ctx context.Context, after uuid.UUID) ([]locked, error) {
-			return s.lockBatch(ctx, s.q(ctx), kind, id, after)
+			return s.lockBatch(ctx, s.q(ctx), party, after)
 		},
 		func(m locked) uuid.UUID { return m.id },
 		func(ctx context.Context, free, held []locked) (int64, error) {
-			return int64(len(free)), s.eraseMessages(ctx, kind, id, free, held)
+			return int64(len(free)), s.eraseMessages(ctx, party, free, held)
 		})
 	if err != nil || done.Kept {
 		return err
 	}
-	releasable, err := s.partyReleasable(ctx, kind, id)
+	releasable, err := s.partyReleasable(ctx, party)
 	if err != nil || !releasable {
 		return err
 	}
-	if _, err := s.d.Evidence.PurgeUnheldOfAuthor(ctx, kind, id); err != nil {
+	if _, err := s.d.Evidence.PurgeUnheldOfAuthor(ctx, party.Kind(), party.ID()); err != nil {
 		return fmt.Errorf("im：清除寄件人未保全的證據快照：%w", err)
 	}
 	return nil
 }
 
-func (s *Service) partyReleasable(ctx context.Context, kind model.PartyKind, id uuid.UUID) (bool, error) {
+func (s *Service) partyReleasable(ctx context.Context, party model.PartyRef) (bool, error) {
+	var subject locked
+	if buyerID, ok := party.Buyer(); ok {
+		subject.buyerID = buyerID
+	} else if storeID, ok := party.Store(); ok {
+		subject.storeID = storeID
+	} else {
+		return false, errNoParty
+	}
 	releasable := false
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
-		party := locked{storeID: ids.From[ids.StoreID](id)}
-		if kind == model.PartyBuyer {
-			party = locked{buyerID: ids.From[ids.BuyerID](id)}
-		}
 		var err error
-		releasable, err = eraseHolds.Releasable(ctx, s.gate, party)
+		releasable, err = eraseHolds.Releasable(ctx, s.gate, subject)
 		return err
 	})
 	return releasable, err
 }
 
-func (s *Service) partyAccount(ctx context.Context, kind model.PartyKind, id uuid.UUID) (ids.AccountID, error) {
-	if kind == model.PartyBuyer {
-		return s.d.Buyers.AccountIDByBuyerID(ctx, ids.From[ids.BuyerID](id))
+func (s *Service) partyAccount(ctx context.Context, party model.PartyRef) (ids.AccountID, error) {
+	if buyerID, ok := party.Buyer(); ok {
+		return s.d.Buyers.AccountIDByBuyerID(ctx, buyerID)
 	}
-	st, err := s.d.Stores.Store(ctx, ids.From[ids.StoreID](id))
+	storeID, ok := party.Store()
+	if !ok {
+		return ids.AccountID{}, errNoParty
+	}
+	st, err := s.d.Stores.Store(ctx, storeID)
 	return st.AccountID, err
 }
 
-func (s *Service) lockBatch(ctx context.Context, q *store.Queries, kind model.PartyKind, id uuid.UUID, after uuid.UUID) ([]locked, error) {
+func (s *Service) lockBatch(ctx context.Context, q *store.Queries, party model.PartyRef, after uuid.UUID) ([]locked, error) {
 	var batch []locked
-	if kind == model.PartyBuyer {
-		rs, err := q.LockBuyerMessageBatch(ctx, store.LockBuyerMessageBatchParams{BuyerID: ids.From[ids.BuyerID](id), AfterID: after, MaxRows: batchSize})
+	if buyerID, ok := party.Buyer(); ok {
+		rs, err := q.LockBuyerMessageBatch(ctx, store.LockBuyerMessageBatchParams{BuyerID: buyerID, AfterID: after, MaxRows: batchSize})
 		if err != nil {
 			return nil, fmt.Errorf("im：鎖定買家的訊息：%w", err)
 		}
@@ -175,7 +198,11 @@ func (s *Service) lockBatch(ctx context.Context, q *store.Queries, kind model.Pa
 		}
 		return batch, nil
 	}
-	rs, err := q.LockStoreMessageBatch(ctx, store.LockStoreMessageBatchParams{StoreID: ids.From[ids.StoreID](id), AfterID: after, MaxRows: batchSize})
+	storeID, ok := party.Store()
+	if !ok {
+		return nil, errNoParty
+	}
+	rs, err := q.LockStoreMessageBatch(ctx, store.LockStoreMessageBatchParams{StoreID: storeID, AfterID: after, MaxRows: batchSize})
 	if err != nil {
 		return nil, fmt.Errorf("im：鎖定店家的訊息：%w", err)
 	}
@@ -185,7 +212,7 @@ func (s *Service) lockBatch(ctx context.Context, q *store.Queries, kind model.Pa
 	return batch, nil
 }
 
-func (s *Service) eraseMessages(ctx context.Context, kind model.PartyKind, id uuid.UUID, free, held []locked) error {
+func (s *Service) eraseMessages(ctx context.Context, party model.PartyRef, free, held []locked) error {
 	q := s.q(ctx)
 	var keptImages []image
 	for _, m := range held {
@@ -194,7 +221,7 @@ func (s *Service) eraseMessages(ctx context.Context, kind model.PartyKind, id uu
 		}
 	}
 	if len(keptImages) > 0 {
-		account, err := s.partyAccount(ctx, kind, id)
+		account, err := s.partyAccount(ctx, party)
 		if err != nil {
 			return fmt.Errorf("im：讀取寄件人的帳號：%w", err)
 		}
@@ -226,7 +253,11 @@ type worker struct {
 }
 
 func (w *worker) Work(ctx context.Context, job *river.Job[ErasePartyArgs]) error {
-	return w.svc.Erase(ctx, model.PartyKind(job.Args.PartyKind), job.Args.PartyID)
+	party, err := ParseParty(model.PartyKind(job.Args.PartyKind), job.Args.PartyID)
+	if err != nil {
+		return err
+	}
+	return w.svc.Erase(ctx, party)
 }
 
 func (w *worker) Timeout(*river.Job[ErasePartyArgs]) time.Duration { return 5 * time.Minute }

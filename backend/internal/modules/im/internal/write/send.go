@@ -3,6 +3,7 @@ package write
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"unicode/utf8"
 	"uuid"
@@ -223,13 +224,19 @@ func (s *Service) resolve(ctx context.Context, l uitext.Locale, in model.SendInp
 		}
 		buyerID, storeID = c.BuyerID, c.StoreID
 	} else {
-		if in.CounterpartID == uuid.Nil() {
-			return target{}, ids.AccountID{}, apperr.ForUser(apperr.KindInvalidInput, text.ImCounterpartRequired(l)).On("CounterpartID")
+		if in.Counterpart.IsZero() {
+			return target{}, ids.AccountID{}, apperr.ForUser(apperr.KindInvalidInput, text.ImCounterpartRequired(l)).On("Counterpart")
 		}
+		var ok bool
 		if in.Sender.Kind == model.PartyBuyer {
-			buyerID, storeID = in.Sender.BuyerID, ids.From[ids.StoreID](in.CounterpartID)
+			buyerID = in.Sender.BuyerID
+			storeID, ok = in.Counterpart.Store()
 		} else {
-			buyerID, storeID = ids.From[ids.BuyerID](in.CounterpartID), in.Sender.Store.StoreID
+			storeID = in.Sender.Store.StoreID
+			buyerID, ok = in.Counterpart.Buyer()
+		}
+		if !ok {
+			return target{}, ids.AccountID{}, fmt.Errorf("im：%s 寄件人的對象 %s 種類不對", in.Sender.Kind, in.Counterpart)
 		}
 	}
 

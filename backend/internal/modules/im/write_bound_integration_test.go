@@ -28,7 +28,7 @@ func TestWriteTxBeyondTheBoundFails(t *testing.T) {
 		call func() error
 	}{
 		{"Send", lockConversation, conv, func() error {
-			_, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: buyer, CounterpartID: f.s1.UUID(), Type: im.TypeText, Text: "blocked"})
+			_, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: buyer, Counterpart: im.StoreRef(f.s1), Type: im.TypeText, Text: "blocked"})
 			return err
 		}},
 		{"MarkRead", lockConversation, conv, func() error { return f.m.MarkRead(ctx, conv, store, 1) }},
@@ -96,7 +96,7 @@ func TestSendStraddlingLastOKIsResyncedOnReconnect(t *testing.T) {
 	holder := make(chan error, 1)
 	go func() {
 		holder <- f.db.InTx(ctx, func(ctx context.Context) error {
-			m, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(b1), CounterpartID: f.s1.UUID(), Type: im.TypeText, Text: "straddles"})
+			m, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(b1), Counterpart: im.StoreRef(f.s1), Type: im.TypeText, Text: "straddles"})
 			if err != nil {
 				return err
 			}

@@ -170,7 +170,7 @@ const MaxPresenceConversations = 50
 type SendInput struct {
 	Sender         Party
 	ConversationID uuid.UUID
-	CounterpartID  uuid.UUID
+	Counterpart    PartyRef
 	Type           MessageType
 	Text           string
 	StagedToken    string

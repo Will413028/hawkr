@@ -39,7 +39,7 @@ func TestSeqIsConsecutiveUnderConcurrentFirstSends(t *testing.T) {
 	send := func(from im.Party, counterpart interface{ UUID() uuid.UUID }) {
 		defer wg.Done()
 		for i := range 50 {
-			m, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: from, CounterpartID: counterpart.UUID(), Type: im.TypeText, Text: fmt.Sprintf("m%d", i)})
+			m, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: from, Counterpart: partyRef(counterpart), Type: im.TypeText, Text: fmt.Sprintf("m%d", i)})
 			if err != nil {
 				t.Error(err)
 				return
@@ -248,7 +248,7 @@ func TestSendFailsClosedAndWritesNothing(t *testing.T) {
 	t.Run("store lookup fails", func(t *testing.T) {
 		f := setup(t)
 		f.stores.err = fmt.Errorf("seller down")
-		_, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(b1), CounterpartID: f.s1.UUID(), Type: im.TypeText, Text: "hi"})
+		_, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(b1), Counterpart: im.StoreRef(f.s1), Type: im.TypeText, Text: "hi"})
 		if kindOf(err) != apperr.KindUnavailable {
 			t.Fatalf("err = %v", err)
 		}
@@ -260,7 +260,7 @@ func TestSendFailsClosedAndWritesNothing(t *testing.T) {
 		f := setup(t)
 		f.buyers.blocking = true
 		f.orders.err = fmt.Errorf("ordering down")
-		_, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(b1), CounterpartID: f.s1.UUID(), Type: im.TypeText, Text: "hi"})
+		_, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(b1), Counterpart: im.StoreRef(f.s1), Type: im.TypeText, Text: "hi"})
 		if kindOf(err) != apperr.KindUnavailable {
 			t.Fatalf("err = %v", err)
 		}
@@ -419,20 +419,20 @@ func TestPartiesCannotSendOrReceiveAfterClosedOrRetired(t *testing.T) {
 	}
 
 	f.buyerDeleted(t, b1)
-	if _, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(b1), CounterpartID: f.s1.UUID(), Type: im.TypeText, Text: "again"}); kindOf(err) != apperr.KindFailedPrecondition {
+	if _, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(b1), Counterpart: im.StoreRef(f.s1), Type: im.TypeText, Text: "again"}); kindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("已關閉的寄件人：%v", err)
 	}
-	_, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: f.storeParty(t, f.s1), CounterpartID: b1.UUID(), Type: im.TypeText, Text: "anyone there"})
+	_, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: f.storeParty(t, f.s1), Counterpart: im.BuyerRef(b1), Type: im.TypeText, Text: "anyone there"})
 	if kindOf(err) != apperr.KindFailedPrecondition || im.ReasonOf(err) != im.ReasonReceiverDeleted {
 		t.Fatalf("寄給已關閉者：%v", err)
 	}
 
 	f.storeRetired(t, f.s2)
-	_, err = f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(b2), CounterpartID: f.s2.UUID(), Type: im.TypeText, Text: "to retired"})
+	_, err = f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(b2), Counterpart: im.StoreRef(f.s2), Type: im.TypeText, Text: "to retired"})
 	if kindOf(err) != apperr.KindFailedPrecondition || im.ReasonOf(err) != im.ReasonReceiverDeleted {
 		t.Fatalf("寄給已退場的店：%v", err)
 	}
-	_, err = f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: f.storeParty(t, f.s2), CounterpartID: b2.UUID(), Type: im.TypeText, Text: "from retired"})
+	_, err = f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: f.storeParty(t, f.s2), Counterpart: im.BuyerRef(b2), Type: im.TypeText, Text: "from retired"})
 	if kindOf(err) != apperr.KindFailedPrecondition || im.ReasonOf(err) == im.ReasonReceiverDeleted {
 		t.Fatalf("已退場的寄件人要是寄件人已停用，不是 RECEIVER_DELETED：%v", err)
 	}
@@ -478,7 +478,7 @@ func TestPendingDeletionBuyerCanStillSend(t *testing.T) {
 	if n := f.jobs.count("im.hide_buyer"); n != 1 || f.jobs.count("im.erase_party") != 0 {
 		t.Fatalf("關閉之後只排隱藏 job：%d", n)
 	}
-	if _, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(b1), CounterpartID: f.s1.UUID(), Type: im.TypeText, Text: "after"}); kindOf(err) != apperr.KindFailedPrecondition {
+	if _, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(b1), Counterpart: im.StoreRef(f.s1), Type: im.TypeText, Text: "after"}); kindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("關閉之後被擋：%v", err)
 	}
 }
@@ -504,7 +504,7 @@ func TestAStoreOpensAConversationOnlyWithABuyerWhoPaidIt(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	f.orders.paid = false
-	first := im.SendInput{RequestID: uuid.NewV4(), Sender: f.storeParty(t, f.s1), CounterpartID: b1.UUID(), Type: im.TypeText, Text: "hello"}
+	first := im.SendInput{RequestID: uuid.NewV4(), Sender: f.storeParty(t, f.s1), Counterpart: im.BuyerRef(b1), Type: im.TypeText, Text: "hello"}
 	if _, err := f.m.Send(ctx, first); kindOf(err) != apperr.KindNotFound {
 		t.Fatalf("沒有付款訂單：%v", err)
 	}
@@ -657,7 +657,7 @@ func TestImageMessageConfirmsTheAssetAndEraseMarksItDeleted(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	token, asset := f.stage(t, idfixture.Account(idfixture.Number(idfixture.Offset(b1.UUID(), int64(1000)))))
-	m, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(b1), CounterpartID: f.s1.UUID(), Type: im.TypeImage, StagedToken: token})
+	m, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(b1), Counterpart: im.StoreRef(f.s1), Type: im.TypeImage, StagedToken: token})
 	if err != nil || m.Image == nil || m.Image.AssetID != asset {
 		t.Fatalf("%+v %v", m, err)
 	}
@@ -688,7 +688,7 @@ func TestRolledBackImageSendLeavesTheAssetStaged(t *testing.T) {
 		}
 		return nil
 	})
-	in := im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(b1), CounterpartID: f.s1.UUID(), Type: im.TypeImage, StagedToken: token}
+	in := im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(b1), Counterpart: im.StoreRef(f.s1), Type: im.TypeImage, StagedToken: token}
 	if _, err := f.m.Send(ctx, in); err == nil {
 		t.Fatal("訂閱者失敗應讓送出回滾")
 	}
@@ -708,7 +708,7 @@ func TestImageSendRefusesATokenStagedByAnotherAccount(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	token, asset := f.stage(t, idfixture.Account(idfixture.Number(idfixture.Offset(b2.UUID(), int64(1000)))))
-	if _, err := f.m.Send(context.Background(), im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(b1), CounterpartID: f.s1.UUID(), Type: im.TypeImage, StagedToken: token}); err == nil {
+	if _, err := f.m.Send(context.Background(), im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(b1), Counterpart: im.StoreRef(f.s1), Type: im.TypeImage, StagedToken: token}); err == nil {
 		t.Fatal("別的帳號的 token 應被拒絕")
 	}
 	if got := f.assetState(t, asset); got != "STAGED" {
@@ -786,12 +786,12 @@ func TestMessageForReportReturnsTombstonesForHiddenContext(t *testing.T) {
 	visibleText := f.say(t, buyerSide, f.s1, "可見的文字")
 	hiddenText := f.say(t, buyerSide, f.s1, "被隱藏的文字")
 	hidToken, _ := f.stage(t, idfixture.Account(idfixture.Number(idfixture.Offset(b1.UUID(), int64(1000)))))
-	hiddenImage, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: buyerSide, CounterpartID: f.s1.UUID(), Type: im.TypeImage, StagedToken: hidToken})
+	hiddenImage, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: buyerSide, Counterpart: im.StoreRef(f.s1), Type: im.TypeImage, StagedToken: hidToken})
 	if err != nil {
 		t.Fatal(err)
 	}
 	visToken, visAsset := f.stage(t, idfixture.Account(idfixture.Number(idfixture.Offset(b1.UUID(), int64(1000)))))
-	visibleImage, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: buyerSide, CounterpartID: f.s1.UUID(), Type: im.TypeImage, StagedToken: visToken})
+	visibleImage, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: buyerSide, Counterpart: im.StoreRef(f.s1), Type: im.TypeImage, StagedToken: visToken})
 	if err != nil {
 		t.Fatal(err)
 	}

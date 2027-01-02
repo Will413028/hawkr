@@ -496,7 +496,7 @@ func TestBuyerTakedownRacesWithEraseAndSendWithoutDeadlock(t *testing.T) {
 			func() error { _, err := f.decide(t, c, ActionBuyerTakedown, policy.Spam); return err },
 			func() error { return f.im.ErasePartyMessages(context.Background(), im.PartyBuyer, b.UUID()) },
 			func() error {
-				_, err := f.im.Send(context.Background(), im.SendInput{RequestID: uuid.NewV4(), Sender: im.Party{Kind: im.PartyBuyer, BuyerID: b}, CounterpartID: storeID.UUID(), Type: im.TypeText, Text: "並行送出"})
+				_, err := f.im.Send(context.Background(), im.SendInput{RequestID: uuid.NewV4(), Sender: im.Party{Kind: im.PartyBuyer, BuyerID: b}, Counterpart: im.StoreRef(storeID), Type: im.TypeText, Text: "並行送出"})
 				return err
 			},
 		}

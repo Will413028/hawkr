@@ -113,6 +113,7 @@ type (
 	MessagePage         = model.MessagePage
 	Cursor              = model.Cursor
 	SendInput           = model.SendInput
+	PartyRef            = model.PartyRef
 	RelayMessage        = model.RelayMessage
 	ReportedMessage     = model.ReportedMessage
 	ReportedChatMessage = model.ReportedChatMessage
@@ -138,6 +139,10 @@ type (
 	Ended        = live.Ended
 	EndReason    = live.EndReason
 )
+
+func BuyerRef(id ids.BuyerID) PartyRef { return model.BuyerRef(id) }
+
+func StoreRef(id ids.StoreID) PartyRef { return model.StoreRef(id) }
 
 const (
 	PartyBuyer = model.PartyBuyer
@@ -314,7 +319,7 @@ func (m *Module) OnBuyerDeleted(ctx context.Context, e buyer.BuyerDeleted) error
 }
 
 func (m *Module) OnBuyerErasable(ctx context.Context, e buyer.BuyerErasable) error {
-	return m.purge.EnqueueErase(ctx, PartyBuyer, e.BuyerID.UUID())
+	return m.purge.EnqueueErase(ctx, BuyerRef(e.BuyerID))
 }
 
 func (m *Module) HideBuyerMessages(ctx context.Context, buyerID ids.BuyerID) error {
@@ -322,11 +327,15 @@ func (m *Module) HideBuyerMessages(ctx context.Context, buyerID ids.BuyerID) err
 }
 
 func (m *Module) OnStoreRetired(ctx context.Context, e seller.StoreRetired) error {
-	return m.purge.EnqueueErase(ctx, PartyStore, e.StoreID.UUID())
+	return m.purge.EnqueueErase(ctx, StoreRef(e.StoreID))
 }
 
 func (m *Module) ErasePartyMessages(ctx context.Context, kind PartyKind, id uuid.UUID) error {
-	return m.purge.Erase(ctx, kind, id)
+	party, err := purge.ParseParty(kind, id)
+	if err != nil {
+		return err
+	}
+	return m.purge.Erase(ctx, party)
 }
 
 func (m *Module) SweepErase(ctx context.Context) (int, error) { return m.purge.Sweep(ctx) }

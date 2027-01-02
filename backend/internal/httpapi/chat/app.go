@@ -238,7 +238,7 @@ func (h *App) SendMessage(ctx context.Context, req *connect.Request[pb.SendMessa
 
 func (h *App) SendMessageToStore(ctx context.Context, req *connect.Request[pb.SendMessageToStoreRequest]) (*connect.Response[pb.SendMessageToStoreResponse], error) {
 	msg := req.Msg
-	storeID, err := rpc.ParseID("store_id", msg.GetStoreId())
+	storeID, err := rpc.ParseEntityID[ids.StoreID]("store_id", msg.GetStoreId())
 	if err != nil {
 		return nil, err
 	}
@@ -249,7 +249,7 @@ func (h *App) SendMessageToStore(ctx context.Context, req *connect.Request[pb.Se
 	if in.Sender, err = h.buyerParty(ctx); err != nil {
 		return nil, err
 	}
-	in.CounterpartID = storeID
+	in.Counterpart = im.StoreRef(storeID)
 	m, err := h.send(ctx, in, toStorePaths)
 	if err != nil {
 		return nil, err
@@ -270,7 +270,7 @@ func (h *App) SendMessageToBuyer(ctx context.Context, req *connect.Request[pb.Se
 	if in.Sender, err = h.storeParty(ctx); err != nil {
 		return nil, err
 	}
-	in.CounterpartID = buyerID.UUID()
+	in.Counterpart = im.BuyerRef(buyerID)
 	m, err := h.send(ctx, in, toBuyerPaths)
 	if err != nil {
 		return nil, err

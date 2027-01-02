@@ -89,8 +89,8 @@ var (
 		"Text": "content.text", "StagedToken": "content.image_staged_token", "Type": "content",
 		"RequestID": "request_id", "ConversationIDs": "conversation_ids",
 	}
-	toStorePaths = withPath(contentPaths, "CounterpartID", "store_id")
-	toBuyerPaths = withPath(contentPaths, "CounterpartID", "buyer_id")
+	toStorePaths = withPath(contentPaths, "Counterpart", "store_id")
+	toBuyerPaths = withPath(contentPaths, "Counterpart", "buyer_id")
 )
 
 func withPath(base rpc.FieldPaths, k, v string) rpc.FieldPaths {

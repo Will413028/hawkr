@@ -143,9 +143,9 @@ func (f *fixture) sender(kind model.PartyKind) model.Party {
 func (f *fixture) input(kind model.PartyKind) model.SendInput {
 	in := model.SendInput{Sender: f.sender(kind), Type: model.TypeText, Text: "你好", RequestID: uuid.NewV4()}
 	if kind == model.PartyBuyer {
-		in.CounterpartID = storeID.UUID()
+		in.Counterpart = model.StoreRef(storeID)
 	} else {
-		in.CounterpartID = buyerID.UUID()
+		in.Counterpart = model.BuyerRef(buyerID)
 	}
 	return in
 }
@@ -453,7 +453,7 @@ func TestInputValidation(t *testing.T) {
 		"invalid utf8":   func(in *model.SendInput) { in.Text = "a\xffb" },
 		"nul byte":       func(in *model.SendInput) { in.Text = "a\x00b" },
 		"image no token": func(in *model.SendInput) { in.Type, in.Text, in.StagedToken = model.TypeImage, "", "  " },
-		"no counterpart": func(in *model.SendInput) { in.CounterpartID = uuid.Nil() },
+		"no counterpart": func(in *model.SendInput) { in.Counterpart = model.PartyRef{} },
 	} {
 		t.Run(name, func(t *testing.T) {
 			wantKind(t, f.check(model.PartyBuyer, mut), apperr.KindInvalidInput, "")
@@ -502,6 +502,24 @@ func TestCheckInputRequestID(t *testing.T) {
 			var ae *apperr.Error
 			if apperr.KindOf(err) != apperr.KindInvalidInput || !errors.As(err, &ae) || len(ae.FieldViolations()) != 1 || ae.FieldViolations()[0].Field != "RequestID" {
 				t.Fatalf("要回 InvalidInput 指向 RequestID，實際 %v", err)
+			}
+		})
+	}
+}
+
+func TestSendRefusesACounterpartOfTheSendersOwnKind(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		sender      model.PartyKind
+		counterpart model.PartyRef
+	}{
+		"buyer to buyer": {model.PartyBuyer, model.BuyerRef(buyerID)},
+		"store to store": {model.PartyStore, model.StoreRef(storeID)},
+	} {
+		t.Run(name, func(t *testing.T) {
+			err := newFixture().check(c.sender, func(in *model.SendInput) { in.Counterpart = c.counterpart })
+			if err == nil || !strings.Contains(err.Error(), "種類不對") {
+				t.Fatalf("err = %v，預期對象種類不對", err)
 			}
 		})
 	}

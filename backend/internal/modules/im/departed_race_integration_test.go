@@ -58,16 +58,16 @@ func TestAMessageCommittedAfterItsSenderLeftReadsAsErasedThenIsErased(t *testing
 			t.Parallel()
 			f := setup(t)
 			ctx := context.Background()
-			sender, counterpart, reader, id := f.buyerParty(b1), f.s1.UUID(), f.storeParty(t, f.s1), b1
+			sender, counterpart, reader, id := f.buyerParty(b1), im.StoreRef(f.s1), f.storeParty(t, f.s1), b1
 			leave := func() error { return closeBuyerOutside(f.db, b1) }
 			if kind == im.PartyStore {
-				sender, counterpart, reader, id = f.storeParty(t, f.s1), b1.UUID(), f.buyerParty(b1), ids.From[ids.BuyerID](f.s1.UUID())
+				sender, counterpart, reader, id = f.storeParty(t, f.s1), im.BuyerRef(b1), f.buyerParty(b1), ids.From[ids.BuyerID](f.s1.UUID())
 				leave = func() error { return retireStoreOutside(f.db, f.s1) }
 			}
 			var left error
 			f.stores.afterCheck = func() { left = leave() }
 
-			m, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: sender, CounterpartID: counterpart, Type: im.TypeText, Text: "晚到的"})
+			m, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: sender, Counterpart: counterpart, Type: im.TypeText, Text: "晚到的"})
 			if err != nil || left != nil {
 				t.Fatalf("關閉或退場不等送出：send=%v leave=%v", err, left)
 			}
