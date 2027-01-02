@@ -77,10 +77,10 @@ func (s *Service) Recipient(ctx context.Context, a RecipientArgs) error {
 		apply func(q *store.Queries, rows []ownedRow) error
 	}{
 		{"意圖參數", func(q *store.Queries, after uuid.UUID) ([]ownedRow, error) {
-			rows, err := q.LockRecipientIntents(ctx, store.LockRecipientIntentsParams{AfterID: after, AccountID: a.AccountID, Audience: audience, StoreID: ids.UUIDPtr(storeID), MaxRows: batchSize})
+			rows, err := q.LockRecipientIntents(ctx, store.LockRecipientIntentsParams{AfterID: after, AccountID: &a.AccountID, Audience: audience, StoreID: ids.UUIDPtr(storeID), MaxRows: batchSize})
 			list := make([]ownedRow, len(rows))
 			for i, r := range rows {
-				list[i] = ownedRow{id: r.ID, accounts: ids.FromSlice[ids.AccountID](r.AccountIds), stores: ids.FromSlice[ids.StoreID](r.StoreIds)}
+				list[i] = ownedRow{id: r.ID, stores: optionalStore(r.RecipientStoreID)}
 			}
 			return list, err
 		}, func(q *store.Queries, rows []ownedRow) error { return q.ScrubIntentsParams(ctx, rowIDs(rows)) }},

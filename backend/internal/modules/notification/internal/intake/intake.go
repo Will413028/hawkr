@@ -128,6 +128,9 @@ func (s *Service) Process(ctx context.Context, intentID uuid.UUID) error {
 	if err != nil {
 		return fmt.Errorf("讀取通知意圖：%w", err)
 	}
+	if intent.RecipientAccountID != nil {
+		return nil
+	}
 	e, ok := s.d.Registry.Lookup(intent.Type)
 	if !ok {
 		err := fmt.Errorf("通知型別 %q 沒有註冊", intent.Type)
@@ -173,6 +176,9 @@ func (s *Service) Process(ctx context.Context, intentID uuid.UUID) error {
 			s.d.Logger.InfoContext(ctx, "notification.skipped_blocked", "intent_id", intent.ID, "type", intent.Type)
 			return s.scrubSkipped(ctx, intent.ID)
 		}
+		if err := s.recordRecipient(ctx, intent.ID, resolved.Recipient); err != nil {
+			return err
+		}
 		wroteInbox, itemID, err := s.deliver(ctx, intent, spec, resolved)
 		if err != nil {
 			return err
@@ -215,12 +221,20 @@ func (s *Service) skipRecipient(ctx context.Context, intentID uuid.UUID, to regi
 	if releasable {
 		return s.scrubSkipped(ctx, intentID)
 	}
+	return s.recordRecipient(ctx, intentID, to)
+}
+
+func (s *Service) recordRecipient(ctx context.Context, intentID uuid.UUID, to registry.Recipient) error {
 	var storeID *ids.StoreID
 	if !to.StoreID.IsZero() {
 		storeID = &to.StoreID
 	}
-	if err := store.New(s.d.DB.Conn(ctx)).KeepIntentForRecipient(ctx, store.KeepIntentForRecipientParams{ID: intentID, AccountID: &to.AccountID, StoreID: storeID}); err != nil {
-		return fmt.Errorf("記下保留中的通知收件人：%w", err)
+	n, err := store.New(s.d.DB.Conn(ctx)).SetIntentRecipient(ctx, store.SetIntentRecipientParams{ID: intentID, AccountID: &to.AccountID, StoreID: storeID})
+	if err != nil {
+		return fmt.Errorf("記下通知收件人：%w", err)
+	}
+	if n == 0 {
+		return fmt.Errorf("通知意圖 %s 已記下另一位收件人", intentID)
 	}
 	return nil
 }
@@ -237,15 +251,7 @@ var skippedIntentHolds = retention.Policy[registry.Recipient]{
 }
 
 func (s *Service) scrubSkipped(ctx context.Context, intentID uuid.UUID) error {
-	q := store.New(s.d.DB.Conn(ctx))
-	written, err := q.IntentHasRecipientRows(ctx, intentID)
-	if err != nil {
-		return fmt.Errorf("檢查意圖是否已寫過收件人：%w", err)
-	}
-	if written {
-		return nil
-	}
-	if err := q.ScrubIntentParams(ctx, intentID); err != nil {
+	if err := store.New(s.d.DB.Conn(ctx)).ScrubIntentParams(ctx, intentID); err != nil {
 		return fmt.Errorf("清除略過的通知意圖參數：%w", err)
 	}
 	return nil

@@ -5,7 +5,7 @@ ON CONFLICT ON CONSTRAINT intents_idempotency_key_key DO NOTHING
 RETURNING id;
 
 -- name: IntentByID :one
-SELECT id, type, idempotency_key, params, occurred_at, created_at, kept_account_id, kept_store_id FROM notification.intents WHERE id = sqlc.arg(id);
+SELECT id, type, idempotency_key, params, occurred_at, created_at, recipient_account_id, recipient_store_id FROM notification.intents WHERE id = sqlc.arg(id);
 
 -- name: PreferenceOverrides :many
 SELECT channel, enabled FROM notification.preference_overrides
@@ -15,13 +15,6 @@ WHERE account_id = sqlc.arg(account_id) AND audience = sqlc.arg(audience) AND ca
 SELECT EXISTS (
     SELECT 1 FROM notification.inbox_item_intents WHERE intent_id = sqlc.arg(intent_id)
 ) AS linked;
-
--- name: IntentHasRecipientRows :one
-SELECT (EXISTS (
-    SELECT 1 FROM notification.inbox_item_intents l WHERE l.intent_id = sqlc.arg(intent_id)
-) OR EXISTS (
-    SELECT 1 FROM notification.deliveries d WHERE d.intent_id = sqlc.arg(intent_id)
-)) ::boolean AS has_rows;
 
 -- name: UpsertInboxItem :one
 INSERT INTO notification.inbox_items (id, account_id, audience, store_id, type, params, aggregation_key, actor_account_ids, occurred_at, created_at, updated_at)

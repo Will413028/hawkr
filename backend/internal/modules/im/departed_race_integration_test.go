@@ -58,10 +58,10 @@ func TestAMessageCommittedAfterItsSenderLeftReadsAsErasedThenIsErased(t *testing
 			t.Parallel()
 			f := setup(t)
 			ctx := context.Background()
-			sender, counterpart, reader, id := f.buyerParty(b1), im.StoreRef(f.s1), f.storeParty(t, f.s1), b1
+			sender, counterpart, reader, id := f.buyerParty(b1), im.StoreRef(f.s1), f.storeParty(t, f.s1), b1.UUID()
 			leave := func() error { return closeBuyerOutside(f.db, b1) }
 			if kind == im.PartyStore {
-				sender, counterpart, reader, id = f.storeParty(t, f.s1), im.BuyerRef(b1), f.buyerParty(b1), ids.From[ids.BuyerID](f.s1.UUID())
+				sender, counterpart, reader, id = f.storeParty(t, f.s1), im.BuyerRef(b1), f.buyerParty(b1), f.s1.UUID()
 				leave = func() error { return retireStoreOutside(f.db, f.s1) }
 			}
 			var left error
@@ -83,7 +83,7 @@ func TestAMessageCommittedAfterItsSenderLeftReadsAsErasedThenIsErased(t *testing
 			if n, err := f.m.SweepErase(ctx); err != nil || n != 1 {
 				t.Fatalf("補掃要排清除：n=%d err=%v", n, err)
 			}
-			if err := f.m.ErasePartyMessages(ctx, kind, id.UUID()); err != nil {
+			if err := f.m.ErasePartyMessages(ctx, kind, id); err != nil {
 				t.Fatal(err)
 			}
 			if n := f.scalar(t, "SELECT count(*) FROM im.messages WHERE erased_at IS NULL"); n != 0 {

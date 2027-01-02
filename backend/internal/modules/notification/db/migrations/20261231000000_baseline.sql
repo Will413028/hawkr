@@ -4,20 +4,21 @@ CREATE SCHEMA IF NOT EXISTS public;
 CREATE SCHEMA notification;
 
 CREATE TABLE notification.intents (
-    id              UUID        PRIMARY KEY,
-    type            TEXT        NOT NULL,
-    idempotency_key TEXT        NOT NULL,
-    params          JSONB       NOT NULL,
-    occurred_at     TIMESTAMPTZ NOT NULL,
-    created_at      TIMESTAMPTZ NOT NULL,
-    kept_account_id UUID,
-    kept_store_id   UUID,
+    id                   UUID        PRIMARY KEY,
+    type                 TEXT        NOT NULL,
+    idempotency_key      TEXT        NOT NULL,
+    params               JSONB       NOT NULL,
+    occurred_at          TIMESTAMPTZ NOT NULL,
+    created_at           TIMESTAMPTZ NOT NULL,
+    recipient_account_id UUID,
+    recipient_store_id   UUID,
     CONSTRAINT intents_idempotency_key_key UNIQUE (idempotency_key),
     CONSTRAINT intents_type_check CHECK (type ~ '^[a-z][a-z0-9_]{0,62}$'),
     CONSTRAINT intents_idempotency_key_check CHECK (char_length(idempotency_key) BETWEEN 1 AND 200),
     CONSTRAINT intents_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id]))
 );
-CREATE INDEX intents_kept_account ON notification.intents (kept_account_id, id) WHERE kept_account_id IS NOT NULL;
+CREATE INDEX intents_recipient_account ON notification.intents (recipient_account_id, id) WHERE recipient_account_id IS NOT NULL;
+CREATE INDEX intents_recipient_store ON notification.intents (recipient_store_id, id) WHERE recipient_store_id IS NOT NULL;
 CREATE INDEX intents_created ON notification.intents (created_at);
 
 CREATE TABLE notification.announcements (

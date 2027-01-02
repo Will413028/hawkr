@@ -76,14 +76,14 @@ type NotificationInboxItemIntent struct {
 }
 
 type NotificationIntent struct {
-	ID             uuid.UUID
-	Type           string
-	IdempotencyKey string
-	Params         []byte
-	OccurredAt     time.Time
-	CreatedAt      time.Time
-	KeptAccountID  *ids.AccountID
-	KeptStoreID    *ids.StoreID
+	ID                 uuid.UUID
+	Type               string
+	IdempotencyKey     string
+	Params             []byte
+	OccurredAt         time.Time
+	CreatedAt          time.Time
+	RecipientAccountID *ids.AccountID
+	RecipientStoreID   *ids.StoreID
 }
 
 type NotificationPreferenceOverride struct {

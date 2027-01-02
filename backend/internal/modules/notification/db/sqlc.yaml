@@ -38,12 +38,12 @@ sql:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "StoreID"
               pointer: true
-          - column: "notification.intents.kept_account_id"
+          - column: "notification.intents.recipient_account_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AccountID"
               pointer: true
-          - column: "notification.intents.kept_store_id"
+          - column: "notification.intents.recipient_store_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "StoreID"

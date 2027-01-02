@@ -1,7 +1,6 @@
 package purge
 
 import (
-	"cmp"
 	"context"
 	"fmt"
 	"log/slog"
@@ -89,27 +88,11 @@ func (s *Service) Sweep(ctx context.Context) (Swept, error) {
 		}, func(q *store.Queries, ids []uuid.UUID) (int64, error) { return q.DeleteDeliveriesByID(ctx, ids) }},
 		{"意圖", &out.Intents, func(q *store.Queries, cutoff, afterAt time.Time, afterID uuid.UUID) ([]expiredRow, error) {
 			rows, err := q.LockExpiredIntents(ctx, store.LockExpiredIntentsParams{Cutoff: cutoff, AfterAt: afterAt, AfterID: afterID, MaxRows: batchSize})
-			if err != nil || len(rows) == 0 {
-				return nil, err
-			}
-			locked := make([]uuid.UUID, len(rows))
-			for i, r := range rows {
-				locked[i] = r.ID
-			}
-			recipients, err := q.IntentInboxRecipients(ctx, locked)
-			if err != nil {
-				return nil, err
-			}
-			accounts := make(map[uuid.UUID]*ids.AccountID, len(recipients))
-			stores := make(map[uuid.UUID]*ids.StoreID, len(recipients))
-			for _, r := range recipients {
-				accounts[r.IntentID], stores[r.IntentID] = &r.AccountID, r.StoreID
-			}
 			list := make([]expiredRow, len(rows))
 			for i, r := range rows {
-				list[i] = expiredRow{r.ID, cmp.Or(accounts[r.ID], r.KeptAccountID), cmp.Or(stores[r.ID], r.KeptStoreID), r.CreatedAt}
+				list[i] = expiredRow{r.ID, r.RecipientAccountID, r.RecipientStoreID, r.CreatedAt}
 			}
-			return list, nil
+			return list, err
 		}, func(q *store.Queries, ids []uuid.UUID) (int64, error) { return q.DeleteIntentsByID(ctx, ids) }},
 		{"收件匣", &out.InboxItems, func(q *store.Queries, cutoff, afterAt time.Time, afterID uuid.UUID) ([]expiredRow, error) {
 			rows, err := q.LockExpiredInboxItems(ctx, store.LockExpiredInboxItemsParams{Cutoff: cutoff, AfterAt: afterAt, AfterID: afterID, MaxRows: batchSize})

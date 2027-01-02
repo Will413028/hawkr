@@ -84,7 +84,7 @@ func TestSkippingADepartedRecipientWaitsForAHoldBeingPlaced(t *testing.T) {
 		}
 		return nil
 	})
-	if n := f.count(t, `SELECT count(*) FROM notification.intents WHERE idempotency_key = 'test_store_comment:racing' AND params <> '{}'::jsonb AND kept_account_id = $1`, owner); n != 1 {
+	if n := f.count(t, `SELECT count(*) FROM notification.intents WHERE idempotency_key = 'test_store_comment:racing' AND params <> '{}'::jsonb AND recipient_account_id = $1`, owner); n != 1 {
 		t.Fatal("登記中的保留生效後，意圖參數要留著")
 	}
 }

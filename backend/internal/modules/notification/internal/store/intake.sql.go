@@ -89,7 +89,7 @@ func (q *Queries) InsertIntent(ctx context.Context, arg InsertIntentParams) (uui
 }
 
 const intentByID = `-- name: IntentByID :one
-SELECT id, type, idempotency_key, params, occurred_at, created_at, kept_account_id, kept_store_id FROM notification.intents WHERE id = $1
+SELECT id, type, idempotency_key, params, occurred_at, created_at, recipient_account_id, recipient_store_id FROM notification.intents WHERE id = $1
 `
 
 func (q *Queries) IntentByID(ctx context.Context, id uuid.UUID) (NotificationIntent, error) {
@@ -102,25 +102,10 @@ func (q *Queries) IntentByID(ctx context.Context, id uuid.UUID) (NotificationInt
 		&i.Params,
 		&i.OccurredAt,
 		&i.CreatedAt,
-		&i.KeptAccountID,
-		&i.KeptStoreID,
+		&i.RecipientAccountID,
+		&i.RecipientStoreID,
 	)
 	return i, err
-}
-
-const intentHasRecipientRows = `-- name: IntentHasRecipientRows :one
-SELECT (EXISTS (
-    SELECT 1 FROM notification.inbox_item_intents l WHERE l.intent_id = $1
-) OR EXISTS (
-    SELECT 1 FROM notification.deliveries d WHERE d.intent_id = $1
-)) ::boolean AS has_rows
-`
-
-func (q *Queries) IntentHasRecipientRows(ctx context.Context, intentID uuid.UUID) (bool, error) {
-	row := q.db.QueryRow(ctx, intentHasRecipientRows, intentID)
-	var has_rows bool
-	err := row.Scan(&has_rows)
-	return has_rows, err
 }
 
 const linkInboxItemIntent = `-- name: LinkInboxItemIntent :exec

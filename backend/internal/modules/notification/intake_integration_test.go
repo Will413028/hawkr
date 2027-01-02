@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
@@ -514,6 +515,113 @@ func TestAccountDeletionEndingAMeasureNotifiesNobody(t *testing.T) {
 	f.publish(t, moderation.BuyerMeasureEnded{EventID: uuid.NewV7(), OccurredAt: epoch, MeasureID: uuid.NewV7(), BuyerID: idfixture.Buyer(1), AccountID: acct, Kind: moderation.AccountSuspension, Cause: moderation.BuyerMeasureAccountClosed})
 	if n := f.count(t, `SELECT count(*) FROM notification.intents`); n != 0 {
 		t.Fatalf("刪帳號造成的結束寫了 %d 個意圖", n)
+	}
+}
+
+func (f *fixture) intentID(t *testing.T, key string) uuid.UUID {
+	t.Helper()
+	var id uuid.UUID
+	if err := f.db.Pool().QueryRow(context.Background(), `SELECT id FROM notification.intents WHERE idempotency_key = $1`, key).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	return id
+}
+
+func (f *fixture) process(t *testing.T, intentID uuid.UUID) {
+	t.Helper()
+	if err := f.module.intake.Process(context.Background(), intentID); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRerunAfterTheInboxItemWasDeletedDoesNothing(t *testing.T) {
+	f := setupIntake(t)
+	acct := f.newAccount(t)
+	f.mustExec(t, `INSERT INTO notification.preference_overrides (account_id, audience, category, channel, enabled, updated_at) VALUES ($1, 'BUYER', 'LIKE', 'PUSH', false, $2), ($1, 'BUYER', 'LIKE', 'EMAIL', false, $2)`, acct, epoch)
+	f.accept(t, "test_push", pushParams{AccountID: acct, EventID: "rerun"})
+	f.run(t)
+	var items []uuid.UUID
+	rows, err := f.db.Pool().Query(context.Background(), `SELECT id FROM notification.inbox_items WHERE account_id = $1`, acct)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if items, err = pgx.CollectRows(rows, pgx.RowTo[uuid.UUID]); err != nil || len(items) != 1 {
+		t.Fatalf("收件匣列 = %v, %v", items, err)
+	}
+	if err := f.module.BatchDeleteInboxItems(context.Background(), acct, items); err != nil {
+		t.Fatal(err)
+	}
+
+	f.process(t, f.intentID(t, "test_push:rerun"))
+
+	if n := f.inboxCount(t, acct); n != 0 {
+		t.Fatalf("重跑重建了收件匣項目：%d", n)
+	}
+	if n := f.count(t, `SELECT count(*) FROM notification.intents WHERE params <> '{}'::jsonb`); n != 1 {
+		t.Fatal("重跑清掉了參數")
+	}
+}
+
+func TestOverlappingRunsOfOneIntentWriteItOnce(t *testing.T) {
+	f := setupIntake(t)
+	acct := f.newAccount(t)
+	f.accept(t, "test_push", pushParams{AccountID: acct, EventID: "overlap"})
+	id := f.intentID(t, "test_push:overlap")
+	f.hook.arm("account", 0, func() { f.process(t, id) })
+
+	f.process(t, id)
+
+	if inbox, sent := f.inboxCount(t, acct), f.count(t, `SELECT count(*) FROM notification.deliveries WHERE account_id = $1`, acct); inbox != 1 || sent != 2 {
+		t.Fatalf("收件匣 %d 列、投遞紀錄 %d 列，預期 1 與 2", inbox, sent)
+	}
+}
+
+func TestProcessFailsWhenTheIntentAlreadyNamesAnotherRecipient(t *testing.T) {
+	f := setupIntake(t)
+	acct, other := f.newAccount(t), f.newAccount(t)
+	f.accept(t, "test_push", pushParams{AccountID: acct, EventID: "other"})
+	id := f.intentID(t, "test_push:other")
+	f.hook.arm("account", 0, func() {
+		f.mustExec(t, `UPDATE notification.intents SET recipient_account_id = $2 WHERE id = $1`, id, other)
+	})
+
+	err := f.module.intake.Process(context.Background(), id)
+
+	if err == nil || !strings.Contains(err.Error(), id.String()) {
+		t.Fatalf("Process = %v，預期帶意圖 ID 的錯誤", err)
+	}
+	if n := f.count(t, `SELECT count(*) FROM notification.intents WHERE id = $1 AND recipient_account_id = $2`, id, other); n != 1 {
+		t.Fatal("已記下的收件人被覆寫")
+	}
+	if n := f.inboxCount(t, acct); n != 0 {
+		t.Fatalf("收件匣 %d 列，預期 0", n)
+	}
+}
+
+func TestASkippingRunDoesNotScrubAnIntentAnotherRunDelivered(t *testing.T) {
+	f := setupIntake(t)
+	ctx := context.Background()
+	acct := f.newAccount(t)
+	buyerID, err := f.buyer.CurrentBuyerID(ctx, acct)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.accept(t, "test_push", pushParams{AccountID: acct, EventID: "skipping"})
+	id := f.intentID(t, "test_push:skipping")
+	f.hook.arm("account", 0, func() {
+		f.process(t, id)
+		if err := f.buyer.BeginDeletion(ctx, buyerID); err != nil {
+			t.Fatal(err)
+		}
+		if err := f.buyer.CloseForDeletion(ctx, buyerID); err != nil {
+			t.Fatal(err)
+		}
+	})
+
+	f.process(t, id)
+
+	if n := f.count(t, `SELECT count(*) FROM notification.intents WHERE id = $1 AND params <> '{}'::jsonb`, id); n != 1 {
+		t.Fatal("另一次執行已寫過收件人，參數不得清掉")
 	}
 }
 

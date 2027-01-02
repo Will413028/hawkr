@@ -578,7 +578,7 @@ func TestAnIntentForAHeldDepartedRecipientKeepsItsParamsUntilReleased(t *testing
 	if f.inboxCount(t, owner) != 0 || f.count(t, `SELECT count(*) FROM notification.deliveries`) != 0 {
 		t.Fatal("已停用的收件人不送也不建收件匣")
 	}
-	if n := f.count(t, kept+` AND kept_account_id = $1 AND kept_store_id = $2`, owner, storeID); n != 1 {
+	if n := f.count(t, kept+` AND recipient_account_id = $1 AND recipient_store_id = $2`, owner, storeID); n != 1 {
 		t.Fatalf("保留中的意圖參數要留著並記下收件人：%d", n)
 	}
 	sweeper := purge.New(purge.Deps{Logger: slog.New(slog.DiscardHandler), Preservation: preservation.New(preservation.Deps{DB: f.db, Now: time.Now}), DB: f.db, Accounts: f.identity, Jobs: f.jobs, Now: time.Now, StoreAccounts: partyfixture.Each(noBuyerAccount, func(context.Context, ids.StoreID) (ids.AccountID, error) { return owner, nil }).Stores})

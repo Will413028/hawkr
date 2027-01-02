@@ -13,6 +13,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
@@ -511,46 +513,168 @@ func TestRetentionSweepDeletesExpiredRowsOnly(t *testing.T) {
 func TestRetentionSweepChecksHoldsAgainstTheIntentRecipient(t *testing.T) {
 	r := newRetentionFixture(t)
 	held, free := idfixture.Account(1), idfixture.Account(2)
-	keep := func(intent uuid.UUID, account any, store any) {
-		r.f.mustExec(t, `UPDATE notification.intents SET kept_account_id = $2, kept_store_id = $3 WHERE id = $1`, intent, account, store)
+	record := func(intent uuid.UUID, account any, store any) {
+		r.f.mustExec(t, `UPDATE notification.intents SET recipient_account_id = $2, recipient_store_id = $3 WHERE id = $1`, intent, account, store)
 	}
 	inbox := func(account ids.AccountID, intent uuid.UUID) {
 		r.f.mustExec(t, `UPDATE notification.inbox_items SET account_id = $2 WHERE id = $1`, r.inbox(t, 179, intent), account)
 	}
-	inboxHeld := r.intent(t, "inbox-held", 200)
-	inbox(held, inboxHeld)
-	inboxWins := r.intent(t, "inbox-wins", 200)
-	inbox(free, inboxWins)
-	keep(inboxWins, held, nil)
-	keptStoreFills := r.intent(t, "kept-store-fills", 200)
-	inbox(free, keptStoreFills)
-	keep(keptStoreFills, free, idfixture.Store(11))
-	keptHeld := r.intent(t, "kept-held", 200)
-	keep(keptHeld, held, nil)
-	keptFree := r.intent(t, "kept-free", 200)
-	keep(keptFree, free, nil)
+	linkedHeld := r.intent(t, "linked-held", 200)
+	inbox(held, linkedHeld)
+	record(linkedHeld, held, nil)
+	linkedFree := r.intent(t, "linked-free", 200)
+	inbox(free, linkedFree)
+	record(linkedFree, free, nil)
+	linkedStoreHeld := r.intent(t, "linked-store-held", 200)
+	inbox(free, linkedStoreHeld)
+	record(linkedStoreHeld, free, idfixture.Store(11))
+	unlinkedHeld := r.intent(t, "unlinked-held", 200)
+	record(unlinkedHeld, held, nil)
+	unlinkedFree := r.intent(t, "unlinked-free", 200)
+	record(unlinkedFree, free, nil)
+	unlinkedStoreHeld := r.intent(t, "unlinked-store-held", 200)
+	record(unlinkedStoreHeld, free, idfixture.Store(11))
 	nobody := r.intent(t, "nobody", 200)
-	r.f.holdSubject(t, preservation.Account(held))
-	r.f.holdSubject(t, preservation.Store(idfixture.Store(11)))
-
-	if _, err := r.svc.Sweep(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	for _, c := range []struct {
+	releaseAccount := r.f.holdSubject(t, preservation.Account(held))
+	releaseStore := r.f.holdSubject(t, preservation.Store(idfixture.Store(11)))
+	cases := []struct {
 		name string
 		id   uuid.UUID
 		want bool
 	}{
-		{"收件匣的收件人被保留", inboxHeld, true},
-		{"收件匣的收件人優先於 kept 帳號", inboxWins, false},
-		{"收件匣沒有店家時用 kept 店家", keptStoreFills, true},
-		{"只有 kept 且帳號被保留", keptHeld, true},
-		{"只有 kept 且帳號沒被保留", keptFree, false},
-		{"沒有收件匣也沒有 kept", nobody, false},
-	} {
+		{"有收件匣連結且帳號被保留", linkedHeld, true},
+		{"有收件匣連結且沒被保留", linkedFree, false},
+		{"有收件匣連結且店家被保留", linkedStoreHeld, true},
+		{"沒有收件匣且帳號被保留", unlinkedHeld, true},
+		{"沒有收件匣且沒被保留", unlinkedFree, false},
+		{"沒有收件匣且店家被保留", unlinkedStoreHeld, true},
+		{"沒有收件人", nobody, false},
+	}
+
+	if _, err := r.svc.Sweep(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range cases {
 		if got := r.exists(t, "intents", c.id); got != c.want {
 			t.Errorf("%s：存在 = %v，預期 %v", c.name, got, c.want)
 		}
+	}
+	releaseAccount()
+	releaseStore()
+	if _, err := r.svc.Sweep(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range cases {
+		if r.exists(t, "intents", c.id) {
+			t.Errorf("%s：解除保全後要刪掉", c.name)
+		}
+	}
+}
+
+func (r *retentionFixture) processedThenDeletedFromInbox(t *testing.T, account ids.AccountID, audience, category, typ, key string, p any) {
+	t.Helper()
+	ctx := context.Background()
+	for _, ch := range []string{"PUSH", "EMAIL"} {
+		r.f.mustExec(t, `INSERT INTO notification.preference_overrides (account_id, audience, category, channel, enabled, updated_at) VALUES ($1, $2, $3, $4, false, $5) ON CONFLICT DO NOTHING`, account, audience, category, ch, epoch)
+	}
+	r.f.accept(t, typ, p)
+	r.f.run(t)
+	var items []uuid.UUID
+	rows, err := r.f.db.Pool().Query(ctx, `SELECT l.inbox_item_id FROM notification.inbox_item_intents l JOIN notification.intents i ON i.id = l.intent_id WHERE i.idempotency_key = $1`, typ+":"+key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	items, err = pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	if err != nil || len(items) != 1 {
+		t.Fatalf("收件匣列 = %v, %v", items, err)
+	}
+	if err := r.f.module.BatchDeleteInboxItems(ctx, account, items); err != nil {
+		t.Fatal(err)
+	}
+	if n := r.f.count(t, `SELECT (SELECT count(*) FROM notification.inbox_item_intents l JOIN notification.intents i ON i.id = l.intent_id WHERE i.idempotency_key = $1)
+		+ (SELECT count(*) FROM notification.deliveries d JOIN notification.intents i ON i.id = d.intent_id WHERE i.idempotency_key = $1)`, typ+":"+key); n != 0 {
+		t.Fatalf("刪掉收件匣項目後不該還有連結或投遞紀錄：%d", n)
+	}
+	r.f.mustExec(t, `UPDATE notification.intents SET created_at = $2 WHERE idempotency_key = $1`, typ+":"+key, r.ago(200))
+}
+
+func (r *retentionFixture) intentsWithParams(t *testing.T, typ, key string) int {
+	return r.f.count(t, `SELECT count(*) FROM notification.intents WHERE idempotency_key = $1 AND params <> '{}'::jsonb`, typ+":"+key)
+}
+
+func TestExpiryKeepsAHeldIntentAfterTheRecipientDeletedTheInboxItem(t *testing.T) {
+	cases := []struct {
+		name    string
+		process func(t *testing.T, r *retentionFixture, account ids.AccountID) (typ string)
+		subject func(account ids.AccountID) preservation.Subject
+	}{
+		{"帳號被保留", func(t *testing.T, r *retentionFixture, account ids.AccountID) string {
+			r.processedThenDeletedFromInbox(t, account, "BUYER", "LIKE", "test_push", "gone", pushParams{AccountID: account, EventID: "gone"})
+			return "test_push"
+		}, preservation.Account},
+		{"店家被保留", func(t *testing.T, r *retentionFixture, account ids.AccountID) string {
+			r.processedThenDeletedFromInbox(t, account, "STORE", "ORDER", "test_store_note", "gone", storeNoteParams{AccountID: account, StoreID: idfixture.Store(11), EventID: "gone"})
+			return "test_store_note"
+		}, func(ids.AccountID) preservation.Subject { return preservation.Store(idfixture.Store(11)) }},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			r := newRetentionFixture(t)
+			account := r.f.newAccount(t)
+			typ := c.process(t, r, account)
+			release := r.f.holdSubject(t, c.subject(account))
+
+			if _, err := r.svc.Sweep(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			if r.intentsWithParams(t, typ, "gone") != 1 {
+				t.Fatal("保全中的意圖過期也不刪")
+			}
+			release()
+			if _, err := r.svc.Sweep(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			if r.intentsWithParams(t, typ, "gone") != 0 {
+				t.Fatal("解除保全後要刪掉")
+			}
+		})
+	}
+}
+
+func TestExpiryDeletesAnUnheldIntentAfterTheRecipientDeletedTheInboxItem(t *testing.T) {
+	r := newRetentionFixture(t)
+	account := r.f.newAccount(t)
+	r.processedThenDeletedFromInbox(t, account, "BUYER", "LIKE", "test_push", "gone", pushParams{AccountID: account, EventID: "gone"})
+
+	swept, err := r.svc.Sweep(context.Background())
+
+	if err != nil || swept.Intents != 1 || r.intentsWithParams(t, "test_push", "gone") != 0 {
+		t.Fatalf("Sweep = %+v, %v：沒有保全時照常過期刪除", swept, err)
+	}
+}
+
+func TestErasureClearsTheRecipientOfAnIntentWhoseInboxItemWasDeleted(t *testing.T) {
+	r := newRetentionFixture(t)
+	ctx := context.Background()
+	account := r.f.newAccount(t)
+	r.processedThenDeletedFromInbox(t, account, "BUYER", "LIKE", "test_push", "gone", pushParams{AccountID: account, EventID: "gone"})
+	if err := r.f.identity.DeleteAccount(ctx, account); err != nil {
+		t.Fatal(err)
+	}
+	r.f.mustExec(t, `UPDATE identity.accounts SET erasable_at = deleted_at WHERE id = $1`, account)
+	r.f.jobs.takePurges()
+	args := purge.RecipientArgs{AccountID: account}
+
+	if err := r.f.module.purge.Recipient(ctx, args); err != nil {
+		t.Fatal(err)
+	}
+
+	if n := r.f.count(t, `SELECT count(*) FROM notification.intents WHERE idempotency_key = 'test_push:gone'
+		AND params = '{}'::jsonb AND recipient_account_id IS NULL AND recipient_store_id IS NULL`); n != 1 {
+		t.Fatalf("參數與收件人都要清空：%d", n)
+	}
+	if queued := departedSweep(t, r.f); len(queued) != 0 {
+		t.Fatalf("清完之後又排了 %+v", queued)
 	}
 }
 
@@ -670,76 +794,75 @@ func TestDepartedSweepResumesFromItsSavedCursorOntoTheNextPage(t *testing.T) {
 	}
 }
 
-type sharedIntent struct {
-	f          *fixture
-	intent     uuid.UUID
-	inboxOwner ids.AccountID
-	other      ids.AccountID
+type heldIntent struct {
+	f      *fixture
+	intent uuid.UUID
+	owner  ids.AccountID
+	store  *ids.StoreID
 }
 
-func newSharedIntent(t *testing.T, ownerHasDelivery bool, otherStore *ids.StoreID) *sharedIntent {
+func newHeldIntent(t *testing.T, store *ids.StoreID) *heldIntent {
 	t.Helper()
 	f := setupIntake(t)
-	s := &sharedIntent{f: f, intent: uuid.NewV7(), inboxOwner: f.newAccount(t), other: f.newAccount(t)}
-	f.mustExec(t, `INSERT INTO notification.intents (id, type, idempotency_key, params, occurred_at, created_at) VALUES ($1, 'test_push', 'shared', '{"x":1}', $2, $2)`, s.intent, epoch)
-	item := uuid.NewV7()
-	f.mustExec(t, `INSERT INTO notification.inbox_items (id, account_id, audience, type, params, actor_account_ids, occurred_at, created_at, updated_at)
-		VALUES ($1, $2, 'BUYER', 'test_push', '{"x":1}', '{00000000-0000-7000-800a-000000000005}', $3, $3, $3)`, item, s.inboxOwner, epoch)
-	f.mustExec(t, `INSERT INTO notification.inbox_item_intents (intent_id, inbox_item_id) VALUES ($1, $2)`, s.intent, item)
-	sent := func(account ids.AccountID, audience string, store *ids.StoreID) {
-		f.mustExec(t, `INSERT INTO notification.deliveries (id, intent_id, account_id, audience, store_id, channel, status, locale, sent_title, sent_body, sent_at, created_at, updated_at)
-			VALUES ($1, $2, $3, $4, $5, 'PUSH', 'SENT', 'zh-TW', 't', 'b', $6, $6, $6)`, uuid.NewV7(), s.intent, account, audience, store, epoch)
-	}
-	if ownerHasDelivery {
-		sent(s.inboxOwner, "BUYER", nil)
-	}
+	s := &heldIntent{f: f, intent: uuid.NewV7(), owner: f.newAccount(t), store: store}
 	audience := "BUYER"
-	if otherStore != nil {
+	if store != nil {
 		audience = "STORE"
 	}
-	sent(s.other, audience, otherStore)
+	f.mustExec(t, `INSERT INTO notification.intents (id, type, idempotency_key, params, occurred_at, created_at, recipient_account_id, recipient_store_id) VALUES ($1, 'test_push', 'held', '{"x":1}', $2, $2, $3, $4)`, s.intent, epoch, s.owner, store)
+	item := uuid.NewV7()
+	f.mustExec(t, `INSERT INTO notification.inbox_items (id, account_id, audience, store_id, type, params, actor_account_ids, occurred_at, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, 'test_push', '{"x":1}', '{00000000-0000-7000-800a-000000000005}', $5, $5, $5)`, item, s.owner, audience, store, epoch)
+	f.mustExec(t, `INSERT INTO notification.inbox_item_intents (intent_id, inbox_item_id) VALUES ($1, $2)`, s.intent, item)
+	f.mustExec(t, `INSERT INTO notification.deliveries (id, intent_id, account_id, audience, store_id, channel, status, locale, sent_title, sent_body, sent_at, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, 'PUSH', 'SENT', 'zh-TW', 't', 'b', $6, $6, $6)`, uuid.NewV7(), s.intent, s.owner, audience, store, epoch)
 	return s
 }
 
-func (s *sharedIntent) params(t *testing.T) int {
+func (s *heldIntent) params(t *testing.T) int {
 	return s.f.count(t, `SELECT count(*) FROM notification.intents WHERE id = $1 AND params <> '{}'::jsonb`, s.intent)
 }
 
-func (s *sharedIntent) ownerContent(t *testing.T) int {
+func (s *heldIntent) content(t *testing.T) int {
 	return s.f.count(t, `SELECT (SELECT count(*) FROM notification.inbox_items WHERE account_id = $1 AND (params <> '{}'::jsonb OR actor_account_ids <> '{}'))
-		+ (SELECT count(*) FROM notification.deliveries WHERE account_id = $1 AND sent_title IS NOT NULL)`, s.inboxOwner)
+		+ (SELECT count(*) FROM notification.deliveries WHERE account_id = $1 AND sent_title IS NOT NULL)`, s.owner)
 }
 
-func TestSharedIntentParamsStayWhileAnyLinkedRecipientIsHeld(t *testing.T) {
+func heldIntentCases() []struct {
+	name    string
+	store   *ids.StoreID
+	subject func(s *heldIntent) preservation.Subject
+} {
 	store := idfixture.Store(11)
-	cases := []struct {
-		name             string
-		ownerHasDelivery bool
-		store            *ids.StoreID
-		subject          func(s *sharedIntent) preservation.Subject
+	account := func(s *heldIntent) preservation.Subject { return preservation.Account(s.owner) }
+	return []struct {
+		name    string
+		store   *ids.StoreID
+		subject func(s *heldIntent) preservation.Subject
 	}{
-		{"另一人的帳號被保留，本人只有收件匣連結", false, nil, func(s *sharedIntent) preservation.Subject { return preservation.Account(s.other) }},
-		{"另一人的店家被保留，本人也有投遞紀錄", true, &store, func(*sharedIntent) preservation.Subject { return preservation.Store(idfixture.Store(11)) }},
+		{"買家收件人的帳號被保留", nil, account},
+		{"店家收件人的店主帳號被保留", &store, account},
+		{"店家收件人的店家被保留", &store, func(*heldIntent) preservation.Subject { return preservation.Store(idfixture.Store(11)) }},
 	}
-	for _, c := range cases {
+}
+
+func TestIntentParamsStayWhileTheRecipientIsHeld(t *testing.T) {
+	for _, c := range heldIntentCases() {
 		t.Run(c.name, func(t *testing.T) {
 			ctx := context.Background()
-			s := newSharedIntent(t, c.ownerHasDelivery, c.store)
-			if err := s.f.identity.DeleteAccount(ctx, s.inboxOwner); err != nil {
+			s := newHeldIntent(t, c.store)
+			if err := s.f.identity.DeleteAccount(ctx, s.owner); err != nil {
 				t.Fatal(err)
 			}
-			s.f.mustExec(t, `UPDATE identity.accounts SET erasable_at = deleted_at WHERE id = $1`, s.inboxOwner)
+			s.f.mustExec(t, `UPDATE identity.accounts SET erasable_at = deleted_at WHERE id = $1`, s.owner)
 			release := s.f.holdSubject(t, c.subject(s))
-			args := purge.RecipientArgs{AccountID: s.inboxOwner}
+			args := purge.RecipientArgs{AccountID: s.owner}
 			for range 2 {
 				if err := s.f.module.purge.Recipient(ctx, args); err != nil {
 					t.Fatal(err)
 				}
-				if s.params(t) != 1 {
-					t.Fatal("另一位收件人被保留時共用參數不清")
-				}
-				if n := s.ownerContent(t); n != 0 {
-					t.Fatalf("本人的收件匣內容與投遞文字要照清，還有 %d 筆", n)
+				if s.params(t) != 1 || s.content(t) != 2 {
+					t.Fatalf("收件人被保留時參數與內容都不清：參數 %d、內容 %d", s.params(t), s.content(t))
 				}
 			}
 			release()
@@ -751,8 +874,8 @@ func TestSharedIntentParamsStayWhileAnyLinkedRecipientIsHeld(t *testing.T) {
 			if err := s.f.module.purge.Recipient(ctx, queued[0]); err != nil {
 				t.Fatal(err)
 			}
-			if s.params(t) != 0 || s.f.inboxCount(t, s.inboxOwner) != 0 {
-				t.Fatalf("解除後要清掉：參數 %d、收件匣 %d", s.params(t), s.f.inboxCount(t, s.inboxOwner))
+			if s.params(t) != 0 || s.content(t) != 0 || s.f.inboxCount(t, s.owner) != 0 {
+				t.Fatalf("解除後要清掉：參數 %d、內容 %d、收件匣 %d", s.params(t), s.content(t), s.f.inboxCount(t, s.owner))
 			}
 			if again := departedSweep(t, s.f); len(again) != 0 {
 				t.Fatalf("清完之後又排了 %+v", again)
@@ -761,33 +884,38 @@ func TestSharedIntentParamsStayWhileAnyLinkedRecipientIsHeld(t *testing.T) {
 	}
 }
 
-func TestSharedIntentParamsAreClearedAtOnceWithoutAHold(t *testing.T) {
-	s := newSharedIntent(t, false, nil)
-	if err := s.f.module.purge.Recipient(context.Background(), purge.RecipientArgs{AccountID: s.inboxOwner}); err != nil {
+func TestIntentParamsAreClearedAtOnceWithoutAHold(t *testing.T) {
+	s := newHeldIntent(t, nil)
+	if err := s.f.module.purge.Recipient(context.Background(), purge.RecipientArgs{AccountID: s.owner}); err != nil {
 		t.Fatal(err)
 	}
-	if s.params(t) != 0 || s.f.inboxCount(t, s.inboxOwner) != 0 {
-		t.Fatalf("沒有保留時立即清：參數 %d、收件匣 %d", s.params(t), s.f.inboxCount(t, s.inboxOwner))
+	if s.params(t) != 0 || s.f.inboxCount(t, s.owner) != 0 {
+		t.Fatalf("沒有保留時立即清：參數 %d、收件匣 %d", s.params(t), s.f.inboxCount(t, s.owner))
 	}
 }
 
-func TestExpiryKeepsASharedIntentWhileAnyLinkedRecipientIsHeld(t *testing.T) {
-	ctx := context.Background()
-	s := newSharedIntent(t, true, nil)
-	svc := purge.New(purge.Deps{Logger: slog.New(slog.DiscardHandler), Preservation: preservation.New(preservation.Deps{DB: s.f.db, Now: func() time.Time { return epoch.Add(200 * 24 * time.Hour) }}), DB: s.f.db, Accounts: s.f.identity, Jobs: s.f.jobs, Now: func() time.Time { return epoch.Add(200 * 24 * time.Hour) }, StoreAccounts: partyfixture.Each(noBuyerAccount, fakeStoreAccount).Stores})
-	release := s.f.holdSubject(t, preservation.Account(s.other))
-	if _, err := svc.Sweep(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if s.params(t) != 1 {
-		t.Fatal("另一位收件人被保留時到期也不刪共用意圖")
-	}
-	release()
-	if _, err := svc.Sweep(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if s.params(t) != 0 {
-		t.Fatal("解除後到期清除要刪掉共用意圖")
+func TestExpiryKeepsADeliveredIntentWhileItsRecipientIsHeld(t *testing.T) {
+	for _, c := range heldIntentCases() {
+		t.Run(c.name, func(t *testing.T) {
+			ctx := context.Background()
+			s := newHeldIntent(t, c.store)
+			later := func() time.Time { return epoch.Add(200 * 24 * time.Hour) }
+			svc := purge.New(purge.Deps{Logger: slog.New(slog.DiscardHandler), Preservation: preservation.New(preservation.Deps{DB: s.f.db, Now: later}), DB: s.f.db, Accounts: s.f.identity, Jobs: s.f.jobs, Now: later, StoreAccounts: partyfixture.Each(noBuyerAccount, func(context.Context, ids.StoreID) (ids.AccountID, error) { return s.owner, nil }).Stores})
+			release := s.f.holdSubject(t, c.subject(s))
+			if _, err := svc.Sweep(ctx); err != nil {
+				t.Fatal(err)
+			}
+			if s.params(t) != 1 {
+				t.Fatal("收件人被保留時到期也不刪意圖")
+			}
+			release()
+			if _, err := svc.Sweep(ctx); err != nil {
+				t.Fatal(err)
+			}
+			if s.params(t) != 0 {
+				t.Fatal("解除後到期清除要刪掉意圖")
+			}
+		})
 	}
 }
 
@@ -808,15 +936,44 @@ func TestRetentionSweepCountsNothingWhenTheRerunFindsTheRowsGone(t *testing.T) {
 	}
 }
 
-func TestPurgingASharedIntentWaitsForAHoldOnAnotherRecipientBeingPlaced(t *testing.T) {
-	s := newSharedIntent(t, false, nil)
+func TestPurgingAStoreIntentWaitsForAHoldOnTheStoreBeingPlaced(t *testing.T) {
+	store := idfixture.Store(11)
+	s := newHeldIntent(t, &store)
 	registry := preservation.New(preservation.Deps{DB: s.f.db, Now: time.Now})
 	waited := testdb.WaitsBehind(t, s.f.db, func(ctx context.Context) error {
-		return registry.PlaceSubject(ctx, preservation.Account(s.other), preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}, preservation.Indefinite())
+		return registry.PlaceSubject(ctx, preservation.Store(store), preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}, preservation.Indefinite())
 	}, func(ctx context.Context) error {
-		return s.f.module.purge.Recipient(ctx, purge.RecipientArgs{AccountID: s.inboxOwner})
+		return s.f.module.purge.Recipient(ctx, purge.RecipientArgs{AccountID: s.owner})
 	})
 	if !waited || s.params(t) != 1 {
-		t.Fatalf("清除要等正在登記的保留並留住共用參數：waited=%v params=%d", waited, s.params(t))
+		t.Fatalf("清除要等正在登記的保留並留住參數：waited=%v params=%d", waited, s.params(t))
+	}
+}
+
+func TestPurgeKeepsTheInboxRowOfAnIntentWrittenAfterTheIntentStep(t *testing.T) {
+	ctx := context.Background()
+	s := newHeldIntent(t, nil)
+	s.f.mustExec(t, `CREATE FUNCTION notification.test_late_intent() RETURNS trigger LANGUAGE plpgsql AS $f$
+	BEGIN
+		INSERT INTO notification.intents (id, type, idempotency_key, params, occurred_at, created_at, recipient_account_id)
+		VALUES (uuidv7(), OLD.type, 'late', '{"x":2}', OLD.occurred_at, OLD.created_at, OLD.recipient_account_id);
+		INSERT INTO notification.inbox_item_intents (intent_id, inbox_item_id)
+		SELECT i.id, l.inbox_item_id FROM notification.intents i, notification.inbox_item_intents l WHERE i.idempotency_key = 'late' AND l.intent_id = OLD.id;
+		RETURN NULL;
+	END $f$`)
+	s.f.mustExec(t, `CREATE TRIGGER test_late_intent AFTER UPDATE ON notification.intents FOR EACH ROW WHEN (OLD.idempotency_key = 'held') EXECUTE FUNCTION notification.test_late_intent()`)
+	args := purge.RecipientArgs{AccountID: s.owner}
+
+	if err := s.f.module.purge.Recipient(ctx, args); err != nil {
+		t.Fatal(err)
+	}
+	if s.f.inboxCount(t, s.owner) != 1 || s.content(t) != 0 {
+		t.Fatalf("還連著未清參數的收件匣列只清內容：收件匣 %d、內容 %d", s.f.inboxCount(t, s.owner), s.content(t))
+	}
+	if err := s.f.module.purge.Recipient(ctx, args); err != nil {
+		t.Fatal(err)
+	}
+	if n := s.f.count(t, `SELECT count(*) FROM notification.intents WHERE params <> '{}'::jsonb`); n != 0 || s.f.inboxCount(t, s.owner) != 0 {
+		t.Fatalf("下一次清除要清掉：參數 %d、收件匣 %d", n, s.f.inboxCount(t, s.owner))
 	}
 }

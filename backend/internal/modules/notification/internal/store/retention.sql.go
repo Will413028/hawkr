@@ -75,56 +75,6 @@ func (q *Queries) DeleteIntentsByID(ctx context.Context, argIds []uuid.UUID) (in
 	return result.RowsAffected(), nil
 }
 
-const intentInboxRecipients = `-- name: IntentInboxRecipients :many
-SELECT l.intent_id, x.account_id, x.store_id
-FROM notification.inbox_item_intents l
-JOIN notification.inbox_items x ON x.id = l.inbox_item_id
-WHERE l.intent_id = ANY($1::uuid[])
-`
-
-type IntentInboxRecipientsRow struct {
-	IntentID  uuid.UUID
-	AccountID ids.AccountID
-	StoreID   *ids.StoreID
-}
-
-func (q *Queries) IntentInboxRecipients(ctx context.Context, intentIds []uuid.UUID) ([]IntentInboxRecipientsRow, error) {
-	rows, err := q.db.Query(ctx, intentInboxRecipients, intentIds)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []IntentInboxRecipientsRow{}
-	for rows.Next() {
-		var i IntentInboxRecipientsRow
-		if err := rows.Scan(&i.IntentID, &i.AccountID, &i.StoreID); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const keepIntentForRecipient = `-- name: KeepIntentForRecipient :exec
-UPDATE notification.intents
-SET kept_account_id = $1, kept_store_id = $2
-WHERE id = $3
-`
-
-type KeepIntentForRecipientParams struct {
-	AccountID *ids.AccountID
-	StoreID   *ids.StoreID
-	ID        uuid.UUID
-}
-
-func (q *Queries) KeepIntentForRecipient(ctx context.Context, arg KeepIntentForRecipientParams) error {
-	_, err := q.db.Exec(ctx, keepIntentForRecipient, arg.AccountID, arg.StoreID, arg.ID)
-	return err
-}
-
 const listAccountsHoldingData = `-- name: ListAccountsHoldingData :many
 SELECT h.account_id
 FROM (
@@ -137,19 +87,17 @@ FROM (
     UNION ALL
     (SELECT d.account_id
     FROM notification.deliveries d
-    JOIN notification.intents i ON i.id = d.intent_id
     WHERE d.account_id > $1::uuid
-      AND (d.locale IS NOT NULL OR d.sent_title IS NOT NULL OR d.sent_body IS NOT NULL
-        OR (i.type <> 'announcement' AND i.params <> '{}'::jsonb))
+      AND (d.locale IS NOT NULL OR d.sent_title IS NOT NULL OR d.sent_body IS NOT NULL)
     GROUP BY d.account_id
     ORDER BY d.account_id
     LIMIT $2)
     UNION ALL
-    (SELECT kept_account_id AS account_id
+    (SELECT recipient_account_id AS account_id
     FROM notification.intents
-    WHERE kept_account_id > $1::uuid AND params <> '{}'::jsonb
-    GROUP BY kept_account_id
-    ORDER BY kept_account_id
+    WHERE recipient_account_id > $1::uuid AND params <> '{}'::jsonb
+    GROUP BY recipient_account_id
+    ORDER BY recipient_account_id
     LIMIT $2)
     UNION ALL
     (SELECT account_id
@@ -229,14 +177,12 @@ WHERE inbox_items.audience = 'STORE' AND inbox_items.store_id = ANY($1::uuid[])
 UNION
 SELECT d.account_id, d.store_id::uuid AS store_id
 FROM notification.deliveries d
-JOIN notification.intents i ON i.id = d.intent_id
 WHERE d.audience = 'STORE' AND d.store_id = ANY($1::uuid[])
-  AND (d.locale IS NOT NULL OR d.sent_title IS NOT NULL OR d.sent_body IS NOT NULL
-    OR (i.type <> 'announcement' AND i.params <> '{}'::jsonb))
+  AND (d.locale IS NOT NULL OR d.sent_title IS NOT NULL OR d.sent_body IS NOT NULL)
 UNION
-SELECT k.kept_account_id::uuid AS account_id, k.kept_store_id::uuid AS store_id
+SELECT k.recipient_account_id::uuid AS account_id, k.recipient_store_id::uuid AS store_id
 FROM notification.intents k
-WHERE k.kept_store_id = ANY($1::uuid[]) AND k.params <> '{}'::jsonb
+WHERE k.recipient_store_id = ANY($1::uuid[]) AND k.params <> '{}'::jsonb
 ORDER BY store_id, account_id
 `
 
@@ -405,7 +351,7 @@ func (q *Queries) LockExpiredInboxItems(ctx context.Context, arg LockExpiredInbo
 }
 
 const lockExpiredIntents = `-- name: LockExpiredIntents :many
-SELECT i.id, i.kept_account_id, i.kept_store_id, i.created_at
+SELECT i.id, i.recipient_account_id, i.recipient_store_id, i.created_at
 FROM notification.intents i
 WHERE i.created_at < $1
   AND NOT EXISTS (SELECT 1 FROM notification.deliveries d WHERE d.intent_id = i.id)
@@ -423,10 +369,10 @@ type LockExpiredIntentsParams struct {
 }
 
 type LockExpiredIntentsRow struct {
-	ID            uuid.UUID
-	KeptAccountID *ids.AccountID
-	KeptStoreID   *ids.StoreID
-	CreatedAt     time.Time
+	ID                 uuid.UUID
+	RecipientAccountID *ids.AccountID
+	RecipientStoreID   *ids.StoreID
+	CreatedAt          time.Time
 }
 
 func (q *Queries) LockExpiredIntents(ctx context.Context, arg LockExpiredIntentsParams) ([]LockExpiredIntentsRow, error) {
@@ -445,8 +391,8 @@ func (q *Queries) LockExpiredIntents(ctx context.Context, arg LockExpiredIntents
 		var i LockExpiredIntentsRow
 		if err := rows.Scan(
 			&i.ID,
-			&i.KeptAccountID,
-			&i.KeptStoreID,
+			&i.RecipientAccountID,
+			&i.RecipientStoreID,
 			&i.CreatedAt,
 		); err != nil {
 			return nil, err
@@ -570,53 +516,14 @@ func (q *Queries) LockRecipientInboxItems(ctx context.Context, arg LockRecipient
 }
 
 const lockRecipientIntents = `-- name: LockRecipientIntents :many
-SELECT s.id, ARRAY(
-    SELECT x.account_id
-    FROM notification.inbox_item_intents l
-    JOIN notification.inbox_items x ON x.id = l.inbox_item_id
-    WHERE l.intent_id = s.id
-    UNION
-    SELECT d.account_id
-    FROM notification.deliveries d
-    WHERE d.intent_id = s.id
-    UNION
-    SELECT s.kept_account_id WHERE s.kept_account_id IS NOT NULL
-)::uuid[] AS account_ids, ARRAY(
-    SELECT x.store_id
-    FROM notification.inbox_item_intents l
-    JOIN notification.inbox_items x ON x.id = l.inbox_item_id
-    WHERE l.intent_id = s.id AND x.store_id IS NOT NULL
-    UNION
-    SELECT d.store_id
-    FROM notification.deliveries d
-    WHERE d.intent_id = s.id AND d.store_id IS NOT NULL
-    UNION
-    SELECT s.kept_store_id WHERE s.kept_store_id IS NOT NULL
-)::uuid[] AS store_ids
+SELECT s.id, s.recipient_store_id
 FROM notification.intents s
 WHERE s.id > $1::uuid
   AND s.params <> '{}'::jsonb
   AND NOT EXISTS (SELECT 1 FROM notification.announcements an WHERE an.id = s.id)
-  AND s.id IN (
-    SELECT l.intent_id
-    FROM notification.inbox_item_intents l
-    JOIN notification.inbox_items x ON x.id = l.inbox_item_id
-    WHERE x.account_id = $2
-      AND ($3::text IS NULL OR x.audience = $3::text)
-      AND ($4::uuid IS NULL OR x.store_id = $4::uuid)
-    UNION
-    SELECT d.intent_id
-    FROM notification.deliveries d
-    WHERE d.account_id = $2
-      AND ($3::text IS NULL OR d.audience = $3::text)
-      AND ($4::uuid IS NULL OR d.store_id = $4::uuid)
-    UNION
-    SELECT k.id
-    FROM notification.intents k
-    WHERE k.kept_account_id = $2
-      AND ($3::text IS NULL OR (k.kept_store_id IS NOT NULL) = ($3::text = 'STORE'))
-      AND ($4::uuid IS NULL OR k.kept_store_id = $4::uuid)
-  )
+  AND s.recipient_account_id = $2
+  AND ($3::text IS NULL OR (s.recipient_store_id IS NOT NULL) = ($3::text = 'STORE'))
+  AND ($4::uuid IS NULL OR s.recipient_store_id = $4::uuid)
 ORDER BY s.id
 LIMIT $5
 FOR UPDATE OF s
@@ -624,16 +531,15 @@ FOR UPDATE OF s
 
 type LockRecipientIntentsParams struct {
 	AfterID   uuid.UUID
-	AccountID ids.AccountID
+	AccountID *ids.AccountID
 	Audience  *string
 	StoreID   *uuid.UUID
 	MaxRows   int32
 }
 
 type LockRecipientIntentsRow struct {
-	ID         uuid.UUID
-	AccountIds []uuid.UUID
-	StoreIds   []uuid.UUID
+	ID               uuid.UUID
+	RecipientStoreID *ids.StoreID
 }
 
 func (q *Queries) LockRecipientIntents(ctx context.Context, arg LockRecipientIntentsParams) ([]LockRecipientIntentsRow, error) {
@@ -651,7 +557,7 @@ func (q *Queries) LockRecipientIntents(ctx context.Context, arg LockRecipientInt
 	items := []LockRecipientIntentsRow{}
 	for rows.Next() {
 		var i LockRecipientIntentsRow
-		if err := rows.Scan(&i.ID, &i.AccountIds, &i.StoreIds); err != nil {
+		if err := rows.Scan(&i.ID, &i.RecipientStoreID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -674,7 +580,7 @@ func (q *Queries) ScrubDeliveriesText(ctx context.Context, argIds []uuid.UUID) e
 const scrubIntentParams = `-- name: ScrubIntentParams :exec
 UPDATE notification.intents
 SET params = '{}'::jsonb
-WHERE id = $1 AND params <> '{}'::jsonb
+WHERE id = $1 AND params <> '{}'::jsonb AND recipient_account_id IS NULL
 `
 
 func (q *Queries) ScrubIntentParams(ctx context.Context, id uuid.UUID) error {
@@ -683,10 +589,33 @@ func (q *Queries) ScrubIntentParams(ctx context.Context, id uuid.UUID) error {
 }
 
 const scrubIntentsParams = `-- name: ScrubIntentsParams :exec
-UPDATE notification.intents SET params = '{}'::jsonb WHERE id = ANY($1::uuid[])
+UPDATE notification.intents SET params = '{}'::jsonb, recipient_account_id = NULL, recipient_store_id = NULL
+WHERE id = ANY($1::uuid[])
 `
 
 func (q *Queries) ScrubIntentsParams(ctx context.Context, argIds []uuid.UUID) error {
 	_, err := q.db.Exec(ctx, scrubIntentsParams, argIds)
 	return err
+}
+
+const setIntentRecipient = `-- name: SetIntentRecipient :execrows
+UPDATE notification.intents
+SET recipient_account_id = $1, recipient_store_id = $2
+WHERE id = $3
+  AND (recipient_account_id IS NULL
+    OR (recipient_account_id = $1 AND recipient_store_id IS NOT DISTINCT FROM $2))
+`
+
+type SetIntentRecipientParams struct {
+	AccountID *ids.AccountID
+	StoreID   *ids.StoreID
+	ID        uuid.UUID
+}
+
+func (q *Queries) SetIntentRecipient(ctx context.Context, arg SetIntentRecipientParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setIntentRecipient, arg.AccountID, arg.StoreID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
