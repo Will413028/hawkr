@@ -43,7 +43,11 @@ type Executor struct {
 var _ run.Executor = Executor{}
 
 type turnIDs struct {
-	request, conversation, revision, turn, run uuid.UUID
+	request      ids.ProcurementRequestID
+	conversation ids.ProcurementConversationID
+	revision     ids.RequestRevisionID
+	turn         ids.TurnID
+	run          ids.AgentRunID
 }
 
 type loaded struct {
@@ -53,7 +57,7 @@ type loaded struct {
 	optionID       string
 	source         string
 	locale         uitext.Locale
-	conversationID uuid.UUID
+	conversationID ids.ProcurementConversationID
 	prior          priorState
 	active         *store.ProcurementRequestRevision
 	request        store.ProcurementRequest
@@ -161,10 +165,10 @@ func loadPrior(ctx context.Context, q *store.Queries, req store.ProcurementReque
 }
 
 func (e Executor) commit(ctx context.Context, ld loaded, d decision, now time.Time) error {
-	id := turnIDs{request: ld.run.RequestID, conversation: ld.conversationID, revision: uuid.NewV7(), turn: uuid.NewV7(), run: ld.run.ID}
-	var interruptID uuid.UUID
+	id := turnIDs{request: ld.run.RequestID, conversation: ld.conversationID, revision: ids.New[ids.RequestRevisionID](uuid.NewV7), turn: ids.New[ids.TurnID](uuid.NewV7), run: ld.run.ID}
+	var interruptID ids.AgentInterruptID
 	if d.interrupt != nil {
-		interruptID = uuid.NewV7()
+		interruptID = ids.New[ids.AgentInterruptID](uuid.NewV7)
 	}
 	tr, err := turnResultWire(d, id, now, interruptID)
 	if err != nil {
@@ -210,7 +214,7 @@ func (e Executor) commit(ctx context.Context, ld loaded, d decision, now time.Ti
 			return &run.InvalidTransitionError{From: cur.Status, To: run.StatusSucceeded}
 		}
 
-		var parent *uuid.UUID
+		var parent *ids.RequestRevisionID
 		if ld.active != nil {
 			parent = &ld.active.ID
 		}

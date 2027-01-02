@@ -2,7 +2,6 @@ package model
 
 import (
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
@@ -62,7 +61,7 @@ const (
 )
 
 type DelegationAuthorization struct {
-	ID                    uuid.UUID
+	ID                    ids.DelegationAuthorizationID
 	StoreID               ids.StoreID
 	Source                AuthorizationSource
 	SourceReference       string
@@ -84,8 +83,8 @@ type DelegationAuthorization struct {
 }
 
 type AuthorizationAuditEntry struct {
-	ID              uuid.UUID
-	AuthorizationID uuid.UUID
+	ID              ids.DelegationAuditLogID
+	AuthorizationID ids.DelegationAuthorizationID
 	StoreID         ids.StoreID
 	Action          AuthorizationAction
 	ActorAdminID    ids.AdminID
@@ -112,20 +111,20 @@ type DelegationAuthorizationFilter struct {
 type ListDelegationAuthorizationsInput struct {
 	AdminID ids.AdminID
 	Filter  DelegationAuthorizationFilter
-	Paging  DelegationPaging
+	Paging  DelegationPaging[ids.DelegationAuthorizationID]
 }
 
 type DelegationAuthorizationHistoryInput struct {
 	AdminID ids.AdminID
 	StoreID ids.StoreID
-	Paging  DelegationPaging
+	Paging  DelegationPaging[ids.DelegationAuditLogID]
 }
 
 type DelegationAuthorizationPage struct {
 	Authorizations []DelegationAuthorization
 	Total          int64
-	Paging         DelegationPaging
-	Next           *PageKey
+	Paging         DelegationPaging[ids.DelegationAuthorizationID]
+	Next           *PageKey[ids.DelegationAuthorizationID]
 }
 
 type DelegationAuthorizationPanel struct {
@@ -174,6 +173,6 @@ type RevokedAuthorization struct {
 type AuthorizationHistoryPage struct {
 	Entries []AuthorizationAuditEntry
 	Total   int64
-	Paging  DelegationPaging
-	Next    *PageKey
+	Paging  DelegationPaging[ids.DelegationAuditLogID]
+	Next    *PageKey[ids.DelegationAuditLogID]
 }

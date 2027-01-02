@@ -38,8 +38,8 @@ type fixture struct {
 	t             *testing.T
 	d             *db.DB
 	buyer         ids.BuyerID
-	request       uuid.UUID
-	revision      uuid.UUID
+	request       ids.ProcurementRequestID
+	revision      ids.RequestRevisionID
 	revisionNo    int32
 	bus           *events.Bus
 	stores        stores
@@ -47,9 +47,9 @@ type fixture struct {
 	now           time.Time
 	published     []model.RfqPublished
 	subscriberErr error
-	lastSet       uuid.UUID
-	lastCands     []uuid.UUID
-	lastSetRev    uuid.UUID
+	lastSet       ids.CandidateSetID
+	lastCands     []ids.CandidateID
+	lastSetRev    ids.RequestRevisionID
 }
 
 func newFixture(t *testing.T) *fixture {
@@ -77,10 +77,10 @@ func (f *fixture) sibling(buyerID ids.BuyerID) *fixture {
 
 func (f *fixture) adopt(buyerID ids.BuyerID) {
 	ctx := context.Background()
-	f.buyer, f.request, f.revision, f.revisionNo = buyerID, uuid.NewV7(), uuid.NewV7(), 0
+	f.buyer, f.request, f.revision, f.revisionNo = buyerID, ids.New[ids.ProcurementRequestID](uuid.NewV7), ids.New[ids.RequestRevisionID](uuid.NewV7), 0
 	q := store.New(f.d.Conn(ctx))
 	must(f.t, q.InsertRequest(ctx, store.InsertRequestParams{ID: f.request, BuyerID: &buyerID, Now: start}))
-	must(f.t, q.InsertConversation(ctx, store.InsertConversationParams{ID: uuid.NewV7(), BuyerID: buyerID, RequestID: f.request, Now: start}))
+	must(f.t, q.InsertConversation(ctx, store.InsertConversationParams{ID: ids.New[ids.ProcurementConversationID](uuid.NewV7), BuyerID: buyerID, RequestID: f.request, Now: start}))
 	f.revise(func(p *store.InsertRevisionParams) {})
 	f.setStatus("REQUIREMENT_READY")
 }
@@ -136,7 +136,7 @@ func (f *fixture) revise(edit func(*store.InsertRevisionParams)) {
 	ctx := context.Background()
 	q := store.New(f.d.Conn(ctx))
 	owner := f.buyer
-	var parent *uuid.UUID
+	var parent *ids.RequestRevisionID
 	if f.revisionNo > 0 {
 		if _, err := q.SupersedeActiveRevision(ctx, store.SupersedeActiveRevisionParams{RequestID: f.request, BuyerID: &owner}); err != nil {
 			f.t.Fatal(err)
@@ -146,7 +146,7 @@ func (f *fixture) revise(edit func(*store.InsertRevisionParams)) {
 	}
 	f.revisionNo++
 	p := store.InsertRevisionParams{
-		ID: uuid.NewV7(), RevisionNo: f.revisionNo, ParentRevisionID: parent, Item: ptr("帆布袋"), Quantity: ptr(int32(3)), Unit: ptr("PIECE"),
+		ID: ids.New[ids.RequestRevisionID](uuid.NewV7), RevisionNo: f.revisionNo, ParentRevisionID: parent, Item: ptr("帆布袋"), Quantity: ptr(int32(3)), Unit: ptr("PIECE"),
 		RegionCode: ptr("TW"), AdministrativeArea: ptr("63000"), Locality: ptr("63000020"), Now: start, RequestID: f.request, BuyerID: &owner,
 	}
 	edit(&p)
@@ -156,22 +156,22 @@ func (f *fixture) revise(edit func(*store.InsertRevisionParams)) {
 	f.revision = p.ID
 }
 
-func (f *fixture) searched(stores ...ids.StoreID) (uuid.UUID, []uuid.UUID) {
+func (f *fixture) searched(stores ...ids.StoreID) (ids.CandidateSetID, []ids.CandidateID) {
 	f.t.Helper()
 	set, idList := f.seedSearch(stores...)
 	f.exec(`UPDATE procurement.requests SET status = 'MATCHING' WHERE id = $1`, f.request)
 	return set, idList
 }
 
-func (f *fixture) seedSearch(stores ...ids.StoreID) (uuid.UUID, []uuid.UUID) {
+func (f *fixture) seedSearch(stores ...ids.StoreID) (ids.CandidateSetID, []ids.CandidateID) {
 	f.t.Helper()
 	ctx := context.Background()
 	q := store.New(f.d.Conn(ctx))
-	set := uuid.NewV7()
+	set := ids.New[ids.CandidateSetID](uuid.NewV7)
 	must(f.t, q.InsertCandidateSet(ctx, store.InsertCandidateSetParams{ID: set, RequestID: f.request, RequestRevisionID: f.revision, BuyerID: f.buyer.UUID(), Now: f.now}))
-	idList := make([]uuid.UUID, len(stores))
+	idList := make([]ids.CandidateID, len(stores))
 	for i, s := range stores {
-		idList[i] = uuid.NewV7()
+		idList[i] = ids.New[ids.CandidateID](uuid.NewV7)
 		must(f.t, q.InsertCandidate(ctx, store.InsertCandidateParams{ID: idList[i], CandidateSetID: set, StoreID: s, SourceID: "p", Rank: int32(i), Now: f.now}))
 	}
 	f.exec(`INSERT INTO procurement.agent_runs (id, buyer_id, request_id, candidate_set_id, run_type, status, client_request_id, created_at, updated_at)
@@ -196,7 +196,7 @@ func (f *fixture) count(sql string, args ...any) int {
 	return n
 }
 
-func (f *fixture) approvalState(id uuid.UUID) (string, int32) {
+func (f *fixture) approvalState(id ids.PublicationApprovalID) (string, int32) {
 	f.t.Helper()
 	var state string
 	var version int32
@@ -225,7 +225,7 @@ func (f *fixture) publicationIn() rfq.PreviewPublicationInput {
 	return f.directIn(f.lastSet, f.lastCands[0])
 }
 
-func (f *fixture) directIn(set uuid.UUID, candidates ...uuid.UUID) rfq.PreviewPublicationInput {
+func (f *fixture) directIn(set ids.CandidateSetID, candidates ...ids.CandidateID) rfq.PreviewPublicationInput {
 	in := rfq.PreviewPublicationInput{
 		BuyerID: f.buyer, RequestID: f.request, ClientRequestID: uuid.NewV7(), ExpectedRevisionID: f.revision, LowerBoundAmount: 100, UpperBoundAmount: 200,
 		CandidateSetID: set, SelectedCandidateIDs: candidates,

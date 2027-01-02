@@ -476,7 +476,7 @@ func TestSuspendedEventCreatesTheInboxRow(t *testing.T) {
 		t.Fatalf("參數快照組不出停權通知：%v %+v", err, r)
 	}
 	jobs, unique := f.jobs.deliverJobs()
-	var deliveryID uuid.UUID
+	var deliveryID ids.DeliveryID
 	if err := f.db.Pool().QueryRow(context.Background(), `SELECT id FROM notification.deliveries WHERE account_id = $1 AND channel = 'EMAIL'`, acct).Scan(&deliveryID); err != nil {
 		t.Fatal(err)
 	}
@@ -518,16 +518,16 @@ func TestAccountDeletionEndingAMeasureNotifiesNobody(t *testing.T) {
 	}
 }
 
-func (f *fixture) intentID(t *testing.T, key string) uuid.UUID {
+func (f *fixture) intentID(t *testing.T, key string) ids.NotificationIntentID {
 	t.Helper()
-	var id uuid.UUID
+	var id ids.NotificationIntentID
 	if err := f.db.Pool().QueryRow(context.Background(), `SELECT id FROM notification.intents WHERE idempotency_key = $1`, key).Scan(&id); err != nil {
 		t.Fatal(err)
 	}
 	return id
 }
 
-func (f *fixture) process(t *testing.T, intentID uuid.UUID) {
+func (f *fixture) process(t *testing.T, intentID ids.NotificationIntentID) {
 	t.Helper()
 	if err := f.module.intake.Process(context.Background(), intentID); err != nil {
 		t.Fatal(err)
@@ -540,12 +540,12 @@ func TestRerunAfterTheInboxItemWasDeletedDoesNothing(t *testing.T) {
 	f.mustExec(t, `INSERT INTO notification.preference_overrides (account_id, audience, category, channel, enabled, updated_at) VALUES ($1, 'BUYER', 'LIKE', 'PUSH', false, $2), ($1, 'BUYER', 'LIKE', 'EMAIL', false, $2)`, acct, epoch)
 	f.accept(t, "test_push", pushParams{AccountID: acct, EventID: "rerun"})
 	f.run(t)
-	var items []uuid.UUID
+	var items []ids.InboxItemID
 	rows, err := f.db.Pool().Query(context.Background(), `SELECT id FROM notification.inbox_items WHERE account_id = $1`, acct)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if items, err = pgx.CollectRows(rows, pgx.RowTo[uuid.UUID]); err != nil || len(items) != 1 {
+	if items, err = pgx.CollectRows(rows, pgx.RowTo[ids.InboxItemID]); err != nil || len(items) != 1 {
 		t.Fatalf("收件匣列 = %v, %v", items, err)
 	}
 	if err := f.module.BatchDeleteInboxItems(context.Background(), acct, items); err != nil {
@@ -693,7 +693,7 @@ func TestSameEventTwiceMakesOneIntentAndOneInboxRow(t *testing.T) {
 	if n := f.run(t); n != 1 {
 		t.Fatalf("job %d 個，預期 1（重複事件不再排）", n)
 	}
-	var intentID uuid.UUID
+	var intentID ids.NotificationIntentID
 	if err := f.db.Pool().QueryRow(context.Background(), `SELECT id FROM notification.intents`).Scan(&intentID); err != nil {
 		t.Fatal(err)
 	}
@@ -824,7 +824,7 @@ func TestDeliveryChannelsEachGetARecordAndAJobInTheSameTransaction(t *testing.T)
 			t.Fatalf("渠道 job %s 沒有對應的 PENDING 投遞紀錄", j.DeliveryID)
 		}
 	}
-	var intentID uuid.UUID
+	var intentID ids.NotificationIntentID
 	if err := f.db.Pool().QueryRow(context.Background(), `SELECT id FROM notification.intents`).Scan(&intentID); err != nil {
 		t.Fatal(err)
 	}
@@ -847,7 +847,7 @@ func TestRetryOfAMergedIntentDoesNotCreateARowAfterTheRowWasRead(t *testing.T) {
 		t.Fatalf("A 寫入、B 合併，應該 1 列；現在 %d", got)
 	}
 	f.mustExec(t, `UPDATE notification.inbox_items SET read_at = $2 WHERE account_id = $1`, acct, epoch)
-	var intentB uuid.UUID
+	var intentB ids.NotificationIntentID
 	if err := f.db.Pool().QueryRow(context.Background(), `SELECT id FROM notification.intents WHERE idempotency_key = 'test_like:B'`).Scan(&intentB); err != nil {
 		t.Fatal(err)
 	}
@@ -962,7 +962,7 @@ func TestListInboxSkipsARowThatCannotRender(t *testing.T) {
 	f.accept(t, "test_like", likeParams{AccountID: acct, EventID: "e1", PostID: "p", ActorID: idfixture.OffsetAccount(acct, 1)})
 	f.accept(t, "test_push", pushParams{AccountID: acct, EventID: "e2"})
 	f.run(t)
-	var badID uuid.UUID
+	var badID ids.InboxItemID
 	if err := f.db.Pool().QueryRow(context.Background(),
 		`UPDATE notification.inbox_items SET params = '"broken"'::jsonb WHERE account_id = $1 AND type = 'test_like' RETURNING id`, acct).Scan(&badID); err != nil {
 		t.Fatal(err)

@@ -18,8 +18,8 @@ SELECT id, request_id, request_revision_id, buyer_id, created_at FROM procuremen
 `
 
 type GetCandidateSetForBuyerParams struct {
-	ID        uuid.UUID
-	RequestID uuid.UUID
+	ID        ids.CandidateSetID
+	RequestID ids.ProcurementRequestID
 	BuyerID   uuid.UUID
 }
 
@@ -44,13 +44,13 @@ LIMIT 1
 `
 
 type GetLatestSucceededSearchSetParams struct {
-	RequestID uuid.UUID
+	RequestID ids.ProcurementRequestID
 	BuyerID   ids.BuyerID
 }
 
-func (q *Queries) GetLatestSucceededSearchSet(ctx context.Context, arg GetLatestSucceededSearchSetParams) (*uuid.UUID, error) {
+func (q *Queries) GetLatestSucceededSearchSet(ctx context.Context, arg GetLatestSucceededSearchSetParams) (*ids.CandidateSetID, error) {
 	row := q.db.QueryRow(ctx, getLatestSucceededSearchSet, arg.RequestID, arg.BuyerID)
-	var candidate_set_id *uuid.UUID
+	var candidate_set_id *ids.CandidateSetID
 	err := row.Scan(&candidate_set_id)
 	return candidate_set_id, err
 }
@@ -61,8 +61,8 @@ VALUES ($1, $2, $3, $4, $5, $6)
 `
 
 type InsertCandidateParams struct {
-	ID             uuid.UUID
-	CandidateSetID uuid.UUID
+	ID             ids.CandidateID
+	CandidateSetID ids.CandidateSetID
 	StoreID        ids.StoreID
 	SourceID       string
 	Rank           int32
@@ -87,9 +87,9 @@ VALUES ($1, $2, $3, $4::uuid, $5)
 `
 
 type InsertCandidateSetParams struct {
-	ID                uuid.UUID
-	RequestID         uuid.UUID
-	RequestRevisionID uuid.UUID
+	ID                ids.CandidateSetID
+	RequestID         ids.ProcurementRequestID
+	RequestRevisionID ids.RequestRevisionID
 	BuyerID           uuid.UUID
 	Now               time.Time
 }
@@ -113,7 +113,7 @@ ORDER BY c.rank, c.id
 `
 
 type ListCandidatesParams struct {
-	CandidateSetID uuid.UUID
+	CandidateSetID ids.CandidateSetID
 	BuyerID        uuid.UUID
 }
 
@@ -156,9 +156,9 @@ WHERE c.id = $3 AND c.candidate_set_id = s.id AND s.id = $4 AND s.request_id = $
 type SetCandidateSelectedParams struct {
 	Selected       bool
 	Now            time.Time
-	ID             uuid.UUID
-	CandidateSetID uuid.UUID
-	RequestID      uuid.UUID
+	ID             ids.CandidateID
+	CandidateSetID ids.CandidateSetID
+	RequestID      ids.ProcurementRequestID
 	BuyerID        uuid.UUID
 }
 

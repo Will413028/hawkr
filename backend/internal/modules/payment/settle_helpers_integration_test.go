@@ -88,15 +88,15 @@ func (f *chargeFixture) clearJobs() {
 	f.jobs.args, f.jobs.opts, f.jobs.out = nil, nil, nil
 }
 
-func (f *chargeFixture) idOf(t *testing.T, orderNo string) uuid.UUID {
+func (f *chargeFixture) idOf(t *testing.T, orderNo string) ids.PaymentID {
 	t.Helper()
 	ctx := context.Background()
-	var id uuid.UUID
+	var id ids.PaymentID
 	must(t, f.db.Conn(ctx).QueryRow(ctx, "SELECT id FROM payment.payments WHERE id = (SELECT payment_id FROM payment.payment_orders WHERE order_no = $1)", orderNo).Scan(&id))
 	return id
 }
 
-func (f *chargeFixture) refundText(t *testing.T, col string, id uuid.UUID) string {
+func (f *chargeFixture) refundText(t *testing.T, col string, id ids.RefundID) string {
 	t.Helper()
 	if col == "external_refund_id" || col == "failure_reason" {
 		return f.text(t, "SELECT "+col+"::text FROM payment.refund_current_attempts WHERE refund_id = $1", id)
@@ -107,22 +107,22 @@ func (f *chargeFixture) refundText(t *testing.T, col string, id uuid.UUID) strin
 	return f.text(t, "SELECT "+col+"::text FROM payment.refunds WHERE id = $1", id)
 }
 
-func (f *chargeFixture) refundAttemptText(t *testing.T, col string, id uuid.UUID) string {
+func (f *chargeFixture) refundAttemptText(t *testing.T, col string, id ids.RefundID) string {
 	t.Helper()
 	return f.text(t, "SELECT "+col+"::text FROM payment.refund_attempts WHERE refund_id = $1 ORDER BY created_at DESC, id DESC LIMIT 1", id)
 }
 
-func (f *chargeFixture) refundAttemptID(t *testing.T, id uuid.UUID) uuid.UUID {
+func (f *chargeFixture) refundAttemptID(t *testing.T, id ids.RefundID) ids.RefundAttemptID {
 	t.Helper()
-	return uuid.MustParse(f.refundKey(t, id))
+	return ids.MustParse[ids.RefundAttemptID](f.refundKey(t, id))
 }
 
-func (f *chargeFixture) refundKey(t *testing.T, id uuid.UUID) string {
+func (f *chargeFixture) refundKey(t *testing.T, id ids.RefundID) string {
 	t.Helper()
 	return f.refundAttemptText(t, "id", id)
 }
 
-func (f *chargeFixture) refundAttempts(t *testing.T, id uuid.UUID, closedOnly bool) int64 {
+func (f *chargeFixture) refundAttempts(t *testing.T, id ids.RefundID, closedOnly bool) int64 {
 	t.Helper()
 	return f.count(t, "SELECT count(*) FROM payment.refund_attempts WHERE refund_id = $1 AND (NOT $2::bool OR closed_at IS NOT NULL)", id, closedOnly)
 }
@@ -141,7 +141,7 @@ func (f *chargeFixture) ready(t *testing.T, orderNo string, amount int64) {
 	f.release(t, orderNo)
 }
 
-func (f *chargeFixture) sendMovement(id uuid.UUID, final bool) error {
+func (f *chargeFixture) sendMovement(id ids.MovementID, final bool) error {
 	return f.module.SendMovement(context.Background(), id, final)
 }
 
@@ -150,20 +150,20 @@ func (f *chargeFixture) settle(t *testing.T) {
 	ctx := context.Background()
 	for round := 0; round < 40; round++ {
 		must(t, f.module.RunSettle(ctx))
-		ids := f.jobIDs(t, kindMovementSend, "movement_id")
+		jobIDs := f.jobIDs(t, kindMovementSend, "movement_id")
 		f.clearJobs()
-		if len(ids) == 0 {
+		if len(jobIDs) == 0 {
 			return
 		}
-		for _, id := range ids {
-			_ = f.sendMovement(id, false)
+		for _, id := range jobIDs {
+			_ = f.sendMovement(ids.From[ids.MovementID](id), false)
 		}
 	}
 	t.Fatal("對平 40 輪還沒有靜止")
 }
 
 type movementRow struct {
-	ID        uuid.UUID
+	ID        ids.MovementID
 	Kind      string
 	Status    string
 	Amount    int64
@@ -220,10 +220,10 @@ func attemptFactsOf(status string) (state, reason string, called, closed bool) {
 	return "", "", false, false
 }
 
-func (f *chargeFixture) refundRow(t *testing.T, orderNo string, amount int64, status string) uuid.UUID {
+func (f *chargeFixture) refundRow(t *testing.T, orderNo string, amount int64, status string) ids.RefundID {
 	t.Helper()
 	ctx := context.Background()
-	id := uuid.NewV7()
+	id := ids.New[ids.RefundID](uuid.NewV7)
 	_, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO payment.refunds (id, payment_order_id, request_key, amount, status, created_at, updated_at, status_changed_at, currency)
 SELECT $1, o.id, $3, $4::bigint, $5::text, $6, $6, $6, 'TWD'
 FROM payment.payment_orders o WHERE o.order_no = $2`, id, orderNo, id.String(), amount, status, f.now)
@@ -236,7 +236,7 @@ FROM payment.refunds r JOIN payment.payment_orders o ON o.id = r.payment_order_i
 	return id
 }
 
-func (f *chargeFixture) setRefundStatus(t *testing.T, id uuid.UUID, status string) {
+func (f *chargeFixture) setRefundStatus(t *testing.T, id ids.RefundID, status string) {
 	t.Helper()
 	ctx := context.Background()
 	state, reason, called, closed := attemptFactsOf(status)
@@ -251,12 +251,12 @@ WHERE refund_id = $1`, id, state, reason, called, closed, f.now)
 	must(t, err)
 }
 
-func (f *chargeFixture) waive(t *testing.T, id uuid.UUID) {
+func (f *chargeFixture) waive(t *testing.T, id ids.RefundID) {
 	t.Helper()
 	must(t, f.module.WaiveRefund(context.Background(), f.admin(), id, "退款依據已撤銷"))
 }
 
-func (f *chargeFixture) acceptedRefund(t *testing.T, orderNo, key string, amount int64) uuid.UUID {
+func (f *chargeFixture) acceptedRefund(t *testing.T, orderNo, key string, amount int64) ids.RefundID {
 	t.Helper()
 	f.fake.NextRefundState(ChargeRefundPending)
 	r := f.createRefund(t, orderNo, key, amount, false)
@@ -264,23 +264,23 @@ func (f *chargeFixture) acceptedRefund(t *testing.T, orderNo, key string, amount
 	return r.ID
 }
 
-func (f *chargeFixture) finishRefund(t *testing.T, id uuid.UUID, state ChargeRefundState, reason string) {
+func (f *chargeFixture) finishRefund(t *testing.T, id ids.RefundID, state ChargeRefundState, reason string) {
 	t.Helper()
 	must(t, f.fake.SetRefundState(f.refundText(t, "external_refund_id", id), state, reason))
 	f.syncRefund(t, context.Background(), id)
 }
 
-func (f *chargeFixture) movementText(t *testing.T, col string, id uuid.UUID) string {
+func (f *chargeFixture) movementText(t *testing.T, col string, id ids.MovementID) string {
 	t.Helper()
 	return f.text(t, "SELECT "+col+"::text FROM payment.movements WHERE id = $1", id)
 }
 
-func (f *chargeFixture) anomalousMovement(t *testing.T, orderNo string, amount int64) uuid.UUID {
+func (f *chargeFixture) anomalousMovement(t *testing.T, orderNo string, amount int64) ids.MovementID {
 	t.Helper()
 	return f.anomalousMovementExecuted(t, orderNo, amount, true)
 }
 
-func (f *chargeFixture) anomalousMovementExecuted(t *testing.T, orderNo string, amount int64, executed bool) uuid.UUID {
+func (f *chargeFixture) anomalousMovementExecuted(t *testing.T, orderNo string, amount int64, executed bool) ids.MovementID {
 	t.Helper()
 	f.paidPayment(t, orderNo, amount)
 	f.enableAccount(t, idfixture.Store(7), "acct_7", true)
@@ -306,7 +306,7 @@ func (f *chargeFixture) anomalousMovementExecuted(t *testing.T, orderNo string, 
 	return mv[0].ID
 }
 
-func (f *chargeFixture) anomalousReversal(t *testing.T, orderNo string, amount, refund int64) uuid.UUID {
+func (f *chargeFixture) anomalousReversal(t *testing.T, orderNo string, amount, refund int64) ids.MovementID {
 	t.Helper()
 	f.ready(t, orderNo, amount)
 	f.settle(t)

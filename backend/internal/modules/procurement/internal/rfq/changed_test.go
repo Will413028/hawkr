@@ -6,6 +6,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func TestRequestChanged(t *testing.T) {
@@ -13,7 +14,7 @@ func TestRequestChanged(t *testing.T) {
 	approval := approvalRow()
 	current := func(f func(*store.ProcurementRequestRevision)) *store.ProcurementRequestRevision {
 		r := published
-		r.ID = uuid.NewV7()
+		r.ID = ids.New[ids.RequestRevisionID](uuid.NewV7)
 		f(&r)
 		return &r
 	}

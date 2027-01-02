@@ -23,19 +23,100 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "StoreID"
+          - column: "payment.dispute_deductions.dispute_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "DisputeID"
+          - column: "payment.dispute_deductions.payment_order_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "PaymentOrderID"
           - column: "payment.dispute_orders.assigned_by"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AdminID"
               pointer: true
+          - column: "payment.dispute_orders.dispute_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "DisputeID"
+          - column: "payment.dispute_orders.payment_order_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "PaymentOrderID"
+          - column: "payment.dispute_states.dispute_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "DisputeID"
+          - column: "payment.disputes.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "DisputeID"
+          - column: "payment.disputes.payment_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "PaymentID"
+          - column: "payment.earnings_entries.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "EarningsEntryID"
+          - column: "payment.earnings_entries.payment_order_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "PaymentOrderID"
           - column: "payment.earnings_entries.store_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "StoreID"
+          - column: "payment.earnings_mismatches.payment_order_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "PaymentOrderID"
           - column: "payment.external_payouts.admin_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AdminID"
+          - column: "payment.external_payouts.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ExternalPayoutID"
+          - column: "payment.external_payouts.payment_order_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "PaymentOrderID"
+          - column: "payment.movements.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "MovementID"
+          - column: "payment.movements.payment_order_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "PaymentOrderID"
+          - column: "payment.movements.target_movement_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "MovementID"
+              pointer: true
+          - column: "payment.order_entitlements.payment_order_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "PaymentOrderID"
+          - column: "payment.payment_attempts.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "PaymentAttemptID"
+          - column: "payment.payment_attempts.payment_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "PaymentID"
+          - column: "payment.payment_orders.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "PaymentOrderID"
+          - column: "payment.payment_orders.payment_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "PaymentID"
           - column: "payment.payment_orders.store_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -44,10 +125,79 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "BuyerID"
+          - column: "payment.payments.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "PaymentID"
+          - column: "payment.refund_attempts.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "RefundAttemptID"
+          - column: "payment.refund_attempts.refund_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "RefundID"
           - column: "payment.refund_closures.admin_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AdminID"
+          - column: "payment.refund_closures.dispute_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "DisputeID"
+              pointer: true
+          - column: "payment.refund_closures.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "RefundClosureID"
+          - column: "payment.refund_closures.refund_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "RefundID"
+          - column: "payment.refund_current_attempts.attempt_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "RefundAttemptID"
+          - column: "payment.refund_current_attempts.refund_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "RefundID"
+          - column: "payment.refund_deductions.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "RefundID"
+          - column: "payment.refund_deductions.payment_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "PaymentID"
+          - column: "payment.refund_deductions.payment_order_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "PaymentOrderID"
+          - column: "payment.refund_duplicates.attempt_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "RefundAttemptID"
+          - column: "payment.refund_duplicates.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "RefundDuplicateID"
+          - column: "payment.refund_duplicates.refund_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "RefundID"
+          - column: "payment.refunds.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "RefundID"
+          - column: "payment.refunds.payment_order_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "PaymentOrderID"
+          - column: "payment.settle_queue.payment_order_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "PaymentOrderID"
           - db_type: "uuid"
             go_type:
               import: "uuid"

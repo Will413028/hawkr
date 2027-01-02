@@ -260,7 +260,7 @@ func (s *Service) Request(ctx context.Context, in model.RequestInput) (model.Sta
 			if err != nil && !first {
 				return err
 			}
-			row, err := q.UpsertPendingRequest(ctx, store.UpsertPendingRequestParams{ID: s.d.NewID(), AccountID: in.AccountID, RequestedAt: now})
+			row, err := q.UpsertPendingRequest(ctx, store.UpsertPendingRequestParams{ID: ids.New[ids.DeletionRequestID](s.d.NewID), AccountID: in.AccountID, RequestedAt: now})
 			if err != nil {
 				return err
 			}
@@ -414,7 +414,7 @@ func (s *Service) recordCompleted(ctx context.Context, q *store.Queries, account
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return store.OffboardingDeletionRequest{}, err
 	}
-	return q.InsertCompletedRequest(ctx, store.InsertCompletedRequestParams{ID: s.d.NewID(), AccountID: accountID, RequestedAt: now})
+	return q.InsertCompletedRequest(ctx, store.InsertCompletedRequestParams{ID: ids.New[ids.DeletionRequestID](s.d.NewID), AccountID: accountID, RequestedAt: now})
 }
 
 func (s *Service) completeRequest(ctx context.Context, q *store.Queries, pending store.OffboardingDeletionRequest, now time.Time) (store.OffboardingDeletionRequest, error) {
@@ -425,6 +425,6 @@ func (s *Service) completeRequest(ctx context.Context, q *store.Queries, pending
 	return row, err
 }
 
-func (s *Service) attempt(ctx context.Context, q *store.Queries, requestID uuid.UUID, in model.RequestInput, now time.Time) error {
-	return q.InsertRequestAttempt(ctx, store.InsertRequestAttemptParams{ID: s.d.NewID(), RequestID: requestID, Requester: string(in.Requester), OperatorAdminID: in.OperatorAdminID, Reason: in.Reason, AttemptedAt: now})
+func (s *Service) attempt(ctx context.Context, q *store.Queries, requestID ids.DeletionRequestID, in model.RequestInput, now time.Time) error {
+	return q.InsertRequestAttempt(ctx, store.InsertRequestAttemptParams{ID: ids.New[ids.RequestAttemptID](s.d.NewID), RequestID: requestID, Requester: string(in.Requester), OperatorAdminID: in.OperatorAdminID, Reason: in.Reason, AttemptedAt: now})
 }

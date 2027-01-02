@@ -103,7 +103,7 @@ type ListUnreachedNotificationsParams struct {
 }
 
 type ListUnreachedNotificationsRow struct {
-	IntentID        uuid.UUID
+	IntentID        ids.NotificationIntentID
 	Type            string
 	IntentCreatedAt time.Time
 	AccountID       ids.AccountID
@@ -184,7 +184,7 @@ type RequeueFailedDeliveriesParams struct {
 	MaxRows   int32
 }
 
-func (q *Queries) RequeueFailedDeliveries(ctx context.Context, arg RequeueFailedDeliveriesParams) ([]uuid.UUID, error) {
+func (q *Queries) RequeueFailedDeliveries(ctx context.Context, arg RequeueFailedDeliveriesParams) ([]ids.DeliveryID, error) {
 	rows, err := q.db.Query(ctx, requeueFailedDeliveries,
 		arg.Now,
 		arg.Reasons,
@@ -199,9 +199,9 @@ func (q *Queries) RequeueFailedDeliveries(ctx context.Context, arg RequeueFailed
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.DeliveryID{}
 	for rows.Next() {
-		var id uuid.UUID
+		var id ids.DeliveryID
 		if err := rows.Scan(&id); err != nil {
 			return nil, err
 		}

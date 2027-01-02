@@ -28,8 +28,8 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 `
 
 type InsertExternalPayoutParams struct {
-	ID             uuid.UUID
-	PaymentOrderID uuid.UUID
+	ID             ids.ExternalPayoutID
+	PaymentOrderID ids.PaymentOrderID
 	Amount         int64
 	Currency       string
 	TransferredOn  time.Time
@@ -95,15 +95,15 @@ ORDER BY p.id
 FOR UPDATE
 `
 
-func (q *Queries) LockStorePayments(ctx context.Context, storeID uuid.UUID) ([]uuid.UUID, error) {
+func (q *Queries) LockStorePayments(ctx context.Context, storeID uuid.UUID) ([]ids.PaymentID, error) {
 	rows, err := q.db.Query(ctx, lockStorePayments, storeID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.PaymentID{}
 	for rows.Next() {
-		var id uuid.UUID
+		var id ids.PaymentID
 		if err := rows.Scan(&id); err != nil {
 			return nil, err
 		}

@@ -21,8 +21,8 @@ type AuditLogFilter struct {
 type AuditLogPage struct {
 	Logs   []AuditLog
 	Total  int64
-	Paging DelegationPaging
-	Next   *PageKey
+	Paging DelegationPaging[ids.AdminAuditLogID]
+	Next   *PageKey[ids.AdminAuditLogID]
 }
 
 func ValidateRange(from, to *time.Time) error {
@@ -64,6 +64,6 @@ type DelegationSessionFilter struct {
 type DelegationSessionPage struct {
 	Sessions []DelegationSession
 	Total    int64
-	Paging   DelegationPaging
-	Next     *PageKey
+	Paging   DelegationPaging[ids.DelegationSessionID]
+	Next     *PageKey[ids.DelegationSessionID]
 }

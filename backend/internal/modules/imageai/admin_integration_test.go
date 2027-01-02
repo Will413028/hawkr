@@ -172,21 +172,21 @@ func TestThumbnailIsConfirmedInTheWriteAndTheReplacedOrDeletedAssetIsMarkedDelet
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := f.thumbnailAsset(t, s.ID); got == nil || *got != t1 || !f.media.IsConfirmed(t1) || f.media.IsDeleted(t1) {
+	if got := f.thumbnailAsset(t, s.ID.UUID()); got == nil || *got != t1 || !f.media.IsConfirmed(t1) || f.media.IsDeleted(t1) {
 		t.Fatalf("新增後 asset = %v，t1 確認 = %v、刪除 = %v", got, f.media.IsConfirmed(t1), f.media.IsDeleted(t1))
 	}
 	s, err = f.m.UpdateStyle(ctx, imageai.UpdateStyleInput{Actor: admin, ID: s.ID, Version: s.Version, Label: "新", Prompt: "p", Enabled: true, ThumbnailToken: "t2"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := f.thumbnailAsset(t, s.ID); got == nil || *got != t2 || !f.media.IsDeleted(t1) || f.media.IsDeleted(t2) {
+	if got := f.thumbnailAsset(t, s.ID.UUID()); got == nil || *got != t2 || !f.media.IsDeleted(t1) || f.media.IsDeleted(t2) {
 		t.Fatalf("換圖後 asset = %v，t1 刪除 = %v、t2 刪除 = %v", got, f.media.IsDeleted(t1), f.media.IsDeleted(t2))
 	}
 	s, err = f.m.UpdateStyle(ctx, imageai.UpdateStyleInput{Actor: admin, ID: s.ID, Version: s.Version, Label: "再改", Prompt: "p", Enabled: true})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := f.thumbnailAsset(t, s.ID); got == nil || *got != t2 || f.media.IsDeleted(t2) {
+	if got := f.thumbnailAsset(t, s.ID.UUID()); got == nil || *got != t2 || f.media.IsDeleted(t2) {
 		t.Fatalf("沿用縮圖後 asset = %v，t2 刪除 = %v", got, f.media.IsDeleted(t2))
 	}
 	if err := f.m.DeleteStyle(ctx, admin, s.ID, 0); err != nil {
@@ -209,7 +209,7 @@ func TestFailedMarkDeletedRollsBackTheStyleWrite(t *testing.T) {
 	if err == nil {
 		t.Fatal("MarkDeleted 失敗卻成功")
 	}
-	if got := f.thumbnailAsset(t, s.ID); got == nil || *got != mediatest.AssetFor("t1") {
+	if got := f.thumbnailAsset(t, s.ID.UUID()); got == nil || *got != mediatest.AssetFor("t1") {
 		t.Fatalf("回滾後 asset = %v，預期仍是 t1", got)
 	}
 	if err := f.m.DeleteStyle(ctx, admin, s.ID, 0); err == nil {
@@ -237,14 +237,14 @@ func TestSeededDefaultStylesHaveNoThumbnailAndCanBeEditedWithANewOne(t *testing.
 			def = s
 		}
 	}
-	if def.ID == (uuid.UUID{}) || def.ThumbnailKey != "" || f.thumbnailAsset(t, def.ID) != nil {
+	if def.ID.IsZero() || def.ThumbnailKey != "" || f.thumbnailAsset(t, def.ID.UUID()) != nil {
 		t.Fatalf("seed 的預設風格 = %+v", def)
 	}
 	got, err := f.m.UpdateStyle(ctx, imageai.UpdateStyleInput{Actor: admin, ID: def.ID, Version: def.Version, Label: def.Label, Prompt: def.Prompt, Enabled: true, ThumbnailToken: "d1"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if asset := f.thumbnailAsset(t, got.ID); asset == nil || *asset != mediatest.AssetFor("d1") || got.ThumbnailKey == "" {
+	if asset := f.thumbnailAsset(t, got.ID.UUID()); asset == nil || *asset != mediatest.AssetFor("d1") || got.ThumbnailKey == "" {
 		t.Fatalf("got = %+v asset = %v", got, asset)
 	}
 }
@@ -318,7 +318,7 @@ func TestDefaultStyleRulesAgainstTheRealConstraints(t *testing.T) {
 func TestConcurrentSetDefaultSerializesWithoutAUniqueViolation(t *testing.T) {
 	f := setupAdmin(t)
 	ctx := context.Background()
-	var ids []uuid.UUID
+	var ids []ids.ImageStyleID
 	for _, tok := range []string{"c1", "c2", "c3", "c4"} {
 		s, err := f.m.CreateStyle(ctx, newStyle(tok))
 		if err != nil {

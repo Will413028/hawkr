@@ -26,8 +26,8 @@ ORDER BY d.id, o.id
 `
 
 type AdminDisputeOrdersRow struct {
-	DisputeID        uuid.UUID
-	PaymentOrderID   uuid.UUID
+	DisputeID        ids.DisputeID
+	PaymentOrderID   ids.PaymentOrderID
 	OrderNo          string
 	StoreID          ids.StoreID
 	OrderAmount      int64
@@ -92,10 +92,10 @@ type AdminListDisputesParams struct {
 }
 
 type AdminListDisputesRow struct {
-	ID                   uuid.UUID
+	ID                   ids.DisputeID
 	Provider             string
 	ExternalDisputeID    string
-	PaymentID            uuid.UUID
+	PaymentID            ids.PaymentID
 	ExternalPaymentID    string
 	Status               string
 	OpenedAt             time.Time
@@ -169,7 +169,7 @@ const deleteDisputeOrders = `-- name: DeleteDisputeOrders :exec
 DELETE FROM payment.dispute_orders WHERE dispute_id = $1
 `
 
-func (q *Queries) DeleteDisputeOrders(ctx context.Context, disputeID uuid.UUID) error {
+func (q *Queries) DeleteDisputeOrders(ctx context.Context, disputeID ids.DisputeID) error {
 	_, err := q.db.Exec(ctx, deleteDisputeOrders, disputeID)
 	return err
 }
@@ -180,7 +180,7 @@ FROM payment.disputes
 WHERE id = $1
 `
 
-func (q *Queries) DisputeByID(ctx context.Context, id uuid.UUID) (PaymentDispute, error) {
+func (q *Queries) DisputeByID(ctx context.Context, id ids.DisputeID) (PaymentDispute, error) {
 	row := q.db.QueryRow(ctx, disputeByID, id)
 	var i PaymentDispute
 	err := row.Scan(
@@ -213,7 +213,7 @@ WHERE dispute_id = $1
 ORDER BY payment_order_id
 `
 
-func (q *Queries) DisputeOrderRows(ctx context.Context, disputeID uuid.UUID) ([]PaymentDisputeOrder, error) {
+func (q *Queries) DisputeOrderRows(ctx context.Context, disputeID ids.DisputeID) ([]PaymentDisputeOrder, error) {
 	rows, err := q.db.Query(ctx, disputeOrderRows, disputeID)
 	if err != nil {
 		return nil, err
@@ -250,7 +250,7 @@ type DisputeStateRow struct {
 	Outcome   string
 }
 
-func (q *Queries) DisputeState(ctx context.Context, disputeID uuid.UUID) (DisputeStateRow, error) {
+func (q *Queries) DisputeState(ctx context.Context, disputeID ids.DisputeID) (DisputeStateRow, error) {
 	row := q.db.QueryRow(ctx, disputeState, disputeID)
 	var i DisputeStateRow
 	err := row.Scan(&i.Effective, &i.Outcome)
@@ -339,8 +339,8 @@ SET settlement_amount = EXCLUDED.settlement_amount
 `
 
 type PutDisputeOrderParams struct {
-	DisputeID        uuid.UUID
-	PaymentOrderID   uuid.UUID
+	DisputeID        ids.DisputeID
+	PaymentOrderID   ids.PaymentOrderID
 	Weight           int64
 	SettlementAmount *int64
 	AssignedBy       *ids.AdminID
@@ -366,11 +366,11 @@ GROUP BY r.payment_order_id
 `
 
 type ReturnedRefundTotalsOfPaymentRow struct {
-	PaymentOrderID uuid.UUID
+	PaymentOrderID ids.PaymentOrderID
 	Amount         int64
 }
 
-func (q *Queries) ReturnedRefundTotalsOfPayment(ctx context.Context, paymentID uuid.UUID) ([]ReturnedRefundTotalsOfPaymentRow, error) {
+func (q *Queries) ReturnedRefundTotalsOfPayment(ctx context.Context, paymentID ids.PaymentID) ([]ReturnedRefundTotalsOfPaymentRow, error) {
 	rows, err := q.db.Query(ctx, returnedRefundTotalsOfPayment, paymentID)
 	if err != nil {
 		return nil, err
@@ -419,7 +419,7 @@ type SellerOrderDisputesRow struct {
 	AwaitingRecord     bool
 }
 
-func (q *Queries) SellerOrderDisputes(ctx context.Context, paymentOrderID uuid.UUID) ([]SellerOrderDisputesRow, error) {
+func (q *Queries) SellerOrderDisputes(ctx context.Context, paymentOrderID ids.PaymentOrderID) ([]SellerOrderDisputesRow, error) {
 	rows, err := q.db.Query(ctx, sellerOrderDisputes, paymentOrderID)
 	if err != nil {
 		return nil, err
@@ -456,7 +456,7 @@ UPDATE payment.disputes SET platform_absorbed_at = $1::timestamptz WHERE id = $2
 
 type SetDisputeAbsorbedParams struct {
 	AbsorbedAt *time.Time
-	ID         uuid.UUID
+	ID         ids.DisputeID
 }
 
 func (q *Queries) SetDisputeAbsorbed(ctx context.Context, arg SetDisputeAbsorbedParams) error {
@@ -471,7 +471,7 @@ UPDATE payment.disputes SET allocation = $1::text, allocation_decided_at = $2::t
 type SetDisputeAllocationParams struct {
 	Allocation string
 	DecidedAt  time.Time
-	ID         uuid.UUID
+	ID         ids.DisputeID
 }
 
 func (q *Queries) SetDisputeAllocation(ctx context.Context, arg SetDisputeAllocationParams) error {
@@ -536,10 +536,10 @@ WHERE d.fetched_at <= EXCLUDED.fetched_at
 `
 
 type UpsertDisputeParams struct {
-	ID                   uuid.UUID
+	ID                   ids.DisputeID
 	Provider             string
 	ExternalDisputeID    string
-	PaymentID            uuid.UUID
+	PaymentID            ids.PaymentID
 	ExternalPaymentID    string
 	Status               string
 	OpenedAt             time.Time

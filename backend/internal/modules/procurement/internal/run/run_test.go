@@ -18,6 +18,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -27,7 +28,7 @@ func newTestHub(max int) *Hub {
 
 func TestSubscribeRejectsBeyondTheCap(t *testing.T) {
 	h := newTestHub(MaxSubscriptions)
-	runID := uuid.NewV7()
+	runID := ids.New[ids.AgentRunID](uuid.NewV7)
 	var subs []*Subscription
 	for i := 0; i < MaxSubscriptions; i++ {
 		s, err := h.Subscribe(uitext.ZhTW, runID)
@@ -53,7 +54,7 @@ func TestSubscribeRejectsBeyondTheCap(t *testing.T) {
 
 func TestNotifyWakesOnlyTheSubscribersOfThatRun(t *testing.T) {
 	h := newTestHub(10)
-	a, b := uuid.NewV7(), uuid.NewV7()
+	a, b := ids.New[ids.AgentRunID](uuid.NewV7), ids.New[ids.AgentRunID](uuid.NewV7)
 	sa1, _ := h.Subscribe(uitext.ZhTW, a)
 	sa2, _ := h.Subscribe(uitext.ZhTW, a)
 	sb, _ := h.Subscribe(uitext.ZhTW, b)
@@ -227,8 +228,8 @@ func TestDrainExpiredLoopsUntilNoRunAdvances(t *testing.T) {
 }
 
 func TestAcceptedPayloadCarriesTheConversationID(t *testing.T) {
-	run, conv := uuid.NewV7(), uuid.NewV7()
-	read := func(c *uuid.UUID) map[string]string {
+	run, conv := ids.New[ids.AgentRunID](uuid.NewV7), ids.New[ids.ProcurementConversationID](uuid.NewV7)
+	read := func(c *ids.ProcurementConversationID) map[string]string {
 		b, err := acceptedPayload(run, c)
 		if err != nil {
 			t.Fatal(err)

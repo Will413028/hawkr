@@ -82,7 +82,7 @@ func (s *Service) stagePublic(ctx context.Context, uploader model.Uploader, data
 
 	size := int64(len(data))
 	now := s.d.Now()
-	uploadID, assetID, token := s.d.NewID(), ids.New[ids.AssetID](s.d.NewID), newToken()
+	uploadID, assetID, token := ids.New[ids.UploadID](s.d.NewID), ids.New[ids.AssetID](s.d.NewID), newToken()
 	tmpKey, finalKey := storage.NewKey(storage.PrefixTmp), storage.NewKey(storage.PrefixPublic)
 	expiresAt := now.Add(model.UploadTTL)
 

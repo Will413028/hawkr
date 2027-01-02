@@ -17,17 +17,18 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	model "github.com/Will413028/hawkr/backend/internal/modules/prospect"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var (
-	id1  = uuid.MustParse("00000000-0000-7000-8000-000000000001")
+	id1  = ids.MustParse[ids.ProspectID]("00000000-0000-7000-8000-000000000001")
 	id2  = uuid.MustParse("00000000-0000-7000-8000-000000000002")
-	id3  = uuid.MustParse("00000000-0000-7000-8000-000000000003")
+	id3  = ids.MustParse[ids.ProspectID]("00000000-0000-7000-8000-000000000003")
 	id5  = uuid.MustParse("00000000-0000-7000-8000-000000000005")
-	id8  = uuid.MustParse("00000000-0000-7000-8000-000000000008")
-	id9  = uuid.MustParse("00000000-0000-7000-8000-000000000009")
-	id10 = uuid.MustParse("00000000-0000-7000-8000-000000000010")
+	id8  = ids.MustParse[ids.ProspectID]("00000000-0000-7000-8000-000000000008")
+	id9  = ids.MustParse[ids.ProspectID]("00000000-0000-7000-8000-000000000009")
+	id10 = ids.MustParse[ids.ProspectID]("00000000-0000-7000-8000-000000000010")
 )
 
 type prospectModule struct {
@@ -66,7 +67,7 @@ func (m *prospectModule) PreviewProspect(_ context.Context, in model.ProspectPre
 	return []model.ProspectMatch{{Prospect: m.prospect, Tier: model.MatchContact, MatchedOn: []model.MatchReason{model.ReasonEmail}}}, m.err
 }
 
-func (m *prospectModule) Prospect(context.Context, uuid.UUID) (model.Prospect, error) {
+func (m *prospectModule) Prospect(context.Context, ids.ProspectID) (model.Prospect, error) {
 	return m.prospect, m.err
 }
 
@@ -115,7 +116,7 @@ var prospectNow = time.Date(2026, 10, 4, 2, 0, 0, 0, time.UTC)
 func str(s string) *string { return &s }
 
 func fullProspect() model.Prospect {
-	store, merged, creator, updater := idfixture.Store(77), id5, idfixture.Admin(11), idfixture.Admin(12)
+	store, merged, creator, updater := idfixture.Store(77), ids.From[ids.ProspectID](id5), idfixture.Admin(11), idfixture.Admin(12)
 	converted := prospectNow.Add(time.Hour)
 	return model.Prospect{
 		ID: id9, Version: 4, DisplayName: "王記農場", VendorType: model.VendorBusiness, Status: model.ProspectStatusConverted,
@@ -239,7 +240,7 @@ func TestProspectCommandsUseTheCallingAdmin(t *testing.T) {
 	c := m.create
 	if c.AdminID != idfixture.Admin(42) || c.Fields.DisplayName != "王記" || c.Fields.VendorType != model.VendorBusiness || *c.Fields.TaxID != "22223223" || c.Fields.PriorityStars != 2 ||
 		c.Fields.OutreachStatus != "" || c.Fields.Category != nil || c.Fields.Region != nil || len(c.Contacts) != 1 || c.Contacts[0].Kind != model.ContactPhone ||
-		!slices.Equal(c.CategoryIDs, []string{"c1"}) || !slices.Equal(c.ConfirmedDistinct, []uuid.UUID{id3, id8}) {
+		!slices.Equal(c.CategoryIDs, []string{"c1"}) || !slices.Equal(c.ConfirmedDistinct, []ids.ProspectID{id3, id8}) {
 		t.Fatalf("create=%+v", c)
 	}
 	_, err = h.ArchiveProspect(ctx, connect.NewRequest(&adminpb.ArchiveProspectRequest{Id: id9.String(), Etag: "4"}))
@@ -253,7 +254,7 @@ func TestProspectCommandsUseTheCallingAdmin(t *testing.T) {
 	if a := m.archive; a.AdminID != idfixture.Admin(42) || a.ProspectID != id9 || a.ExpectedVersion != 4 {
 		t.Errorf("archive=%+v", a)
 	}
-	if r := m.restore; r.AdminID != idfixture.Admin(42) || r.ProspectID != id9 || !slices.Equal(r.ConfirmedDistinct, []uuid.UUID{id2}) {
+	if r := m.restore; r.AdminID != idfixture.Admin(42) || r.ProspectID != id9 || !slices.Equal(r.ConfirmedDistinct, []ids.ProspectID{ids.From[ids.ProspectID](id2)}) {
 		t.Errorf("restore=%+v", r)
 	}
 	if g := m.merge; g.AdminID != idfixture.Admin(42) || g.WinnerID != id9 || g.WinnerVersion != 4 || g.LoserID != id10 || g.LoserVersion != 6 {

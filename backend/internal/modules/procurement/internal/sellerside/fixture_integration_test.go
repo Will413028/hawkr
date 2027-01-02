@@ -94,9 +94,9 @@ type fixture struct {
 	stores      *fakeStores
 	now         time.Time
 	buyer       ids.BuyerID
-	request     uuid.UUID
-	revision    uuid.UUID
-	publication uuid.UUID
+	request     ids.ProcurementRequestID
+	revision    ids.RequestRevisionID
+	publication ids.RfqPublicationID
 	hash        string
 	revisionNo  int32
 }
@@ -121,10 +121,10 @@ func (f *fixture) sibling(buyer ids.BuyerID, at time.Time) *fixture {
 
 func (f *fixture) adopt(buyer ids.BuyerID) {
 	ctx := context.Background()
-	f.buyer, f.request, f.revision = buyer, uuid.NewV7(), uuid.NewV7()
+	f.buyer, f.request, f.revision = buyer, ids.New[ids.ProcurementRequestID](uuid.NewV7), ids.New[ids.RequestRevisionID](uuid.NewV7)
 	q := store.New(f.d.Conn(ctx))
 	must(f.t, q.InsertRequest(ctx, store.InsertRequestParams{ID: f.request, BuyerID: &buyer, Now: f.now}))
-	must(f.t, q.InsertConversation(ctx, store.InsertConversationParams{ID: uuid.NewV7(), BuyerID: buyer, RequestID: f.request, Now: f.now}))
+	must(f.t, q.InsertConversation(ctx, store.InsertConversationParams{ID: ids.New[ids.ProcurementConversationID](uuid.NewV7), BuyerID: buyer, RequestID: f.request, Now: f.now}))
 	f.revisionNo = 1
 	f.insertRevision(nil, func(*store.InsertRevisionParams) {})
 	f.exec(`UPDATE procurement.requests SET status = 'REQUIREMENT_READY' WHERE id = $1`, f.request)
@@ -137,7 +137,7 @@ func recipient() ordering.ShippingRecipient {
 	}}
 }
 
-func (f *fixture) insertRevision(parent *uuid.UUID, edit func(*store.InsertRevisionParams)) {
+func (f *fixture) insertRevision(parent *ids.RequestRevisionID, edit func(*store.InsertRevisionParams)) {
 	f.t.Helper()
 	ctx := context.Background()
 	owner := f.buyer
@@ -159,21 +159,21 @@ func (f *fixture) revise(edit func(*store.InsertRevisionParams)) {
 		f.t.Fatal(err)
 	}
 	parent := f.revision
-	f.revision = uuid.NewV7()
+	f.revision = ids.New[ids.RequestRevisionID](uuid.NewV7)
 	f.revisionNo++
 	f.insertRevision(&parent, edit)
 }
 
-func (f *fixture) publish() (uuid.UUID, string) {
+func (f *fixture) publish() (ids.RfqPublicationID, string) {
 	f.t.Helper()
 	ctx := context.Background()
 	svc := rfq.Service{DB: f.d, Now: func() time.Time { return f.now }, Events: f.bus, Blocks: allStores{}, Open: allStores{}, Buyers: acceptParties{}}
 	q := store.New(f.d.Conn(ctx))
-	set := uuid.NewV7()
+	set := ids.New[ids.CandidateSetID](uuid.NewV7)
 	must(f.t, q.InsertCandidateSet(ctx, store.InsertCandidateSetParams{ID: set, RequestID: f.request, RequestRevisionID: f.revision, BuyerID: f.buyer.UUID(), Now: f.now}))
-	var cands []uuid.UUID
+	var cands []ids.CandidateID
 	for i, s := range []ids.StoreID{invitedStore, otherInvitedStore} {
-		cand := uuid.NewV7()
+		cand := ids.New[ids.CandidateID](uuid.NewV7)
 		cands = append(cands, cand)
 		must(f.t, q.InsertCandidate(ctx, store.InsertCandidateParams{ID: cand, CandidateSetID: set, StoreID: s, SourceID: "p", Rank: int32(i), Now: f.now}))
 	}

@@ -74,7 +74,7 @@ type BeginInput struct {
 }
 
 type BeginResult struct {
-	ID        uuid.UUID
+	ID        ids.UploadID
 	Token     string
 	URL       string
 	Headers   map[string]string
@@ -244,7 +244,7 @@ func (s *Service) Begin(ctx context.Context, uploader model.Uploader, in BeginIn
 		return BeginResult{}, err
 	}
 	now := s.d.Now()
-	id, token, tmpKey := s.d.NewID(), newToken(), storage.NewKey(storage.PrefixTmp)
+	id, token, tmpKey := ids.New[ids.UploadID](s.d.NewID), newToken(), storage.NewKey(storage.PrefixTmp)
 	presigned, err := s.d.Store.PresignPut(ctx, storage.PresignPutInput{
 		Key: tmpKey, ContentLength: in.Size, ContentType: in.ContentType, ContentMD5: in.MD5, Expires: model.PresignTTL,
 	})

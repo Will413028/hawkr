@@ -12,15 +12,15 @@ import (
 )
 
 type VoucherExpiringParams struct {
-	EventID    uuid.UUID     `json:"event_id"`
-	OccurredAt time.Time     `json:"occurred_at"`
-	BuyerID    ids.BuyerID   `json:"buyer_id"`
-	VoucherID  ids.VoucherID `json:"voucher_id"`
-	CampaignID uuid.UUID     `json:"campaign_id"`
-	ExpiresAt  time.Time     `json:"expires_at"`
+	EventID    uuid.UUID      `json:"event_id"`
+	OccurredAt time.Time      `json:"occurred_at"`
+	BuyerID    ids.BuyerID    `json:"buyer_id"`
+	VoucherID  ids.VoucherID  `json:"voucher_id"`
+	CampaignID ids.CampaignID `json:"campaign_id"`
+	ExpiresAt  time.Time      `json:"expires_at"`
 }
 
-var exampleCampaignID = uuid.MustParse("0190a000-0000-7000-8000-0000000000d2")
+var exampleCampaignID = ids.MustParse[ids.CampaignID]("0190a000-0000-7000-8000-0000000000d2")
 
 var couponTypes = []Entry{voucherExpiring}
 

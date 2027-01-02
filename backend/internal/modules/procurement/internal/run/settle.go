@@ -4,12 +4,12 @@ import (
 	"context"
 	"fmt"
 
-	"uuid"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 )
 
-func (l Ledger) FailAndRefund(ctx context.Context, runID uuid.UUID, reason string) (store.ProcurementAgentRun, error) {
+func (l Ledger) FailAndRefund(ctx context.Context, runID ids.AgentRunID, reason string) (store.ProcurementAgentRun, error) {
 	var out store.ProcurementAgentRun
 	err := l.DB.InTx(ctx, func(ctx context.Context) error {
 		r, err := l.Transition(ctx, runID, StatusFailed, reason)

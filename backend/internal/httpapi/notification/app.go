@@ -6,7 +6,6 @@ import (
 	"log/slog"
 	"math"
 	"time"
-	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -24,9 +23,9 @@ type Notifications interface {
 	ValidateAudience(ctx context.Context, a notification.Audience) error
 	ListInbox(ctx context.Context, r notification.Recipient, category *notification.Category, l uitext.Locale, after *notification.InboxCursor, size int32) (notification.InboxPage, error)
 	UnreadCount(ctx context.Context, r notification.Recipient) (int64, error)
-	MarkInboxItemRead(ctx context.Context, accountID ids.AccountID, id uuid.UUID) error
+	MarkInboxItemRead(ctx context.Context, accountID ids.AccountID, id ids.InboxItemID) error
 	MarkAllInboxItemsRead(ctx context.Context, r notification.Recipient) (int64, error)
-	BatchDeleteInboxItems(ctx context.Context, accountID ids.AccountID, ids []uuid.UUID) error
+	BatchDeleteInboxItems(ctx context.Context, accountID ids.AccountID, ids []ids.InboxItemID) error
 	NotificationPreferences(ctx context.Context, r notification.Recipient) ([]notification.Preference, error)
 	UpdateNotificationPreference(ctx context.Context, r notification.Recipient, c notification.Category, ch notification.Channel, enabled bool) (notification.Preference, error)
 	RegisterDeviceToken(ctx context.Context, accountID ids.AccountID, app notification.DeviceApp, token string) error
@@ -161,7 +160,7 @@ func (h *App) MarkInboxItemRead(ctx context.Context, req *connect.Request[pb.Mar
 	if err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseUUID("id", req.Msg.GetId())
+	id, err := rpc.ParseEntityUUID[ids.InboxItemID]("id", req.Msg.GetId())
 	if err != nil {
 		return nil, err
 	}
@@ -189,13 +188,13 @@ func (h *App) BatchDeleteInboxItems(ctx context.Context, req *connect.Request[pb
 		return nil, err
 	}
 	raw := req.Msg.GetIds()
-	ids := make([]uuid.UUID, len(raw))
+	itemIDs := make([]ids.InboxItemID, len(raw))
 	for i, s := range raw {
-		if ids[i], err = rpc.ParseUUID("ids", s); err != nil {
+		if itemIDs[i], err = rpc.ParseEntityUUID[ids.InboxItemID]("ids", s); err != nil {
 			return nil, err
 		}
 	}
-	if err := h.notifications.BatchDeleteInboxItems(ctx, p.AccountID, ids); err != nil {
+	if err := h.notifications.BatchDeleteInboxItems(ctx, p.AccountID, itemIDs); err != nil {
 		return nil, err
 	}
 	return connect.NewResponse(&pb.BatchDeleteInboxItemsResponse{}), nil

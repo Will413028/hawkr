@@ -155,7 +155,7 @@ func TestScheduledPublishOfAnEndedSessionPublishesWithOneSucceededAudit(t *testi
 	if n := f.scheduleAudits(t, sched.ID); n != 1 {
 		t.Fatalf("稽核要恰好一列：%d", n)
 	}
-	var auditID uuid.UUID
+	var auditID ids.AdminAuditLogID
 	if err := f.db.Pool().QueryRow(ctx, `SELECT id FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND request_id = $2`,
 		sc.session.Session.ID, "schedule:"+sched.ID.String()).Scan(&auditID); err != nil {
 		t.Fatal(err)

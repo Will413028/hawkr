@@ -14,8 +14,8 @@ import (
 )
 
 type ActivityModule interface {
-	StoreDelegationSessions(ctx context.Context, storeID ids.StoreID, p moddelegation.DelegationPaging) (moddelegation.SellerSessionPage, error)
-	StoreDelegationActions(ctx context.Context, storeID ids.StoreID, sessionID ids.DelegationSessionID, p moddelegation.DelegationPaging) (moddelegation.SellerActionPage, error)
+	StoreDelegationSessions(ctx context.Context, storeID ids.StoreID, p moddelegation.DelegationPaging[ids.DelegationSessionID]) (moddelegation.SellerSessionPage, error)
+	StoreDelegationActions(ctx context.Context, storeID ids.StoreID, sessionID ids.DelegationSessionID, p moddelegation.DelegationPaging[ids.AdminAuditLogID]) (moddelegation.SellerActionPage, error)
 }
 
 type App struct {
@@ -82,7 +82,7 @@ func (h *App) ListMyDelegationSessions(ctx context.Context, req *connect.Request
 		return nil, err
 	}
 	scope := rpc.PageScope(delegationv1connect.DelegationAppServiceListMyDelegationSessionsProcedure, storeID)
-	p, err := paging(scope, req.Msg.GetPageToken(), req.Msg.GetPageSize())
+	p, err := paging[ids.DelegationSessionID](scope, req.Msg.GetPageToken(), req.Msg.GetPageSize())
 	if err != nil {
 		return nil, err
 	}
@@ -108,7 +108,7 @@ func (h *App) ListMyDelegationActions(ctx context.Context, req *connect.Request[
 		return nil, err
 	}
 	scope := rpc.FilterScope(delegationv1connect.DelegationAppServiceListMyDelegationActionsProcedure, storeID.String(), sessionID.String())
-	p, err := paging(scope, req.Msg.GetPageToken(), req.Msg.GetPageSize())
+	p, err := paging[ids.AdminAuditLogID](scope, req.Msg.GetPageToken(), req.Msg.GetPageSize())
 	if err != nil {
 		return nil, err
 	}

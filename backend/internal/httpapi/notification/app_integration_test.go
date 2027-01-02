@@ -145,9 +145,9 @@ func (s *stack) item(t *testing.T, account ids.AccountID, audience string, store
 		store = &storeID
 	}
 	at := epoch.Add(time.Duration(updated) * time.Minute)
-	var announcementID *uuid.UUID
+	var announcementID *ids.AnnouncementID
 	if audience == "STORE" {
-		aid := uuid.NewV7()
+		aid := ids.New[ids.AnnouncementID](uuid.NewV7)
 		s.exec(t, `INSERT INTO notification.announcements (id, audiences, title, body, admin_id, created_at)
 			VALUES ($1, ARRAY['STORE'], 'Store notice', 'Store body', '00000000-0000-7000-8000-000000000001', $2)`, aid, at)
 		typ, params, announcementID = "announcement", `{"announcement_id":"`+aid.String()+`"}`, &aid

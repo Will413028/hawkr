@@ -14,6 +14,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/text"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -30,7 +31,7 @@ func (f *fixture) runTurn(patch string) string {
 	return last.AssistantReply
 }
 
-func (f *fixture) approve(ttl time.Duration, state string) uuid.UUID {
+func (f *fixture) approve(ttl time.Duration, state string) ids.PublicationApprovalID {
 	f.t.Helper()
 	ctx := context.Background()
 	q := store.New(f.d.Conn(ctx))
@@ -38,8 +39,8 @@ func (f *fixture) approve(ttl time.Duration, state string) uuid.UUID {
 	if err != nil {
 		f.t.Fatal(err)
 	}
-	id := uuid.NewV7()
-	setID := uuid.NewV7()
+	id := ids.New[ids.PublicationApprovalID](uuid.NewV7)
+	setID := ids.New[ids.CandidateSetID](uuid.NewV7)
 	if err := q.InsertCandidateSet(ctx, store.InsertCandidateSetParams{ID: setID, RequestID: f.request, RequestRevisionID: active.ID, BuyerID: buyer.UUID(), Now: now}); err != nil {
 		f.t.Fatal(err)
 	}

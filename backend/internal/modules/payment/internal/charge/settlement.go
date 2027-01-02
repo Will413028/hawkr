@@ -8,10 +8,10 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 const (
@@ -95,7 +95,7 @@ func (s *Service) recordPaymentSettlement(ctx context.Context, q *store.Queries,
 	return s.moneyChanged(ctx, q, pay.ID)
 }
 
-func (s *Service) requestSettleWithSiblings(ctx context.Context, q *store.Queries, paymentOrderID uuid.UUID) error {
+func (s *Service) requestSettleWithSiblings(ctx context.Context, q *store.Queries, paymentOrderID ids.PaymentOrderID) error {
 	order, err := q.PaymentOrderByID(ctx, paymentOrderID)
 	if err != nil {
 		return err
@@ -107,7 +107,7 @@ func (s *Service) requestSettleWithSiblings(ctx context.Context, q *store.Querie
 	return s.requestSettle(ctx, q, append(ids, paymentOrderID)...)
 }
 
-func (s *Service) SettlementWait(ctx context.Context, paymentID uuid.UUID) (time.Duration, error) {
+func (s *Service) SettlementWait(ctx context.Context, paymentID ids.PaymentID) (time.Duration, error) {
 	if s.d.Provider == nil {
 		return 0, nil
 	}
@@ -175,7 +175,7 @@ func (s *Service) recordRefundSettlement(ctx context.Context, q *store.Queries, 
 	return err == nil, err
 }
 
-func (s *Service) RefundSettlementWait(ctx context.Context, refundID uuid.UUID) (time.Duration, error) {
+func (s *Service) RefundSettlementWait(ctx context.Context, refundID ids.RefundID) (time.Duration, error) {
 	if s.d.Provider == nil {
 		return 0, nil
 	}
@@ -208,7 +208,7 @@ func (s *Service) RefundSettlementWait(ctx context.Context, refundID uuid.UUID) 
 	return wait, nil
 }
 
-func (s *Service) markRefundSettlementOverdue(ctx context.Context, refundID, attemptID uuid.UUID, now time.Time) error {
+func (s *Service) markRefundSettlementOverdue(ctx context.Context, refundID ids.RefundID, attemptID ids.RefundAttemptID, now time.Time) error {
 	var marked bool
 	err := s.inShortTx(ctx, func(ctx context.Context) error {
 		marked = false
@@ -228,7 +228,7 @@ func (s *Service) markRefundSettlementOverdue(ctx context.Context, refundID, att
 	return nil
 }
 
-func (s *Service) SyncJob(ctx context.Context, paymentID uuid.UUID) (time.Duration, error) {
+func (s *Service) SyncJob(ctx context.Context, paymentID ids.PaymentID) (time.Duration, error) {
 	again, err := s.Sync(ctx, paymentID)
 	if err != nil {
 		return 0, err
@@ -243,7 +243,7 @@ func (s *Service) SyncJob(ctx context.Context, paymentID uuid.UUID) (time.Durati
 	return 0, enqueueSettlementRead(ctx, s.d.Jobs, paymentID, s.d.Now().UTC().Add(wait))
 }
 
-func (s *Service) SettlementReadJob(ctx context.Context, paymentID uuid.UUID) (time.Duration, error) {
+func (s *Service) SettlementReadJob(ctx context.Context, paymentID ids.PaymentID) (time.Duration, error) {
 	again, err := s.Sync(ctx, paymentID)
 	if err != nil {
 		return 0, err
@@ -254,7 +254,7 @@ func (s *Service) SettlementReadJob(ctx context.Context, paymentID uuid.UUID) (t
 	return s.SettlementWait(ctx, paymentID)
 }
 
-func (s *Service) SyncRefundJob(ctx context.Context, refundID uuid.UUID) (time.Duration, error) {
+func (s *Service) SyncRefundJob(ctx context.Context, refundID ids.RefundID) (time.Duration, error) {
 	again, err := s.SyncRefund(ctx, refundID)
 	if err != nil {
 		return 0, err
@@ -269,7 +269,7 @@ func (s *Service) SyncRefundJob(ctx context.Context, refundID uuid.UUID) (time.D
 	return 0, enqueueRefundSettlementRead(ctx, s.d.Jobs, refundID, s.d.Now().UTC().Add(wait))
 }
 
-func (s *Service) RefundSettlementReadJob(ctx context.Context, refundID uuid.UUID) (time.Duration, error) {
+func (s *Service) RefundSettlementReadJob(ctx context.Context, refundID ids.RefundID) (time.Duration, error) {
 	again, err := s.SyncRefund(ctx, refundID)
 	if err != nil {
 		return 0, err

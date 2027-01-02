@@ -166,11 +166,11 @@ func (m *Module) CreateTag(ctx context.Context, storeID ids.StoreID, name string
 	return m.write.CreateTag(ctx, storeID, name)
 }
 
-func (m *Module) RenameTag(ctx context.Context, storeID ids.StoreID, tagID uuid.UUID, name string) (Tag, error) {
+func (m *Module) RenameTag(ctx context.Context, storeID ids.StoreID, tagID ids.CustomerTagID, name string) (Tag, error) {
 	return m.write.RenameTag(ctx, storeID, tagID, name)
 }
 
-func (m *Module) DeleteTag(ctx context.Context, storeID ids.StoreID, tagID uuid.UUID) error {
+func (m *Module) DeleteTag(ctx context.Context, storeID ids.StoreID, tagID ids.CustomerTagID) error {
 	return m.write.DeleteTag(ctx, storeID, tagID)
 }
 
@@ -178,7 +178,7 @@ func (m *Module) AddCustomerTags(ctx context.Context, storeID ids.StoreID, buyer
 	return m.write.AddCustomerTags(ctx, storeID, buyerID, names)
 }
 
-func (m *Module) RemoveCustomerTag(ctx context.Context, storeID ids.StoreID, buyerID ids.BuyerID, tagID uuid.UUID) (Customer, error) {
+func (m *Module) RemoveCustomerTag(ctx context.Context, storeID ids.StoreID, buyerID ids.BuyerID, tagID ids.CustomerTagID) (Customer, error) {
 	return m.write.RemoveCustomerTag(ctx, storeID, buyerID, tagID)
 }
 

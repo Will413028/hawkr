@@ -19,7 +19,7 @@ type Actor struct {
 
 	RequestID string
 
-	AuditID uuid.UUID
+	AuditID ids.AdminAuditLogID
 
 	ResourceVersionBefore *int64
 	CorrelationID         string
@@ -38,12 +38,15 @@ func (a *Actor) ForEvent(kind string) *Actor {
 		return nil
 	}
 	c := *a
-	if a.AuditID == (uuid.UUID{}) {
+	if a.AuditID.IsZero() {
 		return &c
 	}
-	sum := sha256.Sum256(append(a.AuditID[:len(a.AuditID):len(a.AuditID)], kind...))
-	copy(c.AuditID[:], sum[:16])
-	c.AuditID[6] = c.AuditID[6]&0x0f | 0x80
-	c.AuditID[8] = c.AuditID[8]&0x3f | 0x80
+	source := a.AuditID.UUID()
+	sum := sha256.Sum256(append(source[:len(source):len(source)], kind...))
+	var derived uuid.UUID
+	copy(derived[:], sum[:16])
+	derived[6] = derived[6]&0x0f | 0x80
+	derived[8] = derived[8]&0x3f | 0x80
+	c.AuditID = ids.New[ids.AdminAuditLogID](func() uuid.UUID { return derived })
 	return &c
 }

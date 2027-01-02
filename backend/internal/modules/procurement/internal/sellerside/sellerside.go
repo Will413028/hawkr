@@ -166,28 +166,28 @@ func newView(pub store.ProcurementRfqPublication, a store.ProcurementRfqPublicat
 	return view{pub: pub, approval: a, published: rev, payload: payload, hash: hash, requesterGone: requesterGone}, nil
 }
 
-func (v view) requestChanged(current map[uuid.UUID]*store.ProcurementRequestRevision) (bool, error) {
+func (v view) requestChanged(current map[ids.ProcurementRequestID]*store.ProcurementRequestRevision) (bool, error) {
 	return rfq.RequestChanged(v.approval, v.published, current[v.pub.RequestID])
 }
 
-func storeAcceptances(ctx context.Context, q *store.Queries, storeID ids.StoreID, publicationIDs []uuid.UUID) (map[uuid.UUID]*model.SellerAcceptance, error) {
-	rows, err := q.ListStoreAcceptances(ctx, store.ListStoreAcceptancesParams{StoreID: storeID, PublicationIds: publicationIDs})
+func storeAcceptances(ctx context.Context, q *store.Queries, storeID ids.StoreID, publicationIDs []ids.RfqPublicationID) (map[ids.RfqPublicationID]*model.SellerAcceptance, error) {
+	rows, err := q.ListStoreAcceptances(ctx, store.ListStoreAcceptancesParams{StoreID: storeID, PublicationIds: ids.UUIDs(publicationIDs)})
 	if err != nil {
 		return nil, fmt.Errorf("sellerside：讀取本店的成交：%w", err)
 	}
-	out := make(map[uuid.UUID]*model.SellerAcceptance, len(rows))
+	out := make(map[ids.RfqPublicationID]*model.SellerAcceptance, len(rows))
 	for _, r := range rows {
 		out[r.PublicationID] = &model.SellerAcceptance{OrderNo: r.OrderNo, Version: r.SellerResponseVersion}
 	}
 	return out, nil
 }
 
-func currentRevisions(ctx context.Context, q *store.Queries, requestIDs []uuid.UUID) (map[uuid.UUID]*store.ProcurementRequestRevision, error) {
-	rows, err := q.ListActiveRevisions(ctx, requestIDs)
+func currentRevisions(ctx context.Context, q *store.Queries, requestIDs []ids.ProcurementRequestID) (map[ids.ProcurementRequestID]*store.ProcurementRequestRevision, error) {
+	rows, err := q.ListActiveRevisions(ctx, ids.UUIDs(requestIDs))
 	if err != nil {
 		return nil, fmt.Errorf("sellerside：讀取需求的現行版本：%w", err)
 	}
-	out := make(map[uuid.UUID]*store.ProcurementRequestRevision, len(rows))
+	out := make(map[ids.ProcurementRequestID]*store.ProcurementRequestRevision, len(rows))
 	for _, r := range rows {
 		out[r.RequestID] = &r
 	}
@@ -200,7 +200,7 @@ func (v view) summary() model.SellerPublicationSummary {
 	}
 }
 
-func loadView(ctx context.Context, q *store.Queries, storeID ids.StoreID, publicationID uuid.UUID) (view, error) {
+func loadView(ctx context.Context, q *store.Queries, storeID ids.StoreID, publicationID ids.RfqPublicationID) (view, error) {
 	row, err := q.GetSellerPublicationView(ctx, store.GetSellerPublicationViewParams{PublicationID: publicationID, StoreID: storeID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return view{}, notFound(uitext.LocaleFrom(ctx))
@@ -240,14 +240,14 @@ func closureOf(r store.ProcurementSellerResponse) model.ResponseClosure {
 	return c
 }
 
-func (s Service) ensureAndLock(ctx context.Context, q *store.Queries, storeID ids.StoreID, publicationID uuid.UUID) (store.ProcurementSellerResponse, error) {
-	if err := q.EnsureSellerResponse(ctx, store.EnsureSellerResponseParams{ID: uuid.NewV7(), PublicationID: publicationID, StoreID: storeID, Now: s.Now()}); err != nil {
+func (s Service) ensureAndLock(ctx context.Context, q *store.Queries, storeID ids.StoreID, publicationID ids.RfqPublicationID) (store.ProcurementSellerResponse, error) {
+	if err := q.EnsureSellerResponse(ctx, store.EnsureSellerResponseParams{ID: ids.New[ids.SellerResponseID](uuid.NewV7), PublicationID: publicationID, StoreID: storeID, Now: s.Now()}); err != nil {
 		return store.ProcurementSellerResponse{}, fmt.Errorf("sellerside：建立回價身分列：%w", err)
 	}
 	return s.lock(ctx, q, storeID, publicationID)
 }
 
-func (s Service) lock(ctx context.Context, q *store.Queries, storeID ids.StoreID, publicationID uuid.UUID) (store.ProcurementSellerResponse, error) {
+func (s Service) lock(ctx context.Context, q *store.Queries, storeID ids.StoreID, publicationID ids.RfqPublicationID) (store.ProcurementSellerResponse, error) {
 	r, err := q.LockSellerResponseForStore(ctx, store.LockSellerResponseForStoreParams{PublicationID: publicationID, StoreID: storeID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return store.ProcurementSellerResponse{}, notFound(uitext.LocaleFrom(ctx))
@@ -295,7 +295,7 @@ func lockClosureFacts(ctx context.Context, q *store.Queries, resp store.Procurem
 	if err != nil {
 		return none(fmt.Errorf("sellerside：讀取需求 %s 的成交：%w", resp.RequestID, err))
 	}
-	current, err := currentRevisions(ctx, q, []uuid.UUID{v.pub.RequestID})
+	current, err := currentRevisions(ctx, q, []ids.ProcurementRequestID{v.pub.RequestID})
 	if err != nil {
 		return none(err)
 	}

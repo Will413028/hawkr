@@ -26,7 +26,7 @@ LIMIT sqlc.arg(max_rows)::int;
 
 -- name: AdminListRefunds :many
 SELECT r.id, o.payment_id, r.payment_order_id, o.order_no, r.request_key, r.amount, r.currency, r.auto, r.status,
-       c.external_refund_id, c.failure_reason, r.created_at, r.status_changed_at, c.attempt_id AS current_attempt_id,
+       c.external_refund_id, c.failure_reason, r.created_at, r.status_changed_at,
        (SELECT a.failure_reason FROM payment.refund_attempts a WHERE a.refund_id = r.id AND a.state = 'FAILED' ORDER BY a.created_at DESC, a.id DESC LIMIT 1) AS last_failure_reason,
        EXISTS (SELECT 1 FROM payment.disputes d WHERE d.payment_id = o.payment_id AND d.closed_at IS NULL) AS has_open_dispute
 FROM payment.refunds r
@@ -38,6 +38,11 @@ WHERE (sqlc.arg(status)::text = '' OR r.status = sqlc.arg(status)::text)
   AND r.id < sqlc.arg(after_id)::uuid
 ORDER BY r.id DESC
 LIMIT sqlc.arg(max_rows)::int;
+
+-- name: AdminCurrentRefundAttempts :many
+SELECT c.refund_id, c.attempt_id
+FROM payment.refund_current_attempts c
+WHERE c.refund_id = ANY(sqlc.arg(refund_ids)::uuid[]);
 
 -- name: AdminListBlockedSettlements :many
 SELECT o.id, o.payment_id, o.order_no, o.store_id, o.settle_blocked_reason, o.settle_blocked_at, COALESCE(s.streak_start, o.settle_blocked_at)::timestamptz AS streak_start

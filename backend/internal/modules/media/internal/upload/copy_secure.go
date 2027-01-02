@@ -49,7 +49,7 @@ func (s *Service) CopyToSecure(ctx context.Context, uploader model.Uploader, sou
 		return ids.AssetID{}, err
 	}
 	now := s.d.Now()
-	copyID, uploadID := ids.New[ids.AssetID](s.d.NewID), s.d.NewID()
+	copyID, uploadID := ids.New[ids.AssetID](s.d.NewID), ids.New[ids.UploadID](s.d.NewID)
 	kekID, wrapped, err := s.d.Keyring.Wrap(copyID, dek)
 	if err != nil {
 		return ids.AssetID{}, err

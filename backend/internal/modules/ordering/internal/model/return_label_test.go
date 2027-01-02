@@ -3,6 +3,8 @@ package model
 import (
 	"testing"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func TestReturnReasonsDecideWhoPaysTheReturnShipping(t *testing.T) {
@@ -23,9 +25,9 @@ func TestReturnReasonsDecideWhoPaysTheReturnShipping(t *testing.T) {
 func TestReturnLabelIsKeptApartFromThePhotos(t *testing.T) {
 	t.Parallel()
 	var r ReturnRequest
-	claim := AfterSaleEvidence{ID: uuid.NewV7(), Role: EvidenceBuyerClaim}
-	label := AfterSaleEvidence{ID: uuid.NewV7(), Role: EvidenceReturnLabel}
-	inspection := AfterSaleEvidence{ID: uuid.NewV7(), Role: EvidenceSellerInspection}
+	claim := AfterSaleEvidence{ID: ids.New[ids.AfterSaleEvidenceID](uuid.NewV7), Role: EvidenceBuyerClaim}
+	label := AfterSaleEvidence{ID: ids.New[ids.AfterSaleEvidenceID](uuid.NewV7), Role: EvidenceReturnLabel}
+	inspection := AfterSaleEvidence{ID: ids.New[ids.AfterSaleEvidenceID](uuid.NewV7), Role: EvidenceSellerInspection}
 	for _, e := range []AfterSaleEvidence{claim, label, inspection} {
 		r.AddEvidence(e)
 	}

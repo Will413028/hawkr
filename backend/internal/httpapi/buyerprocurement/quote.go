@@ -4,8 +4,6 @@ import (
 	"context"
 	"strconv"
 
-	"uuid"
-
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -43,11 +41,11 @@ func (h *App) ListSellerResponses(ctx context.Context, req *connect.Request[pb.L
 		return nil, err
 	}
 	msg := req.Msg
-	requestID, err := rpc.ParseUUID("request_id", msg.GetRequestId())
+	requestID, err := rpc.ParseEntityUUID[ids.ProcurementRequestID]("request_id", msg.GetRequestId())
 	if err != nil {
 		return nil, err
 	}
-	publicationID, err := rpc.ParseUUID("publication_id", msg.GetPublicationId())
+	publicationID, err := rpc.ParseEntityUUID[ids.RfqPublicationID]("publication_id", msg.GetPublicationId())
 	if err != nil {
 		return nil, err
 	}
@@ -104,14 +102,14 @@ func (h *App) DeleteShortlistEntry(ctx context.Context, req *connect.Request[pb.
 	}), nil
 }
 
-func (h *App) shortlistArgs(ctx context.Context, rawRequest, rawResponse, rawVersion string) (buyerID ids.BuyerID, requestID, responseID uuid.UUID, version int32, err error) {
+func (h *App) shortlistArgs(ctx context.Context, rawRequest, rawResponse, rawVersion string) (buyerID ids.BuyerID, requestID ids.ProcurementRequestID, responseID ids.SellerResponseID, version int32, err error) {
 	if buyerID, err = h.callers.Buyer(ctx); err != nil {
 		return
 	}
-	if requestID, err = rpc.ParseUUID("request_id", rawRequest); err != nil {
+	if requestID, err = rpc.ParseEntityUUID[ids.ProcurementRequestID]("request_id", rawRequest); err != nil {
 		return
 	}
-	if responseID, err = rpc.ParseUUID("seller_response_id", rawResponse); err != nil {
+	if responseID, err = rpc.ParseEntityUUID[ids.SellerResponseID]("seller_response_id", rawResponse); err != nil {
 		return
 	}
 	version, err = sellerResponseVersion("seller_response_version", rawVersion)
@@ -124,11 +122,11 @@ func (h *App) PreviewQuoteCheckout(ctx context.Context, req *connect.Request[pb.
 		return nil, err
 	}
 	msg := req.Msg
-	requestID, err := rpc.ParseUUID("request_id", msg.GetRequestId())
+	requestID, err := rpc.ParseEntityUUID[ids.ProcurementRequestID]("request_id", msg.GetRequestId())
 	if err != nil {
 		return nil, err
 	}
-	responseID, err := rpc.ParseUUID("seller_response_id", msg.GetSellerResponseId())
+	responseID, err := rpc.ParseEntityUUID[ids.SellerResponseID]("seller_response_id", msg.GetSellerResponseId())
 	if err != nil {
 		return nil, err
 	}
@@ -171,7 +169,7 @@ func (h *App) AcceptSellerQuote(ctx context.Context, req *connect.Request[pb.Acc
 		return nil, err
 	}
 	msg := req.Msg
-	requestID, err := rpc.ParseUUID("request_id", msg.GetRequestId())
+	requestID, err := rpc.ParseEntityUUID[ids.ProcurementRequestID]("request_id", msg.GetRequestId())
 	if err != nil {
 		return nil, err
 	}
@@ -179,7 +177,7 @@ func (h *App) AcceptSellerQuote(ctx context.Context, req *connect.Request[pb.Acc
 	if err != nil {
 		return nil, err
 	}
-	responseID, err := rpc.ParseUUID("seller_response_id", msg.GetSellerResponseId())
+	responseID, err := rpc.ParseEntityUUID[ids.SellerResponseID]("seller_response_id", msg.GetSellerResponseId())
 	if err != nil {
 		return nil, err
 	}

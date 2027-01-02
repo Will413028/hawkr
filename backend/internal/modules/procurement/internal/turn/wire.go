@@ -6,8 +6,6 @@ import (
 	"strconv"
 	"time"
 
-	"uuid"
-
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/reply"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/run"
@@ -164,7 +162,7 @@ func questionWire(q *reply.RenderedQuestion) *QuestionJSON {
 	}
 }
 
-func turnResultWire(d decision, ids turnIDs, now time.Time, interruptID uuid.UUID) (turnResultJSON, error) {
+func turnResultWire(d decision, ids turnIDs, now time.Time, interruptID ids.AgentInterruptID) (turnResultJSON, error) {
 	slotsOut, err := slotsWire(d.next)
 	if err != nil {
 		return turnResultJSON{}, err
@@ -174,7 +172,7 @@ func turnResultWire(d decision, ids turnIDs, now time.Time, interruptID uuid.UUI
 		Slots: slotsOut, Reply: d.replyText, Question: questionWire(d.question),
 		TextFallback: d.replyText, MessageID: ids.turn.String(), CreateTime: now.UTC().Format(time.RFC3339Nano),
 	}
-	if ids.run != (uuid.UUID{}) {
+	if !ids.run.IsZero() {
 		tr.RunID = ids.run.String()
 	}
 	for _, r := range d.rejected {
@@ -191,7 +189,7 @@ func turnResultWire(d decision, ids turnIDs, now time.Time, interruptID uuid.UUI
 	for _, b := range d.blocks {
 		tr.Blocks = append(tr.Blocks, blockJSON{Kind: "BLOCK_KIND_" + string(b.Kind), Text: b.Text})
 	}
-	if interruptID != (uuid.UUID{}) {
+	if !interruptID.IsZero() {
 		tr.Interrupt = &interruptJSON{InterruptID: interruptID.String(), Kind: "INTERRUPT_KIND_CLARIFICATION"}
 	}
 	return tr, nil
@@ -205,7 +203,7 @@ func turnResultEventOf(tr turnResultJSON) ([]byte, error) {
 	return b, nil
 }
 
-func turnResultEvent(d decision, ids turnIDs, now time.Time, interruptID uuid.UUID) ([]byte, error) {
+func turnResultEvent(d decision, ids turnIDs, now time.Time, interruptID ids.AgentInterruptID) ([]byte, error) {
 	tr, err := turnResultWire(d, ids, now, interruptID)
 	if err != nil {
 		return nil, err

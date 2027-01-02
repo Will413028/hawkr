@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 	"unicode"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
@@ -194,7 +193,7 @@ func TestCreateRenameDeleteTag(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantKind(t, errOnly(f.m.RenameTag(ctx, f.storeB, b.ID, "丁")), apperr.KindNotFound, crm.ReasonTagNotFound)
-	wantKind(t, errOnly(f.m.RenameTag(ctx, f.storeA, uuid.UUID{}, "丁")), apperr.KindNotFound, crm.ReasonTagNotFound)
+	wantKind(t, errOnly(f.m.RenameTag(ctx, f.storeA, ids.CustomerTagID{}, "丁")), apperr.KindNotFound, crm.ReasonTagNotFound)
 	wantKind(t, f.m.DeleteTag(ctx, f.storeB, b.ID), apperr.KindNotFound, crm.ReasonTagNotFound)
 	f.mustAddTags(f.storeA, buyer1, "甲", "丙")
 	if err := f.m.DeleteTag(ctx, f.storeA, b.ID); err != nil {

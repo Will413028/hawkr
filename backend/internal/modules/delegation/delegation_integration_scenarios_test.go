@@ -587,9 +587,9 @@ func operationInput(sessionID ids.DelegationSessionID, key string) model.Operati
 	}
 }
 
-func (f *fixture) succeeded(t *testing.T, in model.OperationAuditInput) uuid.UUID {
+func (f *fixture) succeeded(t *testing.T, in model.OperationAuditInput) ids.AdminAuditLogID {
 	t.Helper()
-	in.AuditID = uuid.NewV7()
+	in.AuditID = ids.New[ids.AdminAuditLogID](uuid.NewV7)
 	if err := f.m.audit.RecordOperation(context.Background(), in, model.OperationOutcome{ResourceID: in.ResourceID, ResourceName: in.ResourceName}); err != nil {
 		t.Fatal(err)
 	}
@@ -606,9 +606,9 @@ func (f *fixture) failed(t *testing.T, s DelegationSession, in model.OperationAu
 	}
 }
 
-func (f *fixture) auditRow(t *testing.T, id uuid.UUID) AuditLog {
+func (f *fixture) auditRow(t *testing.T, id ids.AdminAuditLogID) AuditLog {
 	t.Helper()
-	p, err := f.m.DelegationAuditLogs(context.Background(), AuditLogFilter{}, DelegationPaging{PageSize: 50})
+	p, err := f.m.DelegationAuditLogs(context.Background(), AuditLogFilter{}, DelegationPaging[ids.AdminAuditLogID]{PageSize: 50})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -629,7 +629,7 @@ func TestRecordedOperationCarriesTheOutcomeAndSessionReason(t *testing.T) {
 	s := f.start(t, startInput(admin, testStore, "ik-1"))
 
 	in := operationInput(s.Session.ID, "ik-outcome")
-	in.ResourceVersionBefore, in.AuditID = ptr(int64(12)), uuid.NewV7()
+	in.ResourceVersionBefore, in.AuditID = ptr(int64(12)), ids.New[ids.AdminAuditLogID](uuid.NewV7)
 	if err := f.m.audit.RecordOperation(ctx, in, model.OperationOutcome{VersionAfter: 13, ChangedFields: []ChangedField{{Field: "title", Label: "標題", Before: "舊的", After: "新的"}}}); err != nil {
 		t.Fatal(err)
 	}
@@ -734,34 +734,34 @@ func TestAuditLogsAndSummary(t *testing.T) {
 	published := f.succeeded(t, publish)
 	f.failed(t, o.Session, operationInput(o.Session.ID, "ik-c"))
 
-	page, err := f.m.DelegationAuditLogs(ctx, AuditLogFilter{SessionID: &s.Session.ID}, DelegationPaging{})
+	page, err := f.m.DelegationAuditLogs(ctx, AuditLogFilter{SessionID: &s.Session.ID}, DelegationPaging[ids.AdminAuditLogID]{})
 	if err != nil || page.Total != 2 || len(page.Logs) != 2 || page.Logs[0].ID != published || page.Paging.PageSize != 20 {
 		t.Fatalf("時間線（新到舊）= %+v, %v", page, err)
 	}
-	if page, _ := f.m.DelegationAuditLogs(ctx, AuditLogFilter{SessionID: &s.Session.ID, Action: model.AuditProductPublish}, DelegationPaging{}); page.Total != 1 {
+	if page, _ := f.m.DelegationAuditLogs(ctx, AuditLogFilter{SessionID: &s.Session.ID, Action: model.AuditProductPublish}, DelegationPaging[ids.AdminAuditLogID]{}); page.Total != 1 {
 		t.Fatalf("篩選動作 = %+v", page)
 	}
-	if page, _ := f.m.DelegationAuditLogs(ctx, AuditLogFilter{AdminID: &other}, DelegationPaging{}); page.Total != 1 || page.Logs[0].Actor.AdminID != other {
+	if page, _ := f.m.DelegationAuditLogs(ctx, AuditLogFilter{AdminID: &other}, DelegationPaging[ids.AdminAuditLogID]{}); page.Total != 1 || page.Logs[0].Actor.AdminID != other {
 		t.Fatalf("跨 session 以管理員篩選 = %+v", page)
 	}
-	if page, _ := f.m.DelegationAuditLogs(ctx, AuditLogFilter{Result: model.AuditFailed}, DelegationPaging{PageSize: 1}); page.Total != 1 || len(page.Logs) != 1 {
+	if page, _ := f.m.DelegationAuditLogs(ctx, AuditLogFilter{Result: model.AuditFailed}, DelegationPaging[ids.AdminAuditLogID]{PageSize: 1}); page.Total != 1 || len(page.Logs) != 1 {
 		t.Fatalf("= %+v", page)
 	}
 	from := f.now.Add(time.Hour)
-	if page, _ := f.m.DelegationAuditLogs(ctx, AuditLogFilter{From: &from}, DelegationPaging{}); page.Total != 0 {
+	if page, _ := f.m.DelegationAuditLogs(ctx, AuditLogFilter{From: &from}, DelegationPaging[ids.AdminAuditLogID]{}); page.Total != 0 {
 		t.Fatalf("時間區間 = %+v", page)
 	}
 	for name, filter := range map[string]AuditLogFilter{
 		"動作": {Action: "SHIP"}, "資源": {ResourceType: "sku"}, "結果": {Result: "DONE"}, "店家": {StoreID: ptr(ids.StoreID{})},
 		"區間": {From: &from, To: ptr(f.now)},
 	} {
-		_, err := f.m.DelegationAuditLogs(ctx, filter, DelegationPaging{})
+		_, err := f.m.DelegationAuditLogs(ctx, filter, DelegationPaging[ids.AdminAuditLogID]{})
 		if d, ok := DelegationDenialOf(err); !ok || d.Denial != DenialInvalidCommand {
 			t.Errorf("%s = %v", name, err)
 		}
 	}
 	missing := ids.New[ids.DelegationSessionID](uuid.NewV7)
-	_, err = f.m.DelegationAuditLogs(ctx, AuditLogFilter{SessionID: &missing}, DelegationPaging{})
+	_, err = f.m.DelegationAuditLogs(ctx, AuditLogFilter{SessionID: &missing}, DelegationPaging[ids.AdminAuditLogID]{})
 	wantDenial(t, err, DenialSessionNotFound)
 
 	sum, err := f.m.DelegationSessionSummary(ctx, s.Session.ID)
@@ -813,18 +813,18 @@ func TestListDelegationSessions(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	page, err := f.m.DelegationSessions(ctx, DelegationSessionFilter{}, DelegationPaging{})
+	page, err := f.m.DelegationSessions(ctx, DelegationSessionFilter{}, DelegationPaging[ids.DelegationSessionID]{})
 	if err != nil || page.Total != 2 || page.Sessions[0].ID != b.Session.ID || page.Sessions[1].Status != DelegationRevoked ||
 		*page.Sessions[1].RevokedByDisplayName != "other@hawkr.example" || page.Sessions[0].RevokedByDisplayName != nil {
 		t.Fatalf("= %+v, %v", page, err)
 	}
-	if page, _ := f.m.DelegationSessions(ctx, DelegationSessionFilter{DisplayCode: b.Session.DisplayCode}, DelegationPaging{}); page.Total != 1 {
+	if page, _ := f.m.DelegationSessions(ctx, DelegationSessionFilter{DisplayCode: b.Session.DisplayCode}, DelegationPaging[ids.DelegationSessionID]{}); page.Total != 1 {
 		t.Fatalf("以代號 = %+v", page)
 	}
-	if page, _ := f.m.DelegationSessions(ctx, DelegationSessionFilter{StoreID: ptr(testStore)}, DelegationPaging{}); page.Total != 1 || page.Sessions[0].ID != a.Session.ID {
+	if page, _ := f.m.DelegationSessions(ctx, DelegationSessionFilter{StoreID: ptr(testStore)}, DelegationPaging[ids.DelegationSessionID]{}); page.Total != 1 || page.Sessions[0].ID != a.Session.ID {
 		t.Fatalf("以店家 = %+v", page)
 	}
-	_, err = f.m.DelegationSessions(ctx, DelegationSessionFilter{DisplayCode: "OPS-123"}, DelegationPaging{})
+	_, err = f.m.DelegationSessions(ctx, DelegationSessionFilter{DisplayCode: "OPS-123"}, DelegationPaging[ids.DelegationSessionID]{})
 	wantDenial(t, err, DenialInvalidCommand)
 }
 
@@ -843,7 +843,7 @@ func TestMissingRevokerDoesNotBreakSessionReads(t *testing.T) {
 	if err != nil || summary.Session.RevokedByDisplayName != nil {
 		t.Fatalf("摘要 = %+v, %v", summary, err)
 	}
-	page, err := f.m.DelegationSessions(ctx, DelegationSessionFilter{}, DelegationPaging{})
+	page, err := f.m.DelegationSessions(ctx, DelegationSessionFilter{}, DelegationPaging[ids.DelegationSessionID]{})
 	if err != nil || page.Total != 1 || page.Sessions[0].RevokedByDisplayName != nil {
 		t.Fatalf("清單 = %+v, %v", page, err)
 	}
@@ -851,7 +851,7 @@ func TestMissingRevokerDoesNotBreakSessionReads(t *testing.T) {
 
 func (f *fixture) history(t *testing.T, admin ids.AdminID, storeID ids.StoreID) AuthorizationHistoryPage {
 	t.Helper()
-	h, err := f.m.DelegationAuthorizationHistory(context.Background(), DelegationAuthorizationHistoryInput{AdminID: admin, StoreID: storeID, Paging: DelegationPaging{}})
+	h, err := f.m.DelegationAuthorizationHistory(context.Background(), DelegationAuthorizationHistoryInput{AdminID: admin, StoreID: storeID, Paging: DelegationPaging[ids.DelegationAuditLogID]{}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1029,7 +1029,7 @@ func TestAuthorizationAndItsHistoryCommitTogether(t *testing.T) {
 func TestGovernanceNeedsAnAdminIdentity(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
-	_, err := f.m.DelegationAuthorizations(ctx, ListDelegationAuthorizationsInput{AdminID: idfixture.Admin(0), Filter: DelegationAuthorizationFilter{}, Paging: DelegationPaging{}})
+	_, err := f.m.DelegationAuthorizations(ctx, ListDelegationAuthorizationsInput{AdminID: idfixture.Admin(0), Filter: DelegationAuthorizationFilter{}, Paging: DelegationPaging[ids.DelegationAuthorizationID]{}})
 	wantDenial(t, err, DenialAdminRequired)
 }
 
@@ -1056,7 +1056,7 @@ func TestGrantNeedsAStoreThatExists(t *testing.T) {
 	in.EffectiveUntil = &past
 	_, err = f.m.GrantDelegationAuthorization(ctx, in)
 	wantDenial(t, err, DenialInvalidCommand)
-	_, err = f.m.DelegationAuthorizationHistory(ctx, DelegationAuthorizationHistoryInput{AdminID: admin, StoreID: testStore, Paging: DelegationPaging{}})
+	_, err = f.m.DelegationAuthorizationHistory(ctx, DelegationAuthorizationHistoryInput{AdminID: admin, StoreID: testStore, Paging: DelegationPaging[ids.DelegationAuditLogID]{}})
 	wantDenial(t, err, DenialAuthorizationNotFound)
 	if p, err := f.m.DelegationAuthorizationOfStore(ctx, admin, testStore); err != nil || p.Exists {
 		t.Fatalf("沒有開通不是錯誤：%+v, %v", p, err)
@@ -1085,7 +1085,7 @@ func TestStatusFilterIsATotalPartition(t *testing.T) {
 	}
 	f.now = until
 	list := func(s AuthorizationStatusFilter) DelegationAuthorizationPage {
-		p, err := f.m.DelegationAuthorizations(ctx, ListDelegationAuthorizationsInput{AdminID: admin, Filter: DelegationAuthorizationFilter{Status: s}, Paging: DelegationPaging{}})
+		p, err := f.m.DelegationAuthorizations(ctx, ListDelegationAuthorizationsInput{AdminID: admin, Filter: DelegationAuthorizationFilter{Status: s}, Paging: DelegationPaging[ids.DelegationAuthorizationID]{}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1100,9 +1100,9 @@ func TestStatusFilterIsATotalPartition(t *testing.T) {
 			t.Errorf("店家 %s 的 Effective = %v 與篩選不一致", a.StoreID, a.Effective)
 		}
 	}
-	_, err := f.m.DelegationAuthorizations(ctx, ListDelegationAuthorizationsInput{AdminID: admin, Filter: DelegationAuthorizationFilter{Status: "active"}, Paging: DelegationPaging{}})
+	_, err := f.m.DelegationAuthorizations(ctx, ListDelegationAuthorizationsInput{AdminID: admin, Filter: DelegationAuthorizationFilter{Status: "active"}, Paging: DelegationPaging[ids.DelegationAuthorizationID]{}})
 	wantDenial(t, err, DenialInvalidCommand)
-	if p, _ := f.m.DelegationAuthorizations(ctx, ListDelegationAuthorizationsInput{AdminID: admin, Filter: DelegationAuthorizationFilter{StoreID: ptr(idfixture.OffsetStore(testStore, 1))}, Paging: DelegationPaging{}}); p.Total != 1 {
+	if p, _ := f.m.DelegationAuthorizations(ctx, ListDelegationAuthorizationsInput{AdminID: admin, Filter: DelegationAuthorizationFilter{StoreID: ptr(idfixture.OffsetStore(testStore, 1))}, Paging: DelegationPaging[ids.DelegationAuthorizationID]{}}); p.Total != 1 {
 		t.Fatalf("以店家 = %+v", p)
 	}
 }

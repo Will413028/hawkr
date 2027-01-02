@@ -8,6 +8,7 @@ import (
 	"unicode"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -111,11 +112,11 @@ func TestValidateCaseReference(t *testing.T) {
 }
 
 func TestPagingIsValidatedNotClamped(t *testing.T) {
-	p, err := DelegationPaging{}.Normalize()
+	p, err := DelegationPaging[ids.DelegationSessionID]{}.Normalize()
 	if err != nil || p.PageSize != 20 || p.Limit() != 21 {
 		t.Fatalf("預設 = %+v, %v", p, err)
 	}
-	for _, bad := range []DelegationPaging{{PageSize: 51}, {PageSize: -1}} {
+	for _, bad := range []DelegationPaging[ids.DelegationSessionID]{{PageSize: 51}, {PageSize: -1}} {
 		if _, err := bad.Normalize(); apperr.KindOf(err) != apperr.KindInvalidInput {
 			t.Errorf("%+v 應該是 9260", bad)
 		}

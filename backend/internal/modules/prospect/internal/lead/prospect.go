@@ -135,18 +135,18 @@ func (s *Service) Create(ctx context.Context, in model.CreateProspectInput) (mod
 	var out model.Prospect
 	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
-		if holder, held, err := taxIDHolder(ctx, q, uuid.Nil(), fields.TaxID); err != nil {
+		if holder, held, err := taxIDHolder(ctx, q, ids.ProspectID{}, fields.TaxID); err != nil {
 			return err
 		} else if held {
 			return errTaxIDHeld(holder, opCreate)
 		}
-		confirmed, err := resolveMatches(ctx, q, uuid.Nil(), model.ContactMatchKeys(contacts), in.ConfirmedDistinct)
+		confirmed, err := resolveMatches(ctx, q, ids.ProspectID{}, model.ContactMatchKeys(contacts), in.ConfirmedDistinct)
 		if err != nil {
 			return err
 		}
 		now := s.d.Now().UTC()
 		row, err := q.CreateProspect(ctx, store.CreateProspectParams{
-			ProspectID:  s.d.NewID(),
+			ProspectID:  ids.New[ids.ProspectID](s.d.NewID),
 			DisplayName: fields.DisplayName, VendorType: string(fields.VendorType), OutreachStatus: string(fields.OutreachStatus),
 			TaxID: fields.TaxID, Category: fields.Category, Region: fields.Region,
 			ProductSummary: fields.ProductSummary, Positioning: fields.Positioning, ResearchSummary: fields.ResearchSummary,
@@ -184,8 +184,8 @@ func (s *Service) Preview(ctx context.Context, in model.ProspectPreviewInput) ([
 		tier      model.ProspectMatchTier
 		matchedOn []model.MatchReason
 	}
-	byID := map[uuid.UUID]*found{}
-	note := func(id uuid.UUID, tier model.ProspectMatchTier, on model.MatchReason) {
+	byID := map[ids.ProspectID]*found{}
+	note := func(id ids.ProspectID, tier model.ProspectMatchTier, on model.MatchReason) {
 		f := byID[id]
 		if f == nil {
 			f = &found{tier: tier}
@@ -206,7 +206,7 @@ func (s *Service) Preview(ctx context.Context, in model.ProspectPreviewInput) ([
 			note(holder.ProspectID, model.MatchTaxID, model.ReasonTaxID)
 		}
 	}
-	holders, err := sharedHolders(ctx, q, uuid.Nil(), model.ContactMatchKeys(in.Contacts))
+	holders, err := sharedHolders(ctx, q, ids.ProspectID{}, model.ContactMatchKeys(in.Contacts))
 	if err != nil {
 		return nil, err
 	}
@@ -223,11 +223,11 @@ func (s *Service) Preview(ctx context.Context, in model.ProspectPreviewInput) ([
 			note(row.ProspectID, model.MatchName, model.ReasonName)
 		}
 	}
-	ids := make([]uuid.UUID, 0, len(byID))
+	matched := make([]ids.ProspectID, 0, len(byID))
 	for id := range byID {
-		ids = append(ids, id)
+		matched = append(matched, id)
 	}
-	rows, err := q.ProspectsByIDs(ctx, ids)
+	rows, err := q.ProspectsByIDs(ctx, ids.UUIDs(matched))
 	if err != nil {
 		return nil, err
 	}
@@ -251,7 +251,7 @@ func tierRank(t model.ProspectMatchTier) int {
 	return 2
 }
 
-func (s *Service) Get(ctx context.Context, id uuid.UUID) (model.Prospect, error) {
+func (s *Service) Get(ctx context.Context, id ids.ProspectID) (model.Prospect, error) {
 	if err := model.NonNil(id); err != nil {
 		return model.Prospect{}, err
 	}
@@ -289,7 +289,7 @@ func (s *Service) List(ctx context.Context, in model.ProspectListInput) (model.P
 	}
 	params.Category, params.Region = model.Text(in.Category), model.Text(in.Region)
 	if in.After != nil {
-		params.AfterUpdatedAt, params.AfterID = &in.After.UpdatedAt, &in.After.ProspectID
+		params.AfterUpdatedAt, params.AfterID = &in.After.UpdatedAt, ids.UUIDPtr(&in.After.ProspectID)
 	}
 	rows, err := store.New(s.d.DB.Conn(ctx)).ListProspects(ctx, params)
 	if err != nil {
@@ -316,7 +316,7 @@ type updatePlan struct {
 	contactsChanged   bool
 	categories        []string
 	categoriesChanged bool
-	confirmed         []uuid.UUID
+	confirmed         []ids.ProspectID
 	noop              bool
 }
 
@@ -467,8 +467,8 @@ func (s *Service) Update(ctx context.Context, in model.UpdateProspectInput) (mod
 	return out, nil
 }
 
-func lockOne(ctx context.Context, q *store.Queries, id uuid.UUID) (store.ProspectProspect, error) {
-	rows, err := q.LockProspects(ctx, []uuid.UUID{id})
+func lockOne(ctx context.Context, q *store.Queries, id ids.ProspectID) (store.ProspectProspect, error) {
+	rows, err := q.LockProspects(ctx, ids.UUIDs([]ids.ProspectID{id}))
 	if err != nil {
 		return store.ProspectProspect{}, err
 	}

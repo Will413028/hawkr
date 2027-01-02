@@ -11,6 +11,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
+
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -19,14 +21,14 @@ type streamRig struct {
 	ctx    context.Context
 	cancel context.CancelFunc
 	hub    *Hub
-	runID  uuid.UUID
+	runID  ids.AgentRunID
 	stream iter.Seq2[Delivery, error]
 	afters []int64
 }
 
 func newStreamRig(t *testing.T, after int64, pages func(r *streamRig, n int) ([]Event, bool, error)) *streamRig {
 	t.Helper()
-	r := &streamRig{hub: NewHub(nil, 1, slog.New(slog.DiscardHandler)), runID: uuid.NewV7()}
+	r := &streamRig{hub: NewHub(nil, 1, slog.New(slog.DiscardHandler)), runID: ids.New[ids.AgentRunID](uuid.NewV7)}
 	deadline, stop := context.WithTimeout(context.Background(), 2*time.Second)
 	t.Cleanup(stop)
 	r.ctx = deadline
@@ -216,7 +218,7 @@ func TestStreamSubscribesOnlyWhileItIsRead(t *testing.T) {
 	if n := r.hub.Count(); n != 0 {
 		t.Fatalf("還沒讀就佔了訂閱：%d", n)
 	}
-	other, err := r.hub.Subscribe(uitext.ZhTW, uuid.NewV7())
+	other, err := r.hub.Subscribe(uitext.ZhTW, ids.New[ids.AgentRunID](uuid.NewV7))
 	if err != nil {
 		t.Fatal(err)
 	}

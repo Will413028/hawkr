@@ -10,16 +10,15 @@ import (
 	"testing"
 	"time"
 
-	"uuid"
-
 	"github.com/riverqueue/river"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-func (f *chargeFixture) refusedRefund(t *testing.T, orderNo, key string, amount int64) uuid.UUID {
+func (f *chargeFixture) refusedRefund(t *testing.T, orderNo, key string, amount int64) ids.RefundID {
 	t.Helper()
 	r := f.createRefund(t, orderNo, key, amount, false)
 	f.fake.FailRefund(ErrChargePermanent)
@@ -27,7 +26,7 @@ func (f *chargeFixture) refusedRefund(t *testing.T, orderNo, key string, amount 
 	return r.ID
 }
 
-func (f *chargeFixture) resolvedAsNotExecuted(t *testing.T, orderNo, key string, amount int64) (uuid.UUID, string) {
+func (f *chargeFixture) resolvedAsNotExecuted(t *testing.T, orderNo, key string, amount int64) (ids.RefundID, string) {
 	t.Helper()
 	r := f.createRefund(t, orderNo, key, amount, false)
 	f.fake.FailRefundAfterCreate(errors.New("回應逾時"))
@@ -36,7 +35,7 @@ func (f *chargeFixture) resolvedAsNotExecuted(t *testing.T, orderNo, key string,
 	}
 	ids := f.fake.RefundIDs()
 	f.setRefundStatus(t, r.ID, "ANOMALY")
-	must(t, f.module.ResolveAnomaly(context.Background(), f.admin(), AnomalyRefund, f.refundAttemptID(t, r.ID), AnomalyFailed, ResolutionProviderNotExecuted, "後台查無", ""))
+	must(t, f.module.ResolveAnomaly(context.Background(), f.admin(), AnomalyRefund, f.refundAttemptID(t, r.ID).UUID(), AnomalyFailed, ResolutionProviderNotExecuted, "後台查無", ""))
 	return r.ID, ids[len(ids)-1]
 }
 
@@ -53,7 +52,7 @@ func (f *chargeFixture) lateRefundEvent(t *testing.T, eventID, external string) 
 	must(t, f.module.AdoptPaymentRefund(context.Background(), external))
 }
 
-func (f *chargeFixture) duplicates(t *testing.T, refundID uuid.UUID) int64 {
+func (f *chargeFixture) duplicates(t *testing.T, refundID ids.RefundID) int64 {
 	t.Helper()
 	return f.count(t, "SELECT count(*) FROM payment.refund_duplicates WHERE refund_id = $1", refundID)
 }
@@ -207,7 +206,7 @@ func TestAnOldAttemptSucceedingAfterARetrySucceededIsRecordedAsADuplicate(t *tes
 	if f.refundText(t, "status", r) != "SUCCEEDED" || f.duplicates(t, r) != 1 || f.refundClosures(t, "O-8")["O-8"].HasOpen {
 		t.Fatalf("狀態=%s 重複=%d", f.refundText(t, "status", r), f.duplicates(t, r))
 	}
-	var duplicate uuid.UUID
+	var duplicate ids.RefundDuplicateID
 	must(t, f.db.Conn(ctx).QueryRow(ctx, "SELECT id FROM payment.refund_duplicates WHERE refund_id = $1", r).Scan(&duplicate))
 	must(t, f.module.ResolveDuplicateRefund(ctx, f.admin(), duplicate, DuplicateAbsorbed, "由平台承擔"))
 	wantKind(t, f.module.ResolveDuplicateRefund(ctx, f.admin(), duplicate, DuplicateRecovered, "再一次"), apperr.KindFailedPrecondition, "處理過的不能再處理")

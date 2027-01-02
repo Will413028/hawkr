@@ -19,7 +19,7 @@ SELECT id, request_id, revision_no, parent_revision_id, status, item, item_resol
 `
 
 type GetActiveRevisionParams struct {
-	RequestID uuid.UUID
+	RequestID ids.ProcurementRequestID
 	BuyerID   *ids.BuyerID
 }
 
@@ -56,7 +56,7 @@ SELECT id, buyer_id, request_id, title, title_source, last_message_preview, dele
 `
 
 type GetConversationByRequestParams struct {
-	RequestID uuid.UUID
+	RequestID ids.ProcurementRequestID
 	BuyerID   ids.BuyerID
 }
 
@@ -82,7 +82,7 @@ SELECT id, buyer_id, request_id, title, title_source, last_message_preview, dele
 `
 
 type GetConversationForBuyerParams struct {
-	ID      uuid.UUID
+	ID      ids.ProcurementConversationID
 	BuyerID ids.BuyerID
 }
 
@@ -108,7 +108,7 @@ SELECT id, buyer_id, request_id, title, title_source, last_message_preview, dele
 `
 
 type GetConversationIncludingDeletedParams struct {
-	ID      uuid.UUID
+	ID      ids.ProcurementConversationID
 	BuyerID ids.BuyerID
 }
 
@@ -134,7 +134,7 @@ SELECT id, request_id, conversation_id, buyer_id, result_revision_id, source, bu
 `
 
 type GetLatestTurnByRequestParams struct {
-	RequestID uuid.UUID
+	RequestID ids.ProcurementRequestID
 	BuyerID   ids.BuyerID
 }
 
@@ -167,7 +167,7 @@ SELECT id, buyer_id, status, created_at, updated_at FROM procurement.requests WH
 `
 
 type GetRequestForBuyerParams struct {
-	ID      uuid.UUID
+	ID      ids.ProcurementRequestID
 	BuyerID *ids.BuyerID
 }
 
@@ -190,8 +190,8 @@ SELECT id, request_id, revision_no, parent_revision_id, status, item, item_resol
 `
 
 type GetRevisionParams struct {
-	ID        uuid.UUID
-	RequestID uuid.UUID
+	ID        ids.RequestRevisionID
+	RequestID ids.ProcurementRequestID
 	BuyerID   *ids.BuyerID
 }
 
@@ -262,9 +262,9 @@ VALUES ($1, $2, $3, $4, $4)
 `
 
 type InsertConversationParams struct {
-	ID        uuid.UUID
+	ID        ids.ProcurementConversationID
 	BuyerID   ids.BuyerID
-	RequestID uuid.UUID
+	RequestID ids.ProcurementRequestID
 	Now       time.Time
 }
 
@@ -284,7 +284,7 @@ VALUES ($1, $2, 'CLARIFYING', $3, $3)
 `
 
 type InsertRequestParams struct {
-	ID      uuid.UUID
+	ID      ids.ProcurementRequestID
 	BuyerID *ids.BuyerID
 	Now     time.Time
 }
@@ -310,9 +310,9 @@ WHERE r.id = $19 AND r.buyer_id = $20
 `
 
 type InsertRevisionParams struct {
-	ID                       uuid.UUID
+	ID                       ids.RequestRevisionID
 	RevisionNo               int32
-	ParentRevisionID         *uuid.UUID
+	ParentRevisionID         *ids.RequestRevisionID
 	Item                     *string
 	ItemResolutionKind       *string
 	ItemResolutionLabel      *string
@@ -328,7 +328,7 @@ type InsertRevisionParams struct {
 	DeliveryDate             *time.Time
 	ReferenceImageIds        []uuid.UUID
 	Now                      time.Time
-	RequestID                uuid.UUID
+	RequestID                ids.ProcurementRequestID
 	BuyerID                  *ids.BuyerID
 }
 
@@ -372,11 +372,11 @@ ON CONFLICT (buyer_id, client_request_id) DO NOTHING
 `
 
 type InsertTurnParams struct {
-	ID               uuid.UUID
-	RequestID        uuid.UUID
-	ConversationID   uuid.UUID
+	ID               ids.TurnID
+	RequestID        ids.ProcurementRequestID
+	ConversationID   ids.ProcurementConversationID
 	BuyerID          ids.BuyerID
-	ResultRevisionID uuid.UUID
+	ResultRevisionID ids.RequestRevisionID
 	Source           string
 	BuyerMessage     string
 	AssistantReply   string
@@ -513,7 +513,7 @@ ORDER BY revision_no
 `
 
 type ListRevisionsParams struct {
-	RequestID uuid.UUID
+	RequestID ids.ProcurementRequestID
 	BuyerID   *ids.BuyerID
 }
 
@@ -563,7 +563,7 @@ SELECT id, request_id, conversation_id, buyer_id, result_revision_id, source, bu
 `
 
 type ListTurnsByRequestParams struct {
-	RequestID uuid.UUID
+	RequestID ids.ProcurementRequestID
 	BuyerID   ids.BuyerID
 }
 
@@ -611,7 +611,7 @@ FOR UPDATE OF v
 `
 
 type LockActiveRevisionParams struct {
-	RequestID uuid.UUID
+	RequestID ids.ProcurementRequestID
 	BuyerID   *ids.BuyerID
 }
 
@@ -648,7 +648,7 @@ SELECT id, buyer_id, status, created_at, updated_at FROM procurement.requests WH
 `
 
 type LockRequestForBuyerParams struct {
-	ID      uuid.UUID
+	ID      ids.ProcurementRequestID
 	BuyerID *ids.BuyerID
 }
 
@@ -674,7 +674,7 @@ GROUP BY r.id
 `
 
 type NextRevisionNoParams struct {
-	RequestID uuid.UUID
+	RequestID ids.ProcurementRequestID
 	BuyerID   *ids.BuyerID
 }
 
@@ -693,7 +693,7 @@ WHERE id = $3 AND buyer_id = $4 AND deleted_at IS NULL
 type RenameConversationParams struct {
 	Title   string
 	Now     time.Time
-	ID      uuid.UUID
+	ID      ids.ProcurementConversationID
 	BuyerID ids.BuyerID
 }
 
@@ -718,7 +718,7 @@ WHERE id = $3 AND buyer_id = $4 AND deleted_at IS NULL AND title_source = 'AUTO'
 type SetConversationAutoTitleParams struct {
 	Title   string
 	Now     time.Time
-	ID      uuid.UUID
+	ID      ids.ProcurementConversationID
 	BuyerID ids.BuyerID
 }
 
@@ -740,7 +740,7 @@ WHERE id = $3 AND buyer_id = $4 AND deleted_at IS NULL
 type SetConversationPreviewParams struct {
 	Preview string
 	Now     time.Time
-	ID      uuid.UUID
+	ID      ids.ProcurementConversationID
 	BuyerID ids.BuyerID
 }
 
@@ -762,7 +762,7 @@ WHERE id = $3 AND buyer_id = $4 AND status = $5
 type SetRequestStatusParams struct {
 	Status     string
 	Now        time.Time
-	ID         uuid.UUID
+	ID         ids.ProcurementRequestID
 	BuyerID    *ids.BuyerID
 	FromStatus string
 }
@@ -789,7 +789,7 @@ WHERE id = $3 AND buyer_id = $4 AND status = ANY($5::text[])
 type SetRequestStatusFromAnyParams struct {
 	ToStatus     string
 	Now          time.Time
-	ID           uuid.UUID
+	ID           ids.ProcurementRequestID
 	BuyerID      *ids.BuyerID
 	FromStatuses []string
 }
@@ -815,7 +815,7 @@ WHERE id = $2 AND buyer_id = $3 AND deleted_at IS NULL
 
 type SoftDeleteConversationParams struct {
 	Now     *time.Time
-	ID      uuid.UUID
+	ID      ids.ProcurementConversationID
 	BuyerID ids.BuyerID
 }
 
@@ -834,7 +834,7 @@ WHERE v.request_id = $1 AND v.status = 'ACTIVE'
 `
 
 type SupersedeActiveRevisionParams struct {
-	RequestID uuid.UUID
+	RequestID ids.ProcurementRequestID
 	BuyerID   *ids.BuyerID
 }
 
@@ -859,7 +859,7 @@ SELECT (EXISTS (
 `
 
 type UnitWasMentionedParams struct {
-	RequestID uuid.UUID
+	RequestID ids.ProcurementRequestID
 	BuyerID   uuid.UUID
 }
 

@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
@@ -41,9 +40,9 @@ var (
 
 var (
 	at    = time.Date(2026, 11, 2, 3, 4, 5, 0, time.UTC)
-	tagA  = uuid.UUID{1}
-	tagB  = uuid.UUID{2}
-	fresh = uuid.UUID{9}
+	tagA  = ids.MustParse[ids.CustomerTagID]("01000000-0000-0000-0000-000000000000")
+	tagB  = ids.MustParse[ids.CustomerTagID]("02000000-0000-0000-0000-000000000000")
+	fresh = ids.MustParse[ids.CustomerTagID]("09000000-0000-0000-0000-000000000000")
 )
 
 type fakeReads struct {
@@ -81,7 +80,7 @@ type fakeWrites struct {
 	storeID  ids.StoreID
 	buyerID  ids.BuyerID
 	typ      crm.CustomerType
-	tagID    uuid.UUID
+	tagID    ids.CustomerTagID
 	name     string
 	names    []string
 	created  crm.Tag
@@ -101,13 +100,13 @@ func (f *fakeWrites) CreateTag(_ context.Context, storeID ids.StoreID, name stri
 	return f.created, f.err
 }
 
-func (f *fakeWrites) RenameTag(_ context.Context, storeID ids.StoreID, id uuid.UUID, name string) (crm.Tag, error) {
+func (f *fakeWrites) RenameTag(_ context.Context, storeID ids.StoreID, id ids.CustomerTagID, name string) (crm.Tag, error) {
 	f.calls = append(f.calls, "RenameTag")
 	f.storeID, f.tagID, f.name = storeID, id, name
 	return f.renamed, f.err
 }
 
-func (f *fakeWrites) DeleteTag(_ context.Context, storeID ids.StoreID, id uuid.UUID) error {
+func (f *fakeWrites) DeleteTag(_ context.Context, storeID ids.StoreID, id ids.CustomerTagID) error {
 	f.calls = append(f.calls, "DeleteTag")
 	f.storeID, f.tagID = storeID, id
 	return f.err
@@ -119,7 +118,7 @@ func (f *fakeWrites) AddCustomerTags(_ context.Context, storeID ids.StoreID, buy
 	return f.customer, f.err
 }
 
-func (f *fakeWrites) RemoveCustomerTag(_ context.Context, storeID ids.StoreID, buyerID ids.BuyerID, id uuid.UUID) (crm.Customer, error) {
+func (f *fakeWrites) RemoveCustomerTag(_ context.Context, storeID ids.StoreID, buyerID ids.BuyerID, id ids.CustomerTagID) (crm.Customer, error) {
 	f.calls = append(f.calls, "RemoveCustomerTag")
 	f.storeID, f.buyerID, f.tagID = storeID, buyerID, id
 	return f.customer, f.err

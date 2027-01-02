@@ -4,8 +4,6 @@ import (
 	"context"
 	"math"
 
-	"uuid"
-
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	proctext "github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/text"
@@ -16,7 +14,8 @@ import (
 
 type PriceInput struct {
 	BuyerID                            ids.BuyerID
-	RequestID, ExpectedRevisionID      uuid.UUID
+	RequestID                          ids.ProcurementRequestID
+	ExpectedRevisionID                 ids.RequestRevisionID
 	LowerBoundAmount, UpperBoundAmount int64
 }
 

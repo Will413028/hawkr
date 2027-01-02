@@ -3,6 +3,7 @@ package delegation
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -15,6 +16,7 @@ import (
 	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
@@ -26,12 +28,12 @@ type fakeActivity struct {
 	actions       moddelegation.SellerActionPage
 }
 
-func (f *fakeActivity) StoreDelegationSessions(_ context.Context, storeID ids.StoreID, _ moddelegation.DelegationPaging) (moddelegation.SellerSessionPage, error) {
+func (f *fakeActivity) StoreDelegationSessions(_ context.Context, storeID ids.StoreID, _ moddelegation.DelegationPaging[ids.DelegationSessionID]) (moddelegation.SellerSessionPage, error) {
 	f.sessionStores = append(f.sessionStores, storeID)
 	return f.sessions, nil
 }
 
-func (f *fakeActivity) StoreDelegationActions(_ context.Context, storeID ids.StoreID, _ ids.DelegationSessionID, _ moddelegation.DelegationPaging) (moddelegation.SellerActionPage, error) {
+func (f *fakeActivity) StoreDelegationActions(_ context.Context, storeID ids.StoreID, _ ids.DelegationSessionID, _ moddelegation.DelegationPaging[ids.AdminAuditLogID]) (moddelegation.SellerActionPage, error) {
 	f.actionStores = append(f.actionStores, storeID)
 	return f.actions, nil
 }
@@ -74,7 +76,7 @@ func TestActivityIsScopedToTheCallersOwnStore(t *testing.T) {
 func TestActivityTokenOfAnotherStoreIsRefused(t *testing.T) {
 	m := &fakeActivity{sessions: moddelegation.SellerSessionPage{
 		Sessions: []moddelegation.SellerSession{{ID: ids.MustParse[ids.DelegationSessionID]("0196a2b0-0000-7000-8000-000000000009")}},
-		Next:     &moddelegation.PageKey{CreatedAt: time.Unix(1_800_000_000, 0).UTC(), ID: "0196a2b0-0000-7000-8000-000000000009"},
+		Next:     &moddelegation.PageKey[ids.DelegationSessionID]{CreatedAt: time.Unix(1_800_000_000, 0).UTC(), ID: ids.MustParse[ids.DelegationSessionID]("0196a2b0-0000-7000-8000-000000000009")},
 	}}
 	h := NewApp(m, rpc.NewCaller(nil, fakeStores{idfixture.Account(5): idfixture.Store(77), idfixture.Account(6): idfixture.Store(88)}))
 	mine := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: idfixture.Account(5)})
@@ -85,6 +87,21 @@ func TestActivityTokenOfAnotherStoreIsRefused(t *testing.T) {
 	}
 	if _, err := h.ListMyDelegationSessions(declaredActivity(theirs, "ListMyDelegationSessions"), connect.NewRequest(&dpb.ListMyDelegationSessionsRequest{PageToken: first.Msg.GetNextPageToken()})); err == nil {
 		t.Fatal("別家店的 page token 要被拒絕")
+	}
+}
+
+func TestActivityRefusesATokenWhoseIDIsNotAUUID(t *testing.T) {
+	m := &fakeActivity{}
+	h := NewApp(m, rpc.NewCaller(nil, fakeStores{idfixture.Account(5): idfixture.Store(77)}))
+	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: idfixture.Account(5)})
+	scope := rpc.PageScope(delegationv1connect.DelegationAppServiceListMyDelegationSessionsProcedure, idfixture.Store(77))
+	token := rpc.TokenFor(scope, pageCursor{T: time.Unix(1_800_000_000, 0).UTC(), ID: "not-a-uuid"})
+	_, err := h.ListMyDelegationSessions(declaredActivity(ctx, "ListMyDelegationSessions"), connect.NewRequest(&dpb.ListMyDelegationSessionsRequest{PageToken: token}))
+	if apperr.KindOf(err) != apperr.KindInvalidInput || !strings.Contains(err.Error(), "page_token is not valid") {
+		t.Fatalf("分頁 token 的 ID 不是 UUID 要回無效分頁 token：%v", err)
+	}
+	if len(m.sessionStores) != 0 {
+		t.Fatalf("被拒絕的請求不得進到模組：%v", m.sessionStores)
 	}
 }
 
@@ -140,7 +157,7 @@ func TestSessionAndActionMappingKeepsWhatTheSellerSees(t *testing.T) {
 		s.GetReadCount() != 1 || s.GetChangeCount() != 2 || s.GetRevealCount() != 3 || s.GetState() != dpb.SellerDelegationState_SELLER_DELEGATION_STATE_ENDED {
 		t.Fatalf("session = %+v", s)
 	}
-	id := uuid.NewV7()
+	id := ids.New[ids.AdminAuditLogID](uuid.NewV7)
 	a := sellerActionPB(moddelegation.SellerAction{
 		ID: id, Action: moddelegation.AuditOrderPIIReveal, Capability: moddelegation.CapabilityOrdersRead, ResourceType: moddelegation.ResourceOrder,
 		ResourceID: "O1", ResourceName: "", Result: moddelegation.AuditSucceeded, OccurredAt: end,

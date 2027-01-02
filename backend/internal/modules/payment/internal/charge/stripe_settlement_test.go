@@ -12,6 +12,7 @@ import (
 
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/stripe"
 )
 
@@ -72,7 +73,7 @@ func TestStripeAmountConversionRejectsWhatItCannotRepresent(t *testing.T) {
 
 func TestStripeUnsupportedCurrencyIsRefusedBeforeAnyRequest(t *testing.T) {
 	rig := newStripeRig(t, fixed(loadFixture(t, "payment_intent_confirmed_expanded")))
-	_, err := rig.adapter.CreatePayment(t.Context(), CreateInput{PaymentID: uuid.NewV4(), OrderNos: []string{"o"}, Amount: 100, Currency: "JPY", TransferGroup: "g", IdempotencyKey: stripeTestAttemptID})
+	_, err := rig.adapter.CreatePayment(t.Context(), CreateInput{PaymentID: ids.New[ids.PaymentID](uuid.NewV4), OrderNos: []string{"o"}, Amount: 100, Currency: "JPY", TransferGroup: "g", IdempotencyKey: stripeTestAttemptID})
 	if !errors.Is(err, ErrPermanent) || rig.count() != 0 {
 		t.Fatalf("err %v after %d requests", err, rig.count())
 	}
@@ -241,13 +242,13 @@ func TestStripeTransferAndReversalAreSentAndReadInTheSettlementCurrency(t *testi
 func TestStripeAmountTooSmallIsAPermanentErrorWithItsOwnIdentity(t *testing.T) {
 	body := `{"error":{"type":"invalid_request_error","code":"amount_too_small","message":"Amount must convert to at least 50 cents. $10.00 TWD converts to approximately $0.30 USD."}}`
 	rig := newStripeRig(t, fixed(fixture{Status: http.StatusBadRequest, Body: json.RawMessage(body)}))
-	_, err := rig.adapter.CreatePayment(t.Context(), CreateInput{PaymentID: uuid.NewV4(), OrderNos: []string{"o"}, Amount: 10, Currency: "TWD", TransferGroup: "g", IdempotencyKey: stripeTestAttemptID})
+	_, err := rig.adapter.CreatePayment(t.Context(), CreateInput{PaymentID: ids.New[ids.PaymentID](uuid.NewV4), OrderNos: []string{"o"}, Amount: 10, Currency: "TWD", TransferGroup: "g", IdempotencyKey: stripeTestAttemptID})
 	if !errors.Is(err, ErrAmountTooSmall) || !errors.Is(err, ErrPermanent) {
 		t.Fatalf("err = %v, want amount-too-small and permanent", err)
 	}
 	other := `{"error":{"type":"invalid_request_error","code":"parameter_invalid_integer","message":"bad"}}`
 	rig = newStripeRig(t, fixed(fixture{Status: http.StatusBadRequest, Body: json.RawMessage(other)}))
-	_, err = rig.adapter.CreatePayment(t.Context(), CreateInput{PaymentID: uuid.NewV4(), OrderNos: []string{"o"}, Amount: 10, Currency: "TWD", TransferGroup: "g", IdempotencyKey: stripeTestAttemptID})
+	_, err = rig.adapter.CreatePayment(t.Context(), CreateInput{PaymentID: ids.New[ids.PaymentID](uuid.NewV4), OrderNos: []string{"o"}, Amount: 10, Currency: "TWD", TransferGroup: "g", IdempotencyKey: stripeTestAttemptID})
 	if errors.Is(err, ErrAmountTooSmall) || !errors.Is(err, ErrPermanent) {
 		t.Fatalf("another 4xx = %v, want permanent but not amount-too-small", err)
 	}

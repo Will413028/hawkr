@@ -28,7 +28,7 @@ type countingRefunds struct {
 
 func (m *countingRefunds) RefundSellerOrder(_ context.Context, in modordering.RefundSellerOrderInput) (modordering.SellerRefund, error) {
 	m.in, m.count = in, m.count+1
-	return modordering.SellerRefund{ID: uuid.NewV7(), Amount: in.Amount, Reason: in.Reason}, nil
+	return modordering.SellerRefund{ID: ids.New[ids.SellerRefundID](uuid.NewV7), Amount: in.Amount, Reason: in.Reason}, nil
 }
 
 func refundRequest() *pb.RefundSellerOrderRequest {

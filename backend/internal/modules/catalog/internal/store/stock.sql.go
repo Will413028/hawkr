@@ -175,7 +175,7 @@ INSERT INTO catalog.stock_movements (operation_id, sku_id, delta) VALUES ($1, $2
 `
 
 type InsertStockMovementParams struct {
-	OperationID uuid.UUID
+	OperationID ids.StockOperationID
 	SkuID       ids.SkuID
 	Delta       int32
 }
@@ -192,11 +192,11 @@ ON CONFLICT DO NOTHING
 `
 
 type InsertStockOperationParams struct {
-	ID                uuid.UUID
+	ID                ids.StockOperationID
 	IdempotencyKey    string
 	Kind              string
 	StoreID           *ids.StoreID
-	DeductOperationID *uuid.UUID
+	DeductOperationID *ids.StockOperationID
 	Now               time.Time
 }
 
@@ -221,7 +221,7 @@ VALUES ($1, $2, $3::uuid, $4)
 `
 
 type InsertStoreStockOperationParams struct {
-	ID      uuid.UUID
+	ID      ids.StockOperationID
 	Kind    string
 	StoreID uuid.UUID
 	Now     time.Time
@@ -246,7 +246,7 @@ type ListStockMovementsRow struct {
 	Delta int32
 }
 
-func (q *Queries) ListStockMovements(ctx context.Context, operationID uuid.UUID) ([]ListStockMovementsRow, error) {
+func (q *Queries) ListStockMovements(ctx context.Context, operationID ids.StockOperationID) ([]ListStockMovementsRow, error) {
 	rows, err := q.db.Query(ctx, listStockMovements, operationID)
 	if err != nil {
 		return nil, err
@@ -270,7 +270,7 @@ const lockStockOperation = `-- name: LockStockOperation :one
 SELECT id, idempotency_key, kind, store_id, deduct_operation_id, created_at FROM catalog.stock_operations WHERE id = $1 AND kind = 'DEDUCT' FOR UPDATE
 `
 
-func (q *Queries) LockStockOperation(ctx context.Context, id uuid.UUID) (CatalogStockOperation, error) {
+func (q *Queries) LockStockOperation(ctx context.Context, id ids.StockOperationID) (CatalogStockOperation, error) {
 	row := q.db.QueryRow(ctx, lockStockOperation, id)
 	var i CatalogStockOperation
 	err := row.Scan(
@@ -368,7 +368,7 @@ type SumRestoredBySkuRow struct {
 	Restored int32
 }
 
-func (q *Queries) SumRestoredBySku(ctx context.Context, deductOperationID *uuid.UUID) ([]SumRestoredBySkuRow, error) {
+func (q *Queries) SumRestoredBySku(ctx context.Context, deductOperationID *ids.StockOperationID) ([]SumRestoredBySkuRow, error) {
 	rows, err := q.db.Query(ctx, sumRestoredBySku, deductOperationID)
 	if err != nil {
 		return nil, err

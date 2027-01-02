@@ -12,6 +12,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -26,10 +27,10 @@ func TestEnqueueCreateAtDelaysTheJobOnlyWhenAskedTo(t *testing.T) {
 	t.Parallel()
 	rec := &recordingEnqueuer{}
 	at := time.Date(2026, 11, 23, 4, 0, 15, 0, time.UTC)
-	if err := enqueueCreateAt(context.Background(), rec, uuid.NewV7(), at); err != nil {
+	if err := enqueueCreateAt(context.Background(), rec, ids.New[ids.PaymentID](uuid.NewV7), at); err != nil {
 		t.Fatal(err)
 	}
-	if err := enqueueCreate(context.Background(), rec, uuid.NewV7()); err != nil {
+	if err := enqueueCreate(context.Background(), rec, ids.New[ids.PaymentID](uuid.NewV7)); err != nil {
 		t.Fatal(err)
 	}
 	if len(rec.opts) != 2 || !rec.opts[0].ScheduledAt.Equal(at) || !rec.opts[1].ScheduledAt.IsZero() {

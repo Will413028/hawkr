@@ -27,7 +27,7 @@ type recorder struct {
 	recorded   []model.OperationAuditInput
 	outcomes   []model.OperationOutcome
 	replays    []model.OperationAuditInput
-	auditID    uuid.UUID
+	auditID    ids.AdminAuditLogID
 }
 
 func (r *recorder) RecordFailure(_ context.Context, in model.FailureAuditInput) error {
@@ -194,7 +194,7 @@ func (r *recorder) RecordOperation(_ context.Context, in model.OperationAuditInp
 	return nil
 }
 
-func (r *recorder) SucceededOperationExists(_ context.Context, id uuid.UUID) (bool, error) {
+func (r *recorder) SucceededOperationExists(_ context.Context, id ids.AdminAuditLogID) (bool, error) {
 	r.auditID = id
 	return r.ran && !r.noAuditRow, nil
 }
@@ -260,7 +260,7 @@ func TestDelegatedWritePassesTheActorAndReturnsThisWritesAuditRow(t *testing.T) 
 			rec.ran = true
 			a := actor
 			if a == nil || a.SessionID != testSessionID || a.StoreID != idfixture.Store(5) || a.RequestID != op.String() ||
-				a.AuditID != id || a.ResourceVersionBefore == nil || *a.ResourceVersionBefore != 3 {
+				a.AuditID.UUID() != id || a.ResourceVersionBefore == nil || *a.ResourceVersionBefore != 3 {
 				t.Errorf("明確傳給 do 的代行者 = %+v", a)
 			}
 			if st.StoreID != idfixture.Store(5) {
@@ -268,7 +268,7 @@ func TestDelegatedWritePassesTheActorAndReturnsThisWritesAuditRow(t *testing.T) 
 			}
 			return nil
 		})
-	if err != nil || !called || rec.auditID != id {
+	if err != nil || !called || rec.auditID.UUID() != id {
 		t.Fatalf("確認的稽核列=%s err=%v called=%v", rec.auditID, err, called)
 	}
 }

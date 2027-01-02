@@ -19,7 +19,7 @@ UPDATE notification.announcements SET inbox_count = inbox_count + $1 WHERE id = 
 
 type AddAnnouncementInboxCountParams struct {
 	Delta int32
-	ID    uuid.UUID
+	ID    ids.AnnouncementID
 }
 
 func (q *Queries) AddAnnouncementInboxCount(ctx context.Context, arg AddAnnouncementInboxCountParams) error {
@@ -31,7 +31,7 @@ const announcementByID = `-- name: AnnouncementByID :one
 SELECT id, audiences, title, body, admin_id, request_id, inbox_count, inbox_done_at, push_done_at, created_at FROM notification.announcements WHERE id = $1
 `
 
-func (q *Queries) AnnouncementByID(ctx context.Context, id uuid.UUID) (NotificationAnnouncement, error) {
+func (q *Queries) AnnouncementByID(ctx context.Context, id ids.AnnouncementID) (NotificationAnnouncement, error) {
 	row := q.db.QueryRow(ctx, announcementByID, id)
 	var i NotificationAnnouncement
 	err := row.Scan(
@@ -81,7 +81,7 @@ SELECT id, title, body FROM notification.announcements WHERE id = ANY($1::uuid[]
 `
 
 type AnnouncementsByIDsRow struct {
-	ID    uuid.UUID
+	ID    ids.AnnouncementID
 	Title string
 	Body  string
 }
@@ -114,7 +114,7 @@ RETURNING id
 `
 
 type InsertAnnouncementParams struct {
-	ID        uuid.UUID
+	ID        ids.AnnouncementID
 	Audiences []string
 	Title     string
 	Body      string
@@ -123,7 +123,7 @@ type InsertAnnouncementParams struct {
 	CreatedAt time.Time
 }
 
-func (q *Queries) InsertAnnouncement(ctx context.Context, arg InsertAnnouncementParams) (uuid.UUID, error) {
+func (q *Queries) InsertAnnouncement(ctx context.Context, arg InsertAnnouncementParams) (ids.AnnouncementID, error) {
 	row := q.db.QueryRow(ctx, insertAnnouncement,
 		arg.ID,
 		arg.Audiences,
@@ -133,7 +133,7 @@ func (q *Queries) InsertAnnouncement(ctx context.Context, arg InsertAnnouncement
 		arg.RequestID,
 		arg.CreatedAt,
 	)
-	var id uuid.UUID
+	var id ids.AnnouncementID
 	err := row.Scan(&id)
 	return id, err
 }
@@ -145,7 +145,7 @@ ON CONFLICT (announcement_id, account_id, audience, store_id) WHERE announcement
 `
 
 type InsertAnnouncementInboxParams struct {
-	ID             uuid.UUID
+	ID             ids.InboxItemID
 	AccountID      ids.AccountID
 	Audience       string
 	StoreID        *ids.StoreID
@@ -220,7 +220,7 @@ UPDATE notification.announcements SET inbox_done_at = $1 WHERE id = $2 AND inbox
 
 type MarkAnnouncementInboxDoneParams struct {
 	Now *time.Time
-	ID  uuid.UUID
+	ID  ids.AnnouncementID
 }
 
 func (q *Queries) MarkAnnouncementInboxDone(ctx context.Context, arg MarkAnnouncementInboxDoneParams) error {
@@ -234,7 +234,7 @@ UPDATE notification.announcements SET push_done_at = $1 WHERE id = $2 AND push_d
 
 type MarkAnnouncementPushDoneParams struct {
 	Now *time.Time
-	ID  uuid.UUID
+	ID  ids.AnnouncementID
 }
 
 func (q *Queries) MarkAnnouncementPushDone(ctx context.Context, arg MarkAnnouncementPushDoneParams) error {

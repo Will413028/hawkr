@@ -8,6 +8,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func TestDeriveRefundStatusFollowsTheDecisionTable(t *testing.T) {
@@ -51,9 +52,9 @@ func TestDeriveRefundStatusFollowsTheDecisionTable(t *testing.T) {
 func TestStaleDuplicatesKeepsOnlyRowsThatAreStillASecondPayment(t *testing.T) {
 	t.Parallel()
 	succeeded, failed, resolved := stateSucceeded, stateFailed, "RECOVERED"
-	a, b, c := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
-	rowB, rowC := uuid.NewV7(), uuid.NewV7()
-	attempt := func(id uuid.UUID, state *string) store.PaymentRefundAttempt {
+	a, b, c := ids.New[ids.RefundAttemptID](uuid.NewV7), ids.New[ids.RefundAttemptID](uuid.NewV7), ids.New[ids.RefundAttemptID](uuid.NewV7)
+	rowB, rowC := ids.New[ids.RefundDuplicateID](uuid.NewV7), ids.New[ids.RefundDuplicateID](uuid.NewV7)
+	attempt := func(id ids.RefundAttemptID, state *string) store.PaymentRefundAttempt {
 		return store.PaymentRefundAttempt{ID: id, State: state}
 	}
 	dupB, dupC := store.PaymentRefundDuplicate{ID: rowB, AttemptID: b}, store.PaymentRefundDuplicate{ID: rowC, AttemptID: c}
@@ -63,13 +64,13 @@ func TestStaleDuplicatesKeepsOnlyRowsThatAreStillASecondPayment(t *testing.T) {
 		closure  model.RefundClosureKind
 		attempts []store.PaymentRefundAttempt
 		rows     []store.PaymentRefundDuplicate
-		want     []uuid.UUID
+		want     []ids.RefundDuplicateID
 	}{
 		{"both succeeded", "", []store.PaymentRefundAttempt{attempt(a, &succeeded), attempt(b, &succeeded)}, []store.PaymentRefundDuplicate{dupB}, nil},
-		{"first reversed", "", []store.PaymentRefundAttempt{attempt(a, &failed), attempt(b, &succeeded)}, []store.PaymentRefundDuplicate{dupB}, []uuid.UUID{rowB}},
-		{"second reversed", "", []store.PaymentRefundAttempt{attempt(a, &succeeded), attempt(b, &failed)}, []store.PaymentRefundDuplicate{dupB}, []uuid.UUID{rowB}},
+		{"first reversed", "", []store.PaymentRefundAttempt{attempt(a, &failed), attempt(b, &succeeded)}, []store.PaymentRefundDuplicate{dupB}, []ids.RefundDuplicateID{rowB}},
+		{"second reversed", "", []store.PaymentRefundAttempt{attempt(a, &succeeded), attempt(b, &failed)}, []store.PaymentRefundDuplicate{dupB}, []ids.RefundDuplicateID{rowB}},
 		{"closed another way", model.ClosureExternal, []store.PaymentRefundAttempt{attempt(b, &succeeded)}, []store.PaymentRefundDuplicate{dupB}, nil},
-		{"one of three reversed", "", []store.PaymentRefundAttempt{attempt(a, &failed), attempt(b, &succeeded), attempt(c, &succeeded)}, []store.PaymentRefundDuplicate{dupB, dupC}, []uuid.UUID{rowB}},
+		{"one of three reversed", "", []store.PaymentRefundAttempt{attempt(a, &failed), attempt(b, &succeeded), attempt(c, &succeeded)}, []store.PaymentRefundDuplicate{dupB, dupC}, []ids.RefundDuplicateID{rowB}},
 		{"resolved rows stay", "", []store.PaymentRefundAttempt{attempt(a, &failed), attempt(b, &succeeded)}, []store.PaymentRefundDuplicate{resolvedB}, nil},
 	}
 	for _, tc := range cases {

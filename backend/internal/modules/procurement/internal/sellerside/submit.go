@@ -21,7 +21,7 @@ import (
 
 type SubmitInput struct {
 	StoreID                    ids.StoreID
-	PublicationID              uuid.UUID
+	PublicationID              ids.RfqPublicationID
 	ClientRequestID            uuid.UUID
 	ExpectedPublicationVersion string
 	ExpectedSellerFacingHash   string
@@ -95,7 +95,7 @@ func (s Service) Submit(ctx context.Context, in SubmitInput) (model.SellerRespon
 		next := resp.LatestVersion + 1
 		qt := quoteOf(n, validUntil(now, n.ValidDays))
 		row, err := q.InsertSellerResponseVersion(ctx, store.InsertSellerResponseVersionParams{
-			ID: uuid.NewV7(), SellerResponseID: resp.ID, Version: next, ResponseType: qt.ResponseType, SpecNote: qt.SpecNote,
+			ID: ids.New[ids.SellerResponseVersionID](uuid.NewV7), SellerResponseID: resp.ID, Version: next, ResponseType: qt.ResponseType, SpecNote: qt.SpecNote,
 			OfferedQuantity: qt.OfferedQuantity, Currency: qt.Currency, GoodsAmount: qt.GoodsAmount, ShippingAmount: qt.ShippingAmount,
 			TotalAmount: qt.TotalAmount, HandlingDays: qt.HandlingDays,
 			PromisedDeliveryDate: qt.PromisedDeliveryDate, ValidUntil: qt.ValidUntil, TermsNote: qt.TermsNote, DeviationDisclosure: qt.DeviationDisclosure,

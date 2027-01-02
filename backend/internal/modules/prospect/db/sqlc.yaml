@@ -11,10 +11,26 @@ sql:
         emit_empty_slices: true
         emit_pointers_for_null_types: true
         overrides:
+          - column: "prospect.prospect_categories.prospect_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ProspectID"
+          - column: "prospect.prospect_contacts.prospect_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ProspectID"
           - column: "prospect.prospect_distinct_pairs.confirmed_by_admin_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AdminID"
+          - column: "prospect.prospect_distinct_pairs.high_prospect_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ProspectID"
+          - column: "prospect.prospect_distinct_pairs.low_prospect_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ProspectID"
           - column: "prospect.prospects.converted_store_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -35,6 +51,15 @@ sql:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AssetID"
               pointer: true
+          - column: "prospect.prospects.merged_into"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ProspectID"
+              pointer: true
+          - column: "prospect.prospects.prospect_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ProspectID"
           - column: "prospect.prospects.updated_by_admin_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"

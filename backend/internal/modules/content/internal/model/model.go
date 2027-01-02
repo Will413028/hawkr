@@ -2,7 +2,6 @@ package model
 
 import (
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
@@ -33,7 +32,7 @@ func (a BannerAction) Product() (ids.ProductID, bool) {
 }
 
 type Banner struct {
-	ID              uuid.UUID
+	ID              ids.BannerID
 	Title           string
 	ButtonText      string
 	PreviewImageKey string
@@ -55,7 +54,7 @@ type Banner struct {
 type BannerCursor struct {
 	DisplayOrder int32
 	CreatedAt    time.Time
-	ID           uuid.UUID
+	ID           ids.BannerID
 }
 
 type BannerPage struct {
@@ -78,7 +77,7 @@ type BannerInput struct {
 
 type UpdateBannerInput struct {
 	AdminID ids.AdminID
-	ID      uuid.UUID
+	ID      ids.BannerID
 	Version int64
 	Banner  BannerInput
 }

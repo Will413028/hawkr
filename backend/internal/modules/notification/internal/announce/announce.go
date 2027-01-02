@@ -78,7 +78,7 @@ func New(d Deps) *Service {
 }
 
 type Announcement struct {
-	ID         uuid.UUID
+	ID         ids.AnnouncementID
 	Audiences  []string
 	Title      string
 	Body       string
@@ -98,11 +98,11 @@ type CreateInput struct {
 }
 
 type Cursor struct {
-	CreatedAt time.Time `json:"created_at"`
-	ID        uuid.UUID `json:"id"`
+	CreatedAt time.Time          `json:"created_at"`
+	ID        ids.AnnouncementID `json:"id"`
 }
 
-func (c Cursor) Valid() bool { return !c.CreatedAt.IsZero() && c.ID != uuid.UUID{} }
+func (c Cursor) Valid() bool { return !c.CreatedAt.IsZero() && !c.ID.IsZero() }
 
 type Page struct {
 	Announcements []Announcement
@@ -156,7 +156,7 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (Announcement, err
 	var out Announcement
 	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
-		id, now := s.d.NewID(), s.d.Now().UTC().Truncate(time.Microsecond)
+		id, now := ids.New[ids.AnnouncementID](s.d.NewID), s.d.Now().UTC().Truncate(time.Microsecond)
 		_, err := q.InsertAnnouncement(ctx, store.InsertAnnouncementParams{
 			ID: id, Audiences: in.Audiences, Title: in.Title, Body: in.Body, AdminID: in.Actor.AdminID, RequestID: in.RequestID, CreatedAt: now,
 		})
@@ -179,7 +179,7 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (Announcement, err
 			return err
 		}
 		if _, err := q.InsertIntent(ctx, store.InsertIntentParams{
-			ID: id, Type: IntentType, IdempotencyKey: IntentType + ":" + id.String(), Params: params, OccurredAt: now, CreatedAt: now,
+			ID: ids.From[ids.NotificationIntentID](id.UUID()), Type: IntentType, IdempotencyKey: IntentType + ":" + id.String(), Params: params, OccurredAt: now, CreatedAt: now,
 		}); err != nil {
 			return fmt.Errorf("寫入公告的意圖列：%w", err)
 		}
@@ -213,7 +213,7 @@ func (s *Service) List(ctx context.Context, after *Cursor, size int32) (Page, er
 	}
 	p := store.ListAnnouncementsParams{PageSize: size + 1}
 	if after != nil {
-		p.AfterCreatedAt, p.AfterID = &after.CreatedAt, &after.ID
+		p.AfterCreatedAt, p.AfterID = &after.CreatedAt, ids.UUIDPtr(&after.ID)
 	}
 	rows, err := store.New(s.d.DB.Conn(ctx)).ListAnnouncements(ctx, p)
 	if err != nil {

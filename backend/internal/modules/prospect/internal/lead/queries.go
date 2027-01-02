@@ -5,6 +5,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/prospect/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/prospect/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 )
 
@@ -15,8 +16,8 @@ func (s *Service) Duplicates(ctx context.Context, pageSize int32, after *model.D
 	}
 	params := store.DuplicateProspectPairsParams{PageSize: size + 1}
 	if after != nil {
-		params.AfterLeftCreatedAt, params.AfterLeftID = &after.LeftCreatedAt, &after.LeftID
-		params.AfterRightCreatedAt, params.AfterRightID = &after.RightCreatedAt, &after.RightID
+		params.AfterLeftCreatedAt, params.AfterLeftID = &after.LeftCreatedAt, ids.UUIDPtr(&after.LeftID)
+		params.AfterRightCreatedAt, params.AfterRightID = &after.RightCreatedAt, ids.UUIDPtr(&after.RightID)
 	}
 	rows, err := store.New(s.d.DB.Conn(ctx)).DuplicateProspectPairs(ctx, params)
 	if err != nil {

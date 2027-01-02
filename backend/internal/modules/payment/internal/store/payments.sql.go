@@ -11,7 +11,6 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/jackc/pgx/v5/pgtype"
-	"uuid"
 )
 
 const anomalyPayment = `-- name: AnomalyPayment :one
@@ -26,7 +25,7 @@ RETURNING id, buyer_id, amount, currency, settlement_currency, settlement_amount
 type AnomalyPaymentParams struct {
 	Reason *string
 	Now    time.Time
-	ID     uuid.UUID
+	ID     ids.PaymentID
 }
 
 func (q *Queries) AnomalyPayment(ctx context.Context, arg AnomalyPaymentParams) (PaymentPayment, error) {
@@ -70,7 +69,7 @@ type ApplyAttemptSnapshotParams struct {
 	ExternalPaymentID string
 	State             string
 	FetchedAt         *time.Time
-	ID                uuid.UUID
+	ID                ids.PaymentAttemptID
 }
 
 func (q *Queries) ApplyAttemptSnapshot(ctx context.Context, arg ApplyAttemptSnapshotParams) (PaymentPaymentAttempt, error) {
@@ -120,7 +119,7 @@ type ApplyPaymentIntentSnapshotParams struct {
 	LastError         *string
 	FetchedAt         *time.Time
 	Now               time.Time
-	ID                uuid.UUID
+	ID                ids.PaymentID
 }
 
 func (q *Queries) ApplyPaymentIntentSnapshot(ctx context.Context, arg ApplyPaymentIntentSnapshotParams) (PaymentPayment, error) {
@@ -168,8 +167,8 @@ WHERE id = $1 AND payment_id = $2
 `
 
 type AttemptByIDParams struct {
-	ID        uuid.UUID
-	PaymentID uuid.UUID
+	ID        ids.PaymentAttemptID
+	PaymentID ids.PaymentID
 }
 
 func (q *Queries) AttemptByID(ctx context.Context, arg AttemptByIDParams) (PaymentPaymentAttempt, error) {
@@ -197,7 +196,7 @@ FROM payment.payment_attempts
 WHERE id = $1
 `
 
-func (q *Queries) AttemptByIDOnly(ctx context.Context, id uuid.UUID) (PaymentPaymentAttempt, error) {
+func (q *Queries) AttemptByIDOnly(ctx context.Context, id ids.PaymentAttemptID) (PaymentPaymentAttempt, error) {
 	row := q.db.QueryRow(ctx, attemptByIDOnly, id)
 	var i PaymentPaymentAttempt
 	err := row.Scan(
@@ -224,7 +223,7 @@ ORDER BY created_at, id
 `
 
 type AttemptsOfPaymentParams struct {
-	PaymentID uuid.UUID
+	PaymentID ids.PaymentID
 	Provider  string
 }
 
@@ -276,7 +275,7 @@ RETURNING a.lookup_failures
 
 type BumpAttemptLookupFailuresParams struct {
 	Now       time.Time
-	PaymentID uuid.UUID
+	PaymentID ids.PaymentID
 }
 
 func (q *Queries) BumpAttemptLookupFailures(ctx context.Context, arg BumpAttemptLookupFailuresParams) (int32, error) {
@@ -292,7 +291,7 @@ SET lookup_failures = 0
 WHERE payment_id = $1 AND superseded_at IS NULL AND lookup_failures > 0
 `
 
-func (q *Queries) ClearAttemptLookupFailures(ctx context.Context, paymentID uuid.UUID) error {
+func (q *Queries) ClearAttemptLookupFailures(ctx context.Context, paymentID ids.PaymentID) error {
 	_, err := q.db.Exec(ctx, clearAttemptLookupFailures, paymentID)
 	return err
 }
@@ -308,19 +307,19 @@ LIMIT $3
 
 type CreatingPaymentIDsParams struct {
 	IdleBefore *time.Time
-	AfterID    uuid.UUID
+	AfterID    ids.PaymentID
 	Batch      int32
 }
 
-func (q *Queries) CreatingPaymentIDs(ctx context.Context, arg CreatingPaymentIDsParams) ([]uuid.UUID, error) {
+func (q *Queries) CreatingPaymentIDs(ctx context.Context, arg CreatingPaymentIDsParams) ([]ids.PaymentID, error) {
 	rows, err := q.db.Query(ctx, creatingPaymentIDs, arg.IdleBefore, arg.AfterID, arg.Batch)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.PaymentID{}
 	for rows.Next() {
-		var id uuid.UUID
+		var id ids.PaymentID
 		if err := rows.Scan(&id); err != nil {
 			return nil, err
 		}
@@ -338,7 +337,7 @@ FROM payment.payment_attempts
 WHERE payment_id = $1 AND superseded_at IS NULL
 `
 
-func (q *Queries) EffectiveAttempt(ctx context.Context, paymentID uuid.UUID) (PaymentPaymentAttempt, error) {
+func (q *Queries) EffectiveAttempt(ctx context.Context, paymentID ids.PaymentID) (PaymentPaymentAttempt, error) {
 	row := q.db.QueryRow(ctx, effectiveAttempt, paymentID)
 	var i PaymentPaymentAttempt
 	err := row.Scan(
@@ -366,9 +365,9 @@ ON CONFLICT (payment_id) WHERE superseded_at IS NULL DO NOTHING
 `
 
 type EnsureEffectiveAttemptParams struct {
-	ID        uuid.UUID
+	ID        ids.PaymentAttemptID
 	Now       time.Time
-	PaymentID uuid.UUID
+	PaymentID ids.PaymentID
 }
 
 func (q *Queries) EnsureEffectiveAttempt(ctx context.Context, arg EnsureEffectiveAttemptParams) error {
@@ -385,7 +384,7 @@ LIMIT $2
 `
 
 type ExcessPaidAttemptsParams struct {
-	AfterID uuid.UUID
+	AfterID ids.PaymentAttemptID
 	Batch   int32
 }
 
@@ -433,7 +432,7 @@ RETURNING id, buyer_id, amount, currency, settlement_currency, settlement_amount
 type FailPaymentCreateParams struct {
 	FailureReason *string
 	Now           time.Time
-	ID            uuid.UUID
+	ID            ids.PaymentID
 }
 
 func (q *Queries) FailPaymentCreate(ctx context.Context, arg FailPaymentCreateParams) (PaymentPayment, error) {
@@ -470,7 +469,7 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $7)
 `
 
 type InsertPaymentParams struct {
-	ID          uuid.UUID
+	ID          ids.PaymentID
 	BuyerID     ids.BuyerID
 	Amount      int64
 	Currency    string
@@ -499,8 +498,8 @@ ON CONFLICT (order_no) DO NOTHING
 `
 
 type InsertPaymentOrderParams struct {
-	ID        uuid.UUID
-	PaymentID uuid.UUID
+	ID        ids.PaymentOrderID
+	PaymentID ids.PaymentID
 	OrderNo   string
 	StoreID   ids.StoreID
 	Amount    int64
@@ -536,7 +535,7 @@ RETURNING id, payment_id, provider, external_payment_id, called_at, lookup_failu
 type LinkEffectiveAttemptParams struct {
 	ExternalPaymentID *string
 	Now               time.Time
-	PaymentID         uuid.UUID
+	PaymentID         ids.PaymentID
 }
 
 func (q *Queries) LinkEffectiveAttempt(ctx context.Context, arg LinkEffectiveAttemptParams) (PaymentPaymentAttempt, error) {
@@ -565,7 +564,7 @@ WHERE id = $1
 FOR UPDATE
 `
 
-func (q *Queries) LockPayment(ctx context.Context, id uuid.UUID) (PaymentPayment, error) {
+func (q *Queries) LockPayment(ctx context.Context, id ids.PaymentID) (PaymentPayment, error) {
 	row := q.db.QueryRow(ctx, lockPayment, id)
 	var i PaymentPayment
 	err := row.Scan(
@@ -609,7 +608,7 @@ RETURNING a.id, a.payment_id, a.provider, a.external_payment_id, a.called_at, a.
 
 type MarkAttemptCalledParams struct {
 	Now       time.Time
-	PaymentID uuid.UUID
+	PaymentID ids.PaymentID
 }
 
 func (q *Queries) MarkAttemptCalled(ctx context.Context, arg MarkAttemptCalledParams) (PaymentPaymentAttempt, error) {
@@ -639,7 +638,7 @@ WHERE id = $2 AND state = 'SUCCEEDED' AND superseded_at IS NOT NULL
 
 type MarkAttemptExcessPaidParams struct {
 	Now time.Time
-	ID  uuid.UUID
+	ID  ids.PaymentAttemptID
 }
 
 func (q *Queries) MarkAttemptExcessPaid(ctx context.Context, arg MarkAttemptExcessPaidParams) error {
@@ -656,12 +655,12 @@ RETURNING id
 
 type MarkSettlementOverdueParams struct {
 	Now *time.Time
-	ID  uuid.UUID
+	ID  ids.PaymentID
 }
 
-func (q *Queries) MarkSettlementOverdue(ctx context.Context, arg MarkSettlementOverdueParams) (uuid.UUID, error) {
+func (q *Queries) MarkSettlementOverdue(ctx context.Context, arg MarkSettlementOverdueParams) (ids.PaymentID, error) {
 	row := q.db.QueryRow(ctx, markSettlementOverdue, arg.Now, arg.ID)
-	var id uuid.UUID
+	var id ids.PaymentID
 	err := row.Scan(&id)
 	return id, err
 }
@@ -712,7 +711,7 @@ FROM payment.payments
 WHERE id = $1
 `
 
-func (q *Queries) PaymentByID(ctx context.Context, id uuid.UUID) (PaymentPayment, error) {
+func (q *Queries) PaymentByID(ctx context.Context, id ids.PaymentID) (PaymentPayment, error) {
 	row := q.db.QueryRow(ctx, paymentByID, id)
 	var i PaymentPayment
 	err := row.Scan(
@@ -852,19 +851,19 @@ LIMIT $3
 
 type PollablePaymentIDsParams struct {
 	ReadBefore *time.Time
-	AfterID    uuid.UUID
+	AfterID    ids.PaymentID
 	Batch      int32
 }
 
-func (q *Queries) PollablePaymentIDs(ctx context.Context, arg PollablePaymentIDsParams) ([]uuid.UUID, error) {
+func (q *Queries) PollablePaymentIDs(ctx context.Context, arg PollablePaymentIDsParams) ([]ids.PaymentID, error) {
 	rows, err := q.db.Query(ctx, pollablePaymentIDs, arg.ReadBefore, arg.AfterID, arg.Batch)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.PaymentID{}
 	for rows.Next() {
-		var id uuid.UUID
+		var id ids.PaymentID
 		if err := rows.Scan(&id); err != nil {
 			return nil, err
 		}
@@ -888,7 +887,7 @@ RETURNING id, buyer_id, amount, currency, settlement_currency, settlement_amount
 type RebindCreatingPaymentParams struct {
 	Provider string
 	Now      time.Time
-	ID       uuid.UUID
+	ID       ids.PaymentID
 }
 
 func (q *Queries) RebindCreatingPayment(ctx context.Context, arg RebindCreatingPaymentParams) (PaymentPayment, error) {
@@ -936,7 +935,7 @@ type RecordPaymentSettlementParams struct {
 	SettlementFee      *int64
 	ExchangeRate       pgtype.Numeric
 	Now                time.Time
-	ID                 uuid.UUID
+	ID                 ids.PaymentID
 }
 
 func (q *Queries) RecordPaymentSettlement(ctx context.Context, arg RecordPaymentSettlementParams) (PaymentPayment, error) {
@@ -981,15 +980,15 @@ WHERE payment_id = $1 AND released_at IS NOT NULL
 ORDER BY id
 `
 
-func (q *Queries) ReleasedOrderIDsOfPayment(ctx context.Context, paymentID uuid.UUID) ([]uuid.UUID, error) {
+func (q *Queries) ReleasedOrderIDsOfPayment(ctx context.Context, paymentID ids.PaymentID) ([]ids.PaymentOrderID, error) {
 	rows, err := q.db.Query(ctx, releasedOrderIDsOfPayment, paymentID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.PaymentOrderID{}
 	for rows.Next() {
-		var id uuid.UUID
+		var id ids.PaymentOrderID
 		if err := rows.Scan(&id); err != nil {
 			return nil, err
 		}
@@ -1025,7 +1024,7 @@ type ResetPaymentParams struct {
 	BuyerID     ids.BuyerID
 	Amount      int64
 	Now         time.Time
-	ID          uuid.UUID
+	ID          ids.PaymentID
 }
 
 func (q *Queries) ResetPayment(ctx context.Context, arg ResetPaymentParams) (PaymentPayment, error) {
@@ -1075,7 +1074,7 @@ RETURNING id, buyer_id, amount, currency, settlement_currency, settlement_amount
 type ResolvePaymentFailedParams struct {
 	FailureReason *string
 	Now           time.Time
-	ID            uuid.UUID
+	ID            ids.PaymentID
 }
 
 func (q *Queries) ResolvePaymentFailed(ctx context.Context, arg ResolvePaymentFailedParams) (PaymentPayment, error) {
@@ -1119,7 +1118,7 @@ RETURNING id, buyer_id, amount, currency, settlement_currency, settlement_amount
 type ResolvePaymentLinkedParams struct {
 	ExternalPaymentID *string
 	Now               time.Time
-	ID                uuid.UUID
+	ID                ids.PaymentID
 }
 
 func (q *Queries) ResolvePaymentLinked(ctx context.Context, arg ResolvePaymentLinkedParams) (PaymentPayment, error) {
@@ -1157,7 +1156,7 @@ WHERE id = $1 AND superseded_at IS NOT NULL
 RETURNING id, payment_id, provider, external_payment_id, called_at, lookup_failures, state, fetched_at, superseded_at, excess_paid_at, created_at
 `
 
-func (q *Queries) ReviveAttempt(ctx context.Context, id uuid.UUID) (PaymentPaymentAttempt, error) {
+func (q *Queries) ReviveAttempt(ctx context.Context, id ids.PaymentAttemptID) (PaymentPaymentAttempt, error) {
 	row := q.db.QueryRow(ctx, reviveAttempt, id)
 	var i PaymentPaymentAttempt
 	err := row.Scan(
@@ -1188,7 +1187,7 @@ type SetPaymentOrderSettlementParams struct {
 	SettlementCurrency *string
 	SettlementAmount   *int64
 	SettlementNet      *int64
-	ID                 uuid.UUID
+	ID                 ids.PaymentOrderID
 }
 
 func (q *Queries) SetPaymentOrderSettlement(ctx context.Context, arg SetPaymentOrderSettlementParams) error {
@@ -1211,14 +1210,14 @@ LIMIT $5
 `
 
 type SettlementMissingPaymentIDsParams struct {
-	AfterID         uuid.UUID
+	AfterID         ids.PaymentID
 	OverdueBefore   time.Time
 	YoungIdleBefore time.Time
 	OldIdleBefore   time.Time
 	Batch           int32
 }
 
-func (q *Queries) SettlementMissingPaymentIDs(ctx context.Context, arg SettlementMissingPaymentIDsParams) ([]uuid.UUID, error) {
+func (q *Queries) SettlementMissingPaymentIDs(ctx context.Context, arg SettlementMissingPaymentIDsParams) ([]ids.PaymentID, error) {
 	rows, err := q.db.Query(ctx, settlementMissingPaymentIDs,
 		arg.AfterID,
 		arg.OverdueBefore,
@@ -1230,9 +1229,9 @@ func (q *Queries) SettlementMissingPaymentIDs(ctx context.Context, arg Settlemen
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.PaymentID{}
 	for rows.Next() {
-		var id uuid.UUID
+		var id ids.PaymentID
 		if err := rows.Scan(&id); err != nil {
 			return nil, err
 		}
@@ -1262,7 +1261,7 @@ FROM payment.payments p
 WHERE p.id = $1 AND p.settlement_amount IS NOT NULL
 `
 
-func (q *Queries) SourceCapacity(ctx context.Context, paymentID uuid.UUID) (int64, error) {
+func (q *Queries) SourceCapacity(ctx context.Context, paymentID ids.PaymentID) (int64, error) {
 	row := q.db.QueryRow(ctx, sourceCapacity, paymentID)
 	var capacity int64
 	err := row.Scan(&capacity)
@@ -1280,19 +1279,19 @@ LIMIT $3
 
 type StaleAttemptPaymentIDsParams struct {
 	ReadBefore time.Time
-	AfterID    uuid.UUID
+	AfterID    ids.PaymentID
 	Batch      int32
 }
 
-func (q *Queries) StaleAttemptPaymentIDs(ctx context.Context, arg StaleAttemptPaymentIDsParams) ([]uuid.UUID, error) {
+func (q *Queries) StaleAttemptPaymentIDs(ctx context.Context, arg StaleAttemptPaymentIDsParams) ([]ids.PaymentID, error) {
 	rows, err := q.db.Query(ctx, staleAttemptPaymentIDs, arg.ReadBefore, arg.AfterID, arg.Batch)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.PaymentID{}
 	for rows.Next() {
-		var payment_id uuid.UUID
+		var payment_id ids.PaymentID
 		if err := rows.Scan(&payment_id); err != nil {
 			return nil, err
 		}
@@ -1313,7 +1312,7 @@ RETURNING id, payment_id, provider, external_payment_id, called_at, lookup_failu
 
 type SupersedeEffectiveAttemptParams struct {
 	Now       *time.Time
-	PaymentID uuid.UUID
+	PaymentID ids.PaymentID
 }
 
 func (q *Queries) SupersedeEffectiveAttempt(ctx context.Context, arg SupersedeEffectiveAttemptParams) (PaymentPaymentAttempt, error) {
@@ -1346,7 +1345,7 @@ RETURNING id, payment_id, order_no, store_id, amount, currency, settlement_curre
 type UpdatePaymentOrderTermsParams struct {
 	StoreID ids.StoreID
 	Amount  int64
-	ID      uuid.UUID
+	ID      ids.PaymentOrderID
 }
 
 func (q *Queries) UpdatePaymentOrderTerms(ctx context.Context, arg UpdatePaymentOrderTermsParams) (PaymentPaymentOrder, error) {

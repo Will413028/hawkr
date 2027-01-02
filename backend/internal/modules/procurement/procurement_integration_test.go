@@ -57,20 +57,28 @@ func id() uuid.UUID {
 func ptr[T any](v T) *T { return &v }
 
 type chain struct {
-	buyer                                               ids.BuyerID
-	request, revision, conversation, turn, candidateSet uuid.UUID
-	candidate, approval, publication                    uuid.UUID
-	invite, sellerResponse, run                         uuid.UUID
-	acceptance                                          ids.QuoteAcceptanceID
-	acceptanceClientRequest                             uuid.UUID
+	buyer                   ids.BuyerID
+	request                 ids.ProcurementRequestID
+	revision                ids.RequestRevisionID
+	conversation            ids.ProcurementConversationID
+	turn                    ids.TurnID
+	candidateSet            ids.CandidateSetID
+	candidate               ids.CandidateID
+	approval                ids.PublicationApprovalID
+	publication             ids.RfqPublicationID
+	invite                  ids.PublicationInviteID
+	sellerResponse          ids.SellerResponseID
+	run                     ids.AgentRunID
+	acceptance              ids.QuoteAcceptanceID
+	acceptanceClientRequest uuid.UUID
 }
 
 var storeID = idfixture.Store(900)
 
 func seed(ctx context.Context, t *testing.T, q *store.Queries, buyerID ids.BuyerID, published bool) chain {
 	t.Helper()
-	c := chain{buyer: buyerID, request: id(), revision: id(), conversation: id(), turn: id(), candidateSet: id(), candidate: id(),
-		run: id(), acceptanceClientRequest: id()}
+	c := chain{buyer: buyerID, request: ids.New[ids.ProcurementRequestID](id), revision: ids.New[ids.RequestRevisionID](id), conversation: ids.New[ids.ProcurementConversationID](id), turn: ids.New[ids.TurnID](id), candidateSet: ids.New[ids.CandidateSetID](id), candidate: ids.New[ids.CandidateID](id),
+		run: ids.New[ids.AgentRunID](id), acceptanceClientRequest: id()}
 	must := func(what string, err error) {
 		t.Helper()
 		if err != nil {
@@ -114,7 +122,7 @@ func seed(ctx context.Context, t *testing.T, q *store.Queries, buyerID ids.Buyer
 	if !published {
 		return c
 	}
-	c.approval, c.publication, c.invite, c.sellerResponse, c.acceptance = id(), id(), id(), id(), ids.From[ids.QuoteAcceptanceID](id())
+	c.approval, c.publication, c.invite, c.sellerResponse, c.acceptance = ids.New[ids.PublicationApprovalID](id), ids.New[ids.RfqPublicationID](id), ids.New[ids.PublicationInviteID](id), ids.New[ids.SellerResponseID](id), ids.From[ids.QuoteAcceptanceID](id())
 	n, err = q.InsertApproval(ctx, store.InsertApprovalParams{
 		ID: c.approval, BuyerID: &buyerID, RequestID: c.request, RequestRevisionID: c.revision, Currency: "TWD", RangeLowerAmount: 400, RangeUpperAmount: 600, BuyerNote: "請盡快", CandidateSetID: c.candidateSet,
 		SchemaVersion: "v3", ClientRequestID: id(), Now: epoch, ExpiresAt: epoch.Add(time.Hour), ResponseDeadline: epoch.AddDate(0, 0, 30),
@@ -176,7 +184,7 @@ func TestStoreQueriesRoundTrip(t *testing.T) {
 	if err != nil || next != 2 {
 		t.Fatalf("NextRevisionNo = %d, %v", next, err)
 	}
-	rev2 := id()
+	rev2 := ids.New[ids.RequestRevisionID](id)
 	if n, err := q.SupersedeActiveRevision(ctx, store.SupersedeActiveRevisionParams{RequestID: c.request, BuyerID: &c.buyer}); err != nil || n != 1 {
 		t.Fatalf("SupersedeActiveRevision n=%d err=%v", n, err)
 	}
@@ -193,7 +201,7 @@ func TestStoreQueriesRoundTrip(t *testing.T) {
 	if revs, err := q.ListRevisions(ctx, store.ListRevisionsParams{RequestID: c.request, BuyerID: &c.buyer}); err != nil || len(revs) != 2 || revs[0].RevisionNo != 1 {
 		t.Fatalf("ListRevisions = %d, %v", len(revs), err)
 	}
-	if _, err := q.InsertRevision(ctx, store.InsertRevisionParams{ID: id(), RequestID: c.request, BuyerID: &c.buyer, RevisionNo: 3, Now: epoch}); err == nil {
+	if _, err := q.InsertRevision(ctx, store.InsertRevisionParams{ID: ids.New[ids.RequestRevisionID](id), RequestID: c.request, BuyerID: &c.buyer, RevisionNo: 3, Now: epoch}); err == nil {
 		t.Fatal("同一張需求寫入第二個 ACTIVE 版本要失敗")
 	}
 
@@ -232,7 +240,7 @@ func TestStoreQueriesRoundTrip(t *testing.T) {
 		t.Fatalf("optional progress = %d %v, want 2 [SPEC]", turns[0].OptionalStreak, turns[0].SkippedSlots)
 	}
 	dup, err := q.InsertTurn(ctx, store.InsertTurnParams{
-		ID: id(), RequestID: c.request, ConversationID: c.conversation, BuyerID: c.buyer, ResultRevisionID: rev2, Source: "ANSWER",
+		ID: ids.New[ids.TurnID](id), RequestID: c.request, ConversationID: c.conversation, BuyerID: c.buyer, ResultRevisionID: rev2, Source: "ANSWER",
 		Steps: []byte("[]"), RecordedThisTurn: []byte("[]"), SkippedSlots: []string{}, TurnResult: []byte("{}"), ClientRequestID: turns[0].ClientRequestID, Now: epoch,
 	})
 	if err != nil || dup != 0 {
@@ -240,7 +248,7 @@ func TestStoreQueriesRoundTrip(t *testing.T) {
 	}
 	nilSkipID := id()
 	if n, err := q.InsertTurn(ctx, store.InsertTurnParams{
-		ID: id(), RequestID: c.request, ConversationID: c.conversation, BuyerID: c.buyer, ResultRevisionID: rev2, Source: "ANSWER",
+		ID: ids.New[ids.TurnID](id), RequestID: c.request, ConversationID: c.conversation, BuyerID: c.buyer, ResultRevisionID: rev2, Source: "ANSWER",
 		Steps: []byte("[]"), RecordedThisTurn: []byte("[]"), SkippedSlots: nil, TurnResult: []byte("{}"), ClientRequestID: nilSkipID, Now: epoch,
 	}); err != nil || n != 1 {
 		t.Fatalf("nil SkippedSlots 的 InsertTurn 要存成空陣列，n=%d err=%v", n, err)
@@ -295,7 +303,7 @@ func TestStoreQueriesRoundTrip(t *testing.T) {
 	if got, err := q.GetPublicationByClientRequest(ctx, store.GetPublicationByClientRequestParams{BuyerID: &c.buyer, ClientRequestID: pub.ClientRequestID}); err != nil || got.ID != c.publication {
 		t.Fatalf("GetPublicationByClientRequest = %+v, %v", got, err)
 	}
-	if dup, err := q.InsertPublication(ctx, store.InsertPublicationParams{ID: id(), BuyerID: &c.buyer, RequestID: c.request, RequestRevisionID: c.revision, ApprovalID: c.approval, ApprovalVersion: 1, SchemaVersion: "v3", ClientRequestID: id(), Now: epoch}); err != nil || dup != 0 {
+	if dup, err := q.InsertPublication(ctx, store.InsertPublicationParams{ID: ids.New[ids.RfqPublicationID](id), BuyerID: &c.buyer, RequestID: c.request, RequestRevisionID: c.revision, ApprovalID: c.approval, ApprovalVersion: 1, SchemaVersion: "v3", ClientRequestID: id(), Now: epoch}); err != nil || dup != 0 {
 		t.Fatalf("同一個核准只能發布一次：n=%d err=%v", dup, err)
 	}
 	otherBuyer := idfixture.Buyer(999)
@@ -335,10 +343,10 @@ func TestStoreQueriesRoundTrip(t *testing.T) {
 	if _, err := q.NextRevisionNo(ctx, store.NextRevisionNoParams{RequestID: c.request, BuyerID: &otherBuyer}); !errors.Is(err, pgx.ErrNoRows) {
 		t.Fatalf("別的買家取不到下一個版本號（要 ErrNoRows，不是聚合補出的 1）：%v", err)
 	}
-	if n, err := q.InsertRevision(ctx, store.InsertRevisionParams{ID: id(), RequestID: c.request, BuyerID: &otherBuyer, RevisionNo: 99, Now: epoch}); err != nil || n != 0 {
+	if n, err := q.InsertRevision(ctx, store.InsertRevisionParams{ID: ids.New[ids.RequestRevisionID](id), RequestID: c.request, BuyerID: &otherBuyer, RevisionNo: 99, Now: epoch}); err != nil || n != 0 {
 		t.Fatalf("別的買家不能對別人的需求寫版本：n=%d err=%v", n, err)
 	}
-	expiredApproval := id()
+	expiredApproval := ids.New[ids.PublicationApprovalID](id)
 	if n, err := q.InsertApproval(ctx, store.InsertApprovalParams{
 		ID: expiredApproval, BuyerID: &c.buyer, RequestID: c.request, RequestRevisionID: c.revision, Currency: "TWD", RangeLowerAmount: 1, RangeUpperAmount: 2, CandidateSetID: c.candidateSet,
 		SchemaVersion: "v3", ClientRequestID: id(), Now: epoch, ExpiresAt: epoch.Add(time.Hour),
@@ -369,7 +377,7 @@ func TestStoreQueriesRoundTrip(t *testing.T) {
 	if err != nil || run.Status != "QUEUED" || run.RunType != "TURN" {
 		t.Fatalf("GetRunForBuyer = %+v, %v", run, err)
 	}
-	if dup, err := q.InsertRun(ctx, store.InsertRunParams{ID: id(), BuyerID: c.buyer, RequestID: c.request, RunType: "TURN", ClientRequestID: run.ClientRequestID, QuotaPeriodStart: &epoch, Now: epoch}); err != nil || dup != 0 {
+	if dup, err := q.InsertRun(ctx, store.InsertRunParams{ID: ids.New[ids.AgentRunID](id), BuyerID: c.buyer, RequestID: c.request, RunType: "TURN", ClientRequestID: run.ClientRequestID, QuotaPeriodStart: &epoch, Now: epoch}); err != nil || dup != 0 {
 		t.Fatalf("run 的冪等鍵：n=%d err=%v", dup, err)
 	}
 	if in, err := q.GetRunInput(ctx, store.GetRunInputParams{RunID: c.run, BuyerID: c.buyer}); err != nil || in.BuyerMessage != "我要三件外套" {
@@ -489,7 +497,7 @@ func TestErasingABuyerRemovesBuyerDataAndAnonymizesPublishedRecords(t *testing.T
 	published := seed(ctx, t, q, idfixture.Buyer(41), true)
 	draft := seed(ctx, t, q, idfixture.Buyer(41), false)
 	if n, err := q.InsertApproval(ctx, store.InsertApprovalParams{
-		ID: id(), BuyerID: &draft.buyer, RequestID: draft.request, RequestRevisionID: draft.revision, Currency: "TWD", RangeLowerAmount: 400, RangeUpperAmount: 600,
+		ID: ids.New[ids.PublicationApprovalID](id), BuyerID: &draft.buyer, RequestID: draft.request, RequestRevisionID: draft.revision, Currency: "TWD", RangeLowerAmount: 400, RangeUpperAmount: 600,
 		CandidateSetID: draft.candidateSet, SchemaVersion: "v3", ClientRequestID: id(), Now: epoch, ExpiresAt: epoch.Add(time.Hour),
 	}); err != nil || n != 1 {
 		t.Fatalf("未發布的需求也有一張核准（候選集被它引用）：n=%d err=%v", n, err)
@@ -535,7 +543,7 @@ func TestErasingABuyerRemovesBuyerDataAndAnonymizesPublishedRecords(t *testing.T
 	for _, kept := range []struct{ table, where string }{
 		{"rfq_publication_invites", "id = $1"}, {"seller_responses", "id = $1"}, {"rfq_publication_approval_recipients", "approval_id = $1"},
 	} {
-		arg := map[string]uuid.UUID{"rfq_publication_invites": published.invite, "seller_responses": published.sellerResponse, "rfq_publication_approval_recipients": published.approval}[kept.table]
+		arg := map[string]uuid.UUID{"rfq_publication_invites": published.invite.UUID(), "seller_responses": published.sellerResponse.UUID(), "rfq_publication_approval_recipients": published.approval.UUID()}[kept.table]
 		if count(ctx, t, d, kept.table, kept.where, arg) != 1 {
 			t.Errorf("賣家看得到的 %s 要保留", kept.table)
 		}
@@ -582,7 +590,7 @@ func TestSellerResponseRequiresAnInviteForTheStore(t *testing.T) {
 	d := newDB(t)
 	q := store.New(d.Pool())
 	c := seed(ctx, t, q, idfixture.Buyer(62), true)
-	err := q.InsertSellerResponse(ctx, store.InsertSellerResponseParams{ID: id(), PublicationID: c.publication, RequestID: c.request, StoreID: idfixture.OffsetStore(storeID, 1), Now: epoch})
+	err := q.InsertSellerResponse(ctx, store.InsertSellerResponseParams{ID: ids.New[ids.SellerResponseID](id), PublicationID: c.publication, RequestID: c.request, StoreID: idfixture.OffsetStore(storeID, 1), Now: epoch})
 	var pgErr *pgconn.PgError
 	if !errors.As(err, &pgErr) || pgErr.Code != "23503" || pgErr.ConstraintName != "seller_responses_invite_fk" {
 		t.Fatalf("沒被邀請的店寫回價列要被外鍵擋下，得到 %v", err)
@@ -638,7 +646,7 @@ func TestMarkApprovalSucceededSurvivesBuyerDeletion(t *testing.T) {
 	d := newDB(t)
 	q := store.New(d.Pool())
 	c := seed(ctx, t, q, idfixture.Buyer(71), false)
-	approval := id()
+	approval := ids.New[ids.PublicationApprovalID](id)
 	if n, err := q.InsertApproval(ctx, store.InsertApprovalParams{
 		ID: approval, BuyerID: &c.buyer, RequestID: c.request, RequestRevisionID: c.revision, Currency: "TWD", RangeLowerAmount: 1, RangeUpperAmount: 2, CandidateSetID: c.candidateSet,
 		SchemaVersion: "v3", ClientRequestID: id(), Now: epoch, ExpiresAt: epoch.Add(time.Hour),

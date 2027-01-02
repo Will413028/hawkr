@@ -12,7 +12,7 @@ import (
 )
 
 type NotificationAnnouncement struct {
-	ID          uuid.UUID
+	ID          ids.AnnouncementID
 	Audiences   []string
 	Title       string
 	Body        string
@@ -25,8 +25,8 @@ type NotificationAnnouncement struct {
 }
 
 type NotificationDelivery struct {
-	ID            uuid.UUID
-	IntentID      uuid.UUID
+	ID            ids.DeliveryID
+	IntentID      ids.NotificationIntentID
 	AccountID     ids.AccountID
 	Audience      string
 	StoreID       *ids.StoreID
@@ -55,7 +55,7 @@ type NotificationEmailSuppression struct {
 }
 
 type NotificationInboxItem struct {
-	ID              uuid.UUID
+	ID              ids.InboxItemID
 	AccountID       ids.AccountID
 	Audience        string
 	StoreID         *ids.StoreID
@@ -67,16 +67,16 @@ type NotificationInboxItem struct {
 	ReadAt          *time.Time
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
-	AnnouncementID  *uuid.UUID
+	AnnouncementID  *ids.AnnouncementID
 }
 
 type NotificationInboxItemIntent struct {
-	IntentID    uuid.UUID
-	InboxItemID uuid.UUID
+	IntentID    ids.NotificationIntentID
+	InboxItemID ids.InboxItemID
 }
 
 type NotificationIntent struct {
-	ID                 uuid.UUID
+	ID                 ids.NotificationIntentID
 	Type               string
 	IdempotencyKey     string
 	Params             []byte

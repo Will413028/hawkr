@@ -9,6 +9,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/slots"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 var base = struct {
@@ -31,7 +32,10 @@ func TestPickNextParity(t *testing.T) {
 	withDate := func(s slots.Set) slots.Set { s.DeliveryDate = &base.date; return s }
 	withSpec := func(s slots.Set) slots.Set { s.Spec = &base.spec; return s }
 	withBudget := func(s slots.Set) slots.Set { s.BudgetPerUnit = &base.budget; return s }
-	withImages := func(s slots.Set) slots.Set { s.Images = []uuid.UUID{uuid.NewV7()}; return s }
+	withImages := func(s slots.Set) slots.Set {
+		s.Images = []ids.ReferenceImageID{ids.New[ids.ReferenceImageID](uuid.NewV7)}
+		return s
+	}
 	noUnit := required()
 	noUnit.Quantity = &base.qty
 	full := withBudget(withSpec(withDate(ready())))

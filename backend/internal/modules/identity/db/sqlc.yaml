@@ -35,6 +35,10 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AdminID"
+          - column: "identity.admin_role_events.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AdminRoleEventID"
           - column: "identity.admin_roles.admin_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"

@@ -32,7 +32,7 @@ WHERE id = $3 AND recipient_account_id IS NULL AND params <> '{}'::jsonb
 type ClaimIntentRecipientParams struct {
 	AccountID *ids.AccountID
 	StoreID   *ids.StoreID
-	ID        uuid.UUID
+	ID        ids.NotificationIntentID
 }
 
 func (q *Queries) ClaimIntentRecipient(ctx context.Context, arg ClaimIntentRecipientParams) (int64, error) {
@@ -281,7 +281,7 @@ type LockExpiredDeliveriesParams struct {
 }
 
 type LockExpiredDeliveriesRow struct {
-	ID        uuid.UUID
+	ID        ids.DeliveryID
 	AccountID ids.AccountID
 	StoreID   *ids.StoreID
 	CreatedAt time.Time
@@ -334,7 +334,7 @@ type LockExpiredInboxItemsParams struct {
 }
 
 type LockExpiredInboxItemsRow struct {
-	ID        uuid.UUID
+	ID        ids.InboxItemID
 	AccountID ids.AccountID
 	StoreID   *ids.StoreID
 	UpdatedAt time.Time
@@ -389,7 +389,7 @@ type LockExpiredIntentsParams struct {
 }
 
 type LockExpiredIntentsRow struct {
-	ID                 uuid.UUID
+	ID                 ids.NotificationIntentID
 	RecipientAccountID *ids.AccountID
 	RecipientStoreID   *ids.StoreID
 	CreatedAt          time.Time
@@ -447,7 +447,7 @@ type LockRecipientDeliveryTextParams struct {
 }
 
 type LockRecipientDeliveryTextRow struct {
-	ID      uuid.UUID
+	ID      ids.DeliveryID
 	StoreID *ids.StoreID
 }
 
@@ -504,7 +504,7 @@ type LockRecipientInboxItemsParams struct {
 }
 
 type LockRecipientInboxItemsRow struct {
-	ID        uuid.UUID
+	ID        ids.InboxItemID
 	StoreID   *ids.StoreID
 	KeepsLink bool
 }
@@ -558,7 +558,7 @@ type LockRecipientIntentsParams struct {
 }
 
 type LockRecipientIntentsRow struct {
-	ID               uuid.UUID
+	ID               ids.NotificationIntentID
 	RecipientStoreID *ids.StoreID
 }
 
@@ -603,7 +603,7 @@ SET params = '{}'::jsonb
 WHERE id = $1 AND params <> '{}'::jsonb AND recipient_account_id IS NULL
 `
 
-func (q *Queries) ScrubIntentParams(ctx context.Context, id uuid.UUID) error {
+func (q *Queries) ScrubIntentParams(ctx context.Context, id ids.NotificationIntentID) error {
 	_, err := q.db.Exec(ctx, scrubIntentParams, id)
 	return err
 }

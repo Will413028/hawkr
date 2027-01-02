@@ -20,8 +20,8 @@ RETURNING seller_response_version
 `
 
 type DeleteShortlistEntryParams struct {
-	RequestID        uuid.UUID
-	SellerResponseID uuid.UUID
+	RequestID        ids.ProcurementRequestID
+	SellerResponseID ids.SellerResponseID
 }
 
 func (q *Queries) DeleteShortlistEntry(ctx context.Context, arg DeleteShortlistEntryParams) (int32, error) {
@@ -38,8 +38,8 @@ WHERE r.id = $1 AND r.request_id = $2 AND p.buyer_id = $3
 `
 
 type GetSellerResponseForBuyerParams struct {
-	ID        uuid.UUID
-	RequestID uuid.UUID
+	ID        ids.SellerResponseID
+	RequestID ids.ProcurementRequestID
 	BuyerID   *ids.BuyerID
 }
 
@@ -69,7 +69,7 @@ SELECT id, seller_response_id, version, response_type, spec_note, offered_quanti
 `
 
 type GetSellerResponseVersionParams struct {
-	SellerResponseID uuid.UUID
+	SellerResponseID ids.SellerResponseID
 	Version          int32
 }
 
@@ -115,8 +115,8 @@ LIMIT $6
 `
 
 type ListCurrentSellerResponsesParams struct {
-	RequestID      uuid.UUID
-	PublicationID  uuid.UUID
+	RequestID      ids.ProcurementRequestID
+	PublicationID  ids.RfqPublicationID
 	BuyerID        *ids.BuyerID
 	AfterID        *uuid.UUID
 	AfterCreatedAt *time.Time
@@ -194,7 +194,7 @@ const lockSellerResponse = `-- name: LockSellerResponse :one
 SELECT id, publication_id, request_id, store_id, latest_version, withdrawn_version, withdrawn_at, write_closed_at, write_closed_reason, withdrawn_reason_code, write_closed_reason_code, created_at, updated_at FROM procurement.seller_responses WHERE id = $1 FOR UPDATE
 `
 
-func (q *Queries) LockSellerResponse(ctx context.Context, id uuid.UUID) (ProcurementSellerResponse, error) {
+func (q *Queries) LockSellerResponse(ctx context.Context, id ids.SellerResponseID) (ProcurementSellerResponse, error) {
 	row := q.db.QueryRow(ctx, lockSellerResponse, id)
 	var i ProcurementSellerResponse
 	err := row.Scan(
@@ -223,9 +223,9 @@ RETURNING id, request_id, seller_response_id, seller_response_version, created_a
 `
 
 type PutShortlistEntryParams struct {
-	ID                    uuid.UUID
-	RequestID             uuid.UUID
-	SellerResponseID      uuid.UUID
+	ID                    ids.ShortlistEntryID
+	RequestID             ids.ProcurementRequestID
+	SellerResponseID      ids.SellerResponseID
 	SellerResponseVersion int32
 	Now                   time.Time
 }

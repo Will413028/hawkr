@@ -4,8 +4,6 @@ import (
 	"context"
 	"slices"
 
-	"uuid"
-
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -20,11 +18,11 @@ import (
 
 type AdminModule interface {
 	ListStylesForAdmin(ctx context.Context, category *imageai.StyleCategory) ([]imageai.AdminStyle, error)
-	ReadStyleForAdmin(ctx context.Context, id uuid.UUID) (imageai.AdminStyle, error)
+	ReadStyleForAdmin(ctx context.Context, id ids.ImageStyleID) (imageai.AdminStyle, error)
 	CreateStyle(ctx context.Context, in imageai.CreateStyleInput) (imageai.AdminStyle, error)
 	UpdateStyle(ctx context.Context, in imageai.UpdateStyleInput) (imageai.AdminStyle, error)
-	SetDefaultStyle(ctx context.Context, actor imageai.Actor, id uuid.UUID, version int64) (imageai.AdminStyle, error)
-	DeleteStyle(ctx context.Context, actor imageai.Actor, id uuid.UUID, version int64) error
+	SetDefaultStyle(ctx context.Context, actor imageai.Actor, id ids.ImageStyleID, version int64) (imageai.AdminStyle, error)
+	DeleteStyle(ctx context.Context, actor imageai.Actor, id ids.ImageStyleID, version int64) error
 	GetQuota(ctx context.Context, storeID ids.StoreID) (imageai.AdminQuota, error)
 	UpdateQuota(ctx context.Context, in imageai.UpdateQuotaInput) (imageai.AdminQuota, error)
 	DeleteQuota(ctx context.Context, actor imageai.Actor, storeID ids.StoreID, version int64) error
@@ -97,7 +95,7 @@ func (h *Admin) UpdateAiStyle(ctx context.Context, req *connect.Request[adminpb.
 		return nil, err
 	}
 	msg := req.Msg.GetAiStyle()
-	id, err := rpc.ParseUUID("ai_style.id", msg.GetId())
+	id, err := rpc.ParseEntityUUID[ids.ImageStyleID]("ai_style.id", msg.GetId())
 	if err != nil {
 		return nil, err
 	}
@@ -136,7 +134,7 @@ func (h *Admin) SetDefaultAiStyle(ctx context.Context, req *connect.Request[admi
 	if err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseUUID("id", req.Msg.GetId())
+	id, err := rpc.ParseEntityUUID[ids.ImageStyleID]("id", req.Msg.GetId())
 	if err != nil {
 		return nil, err
 	}
@@ -160,7 +158,7 @@ func (h *Admin) DeleteAiStyle(ctx context.Context, req *connect.Request[adminpb.
 	if err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseUUID("id", req.Msg.GetId())
+	id, err := rpc.ParseEntityUUID[ids.ImageStyleID]("id", req.Msg.GetId())
 	if err != nil {
 		return nil, err
 	}

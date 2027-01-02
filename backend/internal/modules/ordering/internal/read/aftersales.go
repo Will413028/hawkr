@@ -16,7 +16,7 @@ import (
 )
 
 type afterSaleKey struct {
-	id      uuid.UUID
+	id      ids.AfterSaleCaseID
 	orderID ids.OrderID
 }
 
@@ -67,7 +67,7 @@ func seekAfterSale(after *model.AfterSaleCursor) (time.Time, uuid.UUID) {
 	if after == nil {
 		return latestPlacedAt, lastAfterSaleID
 	}
-	return after.CreatedAt, after.ID
+	return after.CreatedAt, after.ID.UUID()
 }
 
 func checkAfterSalePage[I comparable](owner I, size int32) error {
@@ -95,8 +95,8 @@ func (s *Service) afterSalePage(ctx context.Context, keys []afterSaleKey, size i
 	return out, nil
 }
 
-func (s *Service) AfterSale(ctx context.Context, id uuid.UUID) (model.AfterSaleView, error) {
-	ref, err := s.q(ctx).GetAfterSaleOrder(ctx, id)
+func (s *Service) AfterSale(ctx context.Context, id ids.AfterSaleCaseID) (model.AfterSaleView, error) {
+	ref, err := s.q(ctx).GetAfterSaleOrder(ctx, id.UUID())
 	if errors.Is(err, pgx.ErrNoRows) {
 		return model.AfterSaleView{}, afterSaleNotFound(ctx)
 	}
@@ -113,7 +113,7 @@ func (s *Service) AfterSale(ctx context.Context, id uuid.UUID) (model.AfterSaleV
 	return views[0], nil
 }
 
-func (s *Service) BuyerAfterSale(ctx context.Context, buyerID ids.BuyerID, id uuid.UUID) (model.AfterSaleView, error) {
+func (s *Service) BuyerAfterSale(ctx context.Context, buyerID ids.BuyerID, id ids.AfterSaleCaseID) (model.AfterSaleView, error) {
 	v, err := s.AfterSale(ctx, id)
 	if err == nil && v.Order.BuyerID != buyerID {
 		return model.AfterSaleView{}, afterSaleNotFound(ctx)
@@ -121,7 +121,7 @@ func (s *Service) BuyerAfterSale(ctx context.Context, buyerID ids.BuyerID, id uu
 	return v, err
 }
 
-func (s *Service) StoreAfterSale(ctx context.Context, storeID ids.StoreID, id uuid.UUID) (model.AfterSaleView, error) {
+func (s *Service) StoreAfterSale(ctx context.Context, storeID ids.StoreID, id ids.AfterSaleCaseID) (model.AfterSaleView, error) {
 	v, err := s.AfterSale(ctx, id)
 	if err == nil && v.Order.StoreID != storeID {
 		return model.AfterSaleView{}, afterSaleNotFound(ctx)
@@ -165,7 +165,7 @@ func (s *Service) afterSaleViews(ctx context.Context, keys []afterSaleKey) ([]mo
 	return out, nil
 }
 
-func (s *Service) EvidenceAsset(ctx context.Context, evidenceID uuid.UUID) (assetID ids.AssetID, buyerID ids.BuyerID, storeID ids.StoreID, err error) {
+func (s *Service) EvidenceAsset(ctx context.Context, evidenceID ids.AfterSaleEvidenceID) (assetID ids.AssetID, buyerID ids.BuyerID, storeID ids.StoreID, err error) {
 	row, err := s.q(ctx).GetAfterSaleEvidenceOwner(ctx, evidenceID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ids.AssetID{}, ids.BuyerID{}, ids.StoreID{}, afterSaleNotFound(ctx)
@@ -176,7 +176,7 @@ func (s *Service) EvidenceAsset(ctx context.Context, evidenceID uuid.UUID) (asse
 	return row.AssetID, row.BuyerID, row.StoreID, nil
 }
 
-func (s *Service) EvidenceOrder(ctx context.Context, evidenceID uuid.UUID) (ids.OrderID, error) {
+func (s *Service) EvidenceOrder(ctx context.Context, evidenceID ids.AfterSaleEvidenceID) (ids.OrderID, error) {
 	row, err := s.q(ctx).GetAfterSaleEvidenceOwner(ctx, evidenceID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ids.OrderID{}, afterSaleNotFound(ctx)

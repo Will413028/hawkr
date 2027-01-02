@@ -13,6 +13,37 @@ import (
 	"uuid"
 )
 
+const adminCurrentRefundAttempts = `-- name: AdminCurrentRefundAttempts :many
+SELECT c.refund_id, c.attempt_id
+FROM payment.refund_current_attempts c
+WHERE c.refund_id = ANY($1::uuid[])
+`
+
+type AdminCurrentRefundAttemptsRow struct {
+	RefundID  ids.RefundID
+	AttemptID ids.RefundAttemptID
+}
+
+func (q *Queries) AdminCurrentRefundAttempts(ctx context.Context, refundIds []uuid.UUID) ([]AdminCurrentRefundAttemptsRow, error) {
+	rows, err := q.db.Query(ctx, adminCurrentRefundAttempts, refundIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AdminCurrentRefundAttemptsRow{}
+	for rows.Next() {
+		var i AdminCurrentRefundAttemptsRow
+		if err := rows.Scan(&i.RefundID, &i.AttemptID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const adminListBlockedSettlements = `-- name: AdminListBlockedSettlements :many
 SELECT o.id, o.payment_id, o.order_no, o.store_id, o.settle_blocked_reason, o.settle_blocked_at, COALESCE(s.streak_start, o.settle_blocked_at)::timestamptz AS streak_start
 FROM payment.payment_orders o
@@ -55,8 +86,8 @@ type AdminListBlockedSettlementsParams struct {
 }
 
 type AdminListBlockedSettlementsRow struct {
-	ID                  uuid.UUID
-	PaymentID           uuid.UUID
+	ID                  ids.PaymentOrderID
+	PaymentID           ids.PaymentID
 	OrderNo             string
 	StoreID             ids.StoreID
 	SettleBlockedReason *string
@@ -120,13 +151,13 @@ type AdminListMovementsParams struct {
 }
 
 type AdminListMovementsRow struct {
-	ID                uuid.UUID
-	PaymentID         uuid.UUID
-	PaymentOrderID    uuid.UUID
+	ID                ids.MovementID
+	PaymentID         ids.PaymentID
+	PaymentOrderID    ids.PaymentOrderID
 	OrderNo           string
 	StoreID           ids.StoreID
 	Kind              string
-	TargetMovementID  *uuid.UUID
+	TargetMovementID  *ids.MovementID
 	Amount            int64
 	Currency          string
 	Status            string
@@ -260,8 +291,8 @@ type AdminListRefundDuplicatesParams struct {
 }
 
 type AdminListRefundDuplicatesRow struct {
-	ID               uuid.UUID
-	RefundID         uuid.UUID
+	ID               ids.RefundDuplicateID
+	RefundID         ids.RefundID
 	OrderNo          string
 	Amount           int64
 	Currency         string
@@ -299,7 +330,7 @@ func (q *Queries) AdminListRefundDuplicates(ctx context.Context, arg AdminListRe
 
 const adminListRefunds = `-- name: AdminListRefunds :many
 SELECT r.id, o.payment_id, r.payment_order_id, o.order_no, r.request_key, r.amount, r.currency, r.auto, r.status,
-       c.external_refund_id, c.failure_reason, r.created_at, r.status_changed_at, c.attempt_id AS current_attempt_id,
+       c.external_refund_id, c.failure_reason, r.created_at, r.status_changed_at,
        (SELECT a.failure_reason FROM payment.refund_attempts a WHERE a.refund_id = r.id AND a.state = 'FAILED' ORDER BY a.created_at DESC, a.id DESC LIMIT 1) AS last_failure_reason,
        EXISTS (SELECT 1 FROM payment.disputes d WHERE d.payment_id = o.payment_id AND d.closed_at IS NULL) AS has_open_dispute
 FROM payment.refunds r
@@ -322,9 +353,9 @@ type AdminListRefundsParams struct {
 }
 
 type AdminListRefundsRow struct {
-	ID                uuid.UUID
-	PaymentID         uuid.UUID
-	PaymentOrderID    uuid.UUID
+	ID                ids.RefundID
+	PaymentID         ids.PaymentID
+	PaymentOrderID    ids.PaymentOrderID
 	OrderNo           string
 	RequestKey        string
 	Amount            int64
@@ -335,7 +366,6 @@ type AdminListRefundsRow struct {
 	FailureReason     *string
 	CreatedAt         time.Time
 	StatusChangedAt   time.Time
-	CurrentAttemptID  *uuid.UUID
 	LastFailureReason *string
 	HasOpenDispute    bool
 }
@@ -369,7 +399,6 @@ func (q *Queries) AdminListRefunds(ctx context.Context, arg AdminListRefundsPara
 			&i.FailureReason,
 			&i.CreatedAt,
 			&i.StatusChangedAt,
-			&i.CurrentAttemptID,
 			&i.LastFailureReason,
 			&i.HasOpenDispute,
 		); err != nil {
@@ -391,8 +420,8 @@ ORDER BY payment_id, id
 `
 
 type AdminPaymentOrdersRow struct {
-	ID        uuid.UUID
-	PaymentID uuid.UUID
+	ID        ids.PaymentOrderID
+	PaymentID ids.PaymentID
 	OrderNo   string
 	StoreID   ids.StoreID
 	Amount    int64

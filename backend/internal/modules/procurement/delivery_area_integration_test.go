@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
@@ -42,7 +43,7 @@ func TestGetSnapshotReturnsTheQuestionStillWaitingForAnAnswer(t *testing.T) {
 	m, d := runtimeModule(t)
 	var mine = idfixture.Buyer(71)
 	buyerID := mine
-	request, revision, conversation := id(), id(), id()
+	request, revision, conversation := ids.New[ids.ProcurementRequestID](id), ids.New[ids.RequestRevisionID](id), ids.New[ids.ProcurementConversationID](id)
 	q := store.New(d.Pool())
 	if err := q.InsertRequest(ctx, store.InsertRequestParams{ID: request, BuyerID: &buyerID, Now: epoch}); err != nil {
 		t.Fatal(err)
@@ -85,7 +86,7 @@ func TestGetSnapshotReturnsTheQuestionStillWaitingForAnAnswer(t *testing.T) {
 		t.Fatalf("待答問題 = %+v，要 %+v", got, result.Question)
 	}
 
-	run := id()
+	run := ids.New[ids.AgentRunID](id)
 	if n, err := q.InsertRun(ctx, store.InsertRunParams{ID: run, BuyerID: mine, RequestID: request, ConversationID: &conversation, RunType: "TURN", ClientRequestID: id(), QuotaPeriodStart: &epoch, Now: epoch}); err != nil || n != 1 {
 		t.Fatalf("InsertRun n=%d err=%v", n, err)
 	}
@@ -119,7 +120,7 @@ func TestGetSnapshotReturnsTheQuestionStillWaitingForAnAnswer(t *testing.T) {
 	if n, err := q.SupersedeActiveRevision(ctx, store.SupersedeActiveRevisionParams{RequestID: request, BuyerID: &buyerID}); err != nil || n != 1 {
 		t.Fatalf("SupersedeActiveRevision n=%d err=%v", n, err)
 	}
-	if n, err := q.InsertRevision(ctx, store.InsertRevisionParams{ID: id(), RequestID: request, BuyerID: &buyerID, RevisionNo: 3, Item: ptr("外套"), Now: epoch}); err != nil || n != 1 {
+	if n, err := q.InsertRevision(ctx, store.InsertRevisionParams{ID: ids.New[ids.RequestRevisionID](id), RequestID: request, BuyerID: &buyerID, RevisionNo: 3, Item: ptr("外套"), Now: epoch}); err != nil || n != 1 {
 		t.Fatalf("InsertRevision n=%d err=%v", n, err)
 	}
 	if got := pending(); got != nil {

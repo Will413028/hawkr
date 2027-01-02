@@ -59,7 +59,7 @@ func (f *fakeAdminModule) AdminCreateCampaign(_ context.Context, a adminaudit.Ac
 	return f.created, f.err
 }
 
-func (f *fakeAdminModule) AdminPublishCampaign(_ context.Context, a adminaudit.Actor, _ uuid.UUID) error {
+func (f *fakeAdminModule) AdminPublishCampaign(_ context.Context, a adminaudit.Actor, _ ids.CampaignID) error {
 	f.calls, f.actor = append(f.calls, "Publish"), a
 	if f.events != nil {
 		*f.events = append(*f.events, "Publish")
@@ -100,7 +100,7 @@ func (f *fakeAdminModule) AdminListCampaigns(_ context.Context, in coupon.AdminL
 	return f.list, f.err
 }
 
-func (f *fakeAdminModule) AdminGetCampaign(context.Context, uuid.UUID) (coupon.CampaignDetail, error) {
+func (f *fakeAdminModule) AdminGetCampaign(context.Context, ids.CampaignID) (coupon.CampaignDetail, error) {
 	f.calls = append(f.calls, "Get")
 	if f.events != nil {
 		*f.events = append(*f.events, "Get")
@@ -497,7 +497,7 @@ func TestAdminListCampaignsFiltersAndBindsThePageTokenToThem(t *testing.T) {
 	ctx := context.Background()
 	r.module.list = coupon.AdminCampaignPage{
 		Campaigns: []coupon.SellerCampaign{{Campaign: platformCampaign(), Expired: true}, {Campaign: campaign()}},
-		Next:      &coupon.Cursor{At: now, ID: voucherA.UUID()},
+		Next:      &coupon.CampaignCursor{At: now, ID: campID},
 	}
 	ended := pb.CampaignStatus_CAMPAIGN_STATUS_ENDED
 	platform := &adminpb.IssuerFilter{Issuer: &adminpb.IssuerFilter_Platform{Platform: &adminpb.PlatformIssuer{}}}
@@ -530,7 +530,7 @@ func TestAdminListCampaignsFiltersAndBindsThePageTokenToThem(t *testing.T) {
 	if _, err = r.client.ListCampaigns(ctx, connect.NewRequest(&adminpb.ListCampaignsRequest{PageSize: 2, Status: &ended, Issuer: platform, PageToken: token})); err != nil {
 		t.Fatalf("同一組篩選用 token：%v", err)
 	}
-	if r.module.listIn.After == nil || r.module.listIn.After.ID != voucherA.UUID() {
+	if r.module.listIn.After == nil || r.module.listIn.After.ID != campID {
 		t.Fatalf("After = %+v", r.module.listIn.After)
 	}
 	active := pb.CampaignStatus_CAMPAIGN_STATUS_ACTIVE
@@ -643,7 +643,7 @@ func TestAdminListBuyerVouchersMapsEveryVoucherField(t *testing.T) {
 		ID: voucherA, CampaignID: campID, BuyerID: idfixture.Buyer(9), Origin: coupon.OriginGrant, Status: coupon.VoucherLocked, OrderNos: []string{"ORD-1", "ORD-2"},
 		LockedAt: &locked, RedeemedAt: &redeemed, VoidedAt: &voided, CreatedAt: now,
 	}
-	r.module.page = coupon.VoucherPage{Vouchers: []coupon.VoucherView{{Voucher: v, Campaign: campaign(), Expired: true}}, Next: &coupon.Cursor{At: now, ID: voucherA.UUID()}}
+	r.module.page = coupon.VoucherPage{Vouchers: []coupon.VoucherView{{Voucher: v, Campaign: campaign(), Expired: true}}, Next: &coupon.VoucherCursor{At: now, ID: voucherA}}
 	locked2 := pb.VoucherStatus_VOUCHER_STATUS_LOCKED
 	res, err := r.client.ListBuyerVouchers(context.Background(), connect.NewRequest(&adminpb.ListBuyerVouchersRequest{
 		BuyerId: idfixture.Buyer(9).String(), PageSize: 5, Statuses: []pb.VoucherStatus{locked2, locked2, pb.VoucherStatus_VOUCHER_STATUS_AVAILABLE},

@@ -4,11 +4,11 @@ import (
 	"context"
 	"math/rand/v2"
 	"time"
-	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type Conn interface {
@@ -142,9 +142,9 @@ func (h *Hub) dispatch(raw string) {
 	}
 	switch p.Kind {
 	case kindInbox:
-		var item uuid.UUID
+		var item ids.InboxItemID
 		if p.Item != "" {
-			item = uuid.MustParse(p.Item)
+			item = ids.MustParse[ids.InboxItemID](p.Item)
 		}
 		h.InboxChanged(Key{AccountID: p.Account, Audience: model.Audience(p.Audience)}, p.Store, model.StateHint(p.Hint), item)
 	case kindWorkspace:

@@ -1,7 +1,7 @@
 package deliver
 
 import (
-	"uuid"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/fcm"
@@ -15,7 +15,7 @@ const (
 	StateRefreshHintPrefix = "STATE_REFRESH_HINT_"
 )
 
-func pushMessage(p plan, inboxItemID *uuid.UUID, imageURL string) fcm.Message {
+func pushMessage(p plan, inboxItemID *ids.InboxItemID, imageURL string) fcm.Message {
 	data := map[string]string{}
 	if p.rendered.DeepLink != "" {
 		data[DataDeepLink] = p.rendered.DeepLink

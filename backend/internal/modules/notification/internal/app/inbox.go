@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"time"
-	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
@@ -22,14 +21,14 @@ import (
 const MaxBatchDelete = 100
 
 type Cursor struct {
-	UpdatedAt time.Time `json:"u"`
-	ID        uuid.UUID `json:"i"`
+	UpdatedAt time.Time       `json:"u"`
+	ID        ids.InboxItemID `json:"i"`
 }
 
-func (c Cursor) Valid() bool { return !c.UpdatedAt.IsZero() && c.ID != (uuid.UUID{}) }
+func (c Cursor) Valid() bool { return !c.UpdatedAt.IsZero() && !c.ID.IsZero() }
 
 type Item struct {
-	ID           uuid.UUID
+	ID           ids.InboxItemID
 	Category     model.PrefCategory
 	Presentation model.Presentation
 	Title        string
@@ -59,7 +58,7 @@ func (s *Service) ListInbox(ctx context.Context, r Recipient, category *model.Pr
 	}
 	if after != nil {
 		arg.AfterUpdatedAt = &after.UpdatedAt
-		arg.AfterID = &after.ID
+		arg.AfterID = ids.UUIDPtr(&after.ID)
 	}
 	var rows []store.ListInboxItemsRow
 	var page Page
@@ -164,7 +163,7 @@ func (s *Service) UnreadCount(ctx context.Context, r Recipient) (int64, error) {
 	return n, nil
 }
 
-func (s *Service) LatestInboxItemID(ctx context.Context, r Recipient) (*uuid.UUID, error) {
+func (s *Service) LatestInboxItemID(ctx context.Context, r Recipient) (*ids.InboxItemID, error) {
 	if err := r.validate(); err != nil {
 		return nil, err
 	}
@@ -180,7 +179,7 @@ func (s *Service) LatestInboxItemID(ctx context.Context, r Recipient) (*uuid.UUI
 	return &id, nil
 }
 
-func (s *Service) MarkRead(ctx context.Context, accountID ids.AccountID, id uuid.UUID) error {
+func (s *Service) MarkRead(ctx context.Context, accountID ids.AccountID, id ids.InboxItemID) error {
 	now := s.d.Now()
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		row, err := store.New(s.d.DB.Conn(ctx)).MarkInboxItemRead(ctx, store.MarkInboxItemReadParams{Now: now, ID: id, AccountID: accountID})
@@ -216,11 +215,11 @@ func (s *Service) MarkAllRead(ctx context.Context, r Recipient) (int64, error) {
 	return n, nil
 }
 
-func (s *Service) BatchDelete(ctx context.Context, accountID ids.AccountID, idList []uuid.UUID) error {
+func (s *Service) BatchDelete(ctx context.Context, accountID ids.AccountID, idList []ids.InboxItemID) error {
 	if len(idList) == 0 || len(idList) > MaxBatchDelete {
 		return apperr.ForUser(apperr.KindInvalidInput, text.InboxItemBatchInvalid(uitext.LocaleFrom(ctx))).On("Ids")
 	}
-	distinct := make(map[uuid.UUID]struct{}, len(idList))
+	distinct := make(map[ids.InboxItemID]struct{}, len(idList))
 	for _, id := range idList {
 		distinct[id] = struct{}{}
 	}
@@ -228,7 +227,7 @@ func (s *Service) BatchDelete(ctx context.Context, accountID ids.AccountID, idLi
 		return apperr.ForUser(apperr.KindInvalidInput, text.InboxItemBatchInvalid(uitext.LocaleFrom(ctx))).On("Ids")
 	}
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
-		rows, err := store.New(s.d.DB.Conn(ctx)).DeleteInboxItems(ctx, store.DeleteInboxItemsParams{Ids: idList, AccountID: accountID})
+		rows, err := store.New(s.d.DB.Conn(ctx)).DeleteInboxItems(ctx, store.DeleteInboxItemsParams{Ids: ids.UUIDs(idList), AccountID: accountID})
 		if err != nil {
 			return fmt.Errorf("刪除收件匣：%w", err)
 		}
@@ -257,12 +256,12 @@ func (s *Service) BatchDelete(ctx context.Context, accountID ids.AccountID, idLi
 	})
 }
 
-func (s *Service) Announcements(ctx context.Context, idList []uuid.UUID) (map[uuid.UUID]registry.AnnouncementText, error) {
-	rows, err := store.New(s.d.DB.Conn(ctx)).AnnouncementsByIDs(ctx, idList)
+func (s *Service) Announcements(ctx context.Context, idList []ids.AnnouncementID) (map[ids.AnnouncementID]registry.AnnouncementText, error) {
+	rows, err := store.New(s.d.DB.Conn(ctx)).AnnouncementsByIDs(ctx, ids.UUIDs(idList))
 	if err != nil {
 		return nil, fmt.Errorf("讀取公告：%w", err)
 	}
-	out := make(map[uuid.UUID]registry.AnnouncementText, len(rows))
+	out := make(map[ids.AnnouncementID]registry.AnnouncementText, len(rows))
 	for _, r := range rows {
 		out[r.ID] = registry.AnnouncementText{Title: r.Title, Body: r.Body}
 	}

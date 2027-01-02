@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"time"
-	"uuid"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
@@ -91,9 +90,9 @@ func PeriodicJobs() []*river.PeriodicJob {
 	}
 }
 
-func sweep(ctx context.Context, list func(context.Context, uuid.UUID) ([]uuid.UUID, error), one func(context.Context, uuid.UUID) error) error {
+func sweep[I fmt.Stringer](ctx context.Context, list func(context.Context, I) ([]I, error), one func(context.Context, I) error) error {
 	var errs []error
-	var after uuid.UUID
+	var after I
 	for {
 		ids, err := list(ctx, after)
 		if err != nil {
@@ -122,16 +121,16 @@ func ignoreMissing(err error) error {
 
 func (s *Service) RespondOverdue(ctx context.Context) error {
 	now := s.now()
-	returns := sweep(ctx, func(ctx context.Context, after uuid.UUID) ([]uuid.UUID, error) {
+	returns := sweep(ctx, func(ctx context.Context, after ids.ReturnRequestID) ([]ids.ReturnRequestID, error) {
 		return s.q(ctx).ListDueReturnResponses(ctx, store.ListDueReturnResponsesParams{Now: now, AfterID: after, BatchSize: sweepBatchSize})
 	}, s.ApproveOverdueReturn)
-	reports := sweep(ctx, func(ctx context.Context, after uuid.UUID) ([]uuid.UUID, error) {
+	reports := sweep(ctx, func(ctx context.Context, after ids.NotReceivedReportID) ([]ids.NotReceivedReportID, error) {
 		return s.q(ctx).ListDueNotReceivedResponses(ctx, store.ListDueNotReceivedResponsesParams{Now: now, AfterID: after, BatchSize: sweepBatchSize})
 	}, s.ApproveOverdueReport)
 	return errors.Join(returns, reports)
 }
 
-func (s *Service) ApproveOverdueReturn(ctx context.Context, id uuid.UUID) error {
+func (s *Service) ApproveOverdueReturn(ctx context.Context, id ids.ReturnRequestID) error {
 	return ignoreMissing(s.onReturn(ctx, id, anyParty, func(ctx context.Context, o order, r store.LockReturnRequestRow) error {
 		if model.ReturnStatus(r.Status) != model.ReturnRequested || s.now().Before(r.RespondDueAt) {
 			return nil
@@ -159,7 +158,7 @@ func (s *Service) refundWithoutReturnByDeadline(ctx context.Context, o order, r 
 	return s.receive(ctx, o, r, receipt{amount: amount, by: model.ReceivedByDeadline})
 }
 
-func (s *Service) ApproveOverdueReport(ctx context.Context, id uuid.UUID) error {
+func (s *Service) ApproveOverdueReport(ctx context.Context, id ids.NotReceivedReportID) error {
 	return ignoreMissing(s.onReport(ctx, id, anyParty, func(ctx context.Context, o order, r store.LockNotReceivedReportRow) error {
 		if !model.NotReceivedStatus(r.Status).Open() || s.now().Before(r.RespondDueAt) {
 			return nil
@@ -170,12 +169,12 @@ func (s *Service) ApproveOverdueReport(ctx context.Context, id uuid.UUID) error 
 
 func (s *Service) LapseUnshippedReturns(ctx context.Context) error {
 	now := s.now()
-	return sweep(ctx, func(ctx context.Context, after uuid.UUID) ([]uuid.UUID, error) {
+	return sweep(ctx, func(ctx context.Context, after ids.ReturnRequestID) ([]ids.ReturnRequestID, error) {
 		return s.q(ctx).ListUnshippedReturns(ctx, store.ListUnshippedReturnsParams{Now: now, AfterID: after, BatchSize: sweepBatchSize})
 	}, s.LapseReturn)
 }
 
-func (s *Service) LapseReturn(ctx context.Context, id uuid.UUID) error {
+func (s *Service) LapseReturn(ctx context.Context, id ids.ReturnRequestID) error {
 	return ignoreMissing(s.onReturn(ctx, id, anyParty, func(ctx context.Context, o order, r store.LockReturnRequestRow) error {
 		now := s.now()
 		if model.ReturnStatus(r.Status) != model.ReturnApproved || r.ShipBackDueAt == nil || now.Before(*r.ShipBackDueAt) {
@@ -187,7 +186,7 @@ func (s *Service) LapseReturn(ctx context.Context, id uuid.UUID) error {
 		if err := s.extendCompletion(ctx, o, model.CompletionAfterSaleClosed, now); err != nil {
 			return err
 		}
-		facts, err := s.openFacts(ctx, o, id, now)
+		facts, err := s.openFacts(ctx, o, id.UUID(), now)
 		if err != nil {
 			return err
 		}
@@ -198,12 +197,12 @@ func (s *Service) LapseReturn(ctx context.Context, id uuid.UUID) error {
 
 func (s *Service) ConfirmOverdueReturns(ctx context.Context) error {
 	now := s.now()
-	return sweep(ctx, func(ctx context.Context, after uuid.UUID) ([]uuid.UUID, error) {
+	return sweep(ctx, func(ctx context.Context, after ids.ReturnRequestID) ([]ids.ReturnRequestID, error) {
 		return s.q(ctx).ListDueReturnConfirmations(ctx, store.ListDueReturnConfirmationsParams{Now: now, AfterID: after, BatchSize: sweepBatchSize})
 	}, s.ConfirmOverdueReturn)
 }
 
-func (s *Service) ConfirmOverdueReturn(ctx context.Context, id uuid.UUID) error {
+func (s *Service) ConfirmOverdueReturn(ctx context.Context, id ids.ReturnRequestID) error {
 	return ignoreMissing(s.onReturn(ctx, id, anyParty, func(ctx context.Context, o order, r store.LockReturnRequestRow) error {
 		if model.ReturnStatus(r.Status) != model.ReturnShippedBack || r.ConfirmDueAt == nil || s.now().Before(*r.ConfirmDueAt) {
 			return nil

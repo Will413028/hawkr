@@ -56,18 +56,18 @@ func TestResolvingAPaymentAnomalyAsSucceededRequiresTheProviderToConfirmTheEvide
 	f.create(t, idfixture.Buyer(12), "R3-other")
 	other := f.fake.IntentFor("R3-other")[0]
 	must(t, f.fake.SetAmount(own, 100))
-	if err := f.module.ResolveAnomaly(ctx, f.admin(), AnomalyPayment, p.ID, AnomalySucceeded, ResolutionProviderExecutedNotRecorded, "核對 provider 之後確認已執行", other); apperr.KindOf(err) != apperr.KindFailedPrecondition {
+	if err := f.module.ResolveAnomaly(ctx, f.admin(), AnomalyPayment, p.ID.UUID(), AnomalySucceeded, ResolutionProviderExecutedNotRecorded, "核對 provider 之後確認已執行", other); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("別張訂單的 PaymentIntent：%v", err)
 	}
 	must(t, f.fake.SetAmount(own, 1))
-	if err := f.module.ResolveAnomaly(ctx, f.admin(), AnomalyPayment, p.ID, AnomalySucceeded, ResolutionProviderExecutedNotRecorded, "核對 provider 之後確認已執行", own); apperr.KindOf(err) != apperr.KindFailedPrecondition {
+	if err := f.module.ResolveAnomaly(ctx, f.admin(), AnomalyPayment, p.ID.UUID(), AnomalySucceeded, ResolutionProviderExecutedNotRecorded, "核對 provider 之後確認已執行", own); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("金額不符：%v", err)
 	}
 	if f.statusOf(t, "R3-P") != PaymentAnomaly || f.externalOf(t, "R3-P") != "" || f.auditCount(t) != 0 {
 		t.Fatalf("被擋下的結案改動了列：%s", f.statusOf(t, "R3-P"))
 	}
 	must(t, f.fake.SetAmount(own, 100))
-	must(t, f.module.ResolveAnomaly(ctx, f.admin(), AnomalyPayment, p.ID, AnomalySucceeded, ResolutionProviderExecutedNotRecorded, "核對 provider 之後確認已執行", own))
+	must(t, f.module.ResolveAnomaly(ctx, f.admin(), AnomalyPayment, p.ID.UUID(), AnomalySucceeded, ResolutionProviderExecutedNotRecorded, "核對 provider 之後確認已執行", own))
 	if f.externalOf(t, "R3-P") != own || f.auditCount(t) != 1 {
 		t.Fatalf("相符之後：%s", f.externalOf(t, "R3-P"))
 	}

@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"log/slog"
 	"time"
-	"uuid"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
@@ -113,12 +112,12 @@ type plan struct {
 	params      json.RawMessage
 	rendered    registry.Rendered
 	tokens      []string
-	inboxItemID *uuid.UUID
+	inboxItemID *ids.InboxItemID
 	imageURL    string
 	address     string
 }
 
-func (s *Service) Deliver(ctx context.Context, id uuid.UUID, final bool) error {
+func (s *Service) Deliver(ctx context.Context, id ids.DeliveryID, final bool) error {
 	head, err := store.New(s.d.DB.Conn(ctx)).DeliveryByID(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
@@ -256,7 +255,7 @@ func (s *Service) prepare(ctx context.Context, head store.DeliveryByIDRow) (plan
 			return fail(ReasonNoDeviceToken)
 		}
 		p.tokens = tokens
-		item, err := q.InboxItemForDelivery(ctx, store.InboxItemForDeliveryParams{AccountID: d.AccountID, Audience: d.Audience, StoreID: d.StoreID, IntentID: d.IntentID})
+		item, err := q.InboxItemForDelivery(ctx, store.InboxItemForDeliveryParams{AccountID: d.AccountID, Audience: d.Audience, StoreID: d.StoreID, IntentID: d.IntentID.UUID()})
 		switch {
 		case err == nil:
 			p.inboxItemID = &item
@@ -319,7 +318,7 @@ func (s *Service) emailTarget(ctx context.Context, q *store.Queries, accountID i
 	return norm, "", nil
 }
 
-func (s *Service) markFailed(ctx context.Context, q *store.Queries, id uuid.UUID, reason string) error {
+func (s *Service) markFailed(ctx context.Context, q *store.Queries, id ids.DeliveryID, reason string) error {
 	if _, err := q.MarkDeliveryFailed(ctx, store.MarkDeliveryFailedParams{ID: id, Reason: reason, Now: s.d.Now()}); err != nil {
 		return fmt.Errorf("標記投遞永久失敗：%w", err)
 	}

@@ -328,7 +328,7 @@ func TestAnAnnouncementPushQueuedAsItsRecipientLeftIsNeverSent(t *testing.T) {
 	if f.pushRows(t, a.ID) != 1 {
 		t.Fatal("檢查通過後才離開的收件人，投遞列要照常提交")
 	}
-	var id uuid.UUID
+	var id ids.DeliveryID
 	if err := f.db.Pool().QueryRow(ctx, `SELECT id FROM notification.deliveries WHERE intent_id = $1 AND account_id = $2`, a.ID, acct).Scan(&id); err != nil {
 		t.Fatal(err)
 	}

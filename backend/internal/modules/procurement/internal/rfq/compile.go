@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"time"
 
-	"uuid"
-
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/refimage"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/rfqhash"
@@ -78,7 +76,7 @@ func RequestChanged(a store.ProcurementRfqPublicationApproval, published store.P
 	return before != after, nil
 }
 
-func SellerFacingHash(ctx context.Context, q *store.Queries, buyerID ids.BuyerID, requestID, approvalID uuid.UUID) (string, error) {
+func SellerFacingHash(ctx context.Context, q *store.Queries, buyerID ids.BuyerID, requestID ids.ProcurementRequestID, approvalID ids.PublicationApprovalID) (string, error) {
 	owner := buyerID
 	a, err := q.GetApproval(ctx, store.GetApprovalParams{ID: approvalID, RequestID: requestID, BuyerID: &owner})
 	if err != nil {

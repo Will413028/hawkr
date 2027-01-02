@@ -96,7 +96,7 @@ type Definition[P any] struct {
 type AnnouncementText struct{ Title, Body string }
 
 type Sources interface {
-	Announcements(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]AnnouncementText, error)
+	Announcements(ctx context.Context, ids []ids.AnnouncementID) (map[ids.AnnouncementID]AnnouncementText, error)
 
 	StoreCodes(ctx context.Context, storeIDs []ids.StoreID) (map[ids.StoreID]int64, error)
 }

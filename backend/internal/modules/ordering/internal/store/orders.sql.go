@@ -58,7 +58,7 @@ type CancelPendingOrdersByIDsParams struct {
 type CancelPendingOrdersByIDsRow struct {
 	ID         ids.OrderID
 	OrderNo    string
-	CheckoutID *uuid.UUID
+	CheckoutID *ids.CheckoutID
 	BuyerID    ids.BuyerID
 	StoreID    ids.StoreID
 }
@@ -123,7 +123,7 @@ WHERE id = $1
 type GetOrderForFulfillmentByIDRow struct {
 	ID                 ids.OrderID
 	OrderNo            string
-	CheckoutID         *uuid.UUID
+	CheckoutID         *ids.CheckoutID
 	SourceKind         string
 	BuyerID            ids.BuyerID
 	StoreID            ids.StoreID
@@ -169,7 +169,7 @@ WHERE order_no = $1
 type GetOrderForFulfillmentByOrderNoRow struct {
 	ID                 ids.OrderID
 	OrderNo            string
-	CheckoutID         *uuid.UUID
+	CheckoutID         *ids.CheckoutID
 	SourceKind         string
 	BuyerID            ids.BuyerID
 	StoreID            ids.StoreID
@@ -215,7 +215,7 @@ FOR UPDATE
 type GetOrderForUpdateByOrderNoRow struct {
 	ID            ids.OrderID
 	OrderNo       string
-	CheckoutID    *uuid.UUID
+	CheckoutID    *ids.CheckoutID
 	BuyerID       ids.BuyerID
 	StoreID       ids.StoreID
 	Status        string
@@ -250,7 +250,7 @@ WHERE id = $1 AND status = 'PENDING_PAYMENT'
 type GetPendingOrderByIDRow struct {
 	ID           ids.OrderID
 	OrderNo      string
-	CheckoutID   *uuid.UUID
+	CheckoutID   *ids.CheckoutID
 	SourceKind   string
 	BuyerID      ids.BuyerID
 	StoreID      ids.StoreID
@@ -296,7 +296,7 @@ ON CONFLICT (order_id) DO NOTHING
 `
 
 type InsertCancellationParams struct {
-	ID         uuid.UUID
+	ID         ids.CancellationID
 	OrderID    ids.OrderID
 	Role       string
 	ReasonCode *string
@@ -323,7 +323,7 @@ ON CONFLICT (buyer_id, idempotency_key) DO NOTHING
 `
 
 type InsertCheckoutParams struct {
-	ID             uuid.UUID
+	ID             ids.CheckoutID
 	BuyerID        ids.BuyerID
 	IdempotencyKey string
 	RequestHash    []byte
@@ -363,7 +363,7 @@ INSERT INTO ordering.orders (
 type InsertOrderParams struct {
 	ID                     ids.OrderID
 	SourceKind             string
-	CheckoutID             *uuid.UUID
+	CheckoutID             *ids.CheckoutID
 	QuoteAcceptanceID      *ids.QuoteAcceptanceID
 	OrderNo                string
 	BuyerID                ids.BuyerID
@@ -481,7 +481,7 @@ INSERT INTO ordering.order_shipping_profiles (
 `
 
 type InsertOrderShippingProfileParams struct {
-	ID                  uuid.UUID
+	ID                  ids.OrderShippingProfileID
 	OrderID             ids.OrderID
 	ProfileID           ids.ShippingProfileID
 	ProfileVersion      int64
@@ -523,7 +523,7 @@ VALUES ($1, $2, $3, $4, $5, $6)
 `
 
 type InsertShipmentParams struct {
-	ID          uuid.UUID
+	ID          ids.ShipmentID
 	OrderID     ids.OrderID
 	CarrierCode string
 	CarrierName *string
@@ -562,7 +562,7 @@ WHERE o.checkout_id = $1 AND o.paid_at IS NULL AND c.role = 'BUYER'
 ORDER BY o.order_no ASC
 `
 
-func (q *Queries) ListBuyerCancelledPendingOrderNos(ctx context.Context, checkoutID *uuid.UUID) ([]string, error) {
+func (q *Queries) ListBuyerCancelledPendingOrderNos(ctx context.Context, checkoutID *ids.CheckoutID) ([]string, error) {
 	rows, err := q.db.Query(ctx, listBuyerCancelledPendingOrderNos, checkoutID)
 	if err != nil {
 		return nil, err
@@ -590,7 +590,7 @@ ORDER BY order_id ASC
 `
 
 type ListCancellationIDsByOrderIDsRow struct {
-	ID      uuid.UUID
+	ID      ids.CancellationID
 	OrderID ids.OrderID
 }
 
@@ -701,7 +701,7 @@ type ListExpiredPendingOrdersParams struct {
 
 type ListExpiredPendingOrdersRow struct {
 	ID           ids.OrderID
-	CheckoutID   *uuid.UUID
+	CheckoutID   *ids.CheckoutID
 	StoreID      ids.StoreID
 	PaymentDueAt time.Time
 }
@@ -802,7 +802,7 @@ type ListLiveCheckoutOrdersRow struct {
 	PayableAmount int64
 }
 
-func (q *Queries) ListLiveCheckoutOrders(ctx context.Context, checkoutID *uuid.UUID) ([]ListLiveCheckoutOrdersRow, error) {
+func (q *Queries) ListLiveCheckoutOrders(ctx context.Context, checkoutID *ids.CheckoutID) ([]ListLiveCheckoutOrdersRow, error) {
 	rows, err := q.db.Query(ctx, listLiveCheckoutOrders, checkoutID)
 	if err != nil {
 		return nil, err
@@ -849,7 +849,7 @@ type ListOrdersByCheckoutIDRow struct {
 	PlacedAt       time.Time
 }
 
-func (q *Queries) ListOrdersByCheckoutID(ctx context.Context, checkoutID *uuid.UUID) ([]ListOrdersByCheckoutIDRow, error) {
+func (q *Queries) ListOrdersByCheckoutID(ctx context.Context, checkoutID *ids.CheckoutID) ([]ListOrdersByCheckoutIDRow, error) {
 	rows, err := q.db.Query(ctx, listOrdersByCheckoutID, checkoutID)
 	if err != nil {
 		return nil, err
@@ -1087,7 +1087,7 @@ ORDER BY store_id ASC, id ASC
 type ListPendingOrdersByCheckoutIDRow struct {
 	ID           ids.OrderID
 	OrderNo      string
-	CheckoutID   *uuid.UUID
+	CheckoutID   *ids.CheckoutID
 	SourceKind   string
 	BuyerID      ids.BuyerID
 	StoreID      ids.StoreID
@@ -1096,7 +1096,7 @@ type ListPendingOrdersByCheckoutIDRow struct {
 	PaymentDueAt time.Time
 }
 
-func (q *Queries) ListPendingOrdersByCheckoutID(ctx context.Context, checkoutID *uuid.UUID) ([]ListPendingOrdersByCheckoutIDRow, error) {
+func (q *Queries) ListPendingOrdersByCheckoutID(ctx context.Context, checkoutID *ids.CheckoutID) ([]ListPendingOrdersByCheckoutIDRow, error) {
 	rows, err := q.db.Query(ctx, listPendingOrdersByCheckoutID, checkoutID)
 	if err != nil {
 		return nil, err
@@ -1142,7 +1142,7 @@ type ListPendingOrdersByStoreIDParams struct {
 
 type ListPendingOrdersByStoreIDRow struct {
 	ID         ids.OrderID
-	CheckoutID *uuid.UUID
+	CheckoutID *ids.CheckoutID
 	StoreID    ids.StoreID
 }
 
@@ -1242,7 +1242,7 @@ func (q *Queries) ListTransferResubmitCandidates(ctx context.Context, arg ListTr
 }
 
 const listUnacceptedRefundSources = `-- name: ListUnacceptedRefundSources :many
-SELECT c.id FROM ordering.cancellations c
+SELECT c.id::uuid AS id FROM ordering.cancellations c
 WHERE c.order_id = ANY($1::uuid[]) AND c.refund_accepted_at IS NULL
 UNION ALL
 SELECT r.id FROM ordering.return_requests r
@@ -1283,11 +1283,11 @@ FOR UPDATE
 `
 
 type LockCheckoutRow struct {
-	ID      uuid.UUID
+	ID      ids.CheckoutID
 	BuyerID ids.BuyerID
 }
 
-func (q *Queries) LockCheckout(ctx context.Context, id uuid.UUID) (LockCheckoutRow, error) {
+func (q *Queries) LockCheckout(ctx context.Context, id ids.CheckoutID) (LockCheckoutRow, error) {
 	row := q.db.QueryRow(ctx, lockCheckout, id)
 	var i LockCheckoutRow
 	err := row.Scan(&i.ID, &i.BuyerID)
@@ -1305,7 +1305,7 @@ FOR UPDATE
 type LockOrderForFulfillmentByIDRow struct {
 	ID                 ids.OrderID
 	OrderNo            string
-	CheckoutID         *uuid.UUID
+	CheckoutID         *ids.CheckoutID
 	SourceKind         string
 	BuyerID            ids.BuyerID
 	StoreID            ids.StoreID
@@ -1352,7 +1352,7 @@ FOR UPDATE
 type LockOrderForFulfillmentByOrderNoRow struct {
 	ID                 ids.OrderID
 	OrderNo            string
-	CheckoutID         *uuid.UUID
+	CheckoutID         *ids.CheckoutID
 	SourceKind         string
 	BuyerID            ids.BuyerID
 	StoreID            ids.StoreID

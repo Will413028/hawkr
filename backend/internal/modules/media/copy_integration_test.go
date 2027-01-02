@@ -401,9 +401,9 @@ func TestReclaimSkipsExpiredConfirmedSecureCopyUpload(t *testing.T) {
 	}
 }
 
-func uploadIDForAsset(t *testing.T, f *fixture, assetID ids.AssetID) uuid.UUID {
+func uploadIDForAsset(t *testing.T, f *fixture, assetID ids.AssetID) ids.UploadID {
 	t.Helper()
-	var id uuid.UUID
+	var id ids.UploadID
 	if err := f.d.Pool().QueryRow(t.Context(), `SELECT id FROM media.staged_uploads WHERE asset_id = $1`, assetID).Scan(&id); err != nil {
 		t.Fatal(err)
 	}

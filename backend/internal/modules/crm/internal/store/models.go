@@ -43,12 +43,12 @@ type CrmCustomer struct {
 type CrmCustomerTag struct {
 	StoreID   ids.StoreID
 	BuyerID   ids.BuyerID
-	TagID     uuid.UUID
+	TagID     ids.CustomerTagID
 	CreatedAt time.Time
 }
 
 type CrmTag struct {
-	ID        uuid.UUID
+	ID        ids.CustomerTagID
 	StoreID   ids.StoreID
 	Name      string
 	CreatedAt time.Time

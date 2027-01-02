@@ -4,7 +4,6 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -88,7 +87,7 @@ type Set struct {
 	Quantity       *int32
 	Unit           *string
 	Spec           *string
-	Images         []uuid.UUID
+	Images         []ids.ReferenceImageID
 	BudgetPerUnit  *int64
 	BudgetCurrency *string
 	Destination    *Destination
@@ -105,7 +104,7 @@ type Patch struct {
 	FractionalQuantity bool
 	Unit               *string
 	Spec               *string
-	Images             *[]uuid.UUID
+	Images             *[]ids.ReferenceImageID
 	BudgetPerUnit      *int64
 	Destination        *Destination
 	DeliveryDate       *string

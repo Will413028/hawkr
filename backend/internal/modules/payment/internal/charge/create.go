@@ -7,12 +7,12 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type createResult struct {
@@ -20,7 +20,7 @@ type createResult struct {
 	clientSecret string
 }
 
-func (s *Service) Create(ctx context.Context, paymentID uuid.UUID, final bool) error {
+func (s *Service) Create(ctx context.Context, paymentID ids.PaymentID, final bool) error {
 	if _, ok := db.TxFrom(ctx); ok {
 		return errInTransaction
 	}
@@ -32,7 +32,7 @@ func (s *Service) Create(ctx context.Context, paymentID uuid.UUID, final bool) e
 	return err
 }
 
-func (s *Service) create(ctx context.Context, paymentID uuid.UUID, timeout time.Duration) (createResult, error) {
+func (s *Service) create(ctx context.Context, paymentID ids.PaymentID, timeout time.Duration) (createResult, error) {
 	if err := s.requireProvider(ctx); err != nil {
 		return createResult{}, err
 	}
@@ -117,7 +117,7 @@ func (s *Service) create(ctx context.Context, paymentID uuid.UUID, timeout time.
 	return s.acceptCreated(ctx, paymentID, attempt.ID, p.Name(), snap, startedAt)
 }
 
-func (s *Service) acceptCreated(ctx context.Context, paymentID, attemptID uuid.UUID, provider string, snap Snapshot, startedAt time.Time) (createResult, error) {
+func (s *Service) acceptCreated(ctx context.Context, paymentID ids.PaymentID, attemptID ids.PaymentAttemptID, provider string, snap Snapshot, startedAt time.Time) (createResult, error) {
 	wctx, cancelWrite := detachedWrite(ctx)
 	defer cancelWrite()
 	var out createResult
@@ -187,7 +187,7 @@ func (s *Service) createLookupFailed(ctx context.Context, row store.PaymentPayme
 	return createResult{}, fmt.Errorf("charge: 付款 %s 查回失敗：%w", row.ID, cause)
 }
 
-func (s *Service) rotateCreateKey(ctx context.Context, paymentID, attemptID uuid.UUID, now time.Time) error {
+func (s *Service) rotateCreateKey(ctx context.Context, paymentID ids.PaymentID, attemptID ids.PaymentAttemptID, now time.Time) error {
 	return s.inShortTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
 		locked, err := q.LockPayment(ctx, paymentID)
@@ -211,14 +211,14 @@ func (s *Service) rotateCreateKey(ctx context.Context, paymentID, attemptID uuid
 	})
 }
 
-func (s *Service) renewAttempt(ctx context.Context, q *store.Queries, paymentID uuid.UUID, now time.Time) error {
+func (s *Service) renewAttempt(ctx context.Context, q *store.Queries, paymentID ids.PaymentID, now time.Time) error {
 	if _, err := q.SupersedeEffectiveAttempt(ctx, store.SupersedeEffectiveAttemptParams{PaymentID: paymentID, Now: &now}); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return err
 	}
-	return q.EnsureEffectiveAttempt(ctx, store.EnsureEffectiveAttemptParams{ID: s.d.NewID(), PaymentID: paymentID, Now: now})
+	return q.EnsureEffectiveAttempt(ctx, store.EnsureEffectiveAttemptParams{ID: ids.New[ids.PaymentAttemptID](s.d.NewID), PaymentID: paymentID, Now: now})
 }
 
-func (s *Service) anomalyPayment(ctx context.Context, paymentID uuid.UUID, reason, detail string) (createResult, error) {
+func (s *Service) anomalyPayment(ctx context.Context, paymentID ids.PaymentID, reason, detail string) (createResult, error) {
 	s.d.Logger.ErrorContext(ctx, "payment.creation_anomaly", "payment_id", paymentID.String(), "reason", reason, "external_id", detail)
 	var row store.PaymentPayment
 	err := s.inShortTx(ctx, func(ctx context.Context) error {
@@ -238,7 +238,7 @@ func (s *Service) anomalyPayment(ctx context.Context, paymentID uuid.UUID, reaso
 	return createResult{row: row}, err
 }
 
-func (s *Service) rebind(ctx context.Context, paymentID uuid.UUID, provider string, now time.Time) (store.PaymentPayment, error) {
+func (s *Service) rebind(ctx context.Context, paymentID ids.PaymentID, provider string, now time.Time) (store.PaymentPayment, error) {
 	wctx, cancel := detachedWrite(ctx)
 	defer cancel()
 	var row store.PaymentPayment
@@ -259,7 +259,7 @@ func (s *Service) rebind(ctx context.Context, paymentID uuid.UUID, provider stri
 	return row, err
 }
 
-func (s *Service) markCalled(ctx context.Context, paymentID uuid.UUID, now time.Time) (store.PaymentPayment, store.PaymentPaymentAttempt, error) {
+func (s *Service) markCalled(ctx context.Context, paymentID ids.PaymentID, now time.Time) (store.PaymentPayment, store.PaymentPaymentAttempt, error) {
 	wctx, cancel := detachedWrite(ctx)
 	defer cancel()
 	var row store.PaymentPayment
@@ -284,7 +284,7 @@ func (s *Service) markCalled(ctx context.Context, paymentID uuid.UUID, now time.
 	return row, attempt, err
 }
 
-func (s *Service) failCreate(ctx context.Context, paymentID uuid.UUID, reason string) (createResult, error) {
+func (s *Service) failCreate(ctx context.Context, paymentID ids.PaymentID, reason string) (createResult, error) {
 	wctx, cancel := detachedWrite(ctx)
 	defer cancel()
 	var row store.PaymentPayment
@@ -306,7 +306,7 @@ type applyResult struct {
 	judged  bool
 }
 
-func (s *Service) applySnapshot(ctx context.Context, paymentID, attemptID uuid.UUID, provider string, snap Snapshot, startedAt time.Time) (applyResult, error) {
+func (s *Service) applySnapshot(ctx context.Context, paymentID ids.PaymentID, attemptID ids.PaymentAttemptID, provider string, snap Snapshot, startedAt time.Time) (applyResult, error) {
 	q := store.New(s.d.DB.Conn(ctx))
 	locked, err := q.LockPayment(ctx, paymentID)
 	if errors.Is(err, pgx.ErrNoRows) {

@@ -152,14 +152,14 @@ type LatestInboxItemIDParams struct {
 	Types     []string
 }
 
-func (q *Queries) LatestInboxItemID(ctx context.Context, arg LatestInboxItemIDParams) (uuid.UUID, error) {
+func (q *Queries) LatestInboxItemID(ctx context.Context, arg LatestInboxItemIDParams) (ids.InboxItemID, error) {
 	row := q.db.QueryRow(ctx, latestInboxItemID,
 		arg.AccountID,
 		arg.Audience,
 		arg.StoreID,
 		arg.Types,
 	)
-	var id uuid.UUID
+	var id ids.InboxItemID
 	err := row.Scan(&id)
 	return id, err
 }
@@ -185,7 +185,7 @@ type ListInboxItemsParams struct {
 }
 
 type ListInboxItemsRow struct {
-	ID        uuid.UUID
+	ID        ids.InboxItemID
 	Type      string
 	Params    []byte
 	ReadAt    *time.Time
@@ -264,12 +264,12 @@ RETURNING id, audience, store_id
 
 type MarkInboxItemReadParams struct {
 	Now       time.Time
-	ID        uuid.UUID
+	ID        ids.InboxItemID
 	AccountID ids.AccountID
 }
 
 type MarkInboxItemReadRow struct {
-	ID       uuid.UUID
+	ID       ids.InboxItemID
 	Audience string
 	StoreID  *ids.StoreID
 }

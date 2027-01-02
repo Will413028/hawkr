@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"time"
 
-	"uuid"
-
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
@@ -29,12 +27,12 @@ func (s Service) List(ctx context.Context, storeID ids.StoreID, pageSize int32, 
 	}
 	params := store.ListSellerPublicationViewsParams{StoreID: storeID, PageSize: pageSize + 1}
 	if pageToken != "" {
-		t, ok := quote.DecodeToken(quote.TokenSellerPublications, pageToken)
+		t, ok := quote.DecodeToken[ids.RfqPublicationID](quote.TokenSellerPublications, pageToken)
 		if !ok {
 			return model.SellerPublicationPage{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "page_token is not a valid page token").On("page_token")
 		}
 		after, id := time.UnixMicro(t.CreatedAt).UTC(), t.ID
-		params.AfterPublishedAt, params.AfterID = &after, &id
+		params.AfterPublishedAt, params.AfterID = &after, ids.UUIDPtr(&id)
 	}
 	var out model.SellerPublicationPage
 	err = s.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
@@ -50,27 +48,27 @@ func (s Service) List(ctx context.Context, storeID ids.StoreID, pageSize int32, 
 		if more {
 			rows = rows[:pageSize]
 		}
-		ids := make([]uuid.UUID, len(rows))
+		publicationIDs := make([]ids.RfqPublicationID, len(rows))
 		for i, r := range rows {
-			ids[i] = r.ProcurementRfqPublication.ID
+			publicationIDs[i] = r.ProcurementRfqPublication.ID
 		}
-		states, err := q.ListSellerResponseStates(ctx, store.ListSellerResponseStatesParams{StoreID: storeID, PublicationIds: ids})
+		states, err := q.ListSellerResponseStates(ctx, store.ListSellerResponseStatesParams{StoreID: storeID, PublicationIds: ids.UUIDs(publicationIDs)})
 		if err != nil {
 			return fmt.Errorf("sellerside：讀取回價狀態：%w", err)
 		}
-		byPublication := make(map[uuid.UUID]store.ListSellerResponseStatesRow, len(states))
+		byPublication := make(map[ids.RfqPublicationID]store.ListSellerResponseStatesRow, len(states))
 		for _, st := range states {
 			byPublication[st.PublicationID] = st
 		}
-		requestIDs := make([]uuid.UUID, len(rows))
+		requestIDs := make([]ids.ProcurementRequestID, len(rows))
 		for i, r := range rows {
 			requestIDs[i] = r.ProcurementRfqPublication.RequestID
 		}
-		activeIDs, err := q.ListActiveAcceptanceRequests(ctx, requestIDs)
+		activeIDs, err := q.ListActiveAcceptanceRequests(ctx, ids.UUIDs(requestIDs))
 		if err != nil {
 			return fmt.Errorf("sellerside：讀取需求的成交：%w", err)
 		}
-		activeAcceptance := make(map[uuid.UUID]bool, len(activeIDs))
+		activeAcceptance := make(map[ids.ProcurementRequestID]bool, len(activeIDs))
 		for _, id := range activeIDs {
 			activeAcceptance[id] = true
 		}
@@ -82,7 +80,7 @@ func (s Service) List(ctx context.Context, storeID ids.StoreID, pageSize int32, 
 		if err != nil {
 			return err
 		}
-		mine, err := storeAcceptances(ctx, q, storeID, ids)
+		mine, err := storeAcceptances(ctx, q, storeID, publicationIDs)
 		if err != nil {
 			return err
 		}
@@ -122,7 +120,7 @@ func (s Service) List(ctx context.Context, storeID ids.StoreID, pageSize int32, 
 	return out, err
 }
 
-func (s Service) Get(ctx context.Context, storeID ids.StoreID, publicationID uuid.UUID) (model.SellerPublicationDetail, error) {
+func (s Service) Get(ctx context.Context, storeID ids.StoreID, publicationID ids.RfqPublicationID) (model.SellerPublicationDetail, error) {
 	if err := s.check(); err != nil {
 		return model.SellerPublicationDetail{}, err
 	}
@@ -140,7 +138,7 @@ func (s Service) Get(ctx context.Context, storeID ids.StoreID, publicationID uui
 		if err := refimage.Fill(ctx, q, out.Payload.ReferenceImages); err != nil {
 			return err
 		}
-		mine, err := storeAcceptances(ctx, q, storeID, []uuid.UUID{publicationID})
+		mine, err := storeAcceptances(ctx, q, storeID, []ids.RfqPublicationID{publicationID})
 		if err != nil {
 			return err
 		}
@@ -149,7 +147,7 @@ func (s Service) Get(ctx context.Context, storeID ids.StoreID, publicationID uui
 		if err != nil {
 			return fmt.Errorf("sellerside：讀取需求 %s 的成交：%w", v.pub.RequestID, err)
 		}
-		current, err := currentRevisions(ctx, q, []uuid.UUID{v.pub.RequestID})
+		current, err := currentRevisions(ctx, q, []ids.ProcurementRequestID{v.pub.RequestID})
 		if err != nil {
 			return err
 		}
@@ -157,7 +155,7 @@ func (s Service) Get(ctx context.Context, storeID ids.StoreID, publicationID uui
 		if err != nil {
 			return err
 		}
-		closed, err := closedRequests(ctx, q, []uuid.UUID{v.pub.RequestID})
+		closed, err := closedRequests(ctx, q, []ids.ProcurementRequestID{v.pub.RequestID})
 		if err != nil {
 			return err
 		}
@@ -189,13 +187,13 @@ func (s Service) Get(ctx context.Context, storeID ids.StoreID, publicationID uui
 	return out, err
 }
 
-func closedRequests(ctx context.Context, q *store.Queries, requestIDs []uuid.UUID) (map[uuid.UUID]bool, error) {
-	ids, err := q.ListDeletedConversationRequests(ctx, requestIDs)
+func closedRequests(ctx context.Context, q *store.Queries, requestIDs []ids.ProcurementRequestID) (map[ids.ProcurementRequestID]bool, error) {
+	deleted, err := q.ListDeletedConversationRequests(ctx, ids.UUIDs(requestIDs))
 	if err != nil {
 		return nil, fmt.Errorf("sellerside：讀取需求的對話：%w", err)
 	}
-	out := make(map[uuid.UUID]bool, len(ids))
-	for _, id := range ids {
+	out := make(map[ids.ProcurementRequestID]bool, len(deleted))
+	for _, id := range deleted {
 		out[id] = true
 	}
 	return out, nil

@@ -2,6 +2,7 @@ package delegation
 
 import (
 	"context"
+	"fmt"
 	"time"
 	"uuid"
 
@@ -23,12 +24,12 @@ type Governance interface {
 	RecordAdminAction(ctx context.Context, a moddelegation.AdminAction) error
 	DelegationPreflight(ctx context.Context, in moddelegation.DelegationPreflightInput) (moddelegation.DelegationPreflight, error)
 	StartDelegation(ctx context.Context, in moddelegation.StartDelegationInput) (moddelegation.StartedDelegation, error)
-	DelegationSessions(ctx context.Context, f moddelegation.DelegationSessionFilter, p moddelegation.DelegationPaging) (moddelegation.DelegationSessionPage, error)
+	DelegationSessions(ctx context.Context, f moddelegation.DelegationSessionFilter, p moddelegation.DelegationPaging[ids.DelegationSessionID]) (moddelegation.DelegationSessionPage, error)
 	RevokeDelegation(ctx context.Context, in moddelegation.RevokeDelegationInput) (moddelegation.DelegationSession, error)
 	OwnDelegationSession(ctx context.Context, sessionID ids.DelegationSessionID, adminID ids.AdminID) (moddelegation.DelegationSession, error)
 	EndOwnDelegationSession(ctx context.Context, sessionID ids.DelegationSessionID, adminID ids.AdminID) (moddelegation.DelegationSession, error)
 	DelegationSessionSummary(ctx context.Context, id ids.DelegationSessionID) (moddelegation.DelegationSummary, error)
-	DelegationAuditLogs(ctx context.Context, f moddelegation.AuditLogFilter, p moddelegation.DelegationPaging) (moddelegation.AuditLogPage, error)
+	DelegationAuditLogs(ctx context.Context, f moddelegation.AuditLogFilter, p moddelegation.DelegationPaging[ids.AdminAuditLogID]) (moddelegation.AuditLogPage, error)
 	DelegationAuthorizations(ctx context.Context, in moddelegation.ListDelegationAuthorizationsInput) (moddelegation.DelegationAuthorizationPage, error)
 	DelegationAuthorizationOfStore(ctx context.Context, adminID ids.AdminID, storeID ids.StoreID) (moddelegation.DelegationAuthorizationPanel, error)
 	GrantDelegationAuthorization(ctx context.Context, in moddelegation.DelegationAuthorizationChange) (moddelegation.GrantedAuthorization, error)
@@ -81,11 +82,11 @@ type pageCursor struct {
 
 func (c pageCursor) Valid() bool { return !c.T.IsZero() && c.ID != "" }
 
-func paging(scope, token string, size int32) (moddelegation.DelegationPaging, error) {
+func paging[I any, P ids.Pointer[I]](scope, token string, size int32) (moddelegation.DelegationPaging[I], error) {
 	if size < 0 {
-		return moddelegation.DelegationPaging{}, rpc.DeveloperFieldError("page_size", "page_size must not be negative")
+		return moddelegation.DelegationPaging[I]{}, rpc.DeveloperFieldError("page_size", "page_size must not be negative")
 	}
-	p := moddelegation.DelegationPaging{PageSize: min(size, maxPageSize)}
+	p := moddelegation.DelegationPaging[I]{PageSize: min(size, maxPageSize)}
 	c, err := rpc.ValidCursor[pageCursor](scope, token)
 	if err != nil {
 		return p, err
@@ -93,18 +94,19 @@ func paging(scope, token string, size int32) (moddelegation.DelegationPaging, er
 	if c == nil {
 		return p, nil
 	}
-	if _, perr := uuid.Parse(c.ID); perr != nil {
+	id, perr := ids.Parse[I, P](c.ID)
+	if perr != nil {
 		return p, rpc.DeveloperFieldError("page_token", "page_token is not valid")
 	}
-	p.After = &moddelegation.PageKey{CreatedAt: c.T, ID: c.ID}
+	p.After = &moddelegation.PageKey[I]{CreatedAt: c.T, ID: id}
 	return p, nil
 }
 
-func nextToken(scope string, k *moddelegation.PageKey) string {
+func nextToken[I fmt.Stringer](scope string, k *moddelegation.PageKey[I]) string {
 	if k == nil {
 		return ""
 	}
-	return rpc.TokenFor(scope, pageCursor{T: k.CreatedAt, ID: k.ID})
+	return rpc.TokenFor(scope, pageCursor{T: k.CreatedAt, ID: k.ID.String()})
 }
 
 func requireRequestID(raw string) (*uuid.UUID, error) {
@@ -295,7 +297,7 @@ func (h *Admin) ListSessions(ctx context.Context, req *connect.Request[adminpb.L
 	}
 	scope := rpc.FilterScope(delegationv1connect.DelegationAdminServiceListSessionsProcedure,
 		msg.GetAdminId(), msg.GetStoreId(), msg.GetDisplayCode(), timeScope(msg.GetIssueTimeStart()), timeScope(msg.GetIssueTimeEnd()))
-	p, err := paging(scope, msg.GetPageToken(), msg.GetPageSize())
+	p, err := paging[ids.DelegationSessionID](scope, msg.GetPageToken(), msg.GetPageSize())
 	if err != nil {
 		return nil, err
 	}
@@ -434,7 +436,7 @@ func (h *Admin) ListAuditLogs(ctx context.Context, req *connect.Request[adminpb.
 	scope := rpc.FilterScope(delegationv1connect.DelegationAdminServiceListAuditLogsProcedure,
 		msg.GetSessionId(), msg.GetAdminId(), msg.GetStoreId(), string(action),
 		msg.GetResourceType().String(), msg.GetResult().String(), timeScope(msg.GetCreateTimeStart()), timeScope(msg.GetCreateTimeEnd()))
-	p, err := paging(scope, msg.GetPageToken(), msg.GetPageSize())
+	p, err := paging[ids.AdminAuditLogID](scope, msg.GetPageToken(), msg.GetPageSize())
 	if err != nil {
 		return nil, err
 	}
@@ -521,7 +523,7 @@ func (h *Admin) ListAuthorizations(ctx context.Context, req *connect.Request[adm
 		return nil, err
 	}
 	scope := rpc.FilterScope(delegationv1connect.DelegationAdminServiceListAuthorizationsProcedure, msg.GetStatus().String(), msg.GetStoreId())
-	p, err := paging(scope, msg.GetPageToken(), msg.GetPageSize())
+	p, err := paging[ids.DelegationAuthorizationID](scope, msg.GetPageToken(), msg.GetPageSize())
 	if err != nil {
 		return nil, err
 	}
@@ -710,7 +712,7 @@ func (h *Admin) ListAuthorizationHistory(ctx context.Context, req *connect.Reque
 		return nil, err
 	}
 	scope := rpc.FilterScope(delegationv1connect.DelegationAdminServiceListAuthorizationHistoryProcedure, req.Msg.GetStoreId())
-	p, err := paging(scope, req.Msg.GetPageToken(), req.Msg.GetPageSize())
+	p, err := paging[ids.DelegationAuditLogID](scope, req.Msg.GetPageToken(), req.Msg.GetPageSize())
 	if err != nil {
 		return nil, err
 	}

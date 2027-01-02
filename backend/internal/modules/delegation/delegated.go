@@ -77,7 +77,7 @@ type DelegatedWriteTicket struct {
 	issued  bool
 	caller  DelegatedCaller
 	write   DelegatedWrite
-	auditID uuid.UUID
+	auditID ids.AdminAuditLogID
 }
 
 var errTicketNotIssued = errors.New("delegation：代行憑據不是由開始步驟產生的")
@@ -152,7 +152,7 @@ func (m *Module) BeginDelegatedWrite(ctx context.Context, c DelegatedCaller, w D
 		return DelegatedWriteTicket{}, seller.Store{}, nil, err
 	}
 	in := auditInput(c, w)
-	in.AuditID = m.newID()
+	in.AuditID = ids.New[ids.AdminAuditLogID](m.newID)
 	return DelegatedWriteTicket{issued: true, caller: c, write: w, auditID: in.AuditID}, st, actorOf(in, c), nil
 }
 

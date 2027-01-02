@@ -5,7 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/storage"
@@ -14,7 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-func (s *Service) commitDirect(ctx context.Context, uploadID uuid.UUID, asset store.InsertAssetParams, body io.Reader, size int64, objectType string) error {
+func (s *Service) commitDirect(ctx context.Context, uploadID ids.UploadID, asset store.InsertAssetParams, body io.Reader, size int64, objectType string) error {
 	putCtx, cancel := context.WithTimeout(ctx, model.DirectPutTimeout)
 	defer cancel()
 	if err := s.d.Store.Put(putCtx, storage.PutInput{Key: asset.ObjectKey, Body: body, Size: size, ContentType: objectType}); err != nil {
@@ -42,7 +43,7 @@ func (s *Service) commitDirect(ctx context.Context, uploadID uuid.UUID, asset st
 	return nil
 }
 
-func (s *Service) abortDirect(ctx context.Context, uploadID uuid.UUID, finalKey string, cause error) error {
+func (s *Service) abortDirect(ctx context.Context, uploadID ids.UploadID, finalKey string, cause error) error {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), model.DirectAbortTimeout)
 	defer cancel()
 	if errors.Is(cause, errLost) {

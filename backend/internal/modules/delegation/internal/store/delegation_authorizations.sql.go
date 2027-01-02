@@ -102,7 +102,7 @@ RETURNING id, target_store_id, source, source_reference, granted_capabilities, e
 `
 
 type GrantDelegationAuthorizationParams struct {
-	ID                  uuid.UUID
+	ID                  ids.DelegationAuthorizationID
 	TargetStoreID       uuid.UUID
 	Source              string
 	SourceReference     string
@@ -160,8 +160,8 @@ RETURNING id, authorization_id, target_store_id, action, actor_admin_id, actor_d
 `
 
 type InsertDelegationAuthorizationAuditLogParams struct {
-	ID                   uuid.UUID
-	AuthorizationID      uuid.UUID
+	ID                   ids.DelegationAuditLogID
+	AuthorizationID      ids.DelegationAuthorizationID
 	TargetStoreID        ids.StoreID
 	Action               string
 	ActorAdminID         ids.AdminID

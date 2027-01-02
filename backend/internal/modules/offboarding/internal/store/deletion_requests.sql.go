@@ -47,7 +47,7 @@ RETURNING id, account_id, status, requested_at, completed_at
 `
 
 type CompleteRequestParams struct {
-	ID          uuid.UUID
+	ID          ids.DeletionRequestID
 	CompletedAt *time.Time
 }
 
@@ -72,7 +72,7 @@ RETURNING id, account_id, status, requested_at, completed_at
 `
 
 type InsertCompletedRequestParams struct {
-	ID          uuid.UUID
+	ID          ids.DeletionRequestID
 	AccountID   ids.AccountID
 	RequestedAt time.Time
 }
@@ -97,8 +97,8 @@ VALUES ($1, $2, $3, $4, $5, $6)
 `
 
 type InsertRequestAttemptParams struct {
-	ID              uuid.UUID
-	RequestID       uuid.UUID
+	ID              ids.RequestAttemptID
+	RequestID       ids.DeletionRequestID
 	Requester       string
 	OperatorAdminID *ids.AdminID
 	Reason          string
@@ -192,7 +192,7 @@ SELECT id, account_id, status, requested_at, completed_at FROM offboarding.delet
 WHERE id = $1
 `
 
-func (q *Queries) RequestByID(ctx context.Context, id uuid.UUID) (OffboardingDeletionRequest, error) {
+func (q *Queries) RequestByID(ctx context.Context, id ids.DeletionRequestID) (OffboardingDeletionRequest, error) {
 	row := q.db.QueryRow(ctx, requestByID, id)
 	var i OffboardingDeletionRequest
 	err := row.Scan(
@@ -215,7 +215,7 @@ RETURNING id, account_id, status, requested_at, completed_at
 `
 
 type UpsertPendingRequestParams struct {
-	ID          uuid.UUID
+	ID          ids.DeletionRequestID
 	AccountID   ids.AccountID
 	RequestedAt time.Time
 }

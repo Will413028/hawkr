@@ -251,7 +251,7 @@ func (m *Module) CopyStatus(ctx context.Context, copyID ids.AssetID) (CopyStatus
 
 func (m *Module) ProcessCopies(ctx context.Context) (int, error) { return m.upload.ProcessCopies(ctx) }
 
-func (m *Module) ProcessUpload(ctx context.Context, uploadID uuid.UUID, attempt, maxAttempts int) error {
+func (m *Module) ProcessUpload(ctx context.Context, uploadID ids.UploadID, attempt, maxAttempts int) error {
 	return m.upload.Process(ctx, uploadID, attempt, maxAttempts)
 }
 

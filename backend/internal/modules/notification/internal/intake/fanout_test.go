@@ -7,6 +7,7 @@ import (
 	"testing"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/riverdriver/riverpgxv5"
@@ -42,7 +43,7 @@ func TestRiverAcceptsTheFanoutInsertOpts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = c.Insert(context.Background(), FanoutArgs{IntentID: uuid.NewV7()}, fanoutOpts())
+	_, err = c.Insert(context.Background(), FanoutArgs{IntentID: ids.New[ids.NotificationIntentID](uuid.NewV7)}, fanoutOpts())
 	if err != nil && (strings.Contains(err.Error(), "UniqueOpts") || strings.Contains(err.Error(), "InsertOpts")) {
 		t.Fatalf("River 拒絕選項：%v", err)
 	}

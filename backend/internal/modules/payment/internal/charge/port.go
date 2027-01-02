@@ -8,8 +8,6 @@ import (
 	"net/http"
 	"time"
 
-	"uuid"
-
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
@@ -58,7 +56,7 @@ type Snapshot struct {
 }
 
 type CreateInput struct {
-	PaymentID      uuid.UUID
+	PaymentID      ids.PaymentID
 	OrderNos       []string
 	Amount         int64
 	Currency       string

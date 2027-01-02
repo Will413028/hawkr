@@ -290,7 +290,7 @@ func (f *fixture) voucherStatus(id ids.VoucherID) string {
 	return s
 }
 
-func (f *fixture) issued(id uuid.UUID) int64 {
+func (f *fixture) issued(id ids.CampaignID) int64 {
 	return f.scalar("SELECT issued_count FROM coupon.coupon_campaigns WHERE id = $1", id)
 }
 

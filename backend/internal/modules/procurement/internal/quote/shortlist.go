@@ -17,7 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-func (s Service) PutShortlist(ctx context.Context, buyerID ids.BuyerID, requestID, sellerResponseID uuid.UUID, version int32) (model.ShortlistEntry, error) {
+func (s Service) PutShortlist(ctx context.Context, buyerID ids.BuyerID, requestID ids.ProcurementRequestID, sellerResponseID ids.SellerResponseID, version int32) (model.ShortlistEntry, error) {
 	if version <= 0 {
 		return model.ShortlistEntry{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "seller_response_version must be a positive integer").On("seller_response_version")
 	}
@@ -31,7 +31,7 @@ func (s Service) PutShortlist(ctx context.Context, buyerID ids.BuyerID, requestI
 			return owned(err, proctext.ErrorQuoteVersionNotFound(uitext.LocaleFrom(ctx)))
 		}
 		e, err := q.PutShortlistEntry(ctx, store.PutShortlistEntryParams{
-			ID: uuid.NewV7(), RequestID: requestID, SellerResponseID: sellerResponseID, SellerResponseVersion: version, Now: s.Now(),
+			ID: ids.New[ids.ShortlistEntryID](uuid.NewV7), RequestID: requestID, SellerResponseID: sellerResponseID, SellerResponseVersion: version, Now: s.Now(),
 		})
 		if err != nil {
 			return fmt.Errorf("quote：寫入入圍清單：%w", err)
@@ -42,7 +42,7 @@ func (s Service) PutShortlist(ctx context.Context, buyerID ids.BuyerID, requestI
 	return out, err
 }
 
-func (s Service) DeleteShortlist(ctx context.Context, buyerID ids.BuyerID, requestID, sellerResponseID uuid.UUID, version int32) (model.ShortlistEntry, error) {
+func (s Service) DeleteShortlist(ctx context.Context, buyerID ids.BuyerID, requestID ids.ProcurementRequestID, sellerResponseID ids.SellerResponseID, version int32) (model.ShortlistEntry, error) {
 	if version <= 0 {
 		return model.ShortlistEntry{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "seller_response_version must be a positive integer").On("seller_response_version")
 	}

@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
-	"uuid"
 )
 
 type IdentityAccount struct {
@@ -63,7 +62,7 @@ type IdentityAdminRole struct {
 }
 
 type IdentityAdminRoleEvent struct {
-	ID         uuid.UUID
+	ID         ids.AdminRoleEventID
 	AdminID    ids.AdminID
 	Role       string
 	Action     string

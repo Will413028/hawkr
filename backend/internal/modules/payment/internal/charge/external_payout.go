@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"time"
-	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
@@ -14,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func (s *Service) externalPayable(ctx context.Context, q *store.Queries, order store.PaymentPaymentOrder) (int64, error) {
@@ -32,7 +32,7 @@ func (s *Service) externalPayable(ctx context.Context, q *store.Queries, order s
 	return max(*outstanding, 0), nil
 }
 
-func (s *Service) RecordExternalPayout(ctx context.Context, actor adminActor, paymentOrderID uuid.UUID, in model.ExternalPayout) error {
+func (s *Service) RecordExternalPayout(ctx context.Context, actor adminActor, paymentOrderID ids.PaymentOrderID, in model.ExternalPayout) error {
 	if _, ok := db.TxFrom(ctx); ok {
 		return errInTransaction
 	}
@@ -68,7 +68,7 @@ func (s *Service) RecordExternalPayout(ctx context.Context, actor adminActor, pa
 			return apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentUnpaidChanged())
 		}
 		if err := q.InsertExternalPayout(ctx, store.InsertExternalPayoutParams{
-			ID: s.d.NewID(), PaymentOrderID: order.ID, Amount: payable, Currency: in.Currency, TransferredOn: in.TransferredOn, Reference: reference, AdminID: actor.AdminID, Now: s.d.Now().UTC(),
+			ID: ids.New[ids.ExternalPayoutID](s.d.NewID), PaymentOrderID: order.ID, Amount: payable, Currency: in.Currency, TransferredOn: in.TransferredOn, Reference: reference, AdminID: actor.AdminID, Now: s.d.Now().UTC(),
 		}); err != nil {
 			return err
 		}

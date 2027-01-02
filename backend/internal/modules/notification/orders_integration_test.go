@@ -41,7 +41,7 @@ func (e *orderEnv) intents(t *testing.T, typ string) int {
 	return e.count(t, `SELECT count(*) FROM notification.intents WHERE type = $1`, typ)
 }
 
-func (e *orderEnv) cancelled(checkout *uuid.UUID, orderNo string, reason ordering.CancellationReason, group []string, suspension *uuid.UUID) ordering.OrderCancelled {
+func (e *orderEnv) cancelled(checkout *ids.CheckoutID, orderNo string, reason ordering.CancellationReason, group []string, suspension *uuid.UUID) ordering.OrderCancelled {
 	return ordering.OrderCancelled{
 		OrderID: ids.New[ids.OrderID](uuid.NewV7), OrderNo: orderNo, CheckoutID: checkout, BuyerID: e.buyerID, StoreID: e.storeID,
 		Role: ordering.RoleSystem, ReasonCode: reason, CancelledAt: governanceAt, GroupOrderNos: group, SuspensionEventID: suspension,
@@ -50,7 +50,7 @@ func (e *orderEnv) cancelled(checkout *uuid.UUID, orderNo string, reason orderin
 
 func TestACheckoutGroupSendsTheBuyerOneConfirmationAndEachSellerOneNewOrder(t *testing.T) {
 	e := setupOrders(t)
-	checkout := uuid.NewV7()
+	checkout := ids.New[ids.CheckoutID](uuid.NewV7)
 	group := ordering.CheckoutPaid{CheckoutID: checkout, BuyerID: e.buyerID, Currency: "TWD", OrderIDs: []ids.OrderID{ids.New[ids.OrderID](uuid.NewV7), ids.New[ids.OrderID](uuid.NewV7)}, OrderNos: []string{"OA", "OB"}, PaidAt: governanceAt}
 	emit(t, e.fixture, group)
 	emit(t, e.fixture, group)
@@ -96,7 +96,7 @@ func TestAQuoteOrderWithoutACheckoutNotifiesTheBuyerPerOrder(t *testing.T) {
 
 func TestAZeroYuanOrderPlacedAsPaidNotifiesTheSellerButAPendingOneDoesNot(t *testing.T) {
 	e := setupOrders(t)
-	checkout := uuid.NewV7()
+	checkout := ids.New[ids.CheckoutID](uuid.NewV7)
 	placed := ordering.OrderPlaced{OrderID: ids.New[ids.OrderID](uuid.NewV7), OrderNo: "OZ1", CheckoutID: &checkout, BuyerID: e.buyerID, StoreID: e.storeID, Status: ordering.StatusPendingPayment, Currency: "TWD", PayableAmount: 100, PlacedAt: governanceAt}
 	emit(t, e.fixture, placed)
 	if got := e.sellerRows(t); len(got) != 0 {
@@ -114,7 +114,7 @@ func TestAZeroYuanOrderPlacedAsPaidNotifiesTheSellerButAPendingOneDoesNot(t *tes
 
 func TestPaymentTimeoutCancellationIsOneBuyerNoticePerGroupAndNeverReachesTheSeller(t *testing.T) {
 	e := setupOrders(t)
-	checkout := uuid.NewV7()
+	checkout := ids.New[ids.CheckoutID](uuid.NewV7)
 	group := []string{"OA", "OB"}
 	emit(t, e.fixture, e.cancelled(&checkout, "OA", ordering.CancelReasonPaymentTimeout, group, nil))
 	emit(t, e.fixture, e.cancelled(&checkout, "OB", ordering.CancelReasonCheckoutGroupCancelled, group, nil))
@@ -127,7 +127,7 @@ func TestPaymentTimeoutCancellationIsOneBuyerNoticePerGroupAndNeverReachesTheSel
 	if got := e.sellerRows(t); len(got) != 0 {
 		t.Fatalf("賣家從沒接到這張單，不通知：%v", got)
 	}
-	other := uuid.NewV7()
+	other := ids.New[ids.CheckoutID](uuid.NewV7)
 	emit(t, e.fixture, e.cancelled(&other, "OC", ordering.CancelReasonPaymentTimeout, []string{"OC"}, nil))
 	quote := e.cancelled(nil, "OQ", ordering.CancelReasonPaymentTimeout, []string{"OQ"}, nil)
 	emit(t, e.fixture, quote)
@@ -140,7 +140,7 @@ func TestPaymentTimeoutCancellationIsOneBuyerNoticePerGroupAndNeverReachesTheSel
 func TestStoreSuspensionCancellationIsOneNoticePerSuspensionAndBuyerAndNeverReachesTheSeller(t *testing.T) {
 	e := setupOrders(t)
 	suspension := uuid.NewV7()
-	first, second := uuid.NewV7(), uuid.NewV7()
+	first, second := ids.New[ids.CheckoutID](uuid.NewV7), ids.New[ids.CheckoutID](uuid.NewV7)
 	emit(t, e.fixture, e.cancelled(&first, "OA", ordering.CancelReasonStoreSuspended, []string{"OA", "OB"}, &suspension))
 	emit(t, e.fixture, e.cancelled(&first, "OB", ordering.CancelReasonCheckoutGroupCancelled, []string{"OA", "OB"}, &suspension))
 	emit(t, e.fixture, e.cancelled(&second, "OC", ordering.CancelReasonStoreSuspended, []string{"OC"}, &suspension))
@@ -169,7 +169,7 @@ func ptr[T any](v T) *T { return &v }
 
 func TestHandlingOverdueCancellationNotifiesBothSides(t *testing.T) {
 	e := setupOrders(t)
-	checkout := uuid.NewV7()
+	checkout := ids.New[ids.CheckoutID](uuid.NewV7)
 	c := e.cancelled(&checkout, "OA", ordering.CancelReasonHandlingOverdue, []string{"OA"}, nil)
 	emit(t, e.fixture, c)
 	emit(t, e.fixture, c)
@@ -189,7 +189,7 @@ func TestHandlingOverdueCancellationNotifiesBothSides(t *testing.T) {
 
 func TestShipmentNotifiesOnlyTheBuyerAndReceiptAndCompletionNotifyNobody(t *testing.T) {
 	e := setupOrders(t)
-	checkout := uuid.NewV7()
+	checkout := ids.New[ids.CheckoutID](uuid.NewV7)
 	order := ids.New[ids.OrderID](uuid.NewV7)
 	shipped := ordering.OrderShipped{OrderID: order, OrderNo: "OA", CheckoutID: &checkout, BuyerID: e.buyerID, StoreID: e.storeID, Carrier: ordering.CarrierBlackCat, TrackingNo: "T1", ShippedAt: governanceAt, CompletionDueAt: governanceAt.Add(14 * 24 * time.Hour)}
 	emit(t, e.fixture, shipped)
@@ -231,8 +231,8 @@ func TestHandlingDueSoonWarnsTheSellerThroughInboxAndPushOnly(t *testing.T) {
 
 func TestTransferSucceededNotifiesTheSellerAndMergesTheInboxRowPerDay(t *testing.T) {
 	e := setupOrders(t)
-	first := payment.TransferSucceeded{OccurredAt: governanceAt, TransferID: uuid.NewV7(), StoreID: e.storeID, OrderNo: "OA", Amount: 100, Currency: "TWD"}
-	second := payment.TransferSucceeded{OccurredAt: governanceAt.Add(time.Hour), TransferID: uuid.NewV7(), StoreID: e.storeID, OrderNo: "OB", Amount: 50, Currency: "TWD"}
+	first := payment.TransferSucceeded{OccurredAt: governanceAt, TransferID: ids.New[ids.MovementID](uuid.NewV7), StoreID: e.storeID, OrderNo: "OA", Amount: 100, Currency: "TWD"}
+	second := payment.TransferSucceeded{OccurredAt: governanceAt.Add(time.Hour), TransferID: ids.New[ids.MovementID](uuid.NewV7), StoreID: e.storeID, OrderNo: "OB", Amount: 50, Currency: "TWD"}
 	emit(t, e.fixture, first)
 	emit(t, e.fixture, first)
 	emit(t, e.fixture, second)
@@ -245,7 +245,7 @@ func TestTransferSucceededNotifiesTheSellerAndMergesTheInboxRowPerDay(t *testing
 	if got := e.channels(t, e.sellerAccount); !slices.Equal(got, []string{"EMAIL", "EMAIL", "PUSH", "PUSH"}) {
 		t.Fatalf("轉帳渠道 %v，預期每筆轉帳各一封信與一則推播", got)
 	}
-	next := payment.TransferSucceeded{OccurredAt: governanceAt.Add(24 * time.Hour), TransferID: uuid.NewV7(), StoreID: e.storeID, OrderNo: "OC", Amount: 70, Currency: "TWD"}
+	next := payment.TransferSucceeded{OccurredAt: governanceAt.Add(24 * time.Hour), TransferID: ids.New[ids.MovementID](uuid.NewV7), StoreID: e.storeID, OrderNo: "OC", Amount: 70, Currency: "TWD"}
 	emit(t, e.fixture, next)
 	if n := e.count(t, `SELECT count(*) FROM notification.inbox_items WHERE account_id = $1 AND type = 'transfer_succeeded_seller'`, e.sellerAccount); n != 2 {
 		t.Fatalf("隔天的轉帳應是另一列，現在 %d 列", n)
@@ -254,7 +254,7 @@ func TestTransferSucceededNotifiesTheSellerAndMergesTheInboxRowPerDay(t *testing
 
 func TestBuyerCancellationNotifiesTheSellerOnlyForAPaidOrder(t *testing.T) {
 	e := setupOrders(t)
-	checkout := uuid.NewV7()
+	checkout := ids.New[ids.CheckoutID](uuid.NewV7)
 	pending := e.cancelled(&checkout, "OA", "", []string{"OA"}, nil)
 	pending.Role = ordering.RoleBuyer
 	emit(t, e.fixture, pending)
@@ -281,7 +281,7 @@ func TestBuyerCancellationNotifiesTheSellerOnlyForAPaidOrder(t *testing.T) {
 
 func TestSellerCancellationNotifiesOnlyTheBuyer(t *testing.T) {
 	e := setupOrders(t)
-	checkout := uuid.NewV7()
+	checkout := ids.New[ids.CheckoutID](uuid.NewV7)
 	c := e.cancelled(&checkout, "OA", ordering.CancelReasonSellerCancelled, []string{"OA"}, nil)
 	c.Role, c.Paid, c.Remark, c.RefundAmount = ordering.RoleSeller, true, "缺貨", 660
 	emit(t, e.fixture, c)
@@ -303,7 +303,7 @@ func TestSellerCancellationNotifiesOnlyTheBuyer(t *testing.T) {
 
 func TestADelegateCancellationTellsTheStoreOwnerOnceAndAnOwnerCancellationDoesNot(t *testing.T) {
 	e := setupOrders(t)
-	checkout := uuid.NewV7()
+	checkout := ids.New[ids.CheckoutID](uuid.NewV7)
 	own := e.cancelled(&checkout, "OA", ordering.CancelReasonSellerCancelled, []string{"OA"}, nil)
 	own.Role, own.Paid, own.Remark, own.RefundAmount = ordering.RoleSeller, true, "缺貨", 660
 	emit(t, e.fixture, own)

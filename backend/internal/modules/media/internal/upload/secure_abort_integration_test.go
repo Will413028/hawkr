@@ -19,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/storage"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
@@ -65,7 +66,7 @@ func TestAbortDirect_CommittedDespiteErrorReturnsSuccessAndKeepsObject(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
-	var id uuid.UUID
+	var id ids.UploadID
 	var key string
 	if err := d.Pool().QueryRow(t.Context(), `SELECT id, final_key FROM media.staged_uploads`).Scan(&id, &key); err != nil {
 		t.Fatal(err)
@@ -87,7 +88,7 @@ func TestAbortDirect_RowAlreadyDeletingReturnsExpiredAndKeepsObject(t *testing.T
 	if _, err := svc.PutPublic(t.Context(), model.Uploader{AccountID: idfixture.Account(1001)}, bytes.NewReader(tinyPNG(t))); err != nil {
 		t.Fatal(err)
 	}
-	var id uuid.UUID
+	var id ids.UploadID
 	var key string
 	if err := d.Pool().QueryRow(t.Context(), `SELECT id, final_key FROM media.staged_uploads`).Scan(&id, &key); err != nil {
 		t.Fatal(err)
@@ -240,7 +241,7 @@ func TestSettleLostChunk_OnlyARollbackDeletesTheObject(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = b
-	var id uuid.UUID
+	var id ids.UploadID
 	if err := d.Pool().QueryRow(t.Context(), `SELECT id FROM media.staged_uploads`).Scan(&id); err != nil {
 		t.Fatal(err)
 	}

@@ -2,7 +2,6 @@ package model
 
 import (
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
@@ -22,7 +21,7 @@ type OrderCursor struct {
 
 type AfterSaleCursor struct {
 	CreatedAt time.Time
-	ID        uuid.UUID
+	ID        ids.AfterSaleCaseID
 }
 
 type OrderFilter struct {
@@ -117,7 +116,7 @@ type OrderCancellation struct {
 }
 
 type ReturnRequest struct {
-	ID                uuid.UUID
+	ID                ids.ReturnRequestID
 	Status            ReturnStatus
 	Reason            ReturnReasonCode
 	Description       string
@@ -146,20 +145,20 @@ type ReturnRequest struct {
 }
 
 type AfterSaleEvidence struct {
-	ID      uuid.UUID
+	ID      ids.AfterSaleEvidenceID
 	AssetID ids.AssetID
 	Role    EvidenceRole
 }
 
 type SellerRefund struct {
-	ID        uuid.UUID
+	ID        ids.SellerRefundID
 	Amount    int64
 	Reason    string
 	CreatedAt time.Time
 }
 
 type NotReceivedReport struct {
-	ID            uuid.UUID
+	ID            ids.NotReceivedReportID
 	Status        NotReceivedStatus
 	ReasonCode    string
 	Description   string

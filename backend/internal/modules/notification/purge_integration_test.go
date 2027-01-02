@@ -402,13 +402,13 @@ func TestRetentionSweepKeepsHeldPartiesRowsAndStillReachesTheOnesBehindThem(t *t
 	if _, err := r.svc.Sweep(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if kept() != 500 || r.exists(t, "inbox_items", behind) {
+	if kept() != 500 || r.exists(t, "inbox_items", behind.UUID()) {
 		t.Fatalf("保留的 500 列要留著、後面的要刪掉（剩 %d）", kept())
 	}
-	if !r.exists(t, "deliveries", heldDelivery) || !r.exists(t, "intents", heldIntent) {
+	if !r.exists(t, "deliveries", heldDelivery.UUID()) || !r.exists(t, "intents", heldIntent.UUID()) {
 		t.Fatal("被保留帳號的投遞紀錄與意圖被刪了")
 	}
-	if !r.exists(t, "deliveries", storeDelivery) || !r.exists(t, "intents", storeIntent) {
+	if !r.exists(t, "deliveries", storeDelivery.UUID()) || !r.exists(t, "intents", storeIntent.UUID()) {
 		t.Fatal("被保留店家的投遞紀錄與意圖被刪了")
 	}
 	releaseAccount()
@@ -416,7 +416,7 @@ func TestRetentionSweepKeepsHeldPartiesRowsAndStillReachesTheOnesBehindThem(t *t
 	if _, err := r.svc.Sweep(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if kept() != 0 || r.exists(t, "deliveries", heldDelivery) || r.exists(t, "deliveries", storeDelivery) {
+	if kept() != 0 || r.exists(t, "deliveries", heldDelivery.UUID()) || r.exists(t, "deliveries", storeDelivery.UUID()) {
 		t.Fatalf("解除後要刪掉（剩 %d）", kept())
 	}
 }
@@ -437,20 +437,20 @@ func (r *retentionFixture) ago(days int) time.Time {
 	return r.now.Add(-time.Duration(days) * 24 * time.Hour)
 }
 
-func (r *retentionFixture) intent(t *testing.T, key string, ageDays int) uuid.UUID {
-	id := uuid.NewV7()
+func (r *retentionFixture) intent(t *testing.T, key string, ageDays int) ids.NotificationIntentID {
+	id := ids.New[ids.NotificationIntentID](uuid.NewV7)
 	r.f.mustExec(t, `INSERT INTO notification.intents (id, type, idempotency_key, params, occurred_at, created_at) VALUES ($1, 'test_push', $2, '{"x":1}', $3, $3)`, id, key, r.ago(ageDays))
 	return id
 }
 
-func (r *retentionFixture) delivery(t *testing.T, intent uuid.UUID, ageDays int) uuid.UUID {
-	id := uuid.NewV7()
+func (r *retentionFixture) delivery(t *testing.T, intent ids.NotificationIntentID, ageDays int) ids.DeliveryID {
+	id := ids.New[ids.DeliveryID](uuid.NewV7)
 	r.f.mustExec(t, `INSERT INTO notification.deliveries (id, intent_id, account_id, audience, channel, status, created_at, updated_at) VALUES ($1, $2, '00000000-0000-7000-800a-000000000001', 'BUYER', 'PUSH', 'PENDING', $3, $3)`, id, intent, r.ago(ageDays))
 	return id
 }
 
-func (r *retentionFixture) inbox(t *testing.T, updatedDays int, linked ...uuid.UUID) uuid.UUID {
-	id := uuid.NewV7()
+func (r *retentionFixture) inbox(t *testing.T, updatedDays int, linked ...ids.NotificationIntentID) ids.InboxItemID {
+	id := ids.New[ids.InboxItemID](uuid.NewV7)
 	r.f.mustExec(t, `INSERT INTO notification.inbox_items (id, account_id, audience, type, params, occurred_at, created_at, updated_at) VALUES ($1, '00000000-0000-7000-800a-000000000001', 'BUYER', 'test_push', '{}', $2, $2, $3)`, id, r.ago(400), r.ago(updatedDays))
 	for _, in := range linked {
 		r.f.mustExec(t, `INSERT INTO notification.inbox_item_intents (intent_id, inbox_item_id) VALUES ($1, $2)`, in, id)
@@ -487,15 +487,15 @@ func TestRetentionSweepDeletesExpiredRowsOnly(t *testing.T) {
 		id    uuid.UUID
 		want  bool
 	}{
-		{"過期投遞", "deliveries", oldDelivery, false},
-		{"過期意圖（投遞也過期）", "intents", oldIntentOldDelivery, false},
-		{"過期意圖（沒有投遞）", "intents", oldIntentNoDelivery, false},
-		{"過期意圖（投遞年輕）", "intents", oldIntentYoungDelivery, true},
-		{"年輕投遞（意圖過期）", "deliveries", youngDelivery, true},
-		{"年輕意圖", "intents", youngIntent, true},
-		{"年輕意圖的投遞", "deliveries", youngIntentDelivery, true},
-		{"過期收件匣", "inbox_items", oldInbox, false},
-		{"updated_at 179 天的收件匣（created_at 更早）", "inbox_items", youngInbox, true},
+		{"過期投遞", "deliveries", oldDelivery.UUID(), false},
+		{"過期意圖（投遞也過期）", "intents", oldIntentOldDelivery.UUID(), false},
+		{"過期意圖（沒有投遞）", "intents", oldIntentNoDelivery.UUID(), false},
+		{"過期意圖（投遞年輕）", "intents", oldIntentYoungDelivery.UUID(), true},
+		{"年輕投遞（意圖過期）", "deliveries", youngDelivery.UUID(), true},
+		{"年輕意圖", "intents", youngIntent.UUID(), true},
+		{"年輕意圖的投遞", "deliveries", youngIntentDelivery.UUID(), true},
+		{"過期收件匣", "inbox_items", oldInbox.UUID(), false},
+		{"updated_at 179 天的收件匣（created_at 更早）", "inbox_items", youngInbox.UUID(), true},
 	} {
 		if got := r.exists(t, c.table, c.id); got != c.want {
 			t.Errorf("%s：存在 = %v，預期 %v", c.name, got, c.want)
@@ -513,10 +513,10 @@ func TestRetentionSweepDeletesExpiredRowsOnly(t *testing.T) {
 func TestRetentionSweepChecksHoldsAgainstTheIntentRecipient(t *testing.T) {
 	r := newRetentionFixture(t)
 	held, free := idfixture.Account(1), idfixture.Account(2)
-	record := func(intent uuid.UUID, account any, store any) {
+	record := func(intent ids.NotificationIntentID, account any, store any) {
 		r.f.mustExec(t, `UPDATE notification.intents SET recipient_account_id = $2, recipient_store_id = $3 WHERE id = $1`, intent, account, store)
 	}
-	inbox := func(account ids.AccountID, intent uuid.UUID) {
+	inbox := func(account ids.AccountID, intent ids.NotificationIntentID) {
 		r.f.mustExec(t, `UPDATE notification.inbox_items SET account_id = $2 WHERE id = $1`, r.inbox(t, 179, intent), account)
 	}
 	linkedHeld := r.intent(t, "linked-held", 200)
@@ -542,13 +542,13 @@ func TestRetentionSweepChecksHoldsAgainstTheIntentRecipient(t *testing.T) {
 		id   uuid.UUID
 		want bool
 	}{
-		{"有收件匣連結且帳號被保留", linkedHeld, true},
-		{"有收件匣連結且沒被保留", linkedFree, false},
-		{"有收件匣連結且店家被保留", linkedStoreHeld, true},
-		{"沒有收件匣且帳號被保留", unlinkedHeld, true},
-		{"沒有收件匣且沒被保留", unlinkedFree, false},
-		{"沒有收件匣且店家被保留", unlinkedStoreHeld, true},
-		{"沒有收件人", nobody, false},
+		{"有收件匣連結且帳號被保留", linkedHeld.UUID(), true},
+		{"有收件匣連結且沒被保留", linkedFree.UUID(), false},
+		{"有收件匣連結且店家被保留", linkedStoreHeld.UUID(), true},
+		{"沒有收件匣且帳號被保留", unlinkedHeld.UUID(), true},
+		{"沒有收件匣且沒被保留", unlinkedFree.UUID(), false},
+		{"沒有收件匣且店家被保留", unlinkedStoreHeld.UUID(), true},
+		{"沒有收件人", nobody.UUID(), false},
 	}
 
 	if _, err := r.svc.Sweep(context.Background()); err != nil {
@@ -579,12 +579,12 @@ func (r *retentionFixture) processedThenDeletedFromInbox(t *testing.T, account i
 	}
 	r.f.accept(t, typ, p)
 	r.f.run(t)
-	var items []uuid.UUID
+	var items []ids.InboxItemID
 	rows, err := r.f.db.Pool().Query(ctx, `SELECT l.inbox_item_id FROM notification.inbox_item_intents l JOIN notification.intents i ON i.id = l.intent_id WHERE i.idempotency_key = $1`, typ+":"+key)
 	if err != nil {
 		t.Fatal(err)
 	}
-	items, err = pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	items, err = pgx.CollectRows(rows, pgx.RowTo[ids.InboxItemID])
 	if err != nil || len(items) != 1 {
 		t.Fatalf("收件匣列 = %v, %v", items, err)
 	}
@@ -796,7 +796,7 @@ func TestDepartedSweepResumesFromItsSavedCursorOntoTheNextPage(t *testing.T) {
 
 type heldIntent struct {
 	f      *fixture
-	intent uuid.UUID
+	intent ids.NotificationIntentID
 	owner  ids.AccountID
 	store  *ids.StoreID
 }
@@ -804,7 +804,7 @@ type heldIntent struct {
 func newHeldIntent(t *testing.T, store *ids.StoreID) *heldIntent {
 	t.Helper()
 	f := setupIntake(t)
-	s := &heldIntent{f: f, intent: uuid.NewV7(), owner: f.newAccount(t), store: store}
+	s := &heldIntent{f: f, intent: ids.New[ids.NotificationIntentID](uuid.NewV7), owner: f.newAccount(t), store: store}
 	audience := "BUYER"
 	if store != nil {
 		audience = "STORE"

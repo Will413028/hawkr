@@ -11,10 +11,18 @@ sql:
         emit_empty_slices: true
         emit_pointers_for_null_types: true
         overrides:
+          - column: "delegation.admin_operation_audit_log_items.audit_log_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AdminAuditLogID"
           - column: "delegation.admin_operation_audit_logs.actor_admin_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AdminID"
+          - column: "delegation.admin_operation_audit_logs.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AdminAuditLogID"
           - column: "delegation.admin_operation_audit_logs.session_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -52,6 +60,14 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AdminID"
+          - column: "delegation.delegation_authorization_audit_logs.authorization_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "DelegationAuthorizationID"
+          - column: "delegation.delegation_authorization_audit_logs.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "DelegationAuditLogID"
           - column: "delegation.delegation_authorization_audit_logs.target_store_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -60,6 +76,10 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AdminID"
+          - column: "delegation.seller_delegation_authorizations.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "DelegationAuthorizationID"
           - column: "delegation.seller_delegation_authorizations.revoked_by_admin_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"

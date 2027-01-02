@@ -8,7 +8,6 @@ import (
 	"slices"
 	"sync"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/text"
@@ -40,11 +39,11 @@ type Key struct {
 type Inbox struct {
 	UnreadCount int32
 
-	LatestItemID *uuid.UUID
+	LatestItemID *ids.InboxItemID
 
 	Hints []model.StateHint
 
-	NewItemIDs []uuid.UUID
+	NewItemIDs []ids.InboxItemID
 
 	NewItemsTruncated bool
 }
@@ -133,7 +132,7 @@ func remove[K comparable](m map[K]map[*Subscription]struct{}, k K, s *Subscripti
 	}
 }
 
-func (h *Hub) InboxChanged(key Key, storeID ids.StoreID, hint model.StateHint, itemID uuid.UUID) {
+func (h *Hub) InboxChanged(key Key, storeID ids.StoreID, hint model.StateHint, itemID ids.InboxItemID) {
 	h.mu.Lock()
 	subs := make([]*Subscription, 0, len(h.byKey[key]))
 	for s := range h.byKey[key] {
@@ -180,13 +179,13 @@ type Subscription struct {
 	first      bool
 	inboxDirty bool
 	hints      []model.StateHint
-	newItems   []uuid.UUID
+	newItems   []ids.InboxItemID
 	truncated  bool
 	changes    []SellerChange
 }
 
-func (s *Subscription) addItem(id uuid.UUID) {
-	if id == uuid.Nil() || s.truncated || slices.Contains(s.newItems, id) {
+func (s *Subscription) addItem(id ids.InboxItemID) {
+	if id.IsZero() || s.truncated || slices.Contains(s.newItems, id) {
 		return
 	}
 	if len(s.newItems) >= MaxNewItemIDs {
@@ -249,7 +248,7 @@ func (s *Subscription) Next(ctx context.Context) (Event, error) {
 	}
 }
 
-func (s *Subscription) restoreInbox(hints []model.StateHint, items []uuid.UUID, truncated bool) {
+func (s *Subscription) restoreInbox(hints []model.StateHint, items []ids.InboxItemID, truncated bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.inboxDirty = true

@@ -18,7 +18,10 @@ import (
 
 var maxCursor = uuid.MustParse("ffffffff-ffff-ffff-ffff-ffffffffffff")
 
-func pageWindow(size int32, after *model.RecordCursor, orderNo string) (int32, uuid.UUID, error) {
+func pageWindow[I interface {
+	comparable
+	UUID() uuid.UUID
+}](size int32, after *model.RecordCursor[I], orderNo string) (int32, uuid.UUID, error) {
 	size, err := pagination.PageSize(size, model.DefaultRecordPageSize, model.MaxRecordPageSize)
 	if err != nil {
 		return 0, uuid.UUID{}, err
@@ -28,19 +31,19 @@ func pageWindow(size int32, after *model.RecordCursor, orderNo string) (int32, u
 	}
 	start := maxCursor
 	if after != nil {
-		start = after.ID
+		start = after.ID.UUID()
 	}
 	return size, start, nil
 }
 
-func next(more bool, lastID uuid.UUID) *model.RecordCursor {
+func next[I comparable](more bool, lastID I) *model.RecordCursor[I] {
 	if !more {
 		return nil
 	}
-	return &model.RecordCursor{ID: lastID}
+	return &model.RecordCursor[I]{ID: lastID}
 }
 
-func (s *Service) ListPayments(ctx context.Context, f model.PaymentFilter, after *model.RecordCursor, size int32) (model.PaymentRecordPage, error) {
+func (s *Service) ListPayments(ctx context.Context, f model.PaymentFilter, after *model.RecordCursor[ids.PaymentID], size int32) (model.PaymentRecordPage, error) {
 	if f.Status != "" && !slices.Contains(model.PaymentStatusValues(), f.Status) {
 		return model.PaymentRecordPage{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "invalid payment status").On("Status")
 	}
@@ -56,15 +59,15 @@ func (s *Service) ListPayments(ctx context.Context, f model.PaymentFilter, after
 	if more {
 		rows = rows[:size]
 	}
-	ids := make([]uuid.UUID, len(rows))
+	paymentIDs := make([]ids.PaymentID, len(rows))
 	for i, r := range rows {
-		ids[i] = r.ID
+		paymentIDs[i] = r.ID
 	}
-	orderRows, err := store.New(s.d.DB.Conn(ctx)).AdminPaymentOrders(ctx, ids)
+	orderRows, err := store.New(s.d.DB.Conn(ctx)).AdminPaymentOrders(ctx, ids.UUIDs(paymentIDs))
 	if err != nil {
 		return model.PaymentRecordPage{}, fmt.Errorf("charge：列出付款的訂單應收：%w", err)
 	}
-	ordersOf := make(map[uuid.UUID][]store.PaymentPaymentOrder, len(rows))
+	ordersOf := make(map[ids.PaymentID][]store.PaymentPaymentOrder, len(rows))
 	for _, o := range orderRows {
 		ordersOf[o.PaymentID] = append(ordersOf[o.PaymentID], store.PaymentPaymentOrder{ID: o.ID, PaymentID: o.PaymentID, OrderNo: o.OrderNo, StoreID: o.StoreID, Amount: o.Amount, Currency: o.Currency})
 	}
@@ -85,7 +88,7 @@ func (s *Service) ListPayments(ctx context.Context, f model.PaymentFilter, after
 	return out, nil
 }
 
-func (s *Service) ListMovements(ctx context.Context, f model.MovementFilter, after *model.RecordCursor, size int32) (model.MovementRecordPage, error) {
+func (s *Service) ListMovements(ctx context.Context, f model.MovementFilter, after *model.RecordCursor[ids.MovementID], size int32) (model.MovementRecordPage, error) {
 	if f.Status != "" && !slices.Contains(model.MovementStatusValues(), f.Status) {
 		return model.MovementRecordPage{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "invalid movement status").On("Status")
 	}
@@ -142,7 +145,7 @@ func (s *Service) ListBlockedSettlements(ctx context.Context, f model.BlockedSet
 		WaitingBefore: s.d.Now().UTC().Add(-WaitingListAfter), Reason: string(f.Reason), OrderNo: f.OrderNo, MaxRows: size + 1,
 	}
 	if after != nil {
-		params.AfterBlockedAt, params.AfterID = after.BlockedAt, after.ID
+		params.AfterBlockedAt, params.AfterID = after.BlockedAt, after.ID.UUID()
 	}
 	q := store.New(s.d.DB.Conn(ctx))
 	rows, err := q.AdminListBlockedSettlements(ctx, params)
@@ -153,15 +156,15 @@ func (s *Service) ListBlockedSettlements(ctx context.Context, f model.BlockedSet
 	if more {
 		rows = rows[:size]
 	}
-	ids := make([]uuid.UUID, len(rows))
+	orderIDs := make([]ids.PaymentOrderID, len(rows))
 	for i, r := range rows {
-		ids[i] = r.ID
+		orderIDs[i] = r.ID
 	}
-	refused, err := q.LastRefusedMovements(ctx, ids)
+	refused, err := q.LastRefusedMovements(ctx, ids.UUIDs(orderIDs))
 	if err != nil {
 		return model.BlockedSettlementPage{}, fmt.Errorf("charge：讀最近一次被拒的移動：%w", err)
 	}
-	refusedOf := make(map[uuid.UUID]store.PaymentMovement, len(refused))
+	refusedOf := make(map[ids.PaymentOrderID]store.PaymentMovement, len(refused))
 	for _, m := range refused {
 		refusedOf[m.PaymentOrderID] = m
 	}
@@ -208,7 +211,7 @@ func derefTime(t *time.Time) time.Time {
 	return *t
 }
 
-func (s *Service) ListRefunds(ctx context.Context, f model.RefundFilter, after *model.RecordCursor, size int32) (model.RefundRecordPage, error) {
+func (s *Service) ListRefunds(ctx context.Context, f model.RefundFilter, after *model.RecordCursor[ids.RefundID], size int32) (model.RefundRecordPage, error) {
 	if f.Status != "" && !slices.Contains(model.RefundStatusValues(), f.Status) {
 		return model.RefundRecordPage{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "invalid refund status").On("Status")
 	}
@@ -216,14 +219,34 @@ func (s *Service) ListRefunds(ctx context.Context, f model.RefundFilter, after *
 	if err != nil {
 		return model.RefundRecordPage{}, err
 	}
-	q := store.New(s.d.DB.Conn(ctx))
-	rows, err := q.AdminListRefunds(ctx, store.AdminListRefundsParams{Status: string(f.Status), OrderNo: f.OrderNo, AnomalyOnly: f.AnomalyOnly, AfterID: start, MaxRows: size + 1})
+	var rows []store.AdminListRefundsRow
+	var more bool
+	attempts := make(map[ids.RefundID]ids.RefundAttemptID)
+	err = s.d.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
+		q := store.New(s.d.DB.Conn(ctx))
+		var err error
+		rows, err = q.AdminListRefunds(ctx, store.AdminListRefundsParams{Status: string(f.Status), OrderNo: f.OrderNo, AnomalyOnly: f.AnomalyOnly, AfterID: start, MaxRows: size + 1})
+		if err != nil {
+			return fmt.Errorf("charge：列出退款：%w", err)
+		}
+		if more = len(rows) > int(size); more {
+			rows = rows[:size]
+		}
+		refundIDs := make([]ids.RefundID, len(rows))
+		for i, r := range rows {
+			refundIDs[i] = r.ID
+		}
+		current, err := q.AdminCurrentRefundAttempts(ctx, ids.UUIDs(refundIDs))
+		if err != nil {
+			return fmt.Errorf("charge：讀退款目前的嘗試：%w", err)
+		}
+		for _, c := range current {
+			attempts[c.RefundID] = c.AttemptID
+		}
+		return nil
+	})
 	if err != nil {
-		return model.RefundRecordPage{}, fmt.Errorf("charge：列出退款：%w", err)
-	}
-	more := len(rows) > int(size)
-	if more {
-		rows = rows[:size]
+		return model.RefundRecordPage{}, err
 	}
 	out := model.RefundRecordPage{Records: make([]model.RefundRecord, len(rows))}
 	for i, r := range rows {
@@ -241,9 +264,7 @@ func (s *Service) ListRefunds(ctx context.Context, f model.RefundFilter, after *
 		if r.ExternalRefundID != nil {
 			rec.ExternalRefundID = *r.ExternalRefundID
 		}
-		if r.CurrentAttemptID != nil {
-			rec.CurrentAttemptID = *r.CurrentAttemptID
-		}
+		rec.CurrentAttemptID = attempts[r.ID]
 		if rec.Status == model.RefundNeedsAction {
 			since := r.StatusChangedAt.UTC()
 			failed := stateFailed
@@ -259,7 +280,7 @@ func (s *Service) ListRefunds(ctx context.Context, f model.RefundFilter, after *
 	return out, nil
 }
 
-func (s *Service) ListRefundDuplicates(ctx context.Context, orderNo string, after *model.RecordCursor, size int32) (model.RefundDuplicatePage, error) {
+func (s *Service) ListRefundDuplicates(ctx context.Context, orderNo string, after *model.RecordCursor[ids.RefundDuplicateID], size int32) (model.RefundDuplicatePage, error) {
 	size, start, err := pageWindow(size, after, orderNo)
 	if err != nil {
 		return model.RefundDuplicatePage{}, err

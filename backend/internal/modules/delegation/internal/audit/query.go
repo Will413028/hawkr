@@ -3,8 +3,6 @@ package audit
 import (
 	"context"
 	"fmt"
-	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/store"
@@ -12,7 +10,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
-func (m *Module) DelegationAuditLogs(ctx context.Context, f model.AuditLogFilter, p model.DelegationPaging) (model.AuditLogPage, error) {
+func (m *Module) DelegationAuditLogs(ctx context.Context, f model.AuditLogFilter, p model.DelegationPaging[ids.AdminAuditLogID]) (model.AuditLogPage, error) {
 	q := m.q(ctx)
 	if f.SessionID != nil {
 		_, err := m.d.Session.Session(ctx, *f.SessionID)
@@ -42,14 +40,14 @@ func (m *Module) DelegationAuditLogs(ctx context.Context, f model.AuditLogFilter
 	rows, err := q.ListDelegationAuditLogs(ctx, store.ListDelegationAuditLogsParams{
 		SessionID: ids.UUIDPtr(f.SessionID), ActorAdminID: ids.UUIDPtr(f.AdminID), TargetStoreID: ids.UUIDPtr(f.StoreID), Action: string(f.Action),
 		ResourceType: string(f.ResourceType), Result: string(f.Result), DateFrom: f.From, DateTo: f.To, ReadActions: model.ReadAuditActions(),
-		AfterCreatedAt: afterTime(p.After), AfterID: afterUUID(p.After),
+		AfterCreatedAt: model.AfterTime(p.After), AfterID: model.AfterUUID(p.After),
 		RowLimit: p.Limit(),
 	})
 	if err != nil {
 		return model.AuditLogPage{}, fmt.Errorf("delegation：列出代行稽核：%w", err)
 	}
-	rows, next := model.TrimPage(rows, p, func(r store.ListDelegationAuditLogsRow) model.PageKey {
-		return model.PageKey{CreatedAt: r.DelegationAdminOperationAuditLog.CreatedAt, ID: r.DelegationAdminOperationAuditLog.ID.String()}
+	rows, next := model.TrimPage(rows, p, func(r store.ListDelegationAuditLogsRow) model.PageKey[ids.AdminAuditLogID] {
+		return model.PageKey[ids.AdminAuditLogID]{CreatedAt: r.DelegationAdminOperationAuditLog.CreatedAt, ID: r.DelegationAdminOperationAuditLog.ID}
 	})
 	total, err := q.CountDelegationAuditLogs(ctx, store.CountDelegationAuditLogsParams{
 		SessionID: ids.UUIDPtr(f.SessionID), ActorAdminID: ids.UUIDPtr(f.AdminID), TargetStoreID: ids.UUIDPtr(f.StoreID), Action: string(f.Action),
@@ -66,22 +64,4 @@ func (m *Module) DelegationAuditLogs(ctx context.Context, f model.AuditLogFilter
 		page.Logs = append(page.Logs, l)
 	}
 	return page, nil
-}
-
-func afterTime(k *model.PageKey) *time.Time {
-	if k == nil {
-		return nil
-	}
-	return &k.CreatedAt
-}
-
-func afterUUID(k *model.PageKey) *uuid.UUID {
-	if k == nil {
-		return nil
-	}
-	id, err := uuid.Parse(k.ID)
-	if err != nil {
-		return nil
-	}
-	return &id
 }

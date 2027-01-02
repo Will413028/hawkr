@@ -254,7 +254,7 @@ type ListBuyerRequestStoresParams struct {
 }
 
 type ListBuyerRequestStoresRow struct {
-	RequestID uuid.UUID
+	RequestID ids.ProcurementRequestID
 	StoreID   ids.StoreID
 }
 
@@ -284,15 +284,15 @@ WHERE buyer_id = $1 AND status IN ('QUEUED', 'RUNNING', 'CANCEL_REQUESTED', 'WAI
 ORDER BY id
 `
 
-func (q *Queries) ListBuyerUnfinishedRunIDs(ctx context.Context, buyerID ids.BuyerID) ([]uuid.UUID, error) {
+func (q *Queries) ListBuyerUnfinishedRunIDs(ctx context.Context, buyerID ids.BuyerID) ([]ids.AgentRunID, error) {
 	rows, err := q.db.Query(ctx, listBuyerUnfinishedRunIDs, buyerID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.AgentRunID{}
 	for rows.Next() {
-		var id uuid.UUID
+		var id ids.AgentRunID
 		if err := rows.Scan(&id); err != nil {
 			return nil, err
 		}
@@ -351,7 +351,7 @@ WHERE p.request_id = $1
 ORDER BY i.store_id
 `
 
-func (q *Queries) ListRequestStores(ctx context.Context, requestID uuid.UUID) ([]ids.StoreID, error) {
+func (q *Queries) ListRequestStores(ctx context.Context, requestID ids.ProcurementRequestID) ([]ids.StoreID, error) {
 	rows, err := q.db.Query(ctx, listRequestStores, requestID)
 	if err != nil {
 		return nil, err
@@ -380,15 +380,15 @@ type LockBuyerRequestsParams struct {
 	RequestIds []uuid.UUID
 }
 
-func (q *Queries) LockBuyerRequests(ctx context.Context, arg LockBuyerRequestsParams) ([]uuid.UUID, error) {
+func (q *Queries) LockBuyerRequests(ctx context.Context, arg LockBuyerRequestsParams) ([]ids.ProcurementRequestID, error) {
 	rows, err := q.db.Query(ctx, lockBuyerRequests, arg.BuyerID, arg.RequestIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.ProcurementRequestID{}
 	for rows.Next() {
-		var id uuid.UUID
+		var id ids.ProcurementRequestID
 		if err := rows.Scan(&id); err != nil {
 			return nil, err
 		}
@@ -412,15 +412,15 @@ type LockBuyerRevisionsParams struct {
 	RequestIds []uuid.UUID
 }
 
-func (q *Queries) LockBuyerRevisions(ctx context.Context, arg LockBuyerRevisionsParams) ([]uuid.UUID, error) {
+func (q *Queries) LockBuyerRevisions(ctx context.Context, arg LockBuyerRevisionsParams) ([]ids.RequestRevisionID, error) {
 	rows, err := q.db.Query(ctx, lockBuyerRevisions, arg.BuyerID, arg.RequestIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.RequestRevisionID{}
 	for rows.Next() {
-		var id uuid.UUID
+		var id ids.RequestRevisionID
 		if err := rows.Scan(&id); err != nil {
 			return nil, err
 		}
@@ -441,15 +441,15 @@ type LockBuyerRunsParams struct {
 	RequestIds []uuid.UUID
 }
 
-func (q *Queries) LockBuyerRuns(ctx context.Context, arg LockBuyerRunsParams) ([]uuid.UUID, error) {
+func (q *Queries) LockBuyerRuns(ctx context.Context, arg LockBuyerRunsParams) ([]ids.AgentRunID, error) {
 	rows, err := q.db.Query(ctx, lockBuyerRuns, arg.BuyerID, arg.RequestIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.AgentRunID{}
 	for rows.Next() {
-		var id uuid.UUID
+		var id ids.AgentRunID
 		if err := rows.Scan(&id); err != nil {
 			return nil, err
 		}

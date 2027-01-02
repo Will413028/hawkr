@@ -17,9 +17,9 @@ import (
 
 type RewindInput struct {
 	BuyerID            ids.BuyerID
-	RequestID          uuid.UUID
+	RequestID          ids.ProcurementRequestID
 	Slot               model.SlotKey
-	ExpectedRevisionID uuid.UUID
+	ExpectedRevisionID ids.RequestRevisionID
 	ClientRequestID    uuid.UUID
 	Locale             uitext.Locale
 }
@@ -42,7 +42,7 @@ func rewindTarget(l uitext.Locale, revs []store.ProcurementRequestRevision, acti
 	if !slotHasValue(slot, setFromRevision(active)) {
 		return nil, errNothingToRewind(l)
 	}
-	byID := make(map[uuid.UUID]*store.ProcurementRequestRevision, len(revs))
+	byID := make(map[ids.RequestRevisionID]*store.ProcurementRequestRevision, len(revs))
 	for i := range revs {
 		byID[revs[i].ID] = &revs[i]
 	}

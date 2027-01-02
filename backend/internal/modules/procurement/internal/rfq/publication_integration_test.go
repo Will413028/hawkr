@@ -104,9 +104,9 @@ func TestPreviewPublicationDirectBranches(t *testing.T) {
 
 	_, err := f.service().PreviewPublication(ctx, f.directIn(set, otherCands[0]))
 	wantInvalid(t, err, "SelectedCandidateIDs[0]")
-	_, err = f.service().PreviewPublication(ctx, f.directIn(set, c[0], uuid.NewV7()))
+	_, err = f.service().PreviewPublication(ctx, f.directIn(set, c[0], ids.New[ids.CandidateID](uuid.NewV7)))
 	wantInvalid(t, err, "SelectedCandidateIDs[1]")
-	_, err = f.service().PreviewPublication(ctx, f.directIn(uuid.NewV7(), c[0]))
+	_, err = f.service().PreviewPublication(ctx, f.directIn(ids.New[ids.CandidateSetID](uuid.NewV7), c[0]))
 	wantKind(t, err, apperr.KindNotFound)
 	_, err = f.service().PreviewPublication(ctx, f.directIn(otherSet, otherCands[0]))
 	wantKind(t, err, apperr.KindNotFound)
@@ -125,7 +125,7 @@ func TestPreviewPublicationShapeErrorsPointAtTheField(t *testing.T) {
 	set, c := f.searched(idfixture.Store(10), idfixture.Store(20))
 
 	noSet := f.directIn(set, c[0])
-	noSet.CandidateSetID = uuid.UUID{}
+	noSet.CandidateSetID = ids.CandidateSetID{}
 	_, err := f.service().PreviewPublication(ctx, noSet)
 	wantInvalid(t, err, "CandidateSetID")
 	_, err = f.service().PreviewPublication(ctx, f.directIn(set))
@@ -142,7 +142,7 @@ func TestPreviewPublicationStaleBranches(t *testing.T) {
 	f := newFixture(t)
 
 	stale := f.publicationIn()
-	stale.ExpectedRevisionID = uuid.NewV7()
+	stale.ExpectedRevisionID = ids.New[ids.RequestRevisionID](uuid.NewV7)
 	_, err := f.service().PreviewPublication(ctx, stale)
 	wantConflict(t, err, "request_revision")
 
@@ -165,12 +165,12 @@ func TestPreviewPublicationValidatesInputsBeforeTheRevisionCheck(t *testing.T) {
 	ctx := context.Background()
 	f := newFixture(t)
 	badRange := f.publicationIn()
-	badRange.ExpectedRevisionID = uuid.NewV7()
+	badRange.ExpectedRevisionID = ids.New[ids.RequestRevisionID](uuid.NewV7)
 	badRange.LowerBoundAmount, badRange.UpperBoundAmount = 20, 10
 	_, err := f.service().PreviewPublication(ctx, badRange)
 	wantInvalid(t, err, "LowerBoundAmount")
 	longNote := f.publicationIn()
-	longNote.ExpectedRevisionID = uuid.NewV7()
+	longNote.ExpectedRevisionID = ids.New[ids.RequestRevisionID](uuid.NewV7)
 	longNote.BuyerNote = strings.Repeat("字", rfq.MaxBuyerNoteRunes+1)
 	_, err = f.service().PreviewPublication(ctx, longNote)
 	wantInvalid(t, err, "BuyerNote")
@@ -285,17 +285,19 @@ func TestPreviewPublicationRejectsTheSameKeyWithDifferentContent(t *testing.T) {
 	f.approved(direct)
 	for name, edit := range map[string]func(*rfq.PreviewPublicationInput){
 		"order": func(i *rfq.PreviewPublicationInput) {
-			i.SelectedCandidateIDs = []uuid.UUID{otherCands[1], otherCands[0]}
+			i.SelectedCandidateIDs = []ids.CandidateID{otherCands[1], otherCands[0]}
 		},
-		"fewer":    func(i *rfq.PreviewPublicationInput) { i.SelectedCandidateIDs = []uuid.UUID{otherCands[0]} },
+		"fewer":    func(i *rfq.PreviewPublicationInput) { i.SelectedCandidateIDs = []ids.CandidateID{otherCands[0]} },
 		"deadline": func(i *rfq.PreviewPublicationInput) { i.ResponseDeadline = &deadline },
 		"lower":    func(i *rfq.PreviewPublicationInput) { i.LowerBoundAmount++ },
 		"upper":    func(i *rfq.PreviewPublicationInput) { i.UpperBoundAmount++ },
 		"note":     func(i *rfq.PreviewPublicationInput) { i.BuyerNote = "x" },
-		"revision": func(i *rfq.PreviewPublicationInput) { i.ExpectedRevisionID = uuid.NewV7() },
-		"request":  func(i *rfq.PreviewPublicationInput) { i.RequestID = uuid.NewV7() },
+		"revision": func(i *rfq.PreviewPublicationInput) {
+			i.ExpectedRevisionID = ids.New[ids.RequestRevisionID](uuid.NewV7)
+		},
+		"request": func(i *rfq.PreviewPublicationInput) { i.RequestID = ids.New[ids.ProcurementRequestID](uuid.NewV7) },
 		"candidate set": func(i *rfq.PreviewPublicationInput) {
-			i.CandidateSetID, i.SelectedCandidateIDs = set, []uuid.UUID{c[0], c[1]}
+			i.CandidateSetID, i.SelectedCandidateIDs = set, []ids.CandidateID{c[0], c[1]}
 		},
 	} {
 		changed := direct
@@ -394,8 +396,8 @@ func TestExecuteRejectsTheSameKeyWithDifferentContent(t *testing.T) {
 			i.ApprovalID, i.ApprovalVersion, i.PayloadHash = next.ApprovalID, next.ApprovalVersion, next.SellerFacingHash
 		},
 		"payload":  func(i *rfq.ExecuteInput) { i.PayloadHash = "x" },
-		"revision": func(i *rfq.ExecuteInput) { i.ExpectedRevisionID = uuid.NewV7() },
-		"request":  func(i *rfq.ExecuteInput) { i.RequestID = uuid.NewV7() },
+		"revision": func(i *rfq.ExecuteInput) { i.ExpectedRevisionID = ids.New[ids.RequestRevisionID](uuid.NewV7) },
+		"request":  func(i *rfq.ExecuteInput) { i.RequestID = ids.New[ids.ProcurementRequestID](uuid.NewV7) },
 	} {
 		changed := in
 		edit(&changed)
@@ -455,7 +457,7 @@ func TestExecuteStaleBranchesLeaveTheApprovalPending(t *testing.T) {
 	}
 
 	stale := f.executeIn(p)
-	stale.ExpectedRevisionID = uuid.NewV7()
+	stale.ExpectedRevisionID = ids.New[ids.RequestRevisionID](uuid.NewV7)
 	_, err := f.execute(stale)
 	wantConflict(t, err, "request_revision")
 	pending("需求版本")
@@ -476,7 +478,7 @@ func TestExecuteStaleBranchesLeaveTheApprovalPending(t *testing.T) {
 	pending("payload hash")
 
 	missing := f.executeIn(p)
-	missing.ApprovalID = uuid.NewV7()
+	missing.ApprovalID = ids.New[ids.PublicationApprovalID](uuid.NewV7)
 	_, err = f.execute(missing)
 	wantKind(t, err, apperr.KindNotFound)
 

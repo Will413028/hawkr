@@ -4,8 +4,6 @@ import (
 	"context"
 	"fmt"
 
-	"uuid"
-
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/quote"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
@@ -14,7 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-func (s Service) Withdraw(ctx context.Context, storeID ids.StoreID, publicationID, responseID uuid.UUID, expectedVersion, reasonCodeRaw string) (model.ResponseClosure, error) {
+func (s Service) Withdraw(ctx context.Context, storeID ids.StoreID, publicationID ids.RfqPublicationID, responseID ids.SellerResponseID, expectedVersion, reasonCodeRaw string) (model.ResponseClosure, error) {
 	if err := s.check(); err != nil {
 		return model.ResponseClosure{}, err
 	}
@@ -71,7 +69,7 @@ func (s Service) Withdraw(ctx context.Context, storeID ids.StoreID, publicationI
 	return out, err
 }
 
-func (s Service) Decline(ctx context.Context, storeID ids.StoreID, publicationID uuid.UUID, reasonCodeRaw string) (model.ResponseClosure, error) {
+func (s Service) Decline(ctx context.Context, storeID ids.StoreID, publicationID ids.RfqPublicationID, reasonCodeRaw string) (model.ResponseClosure, error) {
 	if err := s.check(); err != nil {
 		return model.ResponseClosure{}, err
 	}

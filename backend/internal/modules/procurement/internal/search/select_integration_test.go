@@ -22,11 +22,11 @@ func (f *fixture) selector() search.Selector {
 	return search.Selector{DB: f.d, Now: func() time.Time { return now }}
 }
 
-func (f *fixture) toggle(buyerID ids.BuyerID, set, candidate uuid.UUID, selected bool) error {
+func (f *fixture) toggle(buyerID ids.BuyerID, set ids.CandidateSetID, candidate ids.CandidateID, selected bool) error {
 	return f.selector().Select(context.Background(), search.SelectInput{BuyerID: buyerID, RequestID: f.request, CandidateSetID: set, CandidateID: candidate, Selected: selected})
 }
 
-func (f *fixture) searched() (uuid.UUID, store.ProcurementCandidate) {
+func (f *fixture) searched() (ids.CandidateSetID, store.ProcurementCandidate) {
 	f.t.Helper()
 	f.fakes.pages = map[int]candidate.Page{1: hits(idfixture.Store(10), idfixture.Store(20))}
 	s := f.mustStart()
@@ -87,7 +87,7 @@ func TestToggleSelectionOnASetWhoseSearchHasNotSucceededIsAborted(t *testing.T) 
 	set, c := f.searched()
 	pending := f.mustStart()
 	must(t, f.toggle(buyer, set, c.ID, true))
-	wantConflictTarget(t, f.toggle(buyer, pending.CandidateSetID, uuid.NewV7(), true), "candidate_set")
+	wantConflictTarget(t, f.toggle(buyer, pending.CandidateSetID, ids.New[ids.CandidateID](uuid.NewV7), true), "candidate_set")
 
 	g := newFixture(t, "REQUIREMENT_READY", "CATEGORY_CONFIRMED")
 	started := g.mustStart()
@@ -95,7 +95,7 @@ func TestToggleSelectionOnASetWhoseSearchHasNotSucceededIsAborted(t *testing.T) 
 	if n, err := store.New(g.d.Conn(context.Background())).SetRequestStatus(context.Background(), store.SetRequestStatusParams{Status: "MATCHING", Now: now, ID: g.request, BuyerID: &b, FromStatus: "REQUIREMENT_READY"}); err != nil || n != 1 {
 		t.Fatalf("改成 MATCHING n=%d err=%v", n, err)
 	}
-	wantConflictTarget(t, g.toggle(buyer, started.CandidateSetID, uuid.NewV7(), true), "candidate_set")
+	wantConflictTarget(t, g.toggle(buyer, started.CandidateSetID, ids.New[ids.CandidateID](uuid.NewV7), true), "candidate_set")
 }
 
 func TestToggleSelectionIsAbortedOnceTheRequestLeavesMatching(t *testing.T) {
@@ -115,8 +115,8 @@ func TestToggleSelectionNotFoundBranches(t *testing.T) {
 	f := newFixture(t, "REQUIREMENT_READY", "CATEGORY_CONFIRMED")
 	set, c := f.searched()
 	wantKind(t, f.toggle(idfixture.OffsetBuyer(buyer, 1), set, c.ID, true), apperr.KindNotFound)
-	wantKind(t, f.toggle(buyer, uuid.NewV7(), c.ID, true), apperr.KindNotFound)
-	wantKind(t, f.toggle(buyer, set, uuid.NewV7(), true), apperr.KindNotFound)
+	wantKind(t, f.toggle(buyer, ids.New[ids.CandidateSetID](uuid.NewV7), c.ID, true), apperr.KindNotFound)
+	wantKind(t, f.toggle(buyer, set, ids.New[ids.CandidateID](uuid.NewV7), true), apperr.KindNotFound)
 	other := newFixture(t, "REQUIREMENT_READY", "CATEGORY_CONFIRMED")
 	otherSet, otherCand := other.searched()
 	wantKind(t, f.toggle(buyer, otherSet, otherCand.ID, true), apperr.KindNotFound)

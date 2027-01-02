@@ -119,7 +119,7 @@ func (m *Module) ListLiveBanners(ctx context.Context, after *BannerCursor, size 
 	return m.banner.ListLiveBanners(ctx, after, size)
 }
 
-func (m *Module) Banner(ctx context.Context, id uuid.UUID) (Banner, error) {
+func (m *Module) Banner(ctx context.Context, id ids.BannerID) (Banner, error) {
 	return m.banner.Banner(ctx, id)
 }
 
@@ -131,7 +131,7 @@ func (m *Module) UpdateBanner(ctx context.Context, in UpdateBannerInput) (Banner
 	return m.banner.UpdateBanner(ctx, in)
 }
 
-func (m *Module) DeleteBanner(ctx context.Context, id uuid.UUID, version int64) error {
+func (m *Module) DeleteBanner(ctx context.Context, id ids.BannerID, version int64) error {
 	return m.banner.DeleteBanner(ctx, id, version)
 }
 

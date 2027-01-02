@@ -24,11 +24,13 @@ import (
 )
 
 type AcceptInput struct {
-	BuyerID                                ids.BuyerID
-	RequestID, ClientRequestID, ResponseID uuid.UUID
-	ExpectedVersion                        int32
-	ExpectedSellerFacingHash               string
-	Recipient                              ordering.ShippingRecipient
+	BuyerID                  ids.BuyerID
+	RequestID                ids.ProcurementRequestID
+	ClientRequestID          uuid.UUID
+	ResponseID               ids.SellerResponseID
+	ExpectedVersion          int32
+	ExpectedSellerFacingHash string
+	Recipient                ordering.ShippingRecipient
 }
 
 var errAcceptanceConflict = errors.New("quote：接受單撞到既有的接受單")
@@ -171,7 +173,7 @@ func orderInput(published store.ProcurementRequestRevision, recipient ordering.S
 	return ordering.AcceptanceOrderInput{Recipient: recipient, ProductTitle: *published.Item, Unit: *published.Unit}, nil
 }
 
-func lockLiveConversation(ctx context.Context, q *store.Queries, requestID uuid.UUID) error {
+func lockLiveConversation(ctx context.Context, q *store.Queries, requestID ids.ProcurementRequestID) error {
 	deleted, err := q.LockRequestConversationDeleted(ctx, requestID)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return fmt.Errorf("quote：鎖需求 %s 的對話列：%w", requestID, err)
@@ -186,7 +188,7 @@ func conversationGone(ctx context.Context) error {
 	return apperr.ForUser(apperr.KindNotFound, proctext.ErrorRequestConversationNotFound(uitext.LocaleFrom(ctx)))
 }
 
-func acceptanceOf(id ids.QuoteAcceptanceID, responseID uuid.UUID, version int32, currency string, price int64, acceptedAt time.Time, orderNo string, deadline time.Time) model.Acceptance {
+func acceptanceOf(id ids.QuoteAcceptanceID, responseID ids.SellerResponseID, version int32, currency string, price int64, acceptedAt time.Time, orderNo string, deadline time.Time) model.Acceptance {
 	out := model.Acceptance{
 		ID: id, SellerResponseID: responseID, Version: version, Currency: currency, AcceptedDealPrice: price, AcceptedAt: acceptedAt, OrderNo: orderNo,
 	}
@@ -205,7 +207,7 @@ func (s Service) OnOrderCancelled(ctx context.Context, e ordering.OrderCancelled
 
 const lockRevisionAttempts = 2
 
-func lockCurrentRevision(ctx context.Context, q *store.Queries, buyerID ids.BuyerID, requestID uuid.UUID) (*store.ProcurementRequestRevision, error) {
+func lockCurrentRevision(ctx context.Context, q *store.Queries, buyerID ids.BuyerID, requestID ids.ProcurementRequestID) (*store.ProcurementRequestRevision, error) {
 	for range lockRevisionAttempts {
 		active, err := q.LockActiveRevision(ctx, store.LockActiveRevisionParams{RequestID: requestID, BuyerID: &buyerID})
 		if err == nil {

@@ -37,16 +37,16 @@ type Buyers interface {
 
 type SubmitInput struct {
 	BuyerID         ids.BuyerID
-	RequestID       *uuid.UUID
+	RequestID       *ids.ProcurementRequestID
 	Message         string
 	ClientRequestID uuid.UUID
 	Locale          uitext.Locale
 }
 
 type Submitted struct {
-	RequestID      uuid.UUID
-	ConversationID uuid.UUID
-	RunID          uuid.UUID
+	RequestID      ids.ProcurementRequestID
+	ConversationID ids.ProcurementConversationID
+	RunID          ids.AgentRunID
 }
 
 type Submitter struct {
@@ -99,19 +99,19 @@ func (s Submitter) Submit(ctx context.Context, in SubmitInput) (Submitted, error
 	return out, nil
 }
 
-func (s Submitter) resolve(ctx context.Context, q *store.Queries, in SubmitInput) (uuid.UUID, uuid.UUID, bool, error) {
+func (s Submitter) resolve(ctx context.Context, q *store.Queries, in SubmitInput) (ids.ProcurementRequestID, ids.ProcurementConversationID, bool, error) {
 	first, err := q.GetRunByIdempotencyKey(ctx, store.GetRunByIdempotencyKeyParams{BuyerID: in.BuyerID, ClientRequestID: in.ClientRequestID})
 	switch {
 	case err == nil && first.ConversationID != nil && (in.RequestID == nil || *in.RequestID == first.RequestID):
 		if _, err := q.GetConversationForBuyer(ctx, store.GetConversationForBuyerParams{ID: *first.ConversationID, BuyerID: in.BuyerID}); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
-				return uuid.UUID{}, uuid.UUID{}, false, apperr.ForUser(apperr.KindNotFound, proctext.ErrorRequestConversationNotFound(in.Locale))
+				return ids.ProcurementRequestID{}, ids.ProcurementConversationID{}, false, apperr.ForUser(apperr.KindNotFound, proctext.ErrorRequestConversationNotFound(in.Locale))
 			}
-			return uuid.UUID{}, uuid.UUID{}, false, fmt.Errorf("turn：讀取重送的對話：%w", err)
+			return ids.ProcurementRequestID{}, ids.ProcurementConversationID{}, false, fmt.Errorf("turn：讀取重送的對話：%w", err)
 		}
 		return first.RequestID, *first.ConversationID, true, nil
 	case err != nil && !errors.Is(err, pgx.ErrNoRows):
-		return uuid.UUID{}, uuid.UUID{}, false, fmt.Errorf("turn：讀取重送的 run：%w", err)
+		return ids.ProcurementRequestID{}, ids.ProcurementConversationID{}, false, fmt.Errorf("turn：讀取重送的 run：%w", err)
 	}
 	if in.RequestID == nil {
 		rid, cid, err := s.create(ctx, q, in.BuyerID)
@@ -119,28 +119,29 @@ func (s Submitter) resolve(ctx context.Context, q *store.Queries, in SubmitInput
 	}
 	if _, err := q.GetRequestForBuyer(ctx, store.GetRequestForBuyerParams{ID: *in.RequestID, BuyerID: &in.BuyerID}); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return uuid.UUID{}, uuid.UUID{}, false, apperr.ForUser(apperr.KindNotFound, proctext.ErrorRequestNotFound(in.Locale))
+			return ids.ProcurementRequestID{}, ids.ProcurementConversationID{}, false, apperr.ForUser(apperr.KindNotFound, proctext.ErrorRequestNotFound(in.Locale))
 		}
-		return uuid.UUID{}, uuid.UUID{}, false, fmt.Errorf("turn：讀取需求：%w", err)
+		return ids.ProcurementRequestID{}, ids.ProcurementConversationID{}, false, fmt.Errorf("turn：讀取需求：%w", err)
 	}
 	conv, err := q.GetConversationByRequest(ctx, store.GetConversationByRequestParams{RequestID: *in.RequestID, BuyerID: in.BuyerID})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return uuid.UUID{}, uuid.UUID{}, false, apperr.ForUser(apperr.KindNotFound, proctext.ErrorRequestConversationNotFound(in.Locale))
+			return ids.ProcurementRequestID{}, ids.ProcurementConversationID{}, false, apperr.ForUser(apperr.KindNotFound, proctext.ErrorRequestConversationNotFound(in.Locale))
 		}
-		return uuid.UUID{}, uuid.UUID{}, false, fmt.Errorf("turn：讀取對話：%w", err)
+		return ids.ProcurementRequestID{}, ids.ProcurementConversationID{}, false, fmt.Errorf("turn：讀取對話：%w", err)
 	}
 	return *in.RequestID, conv.ID, false, nil
 }
 
-func (s Submitter) create(ctx context.Context, q *store.Queries, buyerID ids.BuyerID) (uuid.UUID, uuid.UUID, error) {
+func (s Submitter) create(ctx context.Context, q *store.Queries, buyerID ids.BuyerID) (ids.ProcurementRequestID, ids.ProcurementConversationID, error) {
 	now := s.Submitter.Ledger.Now()
-	requestID, conversationID := uuid.NewV7(), uuid.NewV7()
+	requestID := ids.New[ids.ProcurementRequestID](uuid.NewV7)
+	conversationID := ids.New[ids.ProcurementConversationID](uuid.NewV7)
 	if err := q.InsertRequest(ctx, store.InsertRequestParams{ID: requestID, BuyerID: &buyerID, Now: now}); err != nil {
-		return uuid.UUID{}, uuid.UUID{}, fmt.Errorf("turn：建立需求：%w", err)
+		return ids.ProcurementRequestID{}, ids.ProcurementConversationID{}, fmt.Errorf("turn：建立需求：%w", err)
 	}
 	if err := q.InsertConversation(ctx, store.InsertConversationParams{ID: conversationID, BuyerID: buyerID, RequestID: requestID, Now: now}); err != nil {
-		return uuid.UUID{}, uuid.UUID{}, fmt.Errorf("turn：建立對話：%w", err)
+		return ids.ProcurementRequestID{}, ids.ProcurementConversationID{}, fmt.Errorf("turn：建立對話：%w", err)
 	}
 	return requestID, conversationID, nil
 }

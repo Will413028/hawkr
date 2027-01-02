@@ -193,7 +193,7 @@ func TestCreateBannerConfirmsBothImages(t *testing.T) {
 	if len(f.media.deleted) != 0 {
 		t.Fatalf("新增不得標記刪除：%v", f.media.deleted)
 	}
-	if got := assetIDs(t, f, b.ID); got != [2]ids.AssetID{f.media.id("p1"), f.media.id("q1")} {
+	if got := assetIDs(t, f, b.ID.UUID()); got != [2]ids.AssetID{f.media.id("p1"), f.media.id("q1")} {
 		t.Fatalf("banner 的資產 = %v", got)
 	}
 	got, err := f.m.Banner(context.Background(), b.ID)
@@ -268,7 +268,7 @@ func TestUpdateBannerMarksExactlyTheReplacedImagesDeleted(t *testing.T) {
 	if want := []ids.AssetID{f.media.id("p1")}; !slices.Equal(f.media.deleted, want) {
 		t.Fatalf("只換預覽圖之後標記刪除 = %v，預期 %v", f.media.deleted, want)
 	}
-	if got := assetIDs(t, f, b.ID); got != [2]ids.AssetID{f.media.id("p2"), f.media.id("q1")} {
+	if got := assetIDs(t, f, b.ID.UUID()); got != [2]ids.AssetID{f.media.id("p2"), f.media.id("q1")} {
 		t.Fatalf("只換預覽圖之後的資產 = %v", got)
 	}
 
@@ -335,7 +335,7 @@ func TestMediaRejectionOfAnImageSurfacesUnchanged(t *testing.T) {
 func TestUpdateBannerThatDoesNotExistTouchesNoMedia(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
-	_, err := f.m.UpdateBanner(context.Background(), content.UpdateBannerInput{AdminID: adminID, ID: uuid.NewV7(), Version: 1, Banner: bannerInput()})
+	_, err := f.m.UpdateBanner(context.Background(), content.UpdateBannerInput{AdminID: adminID, ID: ids.New[ids.BannerID](uuid.NewV7), Version: 1, Banner: bannerInput()})
 	wantKind(t, err, apperr.KindNotFound)
 	if len(f.media.confirmed) != 0 {
 		t.Fatalf("不存在的 banner 仍確認了圖片：%+v", f.media.confirmed)
@@ -444,7 +444,7 @@ func TestListBannersPagesInDisplayOrder(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	f := setup(t)
-	var created []uuid.UUID
+	var created []ids.BannerID
 	for _, order := range []int32{3, 1, 2, 1} {
 		in := bannerInput()
 		in.DisplayOrder = order
@@ -454,7 +454,7 @@ func TestListBannersPagesInDisplayOrder(t *testing.T) {
 		}
 		created = append(created, b.ID)
 	}
-	var got []uuid.UUID
+	var got []ids.BannerID
 	var after *content.BannerCursor
 	for range 10 {
 		p, err := f.m.ListBanners(ctx, after, 1)
@@ -468,7 +468,7 @@ func TestListBannersPagesInDisplayOrder(t *testing.T) {
 			break
 		}
 	}
-	if want := []uuid.UUID{created[1], created[3], created[2], created[0]}; !slices.Equal(got, want) {
+	if want := []ids.BannerID{created[1], created[3], created[2], created[0]}; !slices.Equal(got, want) {
 		t.Fatalf("逐頁讀完 = %v，預期 %v", got, want)
 	}
 }

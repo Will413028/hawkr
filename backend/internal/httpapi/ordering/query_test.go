@@ -36,7 +36,7 @@ import (
 
 type waiveCall struct {
 	actor  adminaudit.Actor
-	id     uuid.UUID
+	id     ids.RefundID
 	reason string
 }
 
@@ -67,7 +67,7 @@ func (f *fakeReads) OrderRefunds(context.Context, []modordering.Order) (map[ids.
 	return f.refunds, nil
 }
 
-func (f *fakeReads) WaiveRefund(_ context.Context, actor adminaudit.Actor, id uuid.UUID, reason string) error {
+func (f *fakeReads) WaiveRefund(_ context.Context, actor adminaudit.Actor, id ids.RefundID, reason string) error {
 	f.waived = append(f.waived, waiveCall{actor, id, reason})
 	return f.viewErr
 }
@@ -83,7 +83,7 @@ func (f *fakeReads) AdminRevealRecipient(_ context.Context, actor adminaudit.Act
 	return modordering.RevealedContact{Recipient: f.admin.Recipient, BuyerNote: f.admin.BuyerNote}, nil
 }
 
-func (f *fakeReads) AdminRevealReturnDetails(_ context.Context, actor adminaudit.Actor, _ uuid.UUID, grounds modordering.RevealGrounds) (modordering.RevealedReturn, error) {
+func (f *fakeReads) AdminRevealReturnDetails(_ context.Context, actor adminaudit.Actor, _ ids.ReturnRequestID, grounds modordering.RevealGrounds) (modordering.RevealedReturn, error) {
 	if err := grounds.Validate(); err != nil {
 		return modordering.RevealedReturn{}, err
 	}
@@ -638,11 +638,11 @@ func TestOrderBuyerSaysWhenTheAccountIsDeleted(t *testing.T) {
 func TestAdminAfterSaleDetailsStayMaskedUntilRevealed(t *testing.T) {
 	o := sampleOrder()
 	o.Status = modordering.StatusShipped
-	returnID, sellerRefundID, claim, inspection := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	returnID, sellerRefundID, claim, inspection := ids.New[ids.ReturnRequestID](uuid.NewV7), ids.New[ids.SellerRefundID](uuid.NewV7), ids.New[ids.AfterSaleEvidenceID](uuid.NewV7), ids.New[ids.AfterSaleEvidenceID](uuid.NewV7)
 	reads := &fakeReads{
 		refunds: map[ids.OrderID][]modordering.OrderRefund{o.ID: {
-			{SourceID: returnID, State: modordering.RefundStateNotCompleted, Amount: 40},
-			{SourceID: sellerRefundID, State: modordering.RefundStateInProgress, Amount: 5},
+			{SourceID: returnID.UUID(), State: modordering.RefundStateNotCompleted, Amount: 40},
+			{SourceID: sellerRefundID.UUID(), State: modordering.RefundStateInProgress, Amount: 5},
 		}},
 		admin: modordering.AdminOrderDetail{OrderDetail: modordering.OrderDetail{Order: o}, AfterSales: modordering.AfterSales{
 			ReturnRequests: []modordering.ReturnRequest{{
@@ -697,7 +697,7 @@ func TestAdminAfterSaleDetailsStayMaskedUntilRevealed(t *testing.T) {
 		t.Fatalf("no label, url = %q", revealed.Msg.GetReturnLabelUrl())
 	}
 
-	label := uuid.NewV7()
+	label := ids.New[ids.AfterSaleEvidenceID](uuid.NewV7)
 	reads.admin.ReturnRequests[0].Label = &modordering.AfterSaleEvidence{ID: label, Role: modordering.EvidenceReturnLabel}
 	res, err = h.GetOrder(accessCtx("GetOrder", adminCtx()), connect.NewRequest(&adminpb.GetOrderRequest{OrderNo: "O1"}))
 	if err != nil {
@@ -718,18 +718,18 @@ func TestAdminAfterSaleDetailsStayMaskedUntilRevealed(t *testing.T) {
 
 type fakeAdminPayments struct{ pages int }
 
-func (f *fakeAdminPayments) ListPaymentRefunds(_ context.Context, filter payment.RefundFilter, after *payment.RecordCursor, _ int32) (payment.RefundRecordPage, error) {
+func (f *fakeAdminPayments) ListPaymentRefunds(_ context.Context, filter payment.RefundFilter, after *payment.RecordCursor[ids.RefundID], _ int32) (payment.RefundRecordPage, error) {
 	f.pages++
 	record := payment.RefundRecord{OrderNo: filter.OrderNo}
 	record.Currency = "TWD"
 	page := payment.RefundRecordPage{Records: []payment.RefundRecord{record}}
 	if after == nil {
-		page.Next = &payment.RecordCursor{ID: uuid.NewV7()}
+		page.Next = &payment.RecordCursor[ids.RefundID]{ID: ids.New[ids.RefundID](uuid.NewV7)}
 	}
 	return page, nil
 }
 
-func (f *fakeAdminPayments) ListPaymentMovements(_ context.Context, filter payment.MovementFilter, _ *payment.RecordCursor, _ int32) (payment.MovementRecordPage, error) {
+func (f *fakeAdminPayments) ListPaymentMovements(_ context.Context, filter payment.MovementFilter, _ *payment.RecordCursor[ids.MovementID], _ int32) (payment.MovementRecordPage, error) {
 	record := payment.MovementRecord{OrderNo: filter.OrderNo}
 	record.Currency = "TWD"
 	return payment.MovementRecordPage{Records: []payment.MovementRecord{record}}, nil
@@ -780,7 +780,7 @@ func (f *fakeReads) StoreOrder(context.Context, ids.StoreID, string) (modorderin
 }
 
 func TestWaiveOrderRefundPassesTheRefundReasonAndCallingAdmin(t *testing.T) {
-	id := uuid.MustParse("01930000-0000-7000-8000-0000000000a1")
+	id := ids.MustParse[ids.RefundID]("01930000-0000-7000-8000-0000000000a1")
 	m := &fakeReads{}
 	h := &Admin{m: m}
 	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(77)})

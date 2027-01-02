@@ -36,16 +36,28 @@ func New(d Deps) *Service { return &Service{d: d} }
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
 
-type Cursor struct {
+type VoucherCursor struct {
 	At time.Time
-	ID uuid.UUID
+	ID ids.VoucherID
 }
 
-func (c *Cursor) args() (*time.Time, *uuid.UUID) {
+func (c *VoucherCursor) args() (*time.Time, *uuid.UUID) {
 	if c == nil {
 		return nil, nil
 	}
-	return &c.At, &c.ID
+	return &c.At, ids.UUIDPtr(&c.ID)
+}
+
+type CampaignCursor struct {
+	At time.Time
+	ID ids.CampaignID
+}
+
+func (c *CampaignCursor) args() (*time.Time, *uuid.UUID) {
+	if c == nil {
+		return nil, nil
+	}
+	return &c.At, ids.UUIDPtr(&c.ID)
 }
 
 func size(n int32) int {
@@ -91,12 +103,12 @@ type VoucherListInput struct {
 	Statuses []model.VoucherStatus
 	Checkout *Checkout
 	Size     int32
-	After    *Cursor
+	After    *VoucherCursor
 }
 
 type VoucherPage struct {
 	Vouchers []VoucherView
-	Next     *Cursor
+	Next     *VoucherCursor
 }
 
 func (s *Service) ListVouchers(ctx context.Context, in VoucherListInput) (VoucherPage, error) {
@@ -151,7 +163,7 @@ func (s *Service) ListVouchers(ctx context.Context, in VoucherListInput) (Vouche
 				}
 				if len(out.Vouchers) == want {
 					last := out.Vouchers[len(out.Vouchers)-1].Voucher
-					out.Next = &Cursor{At: last.CreatedAt, ID: last.ID.UUID()}
+					out.Next = &VoucherCursor{At: last.CreatedAt, ID: last.ID}
 					return nil
 				}
 				out.Vouchers = append(out.Vouchers, view)
@@ -160,22 +172,22 @@ func (s *Service) ListVouchers(ctx context.Context, in VoucherListInput) (Vouche
 				return nil
 			}
 			last := batch[len(batch)-1]
-			after = &Cursor{At: last.CreatedAt, ID: last.ID.UUID()}
+			after = &VoucherCursor{At: last.CreatedAt, ID: last.ID}
 		}
 	})
 	return out, err
 }
 
-func (s *Service) campaigns(ctx context.Context, q *store.Queries, vs []store.CouponCouponVoucher) (map[uuid.UUID]model.Campaign, error) {
-	ids := make([]uuid.UUID, 0, len(vs))
+func (s *Service) campaigns(ctx context.Context, q *store.Queries, vs []store.CouponCouponVoucher) (map[ids.CampaignID]model.Campaign, error) {
+	campaignIDs := make([]ids.CampaignID, 0, len(vs))
 	for _, v := range vs {
-		ids = append(ids, v.CampaignID)
+		campaignIDs = append(campaignIDs, v.CampaignID)
 	}
-	out := make(map[uuid.UUID]model.Campaign, len(ids))
-	if len(ids) == 0 {
+	out := make(map[ids.CampaignID]model.Campaign, len(campaignIDs))
+	if len(campaignIDs) == 0 {
 		return out, nil
 	}
-	cs, err := q.ListCampaignsByIDs(ctx, ids)
+	cs, err := q.ListCampaignsByIDs(ctx, ids.UUIDs(campaignIDs))
 	if err != nil {
 		return nil, err
 	}
@@ -231,13 +243,13 @@ type ClaimableInput struct {
 	BuyerID ids.BuyerID
 	StoreID ids.StoreID
 	Size    int32
-	After   *Cursor
+	After   *CampaignCursor
 	Members model.MemberStores
 }
 
 type CampaignPage struct {
 	Campaigns []model.Campaign
-	Next      *Cursor
+	Next      *CampaignCursor
 }
 
 func (s *Service) ListClaimable(ctx context.Context, in ClaimableInput) (CampaignPage, error) {
@@ -269,7 +281,7 @@ func (s *Service) ListClaimable(ctx context.Context, in ClaimableInput) (Campaig
 				}
 				if len(out.Campaigns) == want {
 					last := out.Campaigns[len(out.Campaigns)-1]
-					out.Next = &Cursor{At: last.CreatedAt, ID: last.ID}
+					out.Next = &CampaignCursor{At: last.CreatedAt, ID: last.ID}
 					return nil
 				}
 				out.Campaigns = append(out.Campaigns, c)
@@ -278,7 +290,7 @@ func (s *Service) ListClaimable(ctx context.Context, in ClaimableInput) (Campaig
 				return nil
 			}
 			last := batch[len(batch)-1]
-			after = &Cursor{At: last.CreatedAt, ID: last.ID}
+			after = &CampaignCursor{At: last.CreatedAt, ID: last.ID}
 		}
 	})
 	return out, err
@@ -288,12 +300,12 @@ type SellerListInput struct {
 	StoreID ids.StoreID
 	Status  model.CampaignStatus
 	Size    int32
-	After   *Cursor
+	After   *CampaignCursor
 }
 
 type SellerCampaignPage struct {
 	Campaigns     []SellerCampaign
-	Next          *Cursor
+	Next          *CampaignCursor
 	MaxActive     int32
 	CurrentActive int32
 }
@@ -326,7 +338,7 @@ func (s *Service) ListSellerCampaigns(ctx context.Context, in SellerListInput) (
 		for i, row := range batch {
 			if i == want {
 				last := out.Campaigns[len(out.Campaigns)-1].Campaign
-				out.Next = &Cursor{At: last.CreatedAt, ID: last.ID}
+				out.Next = &CampaignCursor{At: last.CreatedAt, ID: last.ID}
 				break
 			}
 			c := rows.Campaign(row)
@@ -371,7 +383,7 @@ type CampaignDetail struct {
 	Voided       int32
 }
 
-func (s *Service) GetSellerCampaign(ctx context.Context, storeID ids.StoreID, id uuid.UUID) (CampaignDetail, error) {
+func (s *Service) GetSellerCampaign(ctx context.Context, storeID ids.StoreID, id ids.CampaignID) (CampaignDetail, error) {
 	if storeID.IsZero() {
 		return CampaignDetail{}, model.Invalid(ctx, "StoreID", model.InvalidStoreInvalid)
 	}
@@ -380,11 +392,11 @@ func (s *Service) GetSellerCampaign(ctx context.Context, storeID ids.StoreID, id
 	})
 }
 
-func (s *Service) GetCampaign(ctx context.Context, id uuid.UUID) (CampaignDetail, error) {
+func (s *Service) GetCampaign(ctx context.Context, id ids.CampaignID) (CampaignDetail, error) {
 	return s.detail(ctx, id, func(model.Campaign) bool { return false })
 }
 
-func (s *Service) detail(ctx context.Context, id uuid.UUID, hidden func(model.Campaign) bool) (CampaignDetail, error) {
+func (s *Service) detail(ctx context.Context, id ids.CampaignID, hidden func(model.Campaign) bool) (CampaignDetail, error) {
 	var out CampaignDetail
 	err := s.d.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
@@ -429,12 +441,12 @@ type AdminListInput struct {
 	PlatformOnly bool
 	StoreID      ids.StoreID
 	Size         int32
-	After        *Cursor
+	After        *CampaignCursor
 }
 
 type AdminCampaignPage struct {
 	Campaigns []SellerCampaign
-	Next      *Cursor
+	Next      *CampaignCursor
 }
 
 func (s *Service) ListCampaigns(ctx context.Context, in AdminListInput) (AdminCampaignPage, error) {
@@ -464,7 +476,7 @@ func (s *Service) ListCampaigns(ctx context.Context, in AdminListInput) (AdminCa
 		for i, row := range batch {
 			if i == want {
 				last := out.Campaigns[len(out.Campaigns)-1].Campaign
-				out.Next = &Cursor{At: last.CreatedAt, ID: last.ID}
+				out.Next = &CampaignCursor{At: last.CreatedAt, ID: last.ID}
 				break
 			}
 			c := rows.Campaign(row)

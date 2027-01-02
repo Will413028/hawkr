@@ -43,7 +43,7 @@ func TestAnotherStoreAndAnUninvitedStoreSeeNothingAndCannotWrite(t *testing.T) {
 	} else {
 		wantKind(t, err, apperr.KindNotFound)
 	}
-	_, err := svc.Get(ctx, invitedStore, uuid.NewV7())
+	_, err := svc.Get(ctx, invitedStore, ids.New[ids.RfqPublicationID](uuid.NewV7))
 	wantKind(t, err, apperr.KindNotFound)
 	page, err := svc.List(ctx, outsider, 0, "")
 	must(t, err)
@@ -301,7 +301,7 @@ func TestListPageTokensAreBoundToTheirList(t *testing.T) {
 	f := newFixture(t)
 	ctx := t.Context()
 	svc := f.service()
-	if _, err := svc.List(ctx, invitedStore, 0, quote.EncodeToken(quote.TokenSellerResponses, f.now, uuid.NewV7())); err == nil {
+	if _, err := svc.List(ctx, invitedStore, 0, quote.EncodeToken(quote.TokenSellerResponses, f.now, ids.New[ids.SellerResponseID](uuid.NewV7))); err == nil {
 		t.Fatal("買家回價列表的 token 不能給賣家的詢價列表用")
 	} else {
 		wantKind(t, err, apperr.KindInvalidInput)
@@ -572,7 +572,7 @@ func TestWithdrawIsATargetStateMethod(t *testing.T) {
 	f := newFixture(t)
 	ctx := t.Context()
 	svc := f.service()
-	_, err := svc.Withdraw(ctx, invitedStore, f.publication, uuid.NewV7(), "1", "")
+	_, err := svc.Withdraw(ctx, invitedStore, f.publication, ids.New[ids.SellerResponseID](uuid.NewV7), "1", "")
 	wantKind(t, err, apperr.KindNotFound)
 	r := f.submit(invitedStore, "", f.validQuote())
 	_, err = svc.Withdraw(ctx, invitedStore, f.publication, r.ResponseID, "", "")
@@ -660,7 +660,7 @@ func TestSuspendedAndRetiredStoresAreRefused(t *testing.T) {
 	wantKind(t, err, apperr.KindPermissionDenied)
 	_, err = svc.Get(ctx, invitedStore, f.publication)
 	wantKind(t, err, apperr.KindPermissionDenied)
-	_, err = svc.Withdraw(ctx, invitedStore, f.publication, uuid.NewV7(), "1", "")
+	_, err = svc.Withdraw(ctx, invitedStore, f.publication, ids.New[ids.SellerResponseID](uuid.NewV7), "1", "")
 	wantKind(t, err, apperr.KindPermissionDenied)
 	_, err = svc.Submit(ctx, f.submitIn(invitedStore, uuid.NewV7(), "", f.validQuote()))
 	wantKind(t, err, apperr.KindPermissionDenied)

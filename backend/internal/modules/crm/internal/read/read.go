@@ -148,24 +148,24 @@ func (s *Service) list(ctx context.Context, in model.CustomerListInput, typ *str
 	switch in.Sort {
 	case model.SortTotalSpent:
 		if in.Desc {
-			rs, err := q.ListCustomersBySpentDesc(ctx, store.ListCustomersBySpentDescParams{StoreID: in.StoreID.UUID(), CustomerType: typ, TagID: in.TagID, AfterKey: afterNum, AfterBuyer: afterBuyer, MaxRows: limit})
+			rs, err := q.ListCustomersBySpentDesc(ctx, store.ListCustomersBySpentDescParams{StoreID: in.StoreID.UUID(), CustomerType: typ, TagID: ids.UUIDPtr(in.TagID), AfterKey: afterNum, AfterBuyer: afterBuyer, MaxRows: limit})
 			return convert(rs, err, func(r store.ListCustomersBySpentDescRow) row { return row(r) })
 		}
-		rs, err := q.ListCustomersBySpentAsc(ctx, store.ListCustomersBySpentAscParams{StoreID: in.StoreID.UUID(), CustomerType: typ, TagID: in.TagID, AfterKey: afterNum, AfterBuyer: afterBuyer, MaxRows: limit})
+		rs, err := q.ListCustomersBySpentAsc(ctx, store.ListCustomersBySpentAscParams{StoreID: in.StoreID.UUID(), CustomerType: typ, TagID: ids.UUIDPtr(in.TagID), AfterKey: afterNum, AfterBuyer: afterBuyer, MaxRows: limit})
 		return convert(rs, err, func(r store.ListCustomersBySpentAscRow) row { return row(r) })
 	case model.SortOrderCount:
 		if in.Desc {
-			rs, err := q.ListCustomersByOrdersDesc(ctx, store.ListCustomersByOrdersDescParams{StoreID: in.StoreID.UUID(), CustomerType: typ, TagID: in.TagID, AfterKey: afterNum, AfterBuyer: afterBuyer, MaxRows: limit})
+			rs, err := q.ListCustomersByOrdersDesc(ctx, store.ListCustomersByOrdersDescParams{StoreID: in.StoreID.UUID(), CustomerType: typ, TagID: ids.UUIDPtr(in.TagID), AfterKey: afterNum, AfterBuyer: afterBuyer, MaxRows: limit})
 			return convert(rs, err, func(r store.ListCustomersByOrdersDescRow) row { return row(r) })
 		}
-		rs, err := q.ListCustomersByOrdersAsc(ctx, store.ListCustomersByOrdersAscParams{StoreID: in.StoreID.UUID(), CustomerType: typ, TagID: in.TagID, AfterKey: afterNum, AfterBuyer: afterBuyer, MaxRows: limit})
+		rs, err := q.ListCustomersByOrdersAsc(ctx, store.ListCustomersByOrdersAscParams{StoreID: in.StoreID.UUID(), CustomerType: typ, TagID: ids.UUIDPtr(in.TagID), AfterKey: afterNum, AfterBuyer: afterBuyer, MaxRows: limit})
 		return convert(rs, err, func(r store.ListCustomersByOrdersAscRow) row { return row(r) })
 	case model.SortFirstOrderAt:
 		if in.Desc {
-			rs, err := q.ListCustomersByFirstOrderDesc(ctx, store.ListCustomersByFirstOrderDescParams{StoreID: in.StoreID.UUID(), CustomerType: typ, TagID: in.TagID, AfterKey: afterAt, AfterBuyer: afterBuyer, MaxRows: limit})
+			rs, err := q.ListCustomersByFirstOrderDesc(ctx, store.ListCustomersByFirstOrderDescParams{StoreID: in.StoreID.UUID(), CustomerType: typ, TagID: ids.UUIDPtr(in.TagID), AfterKey: afterAt, AfterBuyer: afterBuyer, MaxRows: limit})
 			return convert(rs, err, func(r store.ListCustomersByFirstOrderDescRow) row { return row(r) })
 		}
-		rs, err := q.ListCustomersByFirstOrderAsc(ctx, store.ListCustomersByFirstOrderAscParams{StoreID: in.StoreID.UUID(), CustomerType: typ, TagID: in.TagID, AfterKey: afterAt, AfterBuyer: afterBuyer, MaxRows: limit})
+		rs, err := q.ListCustomersByFirstOrderAsc(ctx, store.ListCustomersByFirstOrderAscParams{StoreID: in.StoreID.UUID(), CustomerType: typ, TagID: ids.UUIDPtr(in.TagID), AfterKey: afterAt, AfterBuyer: afterBuyer, MaxRows: limit})
 		return convert(rs, err, func(r store.ListCustomersByFirstOrderAscRow) row { return row(r) })
 	}
 	return nil, fmt.Errorf("crm：未知的排序欄位 %d", in.Sort)

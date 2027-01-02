@@ -3,8 +3,6 @@ package model
 import (
 	"time"
 
-	"uuid"
-
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
@@ -40,7 +38,7 @@ type SellerFacing struct {
 }
 
 type PublicationPreview struct {
-	ApprovalID       uuid.UUID
+	ApprovalID       ids.PublicationApprovalID
 	ApprovalVersion  int32
 	AudienceHash     string
 	SellerFacingHash string
@@ -50,7 +48,7 @@ type PublicationPreview struct {
 }
 
 type Publication struct {
-	ID               uuid.UUID
+	ID               ids.RfqPublicationID
 	Version          int32
 	State            string
 	AudienceHash     string
@@ -60,18 +58,20 @@ type Publication struct {
 }
 
 type RfqInvite struct {
-	InviteID uuid.UUID
+	InviteID ids.PublicationInviteID
 	StoreID  ids.StoreID
 }
 
 type RfqPublished struct {
-	PublicationID, RequestID, ApprovalID uuid.UUID
-	BuyerID                              ids.BuyerID
-	PublishedAt                          time.Time
-	Invites                              []RfqInvite
+	PublicationID ids.RfqPublicationID
+	RequestID     ids.ProcurementRequestID
+	ApprovalID    ids.PublicationApprovalID
+	BuyerID       ids.BuyerID
+	PublishedAt   time.Time
+	Invites       []RfqInvite
 }
 
 type ReferenceImage struct {
-	ID        uuid.UUID
+	ID        ids.ReferenceImageID
 	ObjectKey string
 }

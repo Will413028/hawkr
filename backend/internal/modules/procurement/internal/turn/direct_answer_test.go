@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/planner"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/slots"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -314,7 +315,7 @@ func TestPlanAnswerRejectsUnitSlotBecauseUnitAnswersUseQuantity(t *testing.T) {
 }
 
 func TestCheckReferenceImagesRefusesWrongSlotCountAndShape(t *testing.T) {
-	id := uuid.NewV7()
+	id := ids.New[ids.ReferenceImageID](uuid.NewV7)
 	upload := func(token string) ReferenceImageInput { return ReferenceImageInput{StagedToken: token} }
 	for name, tc := range map[string]struct {
 		slot   model.SlotKey

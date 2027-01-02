@@ -176,15 +176,15 @@ type LockUnusedTagsByStoreParams struct {
 	MaxRows int32
 }
 
-func (q *Queries) LockUnusedTagsByStore(ctx context.Context, arg LockUnusedTagsByStoreParams) ([]uuid.UUID, error) {
+func (q *Queries) LockUnusedTagsByStore(ctx context.Context, arg LockUnusedTagsByStoreParams) ([]ids.CustomerTagID, error) {
 	rows, err := q.db.Query(ctx, lockUnusedTagsByStore, arg.StoreID, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.CustomerTagID{}
 	for rows.Next() {
-		var id uuid.UUID
+		var id ids.CustomerTagID
 		if err := rows.Scan(&id); err != nil {
 			return nil, err
 		}

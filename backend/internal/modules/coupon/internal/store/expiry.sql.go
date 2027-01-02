@@ -39,7 +39,7 @@ type ClaimExpiringVouchersParams struct {
 
 type ClaimExpiringVouchersRow struct {
 	ID         ids.VoucherID
-	CampaignID uuid.UUID
+	CampaignID ids.CampaignID
 	BuyerID    ids.BuyerID
 	Title      string
 	EndAt      time.Time

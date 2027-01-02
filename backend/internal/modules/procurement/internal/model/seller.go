@@ -3,7 +3,7 @@ package model
 import (
 	"time"
 
-	"uuid"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 const (
@@ -46,16 +46,16 @@ type QuoteInput struct {
 }
 
 type SellerPublicationSummary struct {
-	PublicationID    uuid.UUID
+	PublicationID    ids.RfqPublicationID
 	Version          int32
 	SellerFacingHash string
 	PublishedAt      time.Time
 }
 
 type SellerResponseVersion struct {
-	ResponseID          uuid.UUID
+	ResponseID          ids.SellerResponseID
 	Version             int32
-	PublicationID       uuid.UUID
+	PublicationID       ids.RfqPublicationID
 	Status              string
 	PayloadHash         string
 	SubmittedAt         time.Time
@@ -93,8 +93,8 @@ type SellerPublicationDetail struct {
 }
 
 type ResponseClosure struct {
-	ResponseID        uuid.UUID
-	PublicationID     uuid.UUID
+	ResponseID        ids.SellerResponseID
+	PublicationID     ids.RfqPublicationID
 	LatestVersion     int32
 	WithdrawnVersion  int32
 	WriteClosedAt     *time.Time

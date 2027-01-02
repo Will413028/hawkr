@@ -15,11 +15,23 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AccountID"
+          - column: "offboarding.deletion_requests.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "DeletionRequestID"
+          - column: "offboarding.request_attempts.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "RequestAttemptID"
           - column: "offboarding.request_attempts.operator_admin_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AdminID"
               pointer: true
+          - column: "offboarding.request_attempts.request_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "DeletionRequestID"
           - db_type: "uuid"
             go_type:
               import: "uuid"

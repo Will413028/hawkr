@@ -85,7 +85,7 @@ func uploadSecureVia(t *testing.T, m *media.Module, who media.Uploader, data []b
 	return media.SecureUploadResult{Token: b.Token, ContentType: last.ContentType, SizeBytes: last.SizeBytes, ExpiresAt: last.ExpiresAt}
 }
 
-func secureRow(t *testing.T, f *fixture, token string) (uploadID uuid.UUID, assetID ids.AssetID) {
+func secureRow(t *testing.T, f *fixture, token string) (uploadID ids.UploadID, assetID ids.AssetID) {
 	t.Helper()
 	h := sha256.Sum256([]byte(token))
 	if err := f.d.Pool().QueryRow(t.Context(), `SELECT id, asset_id FROM media.staged_uploads WHERE token_hash = $1`, h[:]).Scan(&uploadID, &assetID); err != nil {
@@ -516,7 +516,7 @@ func TestGC_ReclaimsExpiredUploadingSessionChunksAndOrphans(t *testing.T) {
 	if _, err := putChunk(f, owner, b.Token, 0, data[:b.ChunkSize]); err != nil {
 		t.Fatal(err)
 	}
-	var uploadID uuid.UUID
+	var uploadID ids.UploadID
 	var assetID ids.AssetID
 	h := sha256.Sum256([]byte(b.Token))
 	if err := f.d.Pool().QueryRow(t.Context(), `SELECT id, planned_asset_id FROM media.staged_uploads WHERE token_hash = $1`, h[:]).Scan(&uploadID, &assetID); err != nil {
@@ -658,7 +658,7 @@ func TestAdvanceSecureUpload_SkippedIndexAdvancesNothing(t *testing.T) {
 	}
 }
 
-func stagedIDs(t *testing.T, f *fixture, token string) (uploadID uuid.UUID, assetID ids.AssetID) {
+func stagedIDs(t *testing.T, f *fixture, token string) (uploadID ids.UploadID, assetID ids.AssetID) {
 	t.Helper()
 	h := sha256.Sum256([]byte(token))
 	if err := f.d.Pool().QueryRow(t.Context(), `SELECT id, planned_asset_id FROM media.staged_uploads WHERE token_hash = $1`, h[:]).Scan(&uploadID, &assetID); err != nil {
@@ -775,9 +775,9 @@ func TestSecureUpload_PutFailureLeavesSessionResumable(t *testing.T) {
 	}
 }
 
-func insertCraftedSecure(t *testing.T, f *fixture, state string) (uploadID uuid.UUID, assetID ids.AssetID) {
+func insertCraftedSecure(t *testing.T, f *fixture, state string) (uploadID ids.UploadID, assetID ids.AssetID) {
 	t.Helper()
-	uploadID, assetID = uuid.New(), ids.New[ids.AssetID](uuid.New)
+	uploadID, assetID = ids.New[ids.UploadID](uuid.New), ids.New[ids.AssetID](uuid.New)
 	now := f.clock.Now()
 	if _, err := f.d.Pool().Exec(t.Context(), `INSERT INTO media.staged_uploads (id, token_hash, uploader_account_id, visibility, declared_size, declared_content_type, state, final_key,
 			planned_asset_id, chunk_count, next_index, kek_id, wrapped_dek, expires_at, created_at, updated_at)

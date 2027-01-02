@@ -5,6 +5,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 )
 
@@ -18,7 +19,7 @@ func maskForStore(o *model.Order) {
 	o.PersonalDataClearedAt = o.RecipientHiddenAt
 }
 
-func (s *Service) StoreEvidenceHidden(ctx context.Context, evidenceID uuid.UUID) (bool, error) {
+func (s *Service) StoreEvidenceHidden(ctx context.Context, evidenceID ids.AfterSaleEvidenceID) (bool, error) {
 	orderID, err := s.EvidenceOrder(ctx, evidenceID)
 	if err != nil {
 		return false, err

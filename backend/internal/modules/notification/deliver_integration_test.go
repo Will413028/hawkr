@@ -60,16 +60,16 @@ type deliveryState struct {
 	Locale *string
 }
 
-func (f *fixture) deliveryID(t *testing.T, account ids.AccountID, channel string) uuid.UUID {
+func (f *fixture) deliveryID(t *testing.T, account ids.AccountID, channel string) ids.DeliveryID {
 	t.Helper()
-	var id uuid.UUID
+	var id ids.DeliveryID
 	if err := f.db.Pool().QueryRow(context.Background(), `SELECT id FROM notification.deliveries WHERE account_id = $1 AND channel = $2`, account, channel).Scan(&id); err != nil {
 		t.Fatalf("帳號 %s 的 %s 投遞紀錄：%v", account, channel, err)
 	}
 	return id
 }
 
-func (f *fixture) state(t *testing.T, id uuid.UUID) deliveryState {
+func (f *fixture) state(t *testing.T, id ids.DeliveryID) deliveryState {
 	t.Helper()
 	var s deliveryState
 	err := f.db.Pool().QueryRow(context.Background(),
@@ -80,7 +80,7 @@ func (f *fixture) state(t *testing.T, id uuid.UUID) deliveryState {
 	return s
 }
 
-func (f *fixture) deliver(id uuid.UUID, final bool) error {
+func (f *fixture) deliver(id ids.DeliveryID, final bool) error {
 	return f.module.deliver.Deliver(context.Background(), id, final)
 }
 
@@ -107,14 +107,14 @@ func (f *fixture) tokens(t *testing.T, account ids.AccountID) []string {
 	return out
 }
 
-func (f *fixture) pushDelivery(t *testing.T, account ids.AccountID, event string) uuid.UUID {
+func (f *fixture) pushDelivery(t *testing.T, account ids.AccountID, event string) ids.DeliveryID {
 	t.Helper()
 	f.accept(t, "test_push", pushParams{AccountID: account, EventID: event})
 	f.run(t)
 	return f.deliveryID(t, account, "PUSH")
 }
 
-func (f *fixture) emailDelivery(t *testing.T, account ids.AccountID) uuid.UUID {
+func (f *fixture) emailDelivery(t *testing.T, account ids.AccountID) ids.DeliveryID {
 	t.Helper()
 	f.publish(t, suspended(account, ids.New[ids.MeasureID](uuid.NewV7)))
 	f.run(t)
@@ -149,7 +149,7 @@ func TestPushTransientErrorIsRetriedAndDeliveredOnce(t *testing.T) {
 	if n := f.push.Delivered(); n != 1 {
 		t.Fatalf("送出 %d 次，預期只有 1 次", n)
 	}
-	var item uuid.UUID
+	var item ids.InboxItemID
 	if err := f.db.Pool().QueryRow(context.Background(), `SELECT id FROM notification.inbox_items WHERE account_id = $1`, acct).Scan(&item); err != nil {
 		t.Fatal(err)
 	}
@@ -291,12 +291,12 @@ func TestBuyerAudienceNeverPushesToTheSellerApp(t *testing.T) {
 	buyerPush := f.pushDelivery(t, acct, "buyer-event")
 	f.accept(t, "test_store_note", storeNoteParams{AccountID: acct, StoreID: idfixture.Store(11), EventID: "store-event"})
 	f.run(t)
-	var storePush uuid.UUID
+	var storePush ids.DeliveryID
 	if err := f.db.Pool().QueryRow(context.Background(), `SELECT id FROM notification.deliveries WHERE account_id = $1 AND audience = 'STORE' AND channel = 'PUSH'`, acct).Scan(&storePush); err != nil {
 		t.Fatal(err)
 	}
 
-	for _, id := range []uuid.UUID{buyerPush, storePush} {
+	for _, id := range []ids.DeliveryID{buyerPush, storePush} {
 		if err := f.deliver(id, false); err != nil {
 			t.Fatal(err)
 		}
@@ -529,7 +529,7 @@ func TestDeliveryToADeletedRecipientFailsWithoutSentText(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for _, id := range []uuid.UUID{pushID, emailID} {
+	for _, id := range []ids.DeliveryID{pushID, emailID} {
 		if err := f.deliver(id, false); err != nil {
 			t.Fatal(err)
 		}
@@ -562,7 +562,7 @@ func TestAClosedBuyersPendingDeliveriesAreNeverSent(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for _, id := range []uuid.UUID{pushID, emailID} {
+	for _, id := range []ids.DeliveryID{pushID, emailID} {
 		if err := f.deliver(id, false); err != nil {
 			t.Fatal(err)
 		}
@@ -785,7 +785,7 @@ func TestAnnouncementPushIsDeliveredWithTheAnnouncementText(t *testing.T) {
 	mustExec(t, f.db, `INSERT INTO notification.device_tokens (token, account_id, app, last_registered_at) VALUES ('tok', $1, 'BUYER', $2)`, acct, epoch)
 	a := f.create(t, announce.CreateInput{Audiences: []string{"BUYER"}})
 	f.drain(t)
-	var id uuid.UUID
+	var id ids.DeliveryID
 	if err := f.db.Pool().QueryRow(context.Background(), `SELECT id FROM notification.deliveries WHERE intent_id = $1 AND account_id = $2`, a.ID, acct).Scan(&id); err != nil {
 		t.Fatal(err)
 	}

@@ -10,7 +10,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
@@ -53,10 +52,10 @@ func wantField(t *testing.T, what string, err error, field string) {
 	}
 }
 
-func newConversation(ctx context.Context, t *testing.T, d *db.DB, buyerID ids.BuyerID, at time.Time) uuid.UUID {
+func newConversation(ctx context.Context, t *testing.T, d *db.DB, buyerID ids.BuyerID, at time.Time) ids.ProcurementConversationID {
 	t.Helper()
 	q := store.New(d.Conn(ctx))
-	req, conv := id(), id()
+	req, conv := ids.New[ids.ProcurementRequestID](id), ids.New[ids.ProcurementConversationID](id)
 	if err := q.InsertRequest(ctx, store.InsertRequestParams{ID: req, BuyerID: &buyerID, Now: at}); err != nil {
 		t.Fatal(err)
 	}
@@ -73,13 +72,13 @@ func TestReadMethodsAreNotFoundForAnotherBuyerOrUnknownIDs(t *testing.T) {
 	var other = idfixture.Buyer(8)
 	_, err := m.GetSnapshot(ctx, other, c.request)
 	wantKind(t, "GetSnapshot 別人的", err, apperr.KindNotFound)
-	_, err = m.GetSnapshot(ctx, idfixture.Buyer(7), id())
+	_, err = m.GetSnapshot(ctx, idfixture.Buyer(7), ids.New[ids.ProcurementRequestID](id))
 	wantKind(t, "GetSnapshot 不存在", err, apperr.KindNotFound)
 	_, err = m.GetConversationMessages(ctx, other, c.conversation)
 	wantKind(t, "GetConversationMessages 別人的", err, apperr.KindNotFound)
 	wantKind(t, "RenameConversation 別人的", m.RenameConversation(ctx, other, c.conversation, "新名字"), apperr.KindNotFound)
 	wantKind(t, "DeleteConversation 別人的", m.DeleteConversation(ctx, other, c.conversation), apperr.KindNotFound)
-	wantKind(t, "DeleteConversation 不存在", m.DeleteConversation(ctx, idfixture.Buyer(7), id()), apperr.KindNotFound)
+	wantKind(t, "DeleteConversation 不存在", m.DeleteConversation(ctx, idfixture.Buyer(7), ids.New[ids.ProcurementConversationID](id)), apperr.KindNotFound)
 	_, err = m.GetCandidateSearch(ctx, other, c.request, c.run, uitext.ZhTW)
 	wantKind(t, "GetCandidateSearch 別人的", err, apperr.KindNotFound)
 	if n := count(ctx, t, d, "conversations", "id = $1 AND deleted_at IS NULL", c.conversation); n != 1 {
@@ -139,17 +138,17 @@ func TestGetSnapshotIsKeyedByRequestAndRecomputesTheHash(t *testing.T) {
 	wantKind(t, "對話已刪除的需求", err, apperr.KindNotFound)
 }
 
-func partialRequest(ctx context.Context, t *testing.T, d *db.DB, buyerID ids.BuyerID) uuid.UUID {
+func partialRequest(ctx context.Context, t *testing.T, d *db.DB, buyerID ids.BuyerID) ids.ProcurementRequestID {
 	t.Helper()
 	q := store.New(d.Conn(ctx))
-	req := id()
+	req := ids.New[ids.ProcurementRequestID](id)
 	if err := q.InsertRequest(ctx, store.InsertRequestParams{ID: req, BuyerID: &buyerID, Now: epoch}); err != nil {
 		t.Fatal(err)
 	}
-	if n, err := q.InsertRevision(ctx, store.InsertRevisionParams{ID: id(), RequestID: req, BuyerID: &buyerID, RevisionNo: 1, Item: ptr("外套"), Now: epoch}); err != nil || n != 1 {
+	if n, err := q.InsertRevision(ctx, store.InsertRevisionParams{ID: ids.New[ids.RequestRevisionID](id), RequestID: req, BuyerID: &buyerID, RevisionNo: 1, Item: ptr("外套"), Now: epoch}); err != nil || n != 1 {
 		t.Fatalf("InsertRevision n=%d err=%v", n, err)
 	}
-	if err := q.InsertConversation(ctx, store.InsertConversationParams{ID: id(), BuyerID: buyerID, RequestID: req, Now: epoch}); err != nil {
+	if err := q.InsertConversation(ctx, store.InsertConversationParams{ID: ids.New[ids.ProcurementConversationID](id), BuyerID: buyerID, RequestID: req, Now: epoch}); err != nil {
 		t.Fatal(err)
 	}
 	return req
@@ -184,7 +183,7 @@ func TestGetSnapshotOpenInterruptOutsideTheItemCardIsTheOpenConfirmation(t *test
 	if _, err := d.Pool().Exec(ctx, `UPDATE procurement.agent_runs SET status = 'WAITING_FOR_INPUT' WHERE id = $1`, c.run); err != nil {
 		t.Fatal(err)
 	}
-	irq := id()
+	irq := ids.New[ids.AgentInterruptID](id)
 	if err := store.New(d.Conn(ctx)).InsertInterrupt(ctx, store.InsertInterruptParams{ID: irq, RunID: c.run, Payload: []byte(quantityCard), Now: epoch}); err != nil {
 		t.Fatal(err)
 	}
@@ -210,7 +209,7 @@ func TestGetConversationMessagesMatchesTheRuntimeSnapshot(t *testing.T) {
 	}
 	rt, _ := m.GetRuntimeSnapshot(ctx, idfixture.Buyer(7), c.conversation)
 	if got.ConversationID != c.conversation || got.RequestID != c.request || got.Status != "CLARIFYING" || len(got.Messages) != 2 ||
-		got.Messages[0].Role != "USER" || got.Messages[1].Role != "ASSISTANT" || got.Messages[1].ID != c.turn || len(rt.Messages) != len(got.Messages) {
+		got.Messages[0].Role != "USER" || got.Messages[1].Role != "ASSISTANT" || got.Messages[1].ID != c.turn.UUID() || len(rt.Messages) != len(got.Messages) {
 		t.Errorf("訊息：%+v", got)
 	}
 }
@@ -244,7 +243,7 @@ func TestListConversationsPageSizeRules(t *testing.T) {
 func TestListConversationsTokenPagingHasNoGapsOrDuplicatesEvenWithEqualUpdatedAt(t *testing.T) {
 	ctx := context.Background()
 	m, d := runtimeModule(t)
-	var all []uuid.UUID
+	var all []ids.ProcurementConversationID
 	same := epoch.Add(time.Minute)
 	for i := range 9 {
 		at := same
@@ -259,7 +258,7 @@ func TestListConversationsTokenPagingHasNoGapsOrDuplicatesEvenWithEqualUpdatedAt
 	if err := m.DeleteConversation(ctx, idfixture.Buyer(7), gone); err != nil {
 		t.Fatal(err)
 	}
-	var seen []uuid.UUID
+	var seen []ids.ProcurementConversationID
 	var last time.Time
 	token := ""
 	for pages := 0; ; pages++ {
@@ -287,7 +286,7 @@ func TestListConversationsTokenPagingHasNoGapsOrDuplicatesEvenWithEqualUpdatedAt
 	if len(seen) != len(all) {
 		t.Fatalf("共 %d 筆，要 %d（不漏）", len(seen), len(all))
 	}
-	byString := func(a, b uuid.UUID) int { return strings.Compare(a.String(), b.String()) }
+	byString := func(a, b ids.ProcurementConversationID) int { return strings.Compare(a.String(), b.String()) }
 	slices.SortFunc(all, byString)
 	got := slices.Clone(seen)
 	slices.SortFunc(got, byString)
@@ -366,7 +365,7 @@ func TestDatabaseRejectsATitleOver40RunesAndKeepsTheWhitespaceCheck(t *testing.T
 	}
 }
 
-func setJob(ctx context.Context, t *testing.T, d *db.DB, run uuid.UUID, job int64) {
+func setJob(ctx context.Context, t *testing.T, d *db.DB, run ids.AgentRunID, job int64) {
 	t.Helper()
 	if err := store.New(d.Conn(ctx)).SetRunJob(ctx, store.SetRunJobParams{ID: run, JobID: &job}); err != nil {
 		t.Fatal(err)
@@ -446,7 +445,7 @@ func TestGetCandidateSearchHasThreeShapes(t *testing.T) {
 	if _, err := d.Pool().Exec(ctx, `UPDATE procurement.agent_runs SET status = 'SUCCEEDED', completed_at = $2 WHERE id = $1`, c.run, epoch); err != nil {
 		t.Fatal(err)
 	}
-	searchRun := id()
+	searchRun := ids.New[ids.AgentRunID](id)
 	q := store.New(d.Conn(ctx))
 	if n, err := q.InsertRun(ctx, store.InsertRunParams{ID: searchRun, BuyerID: idfixture.Buyer(7), RequestID: c.request, ConversationID: &c.conversation, CandidateSetID: &c.candidateSet,
 		RunType: "CANDIDATE_SEARCH", ClientRequestID: id(), Now: epoch}); err != nil || n != 1 {
@@ -491,11 +490,11 @@ func TestGetCandidateSearchHasThreeShapes(t *testing.T) {
 
 	_, err = m.GetCandidateSearch(ctx, idfixture.Buyer(7), c.request, c.run, uitext.ZhTW)
 	wantKind(t, "TURN 類型的 run", err, apperr.KindNotFound)
-	_, err = m.GetCandidateSearch(ctx, idfixture.Buyer(7), id(), searchRun, uitext.ZhTW)
+	_, err = m.GetCandidateSearch(ctx, idfixture.Buyer(7), ids.New[ids.ProcurementRequestID](id), searchRun, uitext.ZhTW)
 	wantKind(t, "不屬於這個需求", err, apperr.KindNotFound)
 	sibling := seed(ctx, t, q, idfixture.Buyer(7), false)
 	_, err = m.GetCandidateSearch(ctx, idfixture.Buyer(7), sibling.request, searchRun, uitext.ZhTW)
 	wantKind(t, "同一買家另一個需求的 run", err, apperr.KindNotFound)
-	_, err = m.GetCandidateSearch(ctx, idfixture.Buyer(7), c.request, id(), uitext.ZhTW)
+	_, err = m.GetCandidateSearch(ctx, idfixture.Buyer(7), c.request, ids.New[ids.AgentRunID](id), uitext.ZhTW)
 	wantKind(t, "不存在的 run", err, apperr.KindNotFound)
 }

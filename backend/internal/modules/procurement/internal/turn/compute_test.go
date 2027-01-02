@@ -325,8 +325,8 @@ func TestRevisionMapperKeepsEveryFieldAndTheCategoryID(t *testing.T) {
 func TestTurnResultEventShape(t *testing.T) {
 	rs := &fakeResolver{res: resolver.Resolution{Matches: []resolver.Match{match(1, "a", "x > a"), match(2, "b", "y > b")}}}
 	d := decideOK(t, rs, priorState{requestOf: statusClarifying}, slots.Patch{Item: sp("a"), BudgetPerUnit: ip(30)})
-	intr := uuid.NewV7()
-	id := turnIDs{request: uuid.NewV7(), conversation: uuid.NewV7(), revision: uuid.NewV7(), turn: uuid.NewV7(), run: uuid.NewV7()}
+	intr := ids.New[ids.AgentInterruptID](uuid.NewV7)
+	id := turnIDs{request: ids.New[ids.ProcurementRequestID](uuid.NewV7), conversation: ids.New[ids.ProcurementConversationID](uuid.NewV7), revision: ids.New[ids.RequestRevisionID](uuid.NewV7), turn: ids.New[ids.TurnID](uuid.NewV7), run: ids.New[ids.AgentRunID](uuid.NewV7)}
 	b, err := turnResultEvent(d, id, now, intr)
 	if err != nil {
 		t.Fatal(err)
@@ -355,7 +355,7 @@ func TestTurnResultEventShape(t *testing.T) {
 		t.Error("quota 不填（Q7）")
 	}
 	d.interrupt = nil
-	b, _ = turnResultEvent(d, id, now, uuid.UUID{})
+	b, _ = turnResultEvent(d, id, now, ids.AgentInterruptID{})
 	if strings.Contains(string(b), `"interrupt"`) {
 		t.Errorf("沒有中斷時不帶 interrupt：%s", b)
 	}

@@ -13,6 +13,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func TestTheCreatedLowerBoundIsTheFirstCallMinusTheClockSkew(t *testing.T) {
@@ -32,8 +33,8 @@ func TestTheCreatedLowerBoundIsTheFirstCallMinusTheClockSkew(t *testing.T) {
 
 func TestTransferGroupIsThePaymentID(t *testing.T) {
 	t.Parallel()
-	id := uuid.NewV7()
-	if TransferGroupOf(id) != id.String() || TransferGroupOf(id) == TransferGroupOf(uuid.NewV7()) {
+	id := ids.New[ids.PaymentID](uuid.NewV7)
+	if TransferGroupOf(id) != id.String() || TransferGroupOf(id) == TransferGroupOf(ids.New[ids.PaymentID](uuid.NewV7)) {
 		t.Fatal("transfer_group 不是付款 ID")
 	}
 }

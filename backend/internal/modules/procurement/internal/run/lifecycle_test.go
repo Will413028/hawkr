@@ -16,6 +16,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -110,7 +111,7 @@ func TestCheckTargetRejectsStatesAndReasonsThatAreNotValid(t *testing.T) {
 
 func TestAppendRefusesTheStreamTerminalEvents(t *testing.T) {
 	for _, typ := range []string{EventFinished} {
-		if _, err := (Ledger{}).Append(context.Background(), uuid.NewV7(), typ, []byte(`{}`)); err == nil {
+		if _, err := (Ledger{}).Append(context.Background(), ids.New[ids.AgentRunID](uuid.NewV7), typ, []byte(`{}`)); err == nil {
 			t.Errorf("Append(%s) 要拒絕：結尾事件只隨終態轉換寫入", typ)
 		}
 	}
@@ -177,8 +178,8 @@ func TestDecideMapsRunAndJobStatesAsTheLifecycleDecisionSays(t *testing.T) {
 }
 
 type fakeTx struct {
-	staged    []uuid.UUID
-	committed []uuid.UUID
+	staged    []ids.AgentRunID
+	committed []ids.AgentRunID
 }
 
 func (f *fakeTx) InTx(ctx context.Context, fn func(context.Context) error) error {
@@ -193,14 +194,14 @@ func (f *fakeTx) InTx(ctx context.Context, fn func(context.Context) error) error
 }
 
 func TestReconcileEachIsolatesARowThatFails(t *testing.T) {
-	ids := []uuid.UUID{uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()}
+	runIDs := []ids.AgentRunID{ids.New[ids.AgentRunID](uuid.NewV7), ids.New[ids.AgentRunID](uuid.NewV7), ids.New[ids.AgentRunID](uuid.NewV7), ids.New[ids.AgentRunID](uuid.NewV7)}
 	tx := &fakeTx{}
-	res, err := reconcileEach(context.Background(), tx, ids, func(_ context.Context, id uuid.UUID) (action, error) {
+	res, err := reconcileEach(context.Background(), tx, runIDs, func(_ context.Context, id ids.AgentRunID) (action, error) {
 		tx.staged = append(tx.staged, id)
 		switch id {
-		case ids[1]:
+		case runIDs[1]:
 			return actionSkip, errors.New("job 讀取失敗")
-		case ids[2]:
+		case runIDs[2]:
 			return actionCancel, nil
 		}
 		return actionFail, nil
@@ -208,7 +209,7 @@ func TestReconcileEachIsolatesARowThatFails(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []uuid.UUID{ids[0], ids[2], ids[3]}; !slices.Equal(tx.committed, want) {
+	if want := []ids.AgentRunID{runIDs[0], runIDs[2], runIDs[3]}; !slices.Equal(tx.committed, want) {
 		t.Fatalf("committed = %v，要 %v：一列失敗不得讓其他列回滾或被跳過", tx.committed, want)
 	}
 	if res != (ReconcileResult{Failed: 2, Cancelled: 1, Errors: 1}) {
@@ -236,11 +237,11 @@ func TestReconcileEachStopsOnceTheContextIsDoneWithoutLoggingEachRow(t *testing.
 	}
 	for name, outcomeOf := range cases {
 		t.Run(name, func(t *testing.T) {
-			ids := []uuid.UUID{uuid.NewV7(), uuid.NewV7(), uuid.NewV7()}
+			runIDs := []ids.AgentRunID{ids.New[ids.AgentRunID](uuid.NewV7), ids.New[ids.AgentRunID](uuid.NewV7), ids.New[ids.AgentRunID](uuid.NewV7)}
 			ctx, cancel := context.WithCancel(context.Background())
 			var processed int
 			var logs bytes.Buffer
-			res, err := reconcileEach(ctx, &fakeTx{}, ids, func(ctx context.Context, _ uuid.UUID) (action, error) {
+			res, err := reconcileEach(ctx, &fakeTx{}, runIDs, func(ctx context.Context, _ ids.AgentRunID) (action, error) {
 				processed++
 				cancel()
 				return actionSkip, outcomeOf(ctx)
@@ -318,19 +319,19 @@ func TestOnlyACancelledJobSettlesTheCancelWithoutTheReconciler(t *testing.T) {
 }
 
 func TestCancelAllCancelsEveryRunAndStopsAtTheFirstError(t *testing.T) {
-	ids := []uuid.UUID{uuid.NewV7(), uuid.NewV7(), uuid.NewV7()}
-	var got []uuid.UUID
-	if err := cancelAll(context.Background(), ids, func(_ context.Context, id uuid.UUID) error {
+	runIDs := []ids.AgentRunID{ids.New[ids.AgentRunID](uuid.NewV7), ids.New[ids.AgentRunID](uuid.NewV7), ids.New[ids.AgentRunID](uuid.NewV7)}
+	var got []ids.AgentRunID
+	if err := cancelAll(context.Background(), runIDs, func(_ context.Context, id ids.AgentRunID) error {
 		got = append(got, id)
 		return nil
-	}); err != nil || !slices.Equal(got, ids) {
-		t.Fatalf("cancelled = %v, err = %v，要全部 %v", got, err, ids)
+	}); err != nil || !slices.Equal(got, runIDs) {
+		t.Fatalf("cancelled = %v, err = %v，要全部 %v", got, err, runIDs)
 	}
 	got = nil
 	boom := errors.New("轉換失敗")
-	err := cancelAll(context.Background(), ids, func(_ context.Context, id uuid.UUID) error {
+	err := cancelAll(context.Background(), runIDs, func(_ context.Context, id ids.AgentRunID) error {
 		got = append(got, id)
-		if id == ids[1] {
+		if id == runIDs[1] {
 			return boom
 		}
 		return nil
@@ -369,7 +370,7 @@ func TestLimitsDefaultToTwoInProgressAndTenPerMinute(t *testing.T) {
 }
 
 func TestPublicTransitionRejectsEnteringWaitingForInputWithoutTouchingTheDatabase(t *testing.T) {
-	if _, err := (Ledger{}).Transition(context.Background(), uuid.NewV7(), StatusWaitingForInput, ""); err == nil {
+	if _, err := (Ledger{}).Transition(context.Background(), ids.New[ids.AgentRunID](uuid.NewV7), StatusWaitingForInput, ""); err == nil {
 		t.Fatal("公開的 Transition 要拒絕轉入 WAITING_FOR_INPUT")
 	}
 }

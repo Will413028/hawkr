@@ -39,7 +39,7 @@ func New(d Deps) *Service { return &Service{d: d} }
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
 
-func (s *Service) campaignForStoreFactGate(ctx context.Context, campaignID uuid.UUID) (model.Campaign, error) {
+func (s *Service) campaignForStoreFactGate(ctx context.Context, campaignID ids.CampaignID) (model.Campaign, error) {
 	crow, err := s.q(ctx).GetCampaign(ctx, campaignID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return model.Campaign{}, model.NotFound(ctx, model.ReasonCampaignNotFound)
@@ -102,7 +102,7 @@ type ClaimResult struct {
 	Created bool
 }
 
-func (s *Service) Claim(ctx context.Context, campaignID uuid.UUID, buyerID ids.BuyerID, members model.MemberStores) (ClaimResult, error) {
+func (s *Service) Claim(ctx context.Context, campaignID ids.CampaignID, buyerID ids.BuyerID, members model.MemberStores) (ClaimResult, error) {
 	if buyerID.IsZero() {
 		return ClaimResult{}, model.Invalid(ctx, "BuyerID", model.InvalidBuyerIDInvalid)
 	}
@@ -169,7 +169,7 @@ func (s *Service) Claim(ctx context.Context, campaignID uuid.UUID, buyerID ids.B
 	return res, err
 }
 
-func (s *Service) create(ctx context.Context, q *store.Queries, campaignID uuid.UUID, buyerID ids.BuyerID, origin model.Origin, now time.Time) (model.Voucher, error) {
+func (s *Service) create(ctx context.Context, q *store.Queries, campaignID ids.CampaignID, buyerID ids.BuyerID, origin model.Origin, now time.Time) (model.Voucher, error) {
 	n, err := q.IncrementIssued(ctx, store.IncrementIssuedParams{ID: campaignID, Count: 1, Now: now})
 	if err != nil {
 		return model.Voucher{}, err
@@ -194,7 +194,7 @@ func (s *Service) create(ctx context.Context, q *store.Queries, campaignID uuid.
 }
 
 type IssueInput struct {
-	CampaignID uuid.UUID
+	CampaignID ids.CampaignID
 	BuyerIDs   []ids.BuyerID
 	AdminID    ids.AdminID
 }
@@ -365,7 +365,7 @@ func availability(ctx context.Context, v store.CouponCouponVoucher) error {
 	return model.Precondition(ctx, model.ReasonVoucherUnavailable)
 }
 
-type campaignReader func(context.Context, uuid.UUID) (store.CouponCouponCampaign, error)
+type campaignReader func(context.Context, ids.CampaignID) (store.CouponCouponCampaign, error)
 
 func (s *Service) load(ctx context.Context, q *store.Queries, campaign campaignReader, in LockInput) (store.CouponCouponVoucher, model.Campaign, error) {
 	if in.BuyerID.IsZero() {

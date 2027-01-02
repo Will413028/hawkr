@@ -5,8 +5,6 @@ import (
 	"errors"
 	"time"
 
-	"uuid"
-
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
@@ -45,7 +43,7 @@ const (
 )
 
 type Style struct {
-	ID           uuid.UUID
+	ID           ids.ImageStyleID
 	Name, Label  string
 	Prompt       string
 	ThumbnailKey string
@@ -77,7 +75,7 @@ type TransformOutput struct {
 }
 
 type AdminStyle struct {
-	ID                 uuid.UUID
+	ID                 ids.ImageStyleID
 	Name, Label        string
 	Prompt             string
 	Category           StyleCategory
@@ -105,7 +103,7 @@ type CreateStyleInput struct {
 
 type UpdateStyleInput struct {
 	Actor          Actor
-	ID             uuid.UUID
+	ID             ids.ImageStyleID
 	Version        int64
 	Label, Prompt  string
 	ThumbnailToken string

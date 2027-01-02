@@ -6,8 +6,6 @@ import (
 	"strconv"
 	"strings"
 
-	"uuid"
-
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -18,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -42,11 +41,11 @@ func (h *App) PreviewRfqPrice(ctx context.Context, req *connect.Request[pb.Previ
 		return nil, err
 	}
 	msg := req.Msg
-	requestID, err := rpc.ParseUUID("request_id", msg.GetRequestId())
+	requestID, err := rpc.ParseEntityUUID[ids.ProcurementRequestID]("request_id", msg.GetRequestId())
 	if err != nil {
 		return nil, err
 	}
-	expected, err := rpc.ParseUUID("expected_revision_id", msg.GetExpectedRevisionId())
+	expected, err := rpc.ParseEntityUUID[ids.RequestRevisionID]("expected_revision_id", msg.GetExpectedRevisionId())
 	if err != nil {
 		return nil, err
 	}
@@ -82,7 +81,7 @@ func (h *App) PreviewRfqPublication(ctx context.Context, req *connect.Request[pb
 		return nil, err
 	}
 	msg := req.Msg
-	requestID, err := rpc.ParseUUID("request_id", msg.GetRequestId())
+	requestID, err := rpc.ParseEntityUUID[ids.ProcurementRequestID]("request_id", msg.GetRequestId())
 	if err != nil {
 		return nil, err
 	}
@@ -90,7 +89,7 @@ func (h *App) PreviewRfqPublication(ctx context.Context, req *connect.Request[pb
 	if err != nil {
 		return nil, err
 	}
-	expected, err := rpc.ParseUUID("expected_revision_id", msg.GetExpectedRevisionId())
+	expected, err := rpc.ParseEntityUUID[ids.RequestRevisionID]("expected_revision_id", msg.GetExpectedRevisionId())
 	if err != nil {
 		return nil, err
 	}
@@ -103,14 +102,14 @@ func (h *App) PreviewRfqPublication(ctx context.Context, req *connect.Request[pb
 		LowerBoundAmount: lower, UpperBoundAmount: upper, BuyerNote: msg.GetBuyerNote(),
 	}
 	if raw := msg.GetCandidateSetId(); raw != "" {
-		id, err := rpc.ParseUUID("candidate_set_id", raw)
+		id, err := rpc.ParseEntityUUID[ids.CandidateSetID]("candidate_set_id", raw)
 		if err != nil {
 			return nil, err
 		}
 		in.CandidateSetID = id
 	}
 	for i, raw := range msg.GetSelectedCandidateIds() {
-		id, err := uuid.Parse(raw)
+		id, err := ids.Parse[ids.CandidateID](raw)
 		if err != nil || len(raw) != 36 {
 			return nil, rpc.WithFieldPaths(apperr.DeveloperOnly(apperr.KindInvalidInput, fmt.Sprintf("selected_candidate_ids[%d] must be a valid ID", i)).On(apperr.IndexedField("SelectedCandidateIDs", i)), publishPaths)
 		}
@@ -141,7 +140,7 @@ func (h *App) ExecuteRfqPublication(ctx context.Context, req *connect.Request[pb
 		return nil, err
 	}
 	msg := req.Msg
-	requestID, err := rpc.ParseUUID("request_id", msg.GetRequestId())
+	requestID, err := rpc.ParseEntityUUID[ids.ProcurementRequestID]("request_id", msg.GetRequestId())
 	if err != nil {
 		return nil, err
 	}
@@ -149,7 +148,7 @@ func (h *App) ExecuteRfqPublication(ctx context.Context, req *connect.Request[pb
 	if err != nil {
 		return nil, err
 	}
-	approvalID, err := rpc.ParseUUID("approval_id", msg.GetApprovalId())
+	approvalID, err := rpc.ParseEntityUUID[ids.PublicationApprovalID]("approval_id", msg.GetApprovalId())
 	if err != nil {
 		return nil, err
 	}
@@ -157,7 +156,7 @@ func (h *App) ExecuteRfqPublication(ctx context.Context, req *connect.Request[pb
 	if err != nil || version < 1 {
 		return nil, rpc.DeveloperFieldError("approval_version", "approval_version must be the approval version returned by the preview")
 	}
-	expected, err := rpc.ParseUUID("expected_revision_id", msg.GetExpectedRevisionId())
+	expected, err := rpc.ParseEntityUUID[ids.RequestRevisionID]("expected_revision_id", msg.GetExpectedRevisionId())
 	if err != nil {
 		return nil, err
 	}

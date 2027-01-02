@@ -3,17 +3,17 @@ package model
 import (
 	"time"
 
-	"uuid"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type RequestSnapshot struct {
-	RequestID        uuid.UUID
-	RevisionID       uuid.UUID
+	RequestID        ids.ProcurementRequestID
+	RevisionID       ids.RequestRevisionID
 	Status           string
 	Slots            RequirementSlots
 	MissingRequired  []SlotKey
 	Runs             []RunSummary
-	ActiveRunID      *uuid.UUID
+	ActiveRunID      *ids.AgentRunID
 	OpenConfirmation *OpenConfirmation
 	PublishedRfq     *PublishedRfq
 	PendingQuestion  *ClarifyQuestion
@@ -43,7 +43,7 @@ type ItemResolution struct {
 }
 
 type ConversationSummary struct {
-	ID                 uuid.UUID
+	ID                 ids.ProcurementConversationID
 	Title              string
 	LastMessagePreview string
 	UpdateTime         time.Time
@@ -55,17 +55,17 @@ type ConversationPage struct {
 }
 
 type ConversationMessages struct {
-	ConversationID uuid.UUID
-	RequestID      uuid.UUID
+	ConversationID ids.ProcurementConversationID
+	RequestID      ids.ProcurementRequestID
 	Status         string
 	Title          string
 	Messages       []ConversationMessage
 }
 
 type CandidateSearch struct {
-	RequestID      uuid.UUID
-	RunID          uuid.UUID
-	CandidateSetID uuid.UUID
+	RequestID      ids.ProcurementRequestID
+	RunID          ids.AgentRunID
+	CandidateSetID ids.CandidateSetID
 	Status         string
 	FailureReason  string
 	Candidates     []Candidate

@@ -126,7 +126,7 @@ func newFake() *fakeStreams {
 func TestWatchMapsInboxAndSellerWorkspaceSignals(t *testing.T) {
 	fs := newFake()
 	c := setupStream(t, fs, time.Minute)
-	latest := uuid.MustParse("33333333-3333-4333-8333-333333333333")
+	latest := ids.MustParse[ids.InboxItemID]("33333333-3333-4333-8333-333333333333")
 	fs.watcher.events <- notification.StreamEvent{Inbox: &notification.InboxSignal{UnreadCount: 3, LatestItemID: &latest, Hints: []notification.StateHint{notification.StateHintOrder, notification.StateHintAfterSale}}}
 	fs.watcher.events <- notification.StreamEvent{Inbox: &notification.InboxSignal{}}
 	fs.watcher.events <- notification.StreamEvent{Workspace: notification.SellerOrderChanged}
@@ -164,9 +164,9 @@ func TestWatchMapsInboxAndSellerWorkspaceSignals(t *testing.T) {
 func TestWatchMapsNewItemIDsAndTruncation(t *testing.T) {
 	fs := newFake()
 	c := setupStream(t, fs, time.Minute)
-	a := uuid.MustParse("44444444-4444-4444-8444-444444444444")
-	b := uuid.MustParse("55555555-5555-4555-8555-555555555555")
-	fs.watcher.events <- notification.StreamEvent{Inbox: &notification.InboxSignal{UnreadCount: 2, NewItemIDs: []uuid.UUID{a, b}}}
+	a := ids.MustParse[ids.InboxItemID]("44444444-4444-4444-8444-444444444444")
+	b := ids.MustParse[ids.InboxItemID]("55555555-5555-4555-8555-555555555555")
+	fs.watcher.events <- notification.StreamEvent{Inbox: &notification.InboxSignal{UnreadCount: 2, NewItemIDs: []ids.InboxItemID{a, b}}}
 	fs.watcher.events <- notification.StreamEvent{Inbox: &notification.InboxSignal{UnreadCount: 30, NewItemsTruncated: true}}
 	st, err := watch(t, c, noStoreAcct, pb.NotificationAudience_NOTIFICATION_AUDIENCE_BUYER)
 	if err != nil {

@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type rfqFake struct {
@@ -49,7 +50,7 @@ func (f *fakeModule) PreviewRfqPublication(_ context.Context, in procurement.Pre
 	day := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	qty, unit := int32(3), "PIECE"
 	return procurement.PublicationPreview{
-		ApprovalID: rfqID, ApprovalVersion: 1, AudienceHash: "a", SellerFacingHash: "s", ExpiresAt: rfqTime, RecipientCount: 2,
+		ApprovalID: ids.From[ids.PublicationApprovalID](rfqID), ApprovalVersion: 1, AudienceHash: "a", SellerFacingHash: "s", ExpiresAt: rfqTime, RecipientCount: 2,
 		Payload: procurement.SellerFacing{
 			Item: "帆布袋", ItemLabel: "帆布袋", Quantity: &qty, Unit: &unit, DeliveryArea: procurement.DeliveryArea{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000020"}, DeliveryDate: &day, ResponseDate: day, BuyerNote: "請盡快",
 			Spec: "米白", ExactMatchRequired: true, Currency: "TWD", LowerBoundAmount: 100, UpperBoundAmount: 200,
@@ -240,7 +241,7 @@ func TestPreviewRfqPublicationPassesTheAudienceAndMapsThePayload(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if in := m.rfq.previews[1]; in.CandidateSetID != (uuid.UUID{}) || len(in.SelectedCandidateIDs) != 0 || in.ResponseDeadline != nil {
+	if in := m.rfq.previews[1]; !in.CandidateSetID.IsZero() || len(in.SelectedCandidateIDs) != 0 || in.ResponseDeadline != nil {
 		t.Fatalf("沒帶的候選與期限不設值：%+v", in)
 	}
 }
@@ -259,7 +260,7 @@ func TestPreviewRfqPublicationMapsModuleFieldErrorsToTheRequestPaths(t *testing.
 
 func TestExecuteRfqPublicationPassesTheCallerAndMapsTheResult(t *testing.T) {
 	m := &fakeModule{rfq: rfqFake{publicaton: procurement.Publication{
-		ID: rfqID, Version: 1, State: "PUBLISHED", AudienceHash: "a", SellerFacingHash: "s", PublishedAt: rfqTime, Replayed: true,
+		ID: ids.From[ids.RfqPublicationID](rfqID), Version: 1, State: "PUBLISHED", AudienceHash: "a", SellerFacingHash: "s", PublishedAt: rfqTime, Replayed: true,
 	}}}
 	c := setup(t, m)
 	res, err := c.ExecuteRfqPublication(t.Context(), as(connect.NewRequest(&pb.ExecuteRfqPublicationRequest{
@@ -280,7 +281,7 @@ func TestExecuteRfqPublicationPassesTheCallerAndMapsTheResult(t *testing.T) {
 }
 
 func TestExecuteRfqPublicationRejectsAResultItCannotRepresent(t *testing.T) {
-	good := procurement.Publication{ID: rfqID, Version: 1, State: "PUBLISHED", PublishedAt: rfqTime}
+	good := procurement.Publication{ID: ids.From[ids.RfqPublicationID](rfqID), Version: 1, State: "PUBLISHED", PublishedAt: rfqTime}
 	for name, bad := range map[string]procurement.Publication{
 		"沒有狀態":   {ID: good.ID, Version: 1},
 		"不認得的狀態": {ID: good.ID, Version: 1, State: "GONE"},

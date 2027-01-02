@@ -12,6 +12,7 @@ import (
 	contentpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/content/v1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/content"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func bannerPaths(b *adminpb.Banner) rpc.FieldPaths {
@@ -95,7 +96,8 @@ func encodeBannerCursor(scope string, c *content.BannerCursor) string {
 	}
 	b := binary.BigEndian.AppendUint32(nil, uint32(c.DisplayOrder)) //nolint:gosec // cursor encodes the signed sort key as unchanged bits
 	b = binary.BigEndian.AppendUint64(b, uint64(c.CreatedAt.UnixMicro()))
-	b = append(b, c.ID[:]...)
+	id := c.ID.UUID()
+	b = append(b, id[:]...)
 	return rpc.EncodePageToken(scope, b)
 }
 
@@ -107,10 +109,14 @@ func decodeBannerCursor(scope, token string) (*content.BannerCursor, error) {
 	if len(b) != 4+8+16 {
 		return nil, badPageToken()
 	}
+	id, err := ids.Parse[ids.BannerID](uuid.UUID(b[12:]).String())
+	if err != nil {
+		return nil, badPageToken()
+	}
 	c := &content.BannerCursor{
 		DisplayOrder: int32(binary.BigEndian.Uint32(b)),                           //nolint:gosec // cursor restores the original signed bits
 		CreatedAt:    time.UnixMicro(int64(binary.BigEndian.Uint64(b[4:]))).UTC(), //nolint:gosec // cursor restores the original signed bits
-		ID:           uuid.UUID(b[12:]),
+		ID:           id,
 	}
 	return c, nil
 }

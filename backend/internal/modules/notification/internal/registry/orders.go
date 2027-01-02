@@ -20,11 +20,11 @@ const (
 )
 
 type OrderGroupParams struct {
-	BuyerID    ids.BuyerID `json:"buyer_id"`
-	CheckoutID *uuid.UUID  `json:"checkout_id,omitempty"`
-	OrderID    ids.OrderID `json:"order_id"`
-	OrderNos   []string    `json:"order_nos"`
-	OccurredAt time.Time   `json:"occurred_at"`
+	BuyerID    ids.BuyerID     `json:"buyer_id"`
+	CheckoutID *ids.CheckoutID `json:"checkout_id,omitempty"`
+	OrderID    ids.OrderID     `json:"order_id"`
+	OrderNos   []string        `json:"order_nos"`
+	OccurredAt time.Time       `json:"occurred_at"`
 }
 
 type OrderStoreSuspendedParams struct {
@@ -85,9 +85,9 @@ type OrderHandlingDueSoonParams struct {
 }
 
 type TransferSucceededParams struct {
-	StoreID    ids.StoreID `json:"store_id"`
-	TransferID uuid.UUID   `json:"transfer_id"`
-	OccurredAt time.Time   `json:"occurred_at"`
+	StoreID    ids.StoreID    `json:"store_id"`
+	TransferID ids.MovementID `json:"transfer_id"`
+	OccurredAt time.Time      `json:"occurred_at"`
 }
 
 const (
@@ -95,7 +95,9 @@ const (
 	exampleOrderNo2 = "O8N4P1R5Y6WC"
 )
 
-var exampleCheckoutID = uuid.MustParse("0190a000-0000-7000-8000-0000000000e1")
+var exampleCheckoutID = ids.MustParse[ids.CheckoutID]("0190a000-0000-7000-8000-0000000000e1")
+
+var exampleTransferID = ids.MustParse[ids.MovementID]("0190a000-0000-7000-8000-0000000000c2")
 
 var exampleDeadline = exampleAt.Add(72 * time.Hour)
 
@@ -104,7 +106,7 @@ var orderTypes = []Entry{
 	orderNewSeller, orderCancelledByBuyerSeller, orderCancelledBySellerBuyer, orderCancelledByDelegateSeller, orderHandlingDueSoonSeller, orderHandlingOverdueSeller, transferSucceededSeller,
 }
 
-func groupKey(checkoutID *uuid.UUID, orderID ids.OrderID) string {
+func groupKey(checkoutID *ids.CheckoutID, orderID ids.OrderID) string {
 	if checkoutID != nil {
 		return "checkout/" + checkoutID.String()
 	}
@@ -413,5 +415,5 @@ var transferSucceededSeller = Define(Definition[TransferSucceededParams]{
 		return Content{Title: text.TransferSucceededSellerTitle(l), Body: text.TransferSucceededSellerBody(l, text.TransferSucceededSellerBodyArgs{Time: messageTime(l, p.OccurredAt)})}, nil
 	},
 	DeepLink: func(TransferSucceededParams) string { return sellerEarningsPath },
-	Example:  TransferSucceededParams{StoreID: exampleStoreID, TransferID: exampleObject, OccurredAt: exampleAt},
+	Example:  TransferSucceededParams{StoreID: exampleStoreID, TransferID: exampleTransferID, OccurredAt: exampleAt},
 })

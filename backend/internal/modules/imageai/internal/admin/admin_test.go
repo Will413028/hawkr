@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/imageai/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -153,7 +152,7 @@ func TestListStylesRejectsAnUnknownCategoryAndFiltersByCategory(t *testing.T) {
 	}
 }
 
-func updateInput(id [16]byte, version int64) model.UpdateStyleInput {
+func updateInput(id ids.ImageStyleID, version int64) model.UpdateStyleInput {
 	return model.UpdateStyleInput{Actor: actor, ID: id, Version: version, Label: "新名", Prompt: "新提示", DisplayOrder: 5, Enabled: true}
 }
 
@@ -255,7 +254,7 @@ func TestUpdateStyleTokenThatCannotBeConfirmedLeavesTheStyleUntouched(t *testing
 func TestUpdateStyleVersionIsCheckedInsideTheTxBeforeTheDefaultRule(t *testing.T) {
 	h := newHarness(t)
 	s := h.seed("a", "PRODUCT", false, "")
-	h.q.onLock = func(id uuid.UUID) {
+	h.q.onLock = func(id ids.ImageStyleID) {
 		cur := h.q.styles[id]
 		cur.Version++
 		cur.IsDefault = true
@@ -362,7 +361,7 @@ func TestSetDefaultRules(t *testing.T) {
 	})
 	t.Run("不存在是 not_found", func(t *testing.T) {
 		h := newHarness(t)
-		_, err := h.s.SetDefault(ctx, actor, uuid.MustParse("20000000-0000-7000-8000-000000000001"), 0)
+		_, err := h.s.SetDefault(ctx, actor, ids.MustParse[ids.ImageStyleID]("20000000-0000-7000-8000-000000000001"), 0)
 		wantKind(t, err, apperr.KindNotFound)
 	})
 	t.Run("已經是預設：成功、不改任何東西、不寫稽核", func(t *testing.T) {

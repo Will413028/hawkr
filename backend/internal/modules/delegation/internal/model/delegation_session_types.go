@@ -163,13 +163,13 @@ type SellerSession struct {
 
 type SellerSessionPage struct {
 	Sessions []SellerSession
-	Next     *PageKey
+	Next     *PageKey[ids.DelegationSessionID]
 
 	AuditRetentionDays int
 }
 
 type SellerAction struct {
-	ID           uuid.UUID
+	ID           ids.AdminAuditLogID
 	Action       AuditAction
 	Capability   Capability
 	ResourceType AuditResourceType
@@ -181,5 +181,5 @@ type SellerAction struct {
 
 type SellerActionPage struct {
 	Actions []SellerAction
-	Next    *PageKey
+	Next    *PageKey[ids.AdminAuditLogID]
 }

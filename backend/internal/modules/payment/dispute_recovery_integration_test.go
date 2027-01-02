@@ -8,10 +8,10 @@ import (
 	"fmt"
 	"testing"
 	"time"
-	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -61,9 +61,9 @@ func (f *chargeFixture) ruled(t *testing.T, id string, status ChargeDisputeStatu
 	f.syncDispute(t, id)
 }
 
-func (f *chargeFixture) disputeUUID(t *testing.T, external string) uuid.UUID {
+func (f *chargeFixture) disputeUUID(t *testing.T, external string) ids.DisputeID {
 	t.Helper()
-	return uuid.MustParse(f.text(t, "SELECT id::text FROM payment.disputes WHERE external_dispute_id = $1", external))
+	return ids.MustParse[ids.DisputeID](f.text(t, "SELECT id::text FROM payment.disputes WHERE external_dispute_id = $1", external))
 }
 
 func (f *chargeFixture) wantMoved(t *testing.T, orderNo string, want int64) {
@@ -503,7 +503,7 @@ func TestADisputeOfASupersededIntentTakesNothingFromTheSeller(t *testing.T) {
 	f := setupRecovery(t)
 	_, oldExt, newExt := f.repay(t, "R-10")
 	must(t, f.fake.Settle(newExt, PaymentStateSucceeded, f.now))
-	f.sync(t, uuid.MustParse(f.text(t, "SELECT payment_id::text FROM payment.payment_orders WHERE order_no = 'R-10'")))
+	f.sync(t, ids.MustParse[ids.PaymentID](f.text(t, "SELECT payment_id::text FROM payment.payment_orders WHERE order_no = 'R-10'")))
 	amount := f.count(t, "SELECT amount FROM payment.payment_orders WHERE order_no = 'R-10'")
 	id := f.disputeAt(t, oldExt, ChargeDisputeLost, amount, amount)
 	f.enableAccount(t, idfixture.Store(7), "acct_7", true)
@@ -524,15 +524,15 @@ func TestADisputeLostWhileATransferIsInFlightIsTakenBackAfterIt(t *testing.T) {
 	f.release(t, "R-11")
 	f.clearJobs()
 	must(t, f.module.RunSettle(context.Background()))
-	ids := f.jobIDs(t, kindMovementSend, "movement_id")
-	if len(ids) != 1 {
-		t.Fatalf("job=%v", ids)
+	jobIDs := f.jobIDs(t, kindMovementSend, "movement_id")
+	if len(jobIDs) != 1 {
+		t.Fatalf("job=%v", jobIDs)
 	}
 	f.clearJobs()
 	f.disputeOf(t, "R-11", ChargeDisputeLost, 30, 30)
 	f.settle(t)
 	wantShape(t, f.movements(t, "R-11"), "TRANSFER:CALLING:97")
-	must(t, f.sendMovement(ids[0], false))
+	must(t, f.sendMovement(ids.From[ids.MovementID](jobIDs[0]), false))
 	f.settle(t)
 	wantShape(t, f.movements(t, "R-11"), "TRANSFER:SUCCEEDED:97", "REVERSAL:SUCCEEDED:30")
 }

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"time"
-	"uuid"
 
 	"github.com/riverqueue/river"
 
@@ -82,7 +81,7 @@ func (s *Service) EnqueuePurge(ctx context.Context, buyerID ids.BuyerID) error {
 }
 
 type target struct {
-	campaignID uuid.UUID
+	campaignID ids.CampaignID
 	buyerID    ids.BuyerID
 	storeID    *ids.StoreID
 }
@@ -108,11 +107,11 @@ func (s *Service) Purge(ctx context.Context, buyerID ids.BuyerID) error {
 		if err != nil || len(free) == 0 {
 			return err
 		}
-		campaigns := make([]uuid.UUID, len(free))
+		campaigns := make([]ids.CampaignID, len(free))
 		for i, t := range free {
 			campaigns[i] = t.campaignID
 		}
-		_, err = q.DeleteTargetAccounts(ctx, store.DeleteTargetAccountsParams{BuyerID: buyerID, CampaignIds: campaigns})
+		_, err = q.DeleteTargetAccounts(ctx, store.DeleteTargetAccountsParams{BuyerID: buyerID, CampaignIds: ids.UUIDs(campaigns)})
 		return err
 	})
 }

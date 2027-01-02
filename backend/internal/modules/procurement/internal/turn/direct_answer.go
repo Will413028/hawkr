@@ -22,14 +22,14 @@ import (
 
 type AnswerSlotInput struct {
 	BuyerID            ids.BuyerID
-	RequestID          uuid.UUID
+	RequestID          ids.ProcurementRequestID
 	Slot               model.SlotKey
 	OptionID           string
 	FreeText           string
 	UnitOptionID       string
 	Skip               bool
 	DeliveryArea       *model.DeliveryArea
-	ExpectedRevisionID uuid.UUID
+	ExpectedRevisionID ids.RequestRevisionID
 	ClientRequestID    uuid.UUID
 	Locale             uitext.Locale
 	ReferenceImages    *[]ReferenceImageInput
@@ -37,7 +37,7 @@ type AnswerSlotInput struct {
 }
 
 type ReferenceImageInput struct {
-	ID          uuid.UUID
+	ID          ids.ReferenceImageID
 	StagedToken string
 }
 
@@ -63,7 +63,7 @@ type answerPlan struct {
 	fractional         bool
 	message            string
 	destination        *slots.Destination
-	imageIDs           *[]uuid.UUID
+	imageIDs           *[]ids.ReferenceImageID
 }
 
 func planAnswer(in AnswerSlotInput) (answerPlan, error) {
@@ -132,7 +132,7 @@ func checkReferenceImages(in AnswerSlotInput) error {
 	}
 	seen := make(map[ReferenceImageInput]bool, len(images))
 	for i, image := range images {
-		if (image.ID == uuid.Nil()) == (image.StagedToken == "") {
+		if (image.ID.IsZero()) == (image.StagedToken == "") {
 			return apperr.DeveloperOnly(apperr.KindInvalidInput, "each reference image needs exactly one of reference_image_id and staged_token").On(imageField(i))
 		}
 		if seen[image] {

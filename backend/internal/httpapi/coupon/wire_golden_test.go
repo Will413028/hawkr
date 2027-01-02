@@ -8,6 +8,7 @@ import (
 
 func TestCursorWireGolden(t *testing.T) {
 	goldentest.Types(t, "cursor_wire.golden.json",
-		cursor{},
+		campaignCursor{},
+		voucherCursor{},
 	)
 }

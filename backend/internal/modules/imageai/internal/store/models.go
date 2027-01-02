@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
-	"uuid"
 )
 
 type ImageaiQuota struct {
@@ -22,7 +21,7 @@ type ImageaiQuota struct {
 }
 
 type ImageaiStyle struct {
-	ID    uuid.UUID
+	ID    ids.ImageStyleID
 	Name  string
 	Label string
 	// 提示詞，最多 500 個字元（A9-D40，以 Unicode 字元計）

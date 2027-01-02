@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"uuid"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
@@ -48,20 +48,20 @@ func runtimeModule(t *testing.T) (*Module, *db.DB) {
 const itemCard = `{"stage":"ITEM","query":"蘋果","candidates":[{"categoryId":"00000000-0000-7000-8000-000000000021","label":"蘋果","path":"水果 > 蘋果"}],` +
 	`"question":{"slotKey":"SLOT_KEY_ITEM_DISAMBIGUATION","prompt":"你說的是哪一個？","options":[{"optionId":"category-00000000-0000-7000-8000-000000000021","label":"蘋果"},{"optionId":"item-other","label":"其他"}],"allowFreeText":true}}`
 
-func ask(ctx context.Context, t *testing.T, d *db.DB, c chain) uuid.UUID {
+func ask(ctx context.Context, t *testing.T, d *db.DB, c chain) ids.AgentInterruptID {
 	t.Helper()
 	if _, err := d.Pool().Exec(ctx, `UPDATE procurement.agent_runs SET status = 'WAITING_FOR_INPUT' WHERE id = $1`, c.run); err != nil {
 		t.Fatal(err)
 	}
-	irq := id()
+	irq := ids.New[ids.AgentInterruptID](id)
 	if err := store.New(d.Conn(ctx)).InsertInterrupt(ctx, store.InsertInterruptParams{ID: irq, RunID: c.run, Payload: []byte(itemCard), Now: epoch}); err != nil {
 		t.Fatal(err)
 	}
 	return irq
 }
 
-func runsOf(m model.RuntimeSnapshot) []uuid.UUID {
-	var out []uuid.UUID
+func runsOf(m model.RuntimeSnapshot) []ids.AgentRunID {
+	var out []ids.AgentRunID
 	for _, r := range m.Runs {
 		out = append(out, r.RunID)
 	}
@@ -80,10 +80,10 @@ func TestGetRuntimeSnapshotMirrorsTheConversation(t *testing.T) {
 		t.Errorf("識別與狀態：%+v", s)
 	}
 	if len(s.Messages) != 2 || s.Messages[0].Role != "USER" || s.Messages[0].Text != "我要三件外套" ||
-		s.Messages[1].Role != "ASSISTANT" || s.Messages[1].Text != "好的" || s.Messages[1].ID != c.turn {
+		s.Messages[1].Role != "ASSISTANT" || s.Messages[1].Text != "好的" || s.Messages[1].ID != c.turn.UUID() {
 		t.Errorf("每一輪拆成買家與助理兩則：%+v", s.Messages)
 	}
-	if got := runsOf(s); !slices.Equal(got, []uuid.UUID{c.run}) {
+	if got := runsOf(s); !slices.Equal(got, []ids.AgentRunID{c.run}) {
 		t.Errorf("runs = %v", got)
 	}
 	if r := s.Runs[0]; r.RunType != "TURN" || r.Status != "QUEUED" || r.Terminal || r.LastCursor != "" {
@@ -128,7 +128,7 @@ func TestGetRuntimeSnapshotIsNotFoundForAnotherBuyersOrDeletedConversation(t *te
 	if _, err := m.GetRuntimeSnapshot(ctx, idfixture.Buyer(8), c.conversation); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Errorf("別的買家：%v，要 NOT_FOUND", err)
 	}
-	if _, err := m.GetRuntimeSnapshot(ctx, idfixture.Buyer(7), id()); apperr.KindOf(err) != apperr.KindNotFound {
+	if _, err := m.GetRuntimeSnapshot(ctx, idfixture.Buyer(7), ids.New[ids.ProcurementConversationID](id)); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Errorf("不存在：%v，要 NOT_FOUND", err)
 	}
 	if _, err := q.SoftDeleteConversation(ctx, store.SoftDeleteConversationParams{ID: c.conversation, BuyerID: idfixture.Buyer(7), Now: &epoch}); err != nil {
@@ -145,19 +145,19 @@ func TestSnapshotRunsAreTheCurrentRequestsNewestFirstAtMostTwenty(t *testing.T) 
 	q := store.New(d.Conn(ctx))
 	c := seed(ctx, t, q, idfixture.Buyer(7), false)
 	other := seed(ctx, t, q, idfixture.Buyer(7), false)
-	ids := []uuid.UUID{c.run}
+	runIDs := []ids.AgentRunID{c.run}
 	for i := 1; i <= 24; i++ {
-		rid := id()
+		rid := ids.New[ids.AgentRunID](id)
 		if n, err := q.InsertRun(ctx, store.InsertRunParams{ID: rid, BuyerID: idfixture.Buyer(7), RequestID: c.request, ConversationID: &c.conversation, RunType: "TURN", ClientRequestID: id(), QuotaPeriodStart: &epoch, Now: epoch.Add(time.Duration(i) * time.Second)}); err != nil || n != 1 {
 			t.Fatal(n, err)
 		}
-		ids = append(ids, rid)
+		runIDs = append(runIDs, rid)
 	}
 	s, err := m.GetRuntimeSnapshot(ctx, idfixture.Buyer(7), c.conversation)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := slices.Clone(ids[len(ids)-20:])
+	want := slices.Clone(runIDs[len(runIDs)-20:])
 	slices.Reverse(want)
 	if got := runsOf(s); !slices.Equal(got, want) {
 		t.Errorf("runs = %v\n要最新的 20 筆、新到舊 %v", got, want)
@@ -192,7 +192,7 @@ func TestSnapshotOpenConfirmationShowsProcessingWhileAnAnswerRunIsInProgress(t *
 		t.Errorf("等待輸入的 run 不算進行中：%v", s.ActiveRunID)
 	}
 
-	answer := id()
+	answer := ids.New[ids.AgentRunID](id)
 	if n, err := q.InsertRun(ctx, store.InsertRunParams{ID: answer, BuyerID: idfixture.Buyer(7), RequestID: c.request, ConversationID: &c.conversation, InterruptID: &irq, RunType: "CLARIFICATION_RESUME", ClientRequestID: id(), Now: epoch.Add(time.Second)}); err != nil || n != 1 {
 		t.Fatal(n, err)
 	}

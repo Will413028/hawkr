@@ -8,11 +8,10 @@ import (
 	"time"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
-	"uuid"
 )
 
 type ProspectProspect struct {
-	ProspectID       uuid.UUID
+	ProspectID       ids.ProspectID
 	Version          int64
 	DisplayName      string
 	VendorType       string
@@ -22,7 +21,7 @@ type ProspectProspect struct {
 	TaxID            *string
 	ConvertedStoreID *ids.StoreID
 	ConvertedAt      *time.Time
-	MergedInto       *uuid.UUID
+	MergedInto       *ids.ProspectID
 	Category         *string
 	Region           *string
 	ProductSummary   *string
@@ -43,12 +42,12 @@ type ProspectProspect struct {
 }
 
 type ProspectProspectCategory struct {
-	ProspectID uuid.UUID
+	ProspectID ids.ProspectID
 	CategoryID string
 }
 
 type ProspectProspectContact struct {
-	ProspectID    uuid.UUID
+	ProspectID    ids.ProspectID
 	Kind          string
 	Value         string
 	MatchKey      *string
@@ -58,8 +57,8 @@ type ProspectProspectContact struct {
 }
 
 type ProspectProspectDistinctPair struct {
-	LowProspectID      uuid.UUID
-	HighProspectID     uuid.UUID
+	LowProspectID      ids.ProspectID
+	HighProspectID     ids.ProspectID
 	ConfirmedByAdminID ids.AdminID
 	ConfirmedAt        time.Time
 }

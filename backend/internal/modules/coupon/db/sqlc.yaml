@@ -39,6 +39,10 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "BuyerID"
+          - column: "coupon.coupon_campaigns.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "CampaignID"
           - column: "coupon.coupon_campaigns.issuer_admin_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -59,6 +63,14 @@ sql:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "BuyerID"
               pointer: true
+          - column: "coupon.coupon_redemption_logs.campaign_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "CampaignID"
+          - column: "coupon.coupon_redemption_logs.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "CouponRedemptionLogID"
           - column: "coupon.coupon_redemption_logs.operator_admin_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -78,10 +90,18 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "BuyerID"
+          - column: "coupon.coupon_target_accounts.campaign_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "CampaignID"
           - column: "coupon.coupon_vouchers.buyer_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "BuyerID"
+          - column: "coupon.coupon_vouchers.campaign_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "CampaignID"
           - column: "coupon.coupon_vouchers.id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"

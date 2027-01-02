@@ -3,8 +3,6 @@ package model
 import (
 	"time"
 
-	"uuid"
-
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
@@ -21,7 +19,7 @@ type UnverifiableFact struct {
 }
 
 type Candidate struct {
-	ID                uuid.UUID
+	ID                ids.CandidateID
 	StoreID           ids.StoreID
 	Rank              int
 	MatchedFacts      []MatchedFact

@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
-	"uuid"
 )
 
 const clearAcceptanceOrderData = `-- name: ClearAcceptanceOrderData :execrows
@@ -37,7 +36,7 @@ SELECT a.request_id, a.buyer_id, a.store_id FROM procurement.buyer_quote_accepta
 `
 
 type GetAcceptancePartiesRow struct {
-	RequestID uuid.UUID
+	RequestID ids.ProcurementRequestID
 	BuyerID   *ids.BuyerID
 	StoreID   ids.StoreID
 }
@@ -87,9 +86,9 @@ WHERE a.id = $1
 FOR UPDATE OF r
 `
 
-func (q *Queries) LockAcceptanceRequest(ctx context.Context, acceptanceID ids.QuoteAcceptanceID) (uuid.UUID, error) {
+func (q *Queries) LockAcceptanceRequest(ctx context.Context, acceptanceID ids.QuoteAcceptanceID) (ids.ProcurementRequestID, error) {
 	row := q.db.QueryRow(ctx, lockAcceptanceRequest, acceptanceID)
-	var id uuid.UUID
+	var id ids.ProcurementRequestID
 	err := row.Scan(&id)
 	return id, err
 }

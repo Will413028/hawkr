@@ -277,7 +277,7 @@ ORDER BY o.id DESC
 LIMIT sqlc.arg(batch_size)::int;
 
 -- name: ListUnacceptedRefundSources :many
-SELECT c.id FROM ordering.cancellations c
+SELECT c.id::uuid AS id FROM ordering.cancellations c
 WHERE c.order_id = ANY(sqlc.arg(order_ids)::uuid[]) AND c.refund_accepted_at IS NULL
 UNION ALL
 SELECT r.id FROM ordering.return_requests r

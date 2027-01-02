@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"time"
-	"uuid"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
@@ -17,7 +16,7 @@ import (
 )
 
 type ProcessInput struct {
-	UploadID            uuid.UUID
+	UploadID            ids.UploadID
 	Visibility          model.Visibility
 	TmpKey              string
 	FinalKey            string
@@ -40,7 +39,7 @@ const MaxAttempts = model.ProcessMaxAttempts
 const ProcessTimeout = model.ProcessTimeout
 
 type ProcessArgs struct {
-	UploadID uuid.UUID `json:"upload_id" river:"unique"`
+	UploadID ids.UploadID `json:"upload_id" river:"unique"`
 }
 
 func (ProcessArgs) Kind() string { return "media.process_upload" }
@@ -51,12 +50,12 @@ func (ProcessArgs) InsertOpts() river.InsertOpts {
 	return opts
 }
 
-func (s *Service) enqueueProcess(ctx context.Context, id uuid.UUID) error {
+func (s *Service) enqueueProcess(ctx context.Context, id ids.UploadID) error {
 	opts := ProcessArgs{}.InsertOpts()
 	return s.d.Jobs.Enqueue(ctx, ProcessArgs{UploadID: id}, &opts)
 }
 
-func (s *Service) Process(ctx context.Context, id uuid.UUID, attempt, maxAttempts int) error {
+func (s *Service) Process(ctx context.Context, id ids.UploadID, attempt, maxAttempts int) error {
 	if err := model.RequireNoTx(ctx); err != nil {
 		return err
 	}
@@ -171,7 +170,7 @@ func (s *Service) lost(ctx context.Context, row store.MediaStagedUpload) error {
 	return nil
 }
 
-func (s *Service) reject(ctx context.Context, id uuid.UUID, reason model.RejectReason) error {
+func (s *Service) reject(ctx context.Context, id ids.UploadID, reason model.RejectReason) error {
 	ctx = context.WithoutCancel(ctx)
 	r := string(reason)
 	if _, err := s.q(ctx).MarkUploadRejected(ctx, store.MarkUploadRejectedParams{ID: id, Reason: &r, Now: s.d.Now()}); err != nil {

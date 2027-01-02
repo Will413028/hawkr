@@ -13,13 +13,14 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 var errNotRevocable = apperr.ForUser(apperr.KindFailedPrecondition, text.OrderingRefundWaiveNotRevocable())
 
 var errBasisChanged = apperr.ForUser(apperr.KindFailedPrecondition, text.OrderingRefundWaiveBasisChanged())
 
-func (s *Service) WaiveRefund(ctx context.Context, actor adminaudit.Actor, refundID uuid.UUID, reason string) error {
+func (s *Service) WaiveRefund(ctx context.Context, actor adminaudit.Actor, refundID ids.RefundID, reason string) error {
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		refund, err := s.d.Payments.RefundByID(ctx, refundID)
 		if err != nil {
@@ -62,11 +63,11 @@ func (s *Service) revokeRefundBasis(ctx context.Context, kind model.RefundBasisK
 	var err error
 	switch kind {
 	case model.RefundBasisReturn:
-		n, err = q.RevokeReturnRefund(ctx, store.RevokeReturnRefundParams{ID: id, Amount: amount, RevokedAt: now})
+		n, err = q.RevokeReturnRefund(ctx, store.RevokeReturnRefundParams{ID: ids.From[ids.ReturnRequestID](id), Amount: amount, RevokedAt: now})
 	case model.RefundBasisNotReceived:
-		n, err = q.RevokeNotReceivedRefund(ctx, store.RevokeNotReceivedRefundParams{ID: id, Amount: amount, RevokedAt: now})
+		n, err = q.RevokeNotReceivedRefund(ctx, store.RevokeNotReceivedRefundParams{ID: ids.From[ids.NotReceivedReportID](id), Amount: amount, RevokedAt: now})
 	case model.RefundBasisSellerRefund:
-		n, err = q.RevokeSellerRefund(ctx, store.RevokeSellerRefundParams{ID: id, Amount: amount, RevokedAt: now})
+		n, err = q.RevokeSellerRefund(ctx, store.RevokeSellerRefundParams{ID: ids.From[ids.SellerRefundID](id), Amount: amount, RevokedAt: now})
 	}
 	if err != nil {
 		return err
@@ -84,11 +85,11 @@ func (s *Service) RestoreRefundBasis(ctx context.Context, requestKey string) err
 	}
 	switch kind {
 	case model.RefundBasisReturn:
-		return s.q(ctx).RestoreReturnRefund(ctx, id)
+		return s.q(ctx).RestoreReturnRefund(ctx, ids.From[ids.ReturnRequestID](id))
 	case model.RefundBasisNotReceived:
-		return s.q(ctx).RestoreNotReceivedRefund(ctx, id)
+		return s.q(ctx).RestoreNotReceivedRefund(ctx, ids.From[ids.NotReceivedReportID](id))
 	case model.RefundBasisSellerRefund:
-		return s.q(ctx).RestoreSellerRefund(ctx, id)
+		return s.q(ctx).RestoreSellerRefund(ctx, ids.From[ids.SellerRefundID](id))
 	}
 	return nil
 }

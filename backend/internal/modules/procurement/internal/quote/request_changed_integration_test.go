@@ -18,14 +18,14 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-func (f *fixture) acceptability(response uuid.UUID) string {
+func (f *fixture) acceptability(response ids.SellerResponseID) string {
 	f.t.Helper()
 	page, err := f.service().List(context.Background(), f.listIn())
 	must(f.t, err)
 	return byID(page.Responses)[response].Acceptability
 }
 
-func (f *fixture) wantOutdated(response uuid.UUID) {
+func (f *fixture) wantOutdated(response ids.SellerResponseID) {
 	f.t.Helper()
 	if got := f.acceptability(response); got != model.AcceptabilityRequestChanged {
 		f.t.Fatalf("買家列表要標需求已變更，得到 %s", got)
@@ -35,7 +35,7 @@ func (f *fixture) wantOutdated(response uuid.UUID) {
 	f.noAcceptance()
 }
 
-func (f *fixture) wantAcceptable(response uuid.UUID) {
+func (f *fixture) wantAcceptable(response ids.SellerResponseID) {
 	f.t.Helper()
 	if got := f.acceptability(response); got != model.AcceptabilityAcceptable {
 		f.t.Fatalf("買家列表要可接受，得到 %s", got)
@@ -118,7 +118,7 @@ func TestALiveAcceptanceIsReportedBeforeTheChangedRequest(t *testing.T) {
 	}
 }
 
-func (f *fixture) acceptDuringRevision(r uuid.UUID, edit func(*store.InsertRevisionParams)) error {
+func (f *fixture) acceptDuringRevision(r ids.SellerResponseID, edit func(*store.InsertRevisionParams)) error {
 	t := f.t
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -134,7 +134,7 @@ func (f *fixture) acceptDuringRevision(r uuid.UUID, edit func(*store.InsertRevis
 				return err
 			}
 			p := store.InsertRevisionParams{
-				ID: uuid.NewV7(), RevisionNo: f.revisionNo + 1, ParentRevisionID: &f.revision, Item: ptr("帆布袋"), Quantity: ptr(int32(3)), Unit: ptr("PIECE"),
+				ID: ids.New[ids.RequestRevisionID](uuid.NewV7), RevisionNo: f.revisionNo + 1, ParentRevisionID: &f.revision, Item: ptr("帆布袋"), Quantity: ptr(int32(3)), Unit: ptr("PIECE"),
 				RegionCode: ptr("TW"), AdministrativeArea: ptr("63000"), Locality: ptr("63000020"), Now: start, RequestID: f.request, BuyerID: &owner,
 			}
 			edit(&p)

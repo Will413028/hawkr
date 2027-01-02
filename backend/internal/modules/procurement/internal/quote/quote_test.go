@@ -8,6 +8,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 var now = time.Date(2026, 11, 23, 3, 0, 0, 0, time.UTC)
@@ -61,7 +62,7 @@ func TestAcceptability(t *testing.T) {
 }
 
 func version(goods int64, offered int32) store.ProcurementSellerResponseVersion {
-	return store.ProcurementSellerResponseVersion{ID: uuid.NewV7(), OfferedQuantity: offered, GoodsAmount: goods}
+	return store.ProcurementSellerResponseVersion{ID: ids.New[ids.SellerResponseVersionID](uuid.NewV7), OfferedQuantity: offered, GoodsAmount: goods}
 }
 
 func TestOutsideRange(t *testing.T) {
@@ -90,7 +91,7 @@ func TestOutsideRange(t *testing.T) {
 
 func TestPayloadHashIsTheRecomputedContentHash(t *testing.T) {
 	v := store.ProcurementSellerResponseVersion{
-		ID: uuid.NewV7(), SellerResponseID: uuid.NewV7(), Version: 1, ResponseType: "MANUAL_QUOTE", SpecNote: "規格如圖",
+		ID: ids.New[ids.SellerResponseVersionID](uuid.NewV7), SellerResponseID: ids.New[ids.SellerResponseID](uuid.NewV7), Version: 1, ResponseType: "MANUAL_QUOTE", SpecNote: "規格如圖",
 		OfferedQuantity: 3, Currency: "TWD", GoodsAmount: 900, ShippingAmount: 100, TotalAmount: 1000,
 		ValidUntil: now, SubmittedAt: now, ClientRequestID: uuid.NewV7(),
 	}
@@ -99,7 +100,7 @@ func TestPayloadHashIsTheRecomputedContentHash(t *testing.T) {
 	if err != nil || len(a) != 64 {
 		t.Fatalf("%q %v", a, err)
 	}
-	v.ID, v.Version, v.SubmittedAt, v.ClientRequestID = uuid.NewV7(), 9, now.Add(time.Hour), uuid.NewV7()
+	v.ID, v.Version, v.SubmittedAt, v.ClientRequestID = ids.New[ids.SellerResponseVersionID](uuid.NewV7), 9, now.Add(time.Hour), uuid.NewV7()
 	q2 := QuoteOf(v)
 	if b, _ := PayloadHash(q2); a != b {
 		t.Error("ID、版本號、送出時間與冪等鍵不該影響 hash")
@@ -123,28 +124,28 @@ func TestPayloadHashIsTheRecomputedContentHash(t *testing.T) {
 }
 
 func TestPageTokenIsBoundToItsList(t *testing.T) {
-	id := uuid.NewV7()
+	id := ids.New[ids.SellerResponseID](uuid.NewV7)
 	at := time.Date(2026, 11, 23, 3, 0, 0, 0, time.UTC)
-	if _, ok := DecodeToken(TokenSellerPublications, EncodeToken(TokenSellerResponses, at, id)); ok {
+	if _, ok := DecodeToken[ids.SellerResponseID](TokenSellerPublications, EncodeToken(TokenSellerResponses, at, id)); ok {
 		t.Error("買家列表的 token 不能給賣家列表用")
 	}
-	if _, ok := DecodeToken(TokenSellerResponses, EncodeToken(TokenSellerPublications, at, id)); ok {
+	if _, ok := DecodeToken[ids.SellerResponseID](TokenSellerResponses, EncodeToken(TokenSellerPublications, at, id)); ok {
 		t.Error("賣家列表的 token 不能給買家列表用")
 	}
-	if _, ok := DecodeToken(TokenSellerPublications, EncodeToken(TokenSellerPublications, at, id)); !ok {
+	if _, ok := DecodeToken[ids.SellerResponseID](TokenSellerPublications, EncodeToken(TokenSellerPublications, at, id)); !ok {
 		t.Error("自己發的 token 要收")
 	}
 }
 
 func TestPageTokenRoundTripsAndRejectsGarbage(t *testing.T) {
-	id := uuid.NewV7()
+	id := ids.New[ids.SellerResponseID](uuid.NewV7)
 	at := time.Date(2026, 11, 23, 3, 0, 0, 123456000, time.UTC)
-	got, ok := DecodeToken(TokenSellerResponses, EncodeToken(TokenSellerResponses, at, id))
+	got, ok := DecodeToken[ids.SellerResponseID](TokenSellerResponses, EncodeToken(TokenSellerResponses, at, id))
 	if !ok || got.ID != id || time.UnixMicro(got.CreatedAt).UTC() != at {
 		t.Fatalf("%+v %v", got, ok)
 	}
 	for _, raw := range []string{"x", "!!!", "e30", "eyJpIjoiMDAwMDAwMDAtMDAwMC0wMDAwLTAwMDAtMDAwMDAwMDAwMDAwIiwicyI6MX0", EncodeToken(TokenSellerResponses, time.Date(-5000, 1, 1, 0, 0, 0, 0, time.UTC), id), EncodeToken(TokenSellerPublications, at, id)} {
-		if _, ok := DecodeToken(TokenSellerResponses, raw); ok {
+		if _, ok := DecodeToken[ids.SellerResponseID](TokenSellerResponses, raw); ok {
 			t.Errorf("%q 不是有效的 token", raw)
 		}
 	}

@@ -59,8 +59,8 @@ func (w *world) approved(t *testing.T, buyer actor) *stage {
 	t.Helper()
 	s := w.stage(t, buyer)
 	preview, err := w.stack.Procurement.PreviewRfqPublication(context.Background(), procurement.PreviewRfqPublicationInput{
-		BuyerID: buyer.buyer, RequestID: parsed(t, s.request), ClientRequestID: uuid.NewV4(), ExpectedRevisionID: parsed(t, s.revision),
-		LowerBoundAmount: 100, UpperBoundAmount: 900, CandidateSetID: parsed(t, s.set), SelectedCandidateIDs: []uuid.UUID{parsed(t, s.candidate)},
+		BuyerID: buyer.buyer, RequestID: ids.From[ids.ProcurementRequestID](parsed(t, s.request)), ClientRequestID: uuid.NewV4(), ExpectedRevisionID: ids.From[ids.RequestRevisionID](parsed(t, s.revision)),
+		LowerBoundAmount: 100, UpperBoundAmount: 900, CandidateSetID: ids.From[ids.CandidateSetID](parsed(t, s.set)), SelectedCandidateIDs: []ids.CandidateID{ids.From[ids.CandidateID](parsed(t, s.candidate))},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -83,7 +83,7 @@ func (w *world) quoted(t *testing.T, buyer actor) *stage {
 	s := w.published(t, buyer)
 	handling := int32(3)
 	response, err := w.stack.Procurement.SubmitSellerResponse(context.Background(), procurement.SubmitSellerResponseInput{
-		StoreID: s.seller.store, PublicationID: parsed(t, s.publication), ClientRequestID: uuid.NewV4(), ExpectedPublicationVersion: "1",
+		StoreID: s.seller.store, PublicationID: ids.From[ids.RfqPublicationID](parsed(t, s.publication)), ClientRequestID: uuid.NewV4(), ExpectedPublicationVersion: "1",
 		ExpectedSellerFacingHash: s.hash,
 		Quote: procurement.SellerQuoteInput{
 			ResponseType: "MANUAL_QUOTE", OfferedQuantity: 3, Currency: "TWD", GoodsAmount: 400, ShippingAmount: 60,

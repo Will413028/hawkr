@@ -7,8 +7,6 @@ import (
 	"strconv"
 	"time"
 
-	"uuid"
-
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
@@ -36,7 +34,7 @@ type Delivery struct {
 
 type loadFunc func(ctx context.Context, after int64) (events []Event, ended bool, err error)
 
-func (w Watcher) Open(ctx context.Context, buyerID ids.BuyerID, runID uuid.UUID, cursor string) (iter.Seq2[Delivery, error], error) {
+func (w Watcher) Open(ctx context.Context, buyerID ids.BuyerID, runID ids.AgentRunID, cursor string) (iter.Seq2[Delivery, error], error) {
 	after, err := parseCursor(cursor)
 	if err != nil {
 		return nil, err
@@ -70,7 +68,7 @@ func (w Watcher) Open(ctx context.Context, buyerID ids.BuyerID, runID uuid.UUID,
 	return follow(ctx, w.Hub, runID, w.Window, after, load), nil
 }
 
-func follow(ctx context.Context, hub *Hub, runID uuid.UUID, window time.Duration, after int64, load loadFunc) iter.Seq2[Delivery, error] {
+func follow(ctx context.Context, hub *Hub, runID ids.AgentRunID, window time.Duration, after int64, load loadFunc) iter.Seq2[Delivery, error] {
 	return func(yield func(Delivery, error) bool) {
 		sub, err := hub.Subscribe(uitext.LocaleFrom(ctx), runID)
 		if err != nil {

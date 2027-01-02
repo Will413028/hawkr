@@ -7,7 +7,6 @@ import (
 	"log/slog"
 	"slices"
 	"time"
-	"uuid"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -154,12 +153,12 @@ func (s *Service) CollectGarbage(ctx context.Context) (Result, error) {
 	if _, err := s.ApplyDeletions(ctx); err != nil {
 		return res, err
 	}
-	afterExpires, afterID := time.Time{}, uuid.UUID{}
+	afterExpires, afterID := time.Time{}, ids.UploadID{}
 	for {
 		now := s.d.Now()
 		uploadedBefore := now.Add(-model.StuckUploadGrace)
 		cands, err := s.q(ctx).ListReclaimableUploads(ctx, store.ListReclaimableUploadsParams{
-			Now: now, UploadedBefore: uploadedBefore, AfterExpiresAt: afterExpires, AfterID: afterID, MaxRows: batchSize,
+			Now: now, UploadedBefore: uploadedBefore, AfterExpiresAt: afterExpires, AfterID: afterID.UUID(), MaxRows: batchSize,
 		})
 		if err != nil {
 			return res, fmt.Errorf("media：列出過期暫存：%w", err)
@@ -184,7 +183,7 @@ func (s *Service) CollectGarbage(ctx context.Context) (Result, error) {
 	return res, err
 }
 
-func (s *Service) reclaimUpload(ctx context.Context, id uuid.UUID, now, uploadedBefore time.Time) (bool, error) {
+func (s *Service) reclaimUpload(ctx context.Context, id ids.UploadID, now, uploadedBefore time.Time) (bool, error) {
 	won := false
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		won = false
@@ -232,7 +231,7 @@ func (s *Service) DeleteAssets(ctx context.Context) (int, error) {
 	}
 	var errs []error
 	total := 0
-	after := uuid.UUID{}
+	after := ids.UploadID{}
 	for {
 		rows, err := s.q(ctx).ListDeletingUploads(ctx, store.ListDeletingUploadsParams{AfterID: after, MaxRows: batchSize})
 		if err != nil {

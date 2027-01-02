@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"slices"
 	"time"
-	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
@@ -17,7 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
-func loadContacts(ctx context.Context, q *store.Queries, prospectID uuid.UUID) ([]model.ContactPoint, error) {
+func loadContacts(ctx context.Context, q *store.Queries, prospectID ids.ProspectID) ([]model.ContactPoint, error) {
 	rows, err := q.ProspectContacts(ctx, prospectID)
 	if err != nil {
 		return nil, err
@@ -29,18 +28,18 @@ func loadContacts(ctx context.Context, q *store.Queries, prospectID uuid.UUID) (
 	return out, nil
 }
 
-func replaceContacts(ctx context.Context, q *store.Queries, prospectID uuid.UUID, contacts []model.ContactPoint) error {
+func replaceContacts(ctx context.Context, q *store.Queries, prospectID ids.ProspectID, contacts []model.ContactPoint) error {
 	if err := q.ClearProspectContacts(ctx, prospectID); err != nil {
 		return err
 	}
 	return addContacts(ctx, q, prospectID, contacts)
 }
 
-func addContacts(ctx context.Context, q *store.Queries, prospectID uuid.UUID, contacts []model.ContactPoint) error {
+func addContacts(ctx context.Context, q *store.Queries, prospectID ids.ProspectID, contacts []model.ContactPoint) error {
 	if len(contacts) == 0 {
 		return nil
 	}
-	p := store.AddProspectContactsParams{ProspectID: prospectID}
+	p := store.AddProspectContactsParams{ProspectID: prospectID.UUID()}
 	for _, c := range contacts {
 		p.Kinds = append(p.Kinds, string(c.Kind))
 		p.Values = append(p.Values, c.Value)
@@ -50,40 +49,40 @@ func addContacts(ctx context.Context, q *store.Queries, prospectID uuid.UUID, co
 	return q.AddProspectContacts(ctx, p)
 }
 
-func resolveMatches(ctx context.Context, q *store.Queries, self uuid.UUID, keys []string, confirmed []uuid.UUID) ([]uuid.UUID, error) {
+func resolveMatches(ctx context.Context, q *store.Queries, self ids.ProspectID, keys []string, confirmed []ids.ProspectID) ([]ids.ProspectID, error) {
 	holders, err := sharedHolders(ctx, q, self, keys)
 	if err != nil {
 		return nil, err
 	}
-	ids := make([]uuid.UUID, 0, len(holders))
+	matched := make([]ids.ProspectID, 0, len(holders))
 	for _, h := range holders {
-		if len(ids) == 0 || ids[len(ids)-1] != h.ProspectID {
-			ids = append(ids, h.ProspectID)
+		if len(matched) == 0 || matched[len(matched)-1] != h.ProspectID {
+			matched = append(matched, h.ProspectID)
 		}
 	}
-	for _, id := range ids {
+	for _, id := range matched {
 		if !slices.Contains(confirmed, id) {
-			return nil, model.NewProspectMatchFound(ids)
+			return nil, model.NewProspectMatchFound(matched)
 		}
 	}
-	return ids, nil
+	return matched, nil
 }
 
-func sharedHolders(ctx context.Context, q *store.Queries, self uuid.UUID, keys []string) ([]store.SharedKeyHoldersRow, error) {
+func sharedHolders(ctx context.Context, q *store.Queries, self ids.ProspectID, keys []string) ([]store.SharedKeyHoldersRow, error) {
 	if len(keys) == 0 {
 		return nil, nil
 	}
-	return q.SharedKeyHolders(ctx, store.SharedKeyHoldersParams{SelfID: self, Keys: keys})
+	return q.SharedKeyHolders(ctx, store.SharedKeyHoldersParams{SelfID: self.UUID(), Keys: keys})
 }
 
-func confirmDistinct(ctx context.Context, q *store.Queries, prospectID uuid.UUID, adminID ids.AdminID, now time.Time, others []uuid.UUID) error {
+func confirmDistinct(ctx context.Context, q *store.Queries, prospectID ids.ProspectID, adminID ids.AdminID, now time.Time, others []ids.ProspectID) error {
 	if len(others) == 0 {
 		return nil
 	}
-	return q.ConfirmDistinctProspects(ctx, store.ConfirmDistinctProspectsParams{ProspectID: prospectID, AdminID: adminID, Now: now, Others: others})
+	return q.ConfirmDistinctProspects(ctx, store.ConfirmDistinctProspectsParams{ProspectID: prospectID.UUID(), AdminID: adminID, Now: now, Others: ids.UUIDs(others)})
 }
 
-func taxIDHolder(ctx context.Context, q *store.Queries, self uuid.UUID, taxID *string) (holder store.LiveProspectByTaxIDRow, ok bool, err error) {
+func taxIDHolder(ctx context.Context, q *store.Queries, self ids.ProspectID, taxID *string) (holder store.LiveProspectByTaxIDRow, ok bool, err error) {
 	if taxID == nil {
 		return store.LiveProspectByTaxIDRow{}, false, nil
 	}

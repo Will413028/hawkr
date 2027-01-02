@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
-	"uuid"
 )
 
 const clearDefaultStyle = `-- name: ClearDefaultStyle :many
@@ -22,18 +21,18 @@ RETURNING id
 type ClearDefaultStyleParams struct {
 	Now       time.Time
 	Category  string
-	ExcludeID uuid.UUID
+	ExcludeID ids.ImageStyleID
 }
 
-func (q *Queries) ClearDefaultStyle(ctx context.Context, arg ClearDefaultStyleParams) ([]uuid.UUID, error) {
+func (q *Queries) ClearDefaultStyle(ctx context.Context, arg ClearDefaultStyleParams) ([]ids.ImageStyleID, error) {
 	rows, err := q.db.Query(ctx, clearDefaultStyle, arg.Now, arg.Category, arg.ExcludeID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.ImageStyleID{}
 	for rows.Next() {
-		var id uuid.UUID
+		var id ids.ImageStyleID
 		if err := rows.Scan(&id); err != nil {
 			return nil, err
 		}
@@ -49,7 +48,7 @@ const deleteStyle = `-- name: DeleteStyle :execrows
 DELETE FROM imageai.styles WHERE id = $1
 `
 
-func (q *Queries) DeleteStyle(ctx context.Context, id uuid.UUID) (int64, error) {
+func (q *Queries) DeleteStyle(ctx context.Context, id ids.ImageStyleID) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteStyle, id)
 	if err != nil {
 		return 0, err
@@ -61,7 +60,7 @@ const getStyle = `-- name: GetStyle :one
 SELECT id, name, label, prompt, category, thumbnail_key, thumbnail_asset_id, display_order, is_default, enabled, version, created_at, updated_at FROM imageai.styles WHERE id = $1
 `
 
-func (q *Queries) GetStyle(ctx context.Context, id uuid.UUID) (ImageaiStyle, error) {
+func (q *Queries) GetStyle(ctx context.Context, id ids.ImageStyleID) (ImageaiStyle, error) {
 	row := q.db.QueryRow(ctx, getStyle, id)
 	var i ImageaiStyle
 	err := row.Scan(
@@ -90,7 +89,7 @@ RETURNING id, name, label, prompt, category, thumbnail_key, thumbnail_asset_id, 
 `
 
 type InsertStyleParams struct {
-	ID               uuid.UUID
+	ID               ids.ImageStyleID
 	Name             string
 	Label            string
 	Prompt           string
@@ -142,7 +141,7 @@ ORDER BY display_order, name
 `
 
 type ListEnabledStylesRow struct {
-	ID           uuid.UUID
+	ID           ids.ImageStyleID
 	Name         string
 	Label        string
 	Prompt       string
@@ -261,7 +260,7 @@ const lockStyle = `-- name: LockStyle :one
 SELECT id, name, label, prompt, category, thumbnail_key, thumbnail_asset_id, display_order, is_default, enabled, version, created_at, updated_at FROM imageai.styles WHERE id = $1 FOR UPDATE
 `
 
-func (q *Queries) LockStyle(ctx context.Context, id uuid.UUID) (ImageaiStyle, error) {
+func (q *Queries) LockStyle(ctx context.Context, id ids.ImageStyleID) (ImageaiStyle, error) {
 	row := q.db.QueryRow(ctx, lockStyle, id)
 	var i ImageaiStyle
 	err := row.Scan(
@@ -286,7 +285,7 @@ const lockStyleThumbnailAsset = `-- name: LockStyleThumbnailAsset :one
 SELECT thumbnail_asset_id FROM imageai.styles WHERE id = $1 FOR UPDATE
 `
 
-func (q *Queries) LockStyleThumbnailAsset(ctx context.Context, id uuid.UUID) (*ids.AssetID, error) {
+func (q *Queries) LockStyleThumbnailAsset(ctx context.Context, id ids.ImageStyleID) (*ids.AssetID, error) {
 	row := q.db.QueryRow(ctx, lockStyleThumbnailAsset, id)
 	var thumbnail_asset_id *ids.AssetID
 	err := row.Scan(&thumbnail_asset_id)
@@ -301,7 +300,7 @@ RETURNING id, name, label, prompt, category, thumbnail_key, thumbnail_asset_id, 
 
 type MarkStyleDefaultParams struct {
 	Now time.Time
-	ID  uuid.UUID
+	ID  ids.ImageStyleID
 }
 
 func (q *Queries) MarkStyleDefault(ctx context.Context, arg MarkStyleDefaultParams) (ImageaiStyle, error) {
@@ -342,7 +341,7 @@ type UpdateStyleParams struct {
 	DisplayOrder     int32
 	Enabled          bool
 	Now              time.Time
-	ID               uuid.UUID
+	ID               ids.ImageStyleID
 	ExpectedVersion  int64
 }
 

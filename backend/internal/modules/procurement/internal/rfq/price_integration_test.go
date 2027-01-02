@@ -11,6 +11,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -49,7 +50,7 @@ func TestPreviewPriceBranches(t *testing.T) {
 	f := newFixture(t)
 
 	stale := f.priceIn()
-	stale.ExpectedRevisionID = uuid.NewV7()
+	stale.ExpectedRevisionID = ids.New[ids.RequestRevisionID](uuid.NewV7)
 	_, err := f.service().PreviewPrice(ctx, stale)
 	wantConflict(t, err, "request_revision")
 

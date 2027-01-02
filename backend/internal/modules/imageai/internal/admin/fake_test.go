@@ -27,13 +27,13 @@ const defaultConstraint = "styles_default_per_category"
 type txKey struct{}
 
 type fakeQ struct {
-	styles map[uuid.UUID]store.ImageaiStyle
+	styles map[ids.ImageStyleID]store.ImageaiStyle
 	quotas map[ids.StoreID]store.ImageaiQuota
-	onLock func(uuid.UUID)
+	onLock func(ids.ImageStyleID)
 }
 
 func newFakeQ() *fakeQ {
-	return &fakeQ{styles: map[uuid.UUID]store.ImageaiStyle{}, quotas: map[ids.StoreID]store.ImageaiQuota{}}
+	return &fakeQ{styles: map[ids.ImageStyleID]store.ImageaiStyle{}, quotas: map[ids.StoreID]store.ImageaiQuota{}}
 }
 
 func (f *fakeQ) ListStylesForAdmin(_ context.Context, category string) ([]store.ImageaiStyle, error) {
@@ -52,7 +52,7 @@ func (f *fakeQ) ListStylesForAdmin(_ context.Context, category string) ([]store.
 	return out, nil
 }
 
-func (f *fakeQ) GetStyle(_ context.Context, id uuid.UUID) (store.ImageaiStyle, error) {
+func (f *fakeQ) GetStyle(_ context.Context, id ids.ImageStyleID) (store.ImageaiStyle, error) {
 	s, ok := f.styles[id]
 	if !ok {
 		return store.ImageaiStyle{}, pgx.ErrNoRows
@@ -60,7 +60,7 @@ func (f *fakeQ) GetStyle(_ context.Context, id uuid.UUID) (store.ImageaiStyle, e
 	return s, nil
 }
 
-func (f *fakeQ) LockStyle(ctx context.Context, id uuid.UUID) (store.ImageaiStyle, error) {
+func (f *fakeQ) LockStyle(ctx context.Context, id ids.ImageStyleID) (store.ImageaiStyle, error) {
 	if f.onLock != nil {
 		f.onLock(id)
 	}
@@ -125,8 +125,8 @@ func (f *fakeQ) MarkStyleDefault(_ context.Context, a store.MarkStyleDefaultPara
 	return s, nil
 }
 
-func (f *fakeQ) ClearDefaultStyle(_ context.Context, a store.ClearDefaultStyleParams) ([]uuid.UUID, error) {
-	var n []uuid.UUID
+func (f *fakeQ) ClearDefaultStyle(_ context.Context, a store.ClearDefaultStyleParams) ([]ids.ImageStyleID, error) {
+	var n []ids.ImageStyleID
 	for id, s := range f.styles {
 		if s.Category == a.Category && s.IsDefault && id != a.ExcludeID {
 			s.IsDefault, s.Version = false, s.Version+1
@@ -137,7 +137,7 @@ func (f *fakeQ) ClearDefaultStyle(_ context.Context, a store.ClearDefaultStylePa
 	return n, nil
 }
 
-func (f *fakeQ) DeleteStyle(_ context.Context, id uuid.UUID) (int64, error) {
+func (f *fakeQ) DeleteStyle(_ context.Context, id ids.ImageStyleID) (int64, error) {
 	if _, ok := f.styles[id]; !ok {
 		return 0, nil
 	}
@@ -280,7 +280,7 @@ func newHarness(t *testing.T) *harness {
 
 func (h *harness) seed(name, category string, isDefault bool, asset string) store.ImageaiStyle {
 	h.ids++
-	id := uuid.MustParse("10000000-0000-7000-8000-" + strings.Repeat("0", 11) + string(rune('0'+h.ids)))
+	id := ids.MustParse[ids.ImageStyleID]("10000000-0000-7000-8000-" + strings.Repeat("0", 11) + string(rune('0'+h.ids)))
 	key := ""
 	var assetID *ids.AssetID
 	if asset != "" {

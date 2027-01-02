@@ -65,7 +65,7 @@ DELETE FROM crm.customer_tags WHERE store_id = $1 AND buyer_id = $2 AND tag_id =
 type DeleteCustomerTagParams struct {
 	StoreID ids.StoreID
 	BuyerID ids.BuyerID
-	TagID   uuid.UUID
+	TagID   ids.CustomerTagID
 }
 
 func (q *Queries) DeleteCustomerTag(ctx context.Context, arg DeleteCustomerTagParams) (int64, error) {
@@ -82,7 +82,7 @@ DELETE FROM crm.tags WHERE store_id = $1 AND id = $2
 
 type DeleteTagParams struct {
 	StoreID ids.StoreID
-	ID      uuid.UUID
+	ID      ids.CustomerTagID
 }
 
 func (q *Queries) DeleteTag(ctx context.Context, arg DeleteTagParams) (int64, error) {
@@ -126,7 +126,7 @@ ON CONFLICT (store_id, name) DO NOTHING
 `
 
 type InsertTagParams struct {
-	ID      uuid.UUID
+	ID      ids.CustomerTagID
 	StoreID ids.StoreID
 	Name    string
 	Now     time.Time
@@ -159,7 +159,7 @@ type ListCustomerTagsParams struct {
 
 type ListCustomerTagsRow struct {
 	BuyerID ids.BuyerID
-	ID      uuid.UUID
+	ID      ids.CustomerTagID
 	Name    string
 }
 
@@ -193,7 +193,7 @@ type ListTagIDsByNamesParams struct {
 }
 
 type ListTagIDsByNamesRow struct {
-	ID   uuid.UUID
+	ID   ids.CustomerTagID
 	Name string
 }
 
@@ -225,7 +225,7 @@ ORDER BY t.name, t.id
 `
 
 type ListTagsRow struct {
-	ID   uuid.UUID
+	ID   ids.CustomerTagID
 	Name string
 }
 
@@ -286,11 +286,11 @@ type RenameTagParams struct {
 	Name    string
 	Now     time.Time
 	StoreID ids.StoreID
-	ID      uuid.UUID
+	ID      ids.CustomerTagID
 }
 
 type RenameTagRow struct {
-	ID   uuid.UUID
+	ID   ids.CustomerTagID
 	Name string
 }
 

@@ -133,8 +133,8 @@ func (f *fakes) LeafAsOf(_ context.Context, _ ids.CategoryID, notBefore time.Tim
 type fixture struct {
 	t       *testing.T
 	d       *db.DB
-	request uuid.UUID
-	rev     uuid.UUID
+	request ids.ProcurementRequestID
+	rev     ids.RequestRevisionID
 	jobs    *jobs
 	fakes   *fakes
 }
@@ -145,11 +145,11 @@ func newFixture(t *testing.T, status, kind string) *fixture {
 	t.Helper()
 	ctx := context.Background()
 	d := pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "buyer", Dir: buyermod.Migrations()}), testdb.Migrations(migrate.Module{Name: "procurement", Dir: procurement.Migrations()}))
-	f := &fixture{t: t, d: d, request: uuid.NewV7(), rev: uuid.NewV7(), jobs: &jobs{}, fakes: &fakes{t: t, d: d}}
+	f := &fixture{t: t, d: d, request: ids.New[ids.ProcurementRequestID](uuid.NewV7), rev: ids.New[ids.RequestRevisionID](uuid.NewV7), jobs: &jobs{}, fakes: &fakes{t: t, d: d}}
 	q := store.New(d.Conn(ctx))
 	b := buyer
 	must(t, q.InsertRequest(ctx, store.InsertRequestParams{ID: f.request, BuyerID: &b, Now: now}))
-	must(t, q.InsertConversation(ctx, store.InsertConversationParams{ID: uuid.NewV7(), BuyerID: buyer, RequestID: f.request, Now: now}))
+	must(t, q.InsertConversation(ctx, store.InsertConversationParams{ID: ids.New[ids.ProcurementConversationID](uuid.NewV7), BuyerID: buyer, RequestID: f.request, Now: now}))
 	item, label, unit := "帆布袋", "帆布袋", "PIECE"
 	region, area, town := "TW", "63000", "63000020"
 	var cat *ids.CategoryID
@@ -203,14 +203,14 @@ func (f *fixture) executor() search.Executor {
 	}
 }
 
-func (f *fixture) dispatch(id uuid.UUID) error {
+func (f *fixture) dispatch(id ids.AgentRunID) error {
 	return run.Dispatcher{
 		DB: f.d, Ledger: ledger(f.d), Executors: map[string]run.Executor{run.RunTypeCandidateSearch: f.executor()},
 		Logger: slog.New(slog.DiscardHandler),
 	}.Run(context.Background(), run.RunArgs{RunID: id})
 }
 
-func (f *fixture) run(id uuid.UUID) store.ProcurementAgentRun {
+func (f *fixture) run(id ids.AgentRunID) store.ProcurementAgentRun {
 	f.t.Helper()
 	r, err := store.New(f.d.Conn(context.Background())).GetRun(context.Background(), id)
 	must(f.t, err)
@@ -232,14 +232,14 @@ func (f *fixture) count(sql string, args ...any) int {
 	return n
 }
 
-func (f *fixture) candidates(set uuid.UUID) []store.ProcurementCandidate {
+func (f *fixture) candidates(set ids.CandidateSetID) []store.ProcurementCandidate {
 	f.t.Helper()
 	cs, err := store.New(f.d.Conn(context.Background())).ListCandidates(context.Background(), store.ListCandidatesParams{CandidateSetID: set, BuyerID: buyer.UUID()})
 	must(f.t, err)
 	return cs
 }
 
-func (f *fixture) eventTypes(id uuid.UUID) []string {
+func (f *fixture) eventTypes(id ids.AgentRunID) []string {
 	f.t.Helper()
 	rows, err := f.d.Pool().Query(context.Background(), `SELECT event_type FROM procurement.agent_run_events WHERE run_id = $1 ORDER BY seq`, id)
 	must(f.t, err)
@@ -364,7 +364,7 @@ func TestStaleRevisionFailsTheRunWithoutCandidatesOrStatusChange(t *testing.T) {
 		_, err := q.SupersedeActiveRevision(ctx, store.SupersedeActiveRevisionParams{RequestID: f.request, BuyerID: &b})
 		must(t, err)
 		item := "帆布袋"
-		n, err := q.InsertRevision(ctx, store.InsertRevisionParams{ID: uuid.NewV7(), RevisionNo: 2, ParentRevisionID: &f.rev, Item: &item, Now: now, RequestID: f.request, BuyerID: &b})
+		n, err := q.InsertRevision(ctx, store.InsertRevisionParams{ID: ids.New[ids.RequestRevisionID](uuid.NewV7), RevisionNo: 2, ParentRevisionID: &f.rev, Item: &item, Now: now, RequestID: f.request, BuyerID: &b})
 		if err != nil || n != 1 {
 			t.Fatalf("InsertRevision n=%d err=%v", n, err)
 		}
@@ -416,7 +416,7 @@ func TestCommitWaitsForAnUncommittedRevisionReplacementThenFailsWithoutCandidate
 					return err
 				}
 				item := "帆布袋"
-				if _, err := q.InsertRevision(ctx, store.InsertRevisionParams{ID: uuid.NewV7(), RevisionNo: 2, ParentRevisionID: &f.rev, Item: &item, Now: now, RequestID: f.request, BuyerID: &b}); err != nil {
+				if _, err := q.InsertRevision(ctx, store.InsertRevisionParams{ID: ids.New[ids.RequestRevisionID](uuid.NewV7), RevisionNo: 2, ParentRevisionID: &f.rev, Item: &item, Now: now, RequestID: f.request, BuyerID: &b}); err != nil {
 					return err
 				}
 				close(held)

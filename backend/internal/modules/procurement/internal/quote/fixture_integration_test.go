@@ -45,9 +45,9 @@ type fixture struct {
 	jobs        *jobs.Client
 	now         time.Time
 	buyer       ids.BuyerID
-	request     uuid.UUID
-	revision    uuid.UUID
-	publication uuid.UUID
+	request     ids.ProcurementRequestID
+	revision    ids.RequestRevisionID
+	publication ids.RfqPublicationID
 	hash        string
 	bus         *events.Bus
 	revisionNo  int32
@@ -74,17 +74,17 @@ func (f *fixture) sibling(buyerID ids.BuyerID) *fixture {
 
 func (f *fixture) adopt(buyerID ids.BuyerID) {
 	ctx := context.Background()
-	f.buyer, f.request, f.revision = buyerID, uuid.NewV7(), uuid.NewV7()
+	f.buyer, f.request, f.revision = buyerID, ids.New[ids.ProcurementRequestID](uuid.NewV7), ids.New[ids.RequestRevisionID](uuid.NewV7)
 	q := store.New(f.d.Conn(ctx))
 	must(f.t, q.InsertRequest(ctx, store.InsertRequestParams{ID: f.request, BuyerID: &buyerID, Now: start}))
-	must(f.t, q.InsertConversation(ctx, store.InsertConversationParams{ID: uuid.NewV7(), BuyerID: buyerID, RequestID: f.request, Now: start}))
+	must(f.t, q.InsertConversation(ctx, store.InsertConversationParams{ID: ids.New[ids.ProcurementConversationID](uuid.NewV7), BuyerID: buyerID, RequestID: f.request, Now: start}))
 	f.revisionNo = 1
 	f.insertRevision(nil, func(*store.InsertRevisionParams) {})
 	f.exec(`UPDATE procurement.requests SET status = 'REQUIREMENT_READY' WHERE id = $1`, f.request)
 	f.publication, f.hash = f.publish()
 }
 
-func (f *fixture) insertRevision(parent *uuid.UUID, edit func(*store.InsertRevisionParams)) {
+func (f *fixture) insertRevision(parent *ids.RequestRevisionID, edit func(*store.InsertRevisionParams)) {
 	f.t.Helper()
 	ctx := context.Background()
 	owner := f.buyer
@@ -106,22 +106,22 @@ func (f *fixture) revise(edit func(*store.InsertRevisionParams)) {
 		f.t.Fatal(err)
 	}
 	parent := f.revision
-	f.revision = uuid.NewV7()
+	f.revision = ids.New[ids.RequestRevisionID](uuid.NewV7)
 	f.revisionNo++
 	f.insertRevision(&parent, edit)
 }
 
-func (f *fixture) publish() (uuid.UUID, string) {
+func (f *fixture) publish() (ids.RfqPublicationID, string) {
 	f.t.Helper()
 	ctx := context.Background()
 	svc := rfq.Service{DB: f.d, Now: func() time.Time { return f.now }, Events: f.bus, Blocks: allStores{}, Open: allStores{}, Buyers: fakeParties{}}
 	q := store.New(f.d.Conn(ctx))
-	set := uuid.NewV7()
+	set := ids.New[ids.CandidateSetID](uuid.NewV7)
 	must(f.t, q.InsertCandidateSet(ctx, store.InsertCandidateSetParams{ID: set, RequestID: f.request, RequestRevisionID: f.revision, BuyerID: f.buyer.UUID(), Now: f.now}))
-	var cands []uuid.UUID
+	var cands []ids.CandidateID
 	for n := int64(inviteFirstStore); n <= idfixture.Number(inviteLastStore.UUID()); n++ {
 		s := idfixture.Store(n)
-		cand := uuid.NewV7()
+		cand := ids.New[ids.CandidateID](uuid.NewV7)
 		cands = append(cands, cand)
 		must(f.t, q.InsertCandidate(ctx, store.InsertCandidateParams{ID: cand, CandidateSetID: set, StoreID: s, SourceID: "p", Rank: int32(n - int64(inviteFirstStore)), Now: f.now}))
 	}
@@ -190,15 +190,15 @@ func (f *fixture) service() quote.Service {
 	return quote.Service{DB: f.d, Now: func() time.Time { return f.now }, Buyers: fakeParties{}, Stores: fakeParties{}, Orders: fakeOrders{}}
 }
 
-func (f *fixture) respond(publication uuid.UUID, storeID ids.StoreID, versions ...version) uuid.UUID {
+func (f *fixture) respond(publication ids.RfqPublicationID, storeID ids.StoreID, versions ...version) ids.SellerResponseID {
 	f.t.Helper()
 	return f.respondAt(start, publication, storeID, versions...)
 }
 
-func (f *fixture) respondAt(created time.Time, publication uuid.UUID, storeID ids.StoreID, versions ...version) uuid.UUID {
+func (f *fixture) respondAt(created time.Time, publication ids.RfqPublicationID, storeID ids.StoreID, versions ...version) ids.SellerResponseID {
 	f.t.Helper()
 	ctx := context.Background()
-	id := uuid.NewV7()
+	id := ids.New[ids.SellerResponseID](uuid.NewV7)
 	f.exec(`INSERT INTO procurement.rfq_publication_invites (id, publication_id, position, store_id, created_at, updated_at)
 		SELECT $1, $2, COALESCE(max(position), -1) + 1, $3, $4, $4 FROM procurement.rfq_publication_invites WHERE publication_id = $2
 		ON CONFLICT (publication_id, store_id) DO NOTHING`, uuid.NewV7(), publication, storeID, created)
@@ -243,7 +243,7 @@ func (f *fixture) listIn() quote.ListInput {
 	return quote.ListInput{BuyerID: f.buyer, RequestID: f.request, PublicationID: f.publication}
 }
 
-func (f *fixture) acceptIn(response uuid.UUID, version int32) quote.AcceptInput {
+func (f *fixture) acceptIn(response ids.SellerResponseID, version int32) quote.AcceptInput {
 	return quote.AcceptInput{
 		BuyerID: f.buyer, RequestID: f.request, ClientRequestID: uuid.NewV7(), ResponseID: response, ExpectedVersion: version, ExpectedSellerFacingHash: f.hash, Recipient: recipient(),
 	}

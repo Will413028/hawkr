@@ -285,7 +285,7 @@ func confirmInTxAs(f *fixture, who media.Uploader, token string, want media.Visi
 	return a, err
 }
 
-func uploadState(t *testing.T, f *fixture, id uuid.UUID) string {
+func uploadState(t *testing.T, f *fixture, id ids.UploadID) string {
 	t.Helper()
 	var s string
 	if err := f.d.Pool().QueryRow(t.Context(), `SELECT state FROM media.staged_uploads WHERE id = $1`, id).Scan(&s); err != nil {
@@ -294,7 +294,7 @@ func uploadState(t *testing.T, f *fixture, id uuid.UUID) string {
 	return s
 }
 
-func uploadKeys(t *testing.T, f *fixture, id uuid.UUID) (tmp string, final *string, asset *ids.AssetID) {
+func uploadKeys(t *testing.T, f *fixture, id ids.UploadID) (tmp string, final *string, asset *ids.AssetID) {
 	t.Helper()
 	if err := f.d.Pool().QueryRow(t.Context(), `SELECT tmp_key, final_key, asset_id FROM media.staged_uploads WHERE id = $1`, id).Scan(&tmp, &final, &asset); err != nil {
 		t.Fatal(err)
@@ -320,7 +320,7 @@ func physicalAssetState(t *testing.T, f *fixture, id ids.AssetID) string {
 	return s
 }
 
-func claimKind(t *testing.T, f *fixture, uploadID uuid.UUID) string {
+func claimKind(t *testing.T, f *fixture, uploadID ids.UploadID) string {
 	t.Helper()
 	var kind string
 	err := f.d.Pool().QueryRow(t.Context(), `SELECT kind FROM media.upload_claims WHERE upload_id = $1`, uploadID).Scan(&kind)
@@ -379,7 +379,7 @@ func wantKind(t *testing.T, err error, want apperr.Kind) {
 	}
 }
 
-func assetIDOf(t *testing.T, f *fixture, id uuid.UUID) ids.AssetID {
+func assetIDOf(t *testing.T, f *fixture, id ids.UploadID) ids.AssetID {
 	t.Helper()
 	_, _, a := uploadKeys(t, f, id)
 	if a == nil {
@@ -488,7 +488,7 @@ func TestProcess_IgnoresRowsThatAreNotUploaded(t *testing.T) {
 	if err := f.m.ProcessUpload(t.Context(), res.ID, 1, media.ProcessMaxAttempts); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.m.ProcessUpload(t.Context(), uuid.New(), 1, media.ProcessMaxAttempts); err != nil {
+	if err := f.m.ProcessUpload(t.Context(), ids.New[ids.UploadID](uuid.New), 1, media.ProcessMaxAttempts); err != nil {
 		t.Fatal(err)
 	}
 	if n := assetCount(t, f); n != 1 {
@@ -1037,7 +1037,7 @@ func TestGC_DeletesExpiredUnconfirmedRowsWithTheirObjects(t *testing.T) {
 			t.Errorf("物件 %s 還在", key)
 		}
 	}
-	for _, id := range []uuid.UUID{pending.ID, rdy.ID, rej.ID} {
+	for _, id := range []ids.UploadID{pending.ID, rdy.ID, rej.ID} {
 		if got := uploadState(t, f, id); got != "DELETED" {
 			t.Errorf("暫存列 %s = %s，預期 DELETED", id, got)
 		}

@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"time"
 
-	"uuid"
-
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/candidate"
@@ -89,7 +87,7 @@ func conversationGone(l uitext.Locale) error {
 	return apperr.ForUser(apperr.KindNotFound, proctext.ErrorRequestConversationNotFound(l))
 }
 
-func checkOwner(ctx context.Context, q *store.Queries, buyerID ids.BuyerID, requestID uuid.UUID) (store.ProcurementRequest, error) {
+func checkOwner(ctx context.Context, q *store.Queries, buyerID ids.BuyerID, requestID ids.ProcurementRequestID) (store.ProcurementRequest, error) {
 	buyer := buyerID
 	req, err := q.GetRequestForBuyer(ctx, store.GetRequestForBuyerParams{ID: requestID, BuyerID: &buyer})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -106,7 +104,7 @@ func checkOwner(ctx context.Context, q *store.Queries, buyerID ids.BuyerID, requ
 	return req, nil
 }
 
-func settle(req store.ProcurementRequest, active store.ProcurementRequestRevision, hasActive bool, expected uuid.UUID) (store.ProcurementRequest, store.ProcurementRequestRevision, error) {
+func settle(req store.ProcurementRequest, active store.ProcurementRequestRevision, hasActive bool, expected ids.RequestRevisionID) (store.ProcurementRequest, store.ProcurementRequestRevision, error) {
 	if !hasActive || active.ID != expected {
 		return store.ProcurementRequest{}, store.ProcurementRequestRevision{}, versionConflict("the request revision changed", TargetRequestRevision)
 	}
@@ -116,7 +114,7 @@ func settle(req store.ProcurementRequest, active store.ProcurementRequestRevisio
 	return req, active, nil
 }
 
-func readRequest(ctx context.Context, q *store.Queries, buyerID ids.BuyerID, requestID, expected uuid.UUID) (store.ProcurementRequest, store.ProcurementRequestRevision, error) {
+func readRequest(ctx context.Context, q *store.Queries, buyerID ids.BuyerID, requestID ids.ProcurementRequestID, expected ids.RequestRevisionID) (store.ProcurementRequest, store.ProcurementRequestRevision, error) {
 	req, err := checkOwner(ctx, q, buyerID, requestID)
 	if err != nil {
 		return store.ProcurementRequest{}, store.ProcurementRequestRevision{}, err
@@ -129,7 +127,7 @@ func readRequest(ctx context.Context, q *store.Queries, buyerID ids.BuyerID, req
 	return settle(req, active, err == nil, expected)
 }
 
-func lockRequest(ctx context.Context, q *store.Queries, buyerID ids.BuyerID, requestID, expected uuid.UUID) (store.ProcurementRequest, store.ProcurementRequestRevision, error) {
+func lockRequest(ctx context.Context, q *store.Queries, buyerID ids.BuyerID, requestID ids.ProcurementRequestID, expected ids.RequestRevisionID) (store.ProcurementRequest, store.ProcurementRequestRevision, error) {
 	if _, err := checkOwner(ctx, q, buyerID, requestID); err != nil {
 		return store.ProcurementRequest{}, store.ProcurementRequestRevision{}, err
 	}

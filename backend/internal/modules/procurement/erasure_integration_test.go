@@ -348,11 +348,11 @@ func TestADeactivatedBuyerCannotChangeTheirRequests(t *testing.T) {
 			return err
 		},
 		"PutShortlistEntry": func() error {
-			_, err := f.m.PutShortlistEntry(ctx, buyerID, uuid.UUID{}, uuid.UUID{}, 1)
+			_, err := f.m.PutShortlistEntry(ctx, buyerID, ids.ProcurementRequestID{}, ids.SellerResponseID{}, 1)
 			return err
 		},
 		"DeleteShortlistEntry": func() error {
-			_, err := f.m.DeleteShortlistEntry(ctx, buyerID, uuid.UUID{}, uuid.UUID{}, 1)
+			_, err := f.m.DeleteShortlistEntry(ctx, buyerID, ids.ProcurementRequestID{}, ids.SellerResponseID{}, 1)
 			return err
 		},
 	} {

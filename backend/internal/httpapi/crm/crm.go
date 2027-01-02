@@ -8,7 +8,6 @@ import (
 	"slices"
 	"strconv"
 	"time"
-	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
@@ -34,10 +33,10 @@ type Reads interface {
 type Writes interface {
 	SetCustomerType(ctx context.Context, storeID ids.StoreID, buyerID ids.BuyerID, t crm.CustomerType) (crm.Customer, error)
 	CreateTag(ctx context.Context, storeID ids.StoreID, name string) (crm.Tag, error)
-	RenameTag(ctx context.Context, storeID ids.StoreID, tagID uuid.UUID, name string) (crm.Tag, error)
-	DeleteTag(ctx context.Context, storeID ids.StoreID, tagID uuid.UUID) error
+	RenameTag(ctx context.Context, storeID ids.StoreID, tagID ids.CustomerTagID, name string) (crm.Tag, error)
+	DeleteTag(ctx context.Context, storeID ids.StoreID, tagID ids.CustomerTagID) error
 	AddCustomerTags(ctx context.Context, storeID ids.StoreID, buyerID ids.BuyerID, names []string) (crm.Customer, error)
-	RemoveCustomerTag(ctx context.Context, storeID ids.StoreID, buyerID ids.BuyerID, tagID uuid.UUID) (crm.Customer, error)
+	RemoveCustomerTag(ctx context.Context, storeID ids.StoreID, buyerID ids.BuyerID, tagID ids.CustomerTagID) (crm.Customer, error)
 }
 
 type Buyers interface {
@@ -179,7 +178,7 @@ func (h *App) ListCustomers(ctx context.Context, req *connect.Request[pb.ListCus
 		in.Type, typeKey = &t, string(t)
 	}
 	if msg.TagId != nil {
-		id, err := rpc.ParseUUID("tag_id", msg.GetTagId())
+		id, err := rpc.ParseEntityUUID[ids.CustomerTagID]("tag_id", msg.GetTagId())
 		if err != nil {
 			return nil, err
 		}
@@ -297,7 +296,7 @@ func (h *App) UpdateTag(ctx context.Context, req *connect.Request[pb.UpdateTagRe
 	if t == nil {
 		return nil, rpc.DeveloperFieldError("tag", "tag is required")
 	}
-	id, err := rpc.ParseUUID("tag.id", t.GetId())
+	id, err := rpc.ParseEntityUUID[ids.CustomerTagID]("tag.id", t.GetId())
 	if err != nil {
 		return nil, err
 	}
@@ -323,7 +322,7 @@ func (h *App) DeleteTag(ctx context.Context, req *connect.Request[pb.DeleteTagRe
 	if err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseUUID("tag_id", req.Msg.GetTagId())
+	id, err := rpc.ParseEntityUUID[ids.CustomerTagID]("tag_id", req.Msg.GetTagId())
 	if err != nil {
 		return nil, err
 	}
@@ -363,7 +362,7 @@ func (h *App) RemoveCustomerTag(ctx context.Context, req *connect.Request[pb.Rem
 	if err != nil {
 		return nil, err
 	}
-	tagID, err := rpc.ParseUUID("tag_id", msg.GetTagId())
+	tagID, err := rpc.ParseEntityUUID[ids.CustomerTagID]("tag_id", msg.GetTagId())
 	if err != nil {
 		return nil, err
 	}

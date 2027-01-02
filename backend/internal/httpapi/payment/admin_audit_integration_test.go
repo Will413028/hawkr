@@ -221,9 +221,9 @@ VALUES ($1, $2, 'dp_open', $3, $4, 'needs_response', $5, $5)`, uuid.NewV7(), pay
 	}
 }
 
-func seedRefund(t *testing.T, exec func(string, ...any), now time.Time, store ids.StoreID, status string) (paymentID, refundID, attemptID uuid.UUID) {
+func seedRefund(t *testing.T, exec func(string, ...any), now time.Time, store ids.StoreID, status string) (paymentID ids.PaymentID, refundID ids.RefundID, attemptID uuid.UUID) {
 	t.Helper()
-	paymentID, refundID, attemptID = uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	paymentID, refundID, attemptID = ids.New[ids.PaymentID](uuid.NewV7), ids.New[ids.RefundID](uuid.NewV7), uuid.NewV7()
 	orderID := uuid.NewV7()
 	exec(`INSERT INTO payment.payments (id, buyer_id, amount, currency, provider, description, status, external_payment_id, external_charge_id, paid_at, created_at, updated_at)
 VALUES ($1, $2, 100, 'TWD', $3, '藍色 T 恤', 'SUCCEEDED', $5, $6, $4, $4, $4)`, paymentID, store, payment.ChargeFakeName, now, "pi_"+paymentID.String(), "ch_"+paymentID.String())

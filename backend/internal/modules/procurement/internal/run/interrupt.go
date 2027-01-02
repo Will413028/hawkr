@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"time"
 
-	"uuid"
-
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
@@ -16,18 +14,18 @@ import (
 )
 
 type InterruptInput struct {
-	RunID uuid.UUID
+	RunID ids.AgentRunID
 
-	ID              uuid.UUID
+	ID              ids.AgentInterruptID
 	Payload         []byte
 	FactsAsOf       *time.Time
 	TurnResultEvent []byte
 }
 
-func (l Ledger) Interrupt(ctx context.Context, in InterruptInput) (uuid.UUID, error) {
+func (l Ledger) Interrupt(ctx context.Context, in InterruptInput) (ids.AgentInterruptID, error) {
 	id := in.ID
-	if id == (uuid.UUID{}) {
-		return uuid.UUID{}, fmt.Errorf("run：中斷 ID 必填")
+	if id.IsZero() {
+		return ids.AgentInterruptID{}, fmt.Errorf("run：中斷 ID 必填")
 	}
 	err := l.DB.InTx(ctx, func(ctx context.Context) error {
 		if err := l.lockAskingOf(ctx, in.RunID); err != nil {
@@ -69,12 +67,12 @@ type OpenInterrupt struct {
 	Processing bool
 }
 
-func (l Ledger) OpenInterruptForRun(ctx context.Context, buyerID ids.BuyerID, runID uuid.UUID) (OpenInterrupt, bool, error) {
+func (l Ledger) OpenInterruptForRun(ctx context.Context, buyerID ids.BuyerID, runID ids.AgentRunID) (OpenInterrupt, bool, error) {
 	i, err := store.New(l.DB.Conn(ctx)).GetOpenInterruptForRun(ctx, store.GetOpenInterruptForRunParams{RunID: runID, BuyerID: buyerID})
 	return foundInterrupt(openInterruptFrom(i.ID, i.RunID, i.RequestID, i.InterruptKind, i.Status, i.Payload, i.FactsAsOf, i.CreatedAt, i.ClosedAt, i.Processing), err)
 }
 
-func (l Ledger) OpenInterruptForRequest(ctx context.Context, buyerID ids.BuyerID, requestID uuid.UUID) (OpenInterrupt, bool, error) {
+func (l Ledger) OpenInterruptForRequest(ctx context.Context, buyerID ids.BuyerID, requestID ids.ProcurementRequestID) (OpenInterrupt, bool, error) {
 	i, err := store.New(l.DB.Conn(ctx)).GetOpenInterruptForRequest(ctx, store.GetOpenInterruptForRequestParams{RequestID: requestID, BuyerID: buyerID})
 	return foundInterrupt(openInterruptFrom(i.ID, i.RunID, i.RequestID, i.InterruptKind, i.Status, i.Payload, i.FactsAsOf, i.CreatedAt, i.ClosedAt, i.Processing), err)
 }
@@ -89,7 +87,7 @@ func foundInterrupt(i OpenInterrupt, err error) (OpenInterrupt, bool, error) {
 	return i, true, nil
 }
 
-func openInterruptFrom(id, runID, requestID uuid.UUID, kind, status string, payload []byte, factsAsOf *time.Time, createdAt time.Time, closedAt *time.Time, processing bool) OpenInterrupt {
+func openInterruptFrom(id ids.AgentInterruptID, runID ids.AgentRunID, requestID ids.ProcurementRequestID, kind, status string, payload []byte, factsAsOf *time.Time, createdAt time.Time, closedAt *time.Time, processing bool) OpenInterrupt {
 	return OpenInterrupt{
 		ProcurementAgentRunInterrupt: store.ProcurementAgentRunInterrupt{
 			ID: id, RunID: runID, RequestID: requestID, InterruptKind: kind, Status: status, Payload: payload,

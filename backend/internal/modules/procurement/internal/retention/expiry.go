@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"time"
 
-	"uuid"
-
 	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
 
@@ -45,8 +43,8 @@ func (w *expireConversationsSweepWorker) Work(ctx context.Context, job *river.Jo
 }
 
 type ExpiryCursor struct {
-	UpdatedAt time.Time `json:"updated_at"`
-	ID        uuid.UUID `json:"id"`
+	UpdatedAt time.Time                     `json:"updated_at"`
+	ID        ids.ProcurementConversationID `json:"id"`
 }
 
 func (s *Service) ExpirePage(ctx context.Context, after ExpiryCursor) (*ExpiryCursor, error) {
@@ -56,7 +54,7 @@ func (s *Service) ExpirePage(ctx context.Context, after ExpiryCursor) (*ExpiryCu
 		}
 	}
 	rows, err := store.New(s.db.Conn(ctx)).ListExpiredConversations(ctx, store.ListExpiredConversationsParams{
-		Cutoff: s.now().Add(-ChatRetention), AfterUpdatedAt: after.UpdatedAt, AfterID: after.ID, PageSize: SweepPageSize,
+		Cutoff: s.now().Add(-ChatRetention), AfterUpdatedAt: after.UpdatedAt, AfterID: after.ID.UUID(), PageSize: SweepPageSize,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("retention：列出到期的對話：%w", err)
@@ -74,7 +72,7 @@ func (s *Service) ExpirePage(ctx context.Context, after ExpiryCursor) (*ExpiryCu
 	return &ExpiryCursor{UpdatedAt: last.UpdatedAt, ID: last.ID}, errors.Join(errs...)
 }
 
-func (s *Service) ExpireConversation(ctx context.Context, buyerID ids.BuyerID, id uuid.UUID) error {
+func (s *Service) ExpireConversation(ctx context.Context, buyerID ids.BuyerID, id ids.ProcurementConversationID) error {
 	err := s.db.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.db.Conn(ctx))
 		if err := q.LockBuyerSubmits(ctx, buyerID.UUID()); err != nil {
@@ -99,7 +97,7 @@ func (s *Service) ExpireConversation(ctx context.Context, buyerID ids.BuyerID, i
 	return err
 }
 
-func (s *Service) checkDue(ctx context.Context, buyerID ids.BuyerID, id, requestID uuid.UUID) error {
+func (s *Service) checkDue(ctx context.Context, buyerID ids.BuyerID, id ids.ProcurementConversationID, requestID ids.ProcurementRequestID) error {
 	now := s.now()
 	due, err := store.New(s.db.Conn(ctx)).ConversationExpirable(ctx, store.ConversationExpirableParams{
 		ID: id, BuyerID: buyerID, Cutoff: now.Add(-ChatRetention), Today: twtime.Day(now), Now: now,

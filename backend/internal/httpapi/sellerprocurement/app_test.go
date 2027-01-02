@@ -52,7 +52,7 @@ func (f *fakeModule) ListSellerPublications(_ context.Context, storeID ids.Store
 	return procurement.SellerPublicationPage{}, nil
 }
 
-func (f *fakeModule) GetSellerPublication(_ context.Context, storeID ids.StoreID, _ uuid.UUID) (procurement.SellerPublicationDetail, error) {
+func (f *fakeModule) GetSellerPublication(_ context.Context, storeID ids.StoreID, _ ids.RfqPublicationID) (procurement.SellerPublicationDetail, error) {
 	f.calls, f.storeSeen = append(f.calls, "Get"), storeID
 	if f.detail != nil {
 		return *f.detail, nil
@@ -65,12 +65,12 @@ func (f *fakeModule) SubmitSellerResponse(_ context.Context, in procurement.Subm
 	return f.result, nil
 }
 
-func (f *fakeModule) WithdrawSellerResponse(_ context.Context, storeID ids.StoreID, _, _ uuid.UUID, expected, reason string) (procurement.SellerResponseClosure, error) {
+func (f *fakeModule) WithdrawSellerResponse(_ context.Context, storeID ids.StoreID, _ ids.RfqPublicationID, _ ids.SellerResponseID, expected, reason string) (procurement.SellerResponseClosure, error) {
 	f.calls, f.storeSeen, f.withdraw = append(f.calls, "Withdraw"), storeID, [3]string{expected, reason}
 	return procurement.SellerResponseClosure{WithdrawnVersion: 2, LatestVersion: 2}, nil
 }
 
-func (f *fakeModule) DeclineRfqPublication(_ context.Context, storeID ids.StoreID, _ uuid.UUID, reason string) (procurement.SellerResponseClosure, error) {
+func (f *fakeModule) DeclineRfqPublication(_ context.Context, storeID ids.StoreID, _ ids.RfqPublicationID, reason string) (procurement.SellerResponseClosure, error) {
 	f.calls, f.storeSeen, f.declined = append(f.calls, "Decline"), storeID, reason
 	closed := at
 	return procurement.SellerResponseClosure{LatestVersion: 0, WriteClosedAt: &closed, WriteClosedReason: "DECLINED"}, nil
@@ -198,7 +198,7 @@ func TestSubmitPassesTheDerivedStoreAndTheWholeQuote(t *testing.T) {
 		t.Fatalf("格式不對的冪等鍵要被擋：%v", err)
 	}
 	req.ClientRequestId = cid.String()
-	m.result = procurement.SellerResponseVersion{ResponseID: uuid.NewV7(), Version: 3, Status: procurement.ResponseActive, Replayed: true, Quote: procurement.SellerQuote{
+	m.result = procurement.SellerResponseVersion{ResponseID: ids.New[ids.SellerResponseID](uuid.NewV7), Version: 3, Status: procurement.ResponseActive, Replayed: true, Quote: procurement.SellerQuote{
 		ResponseType: "MANUAL_QUOTE", Currency: "TWD", ValidUntil: at,
 	}}
 	resp, err := app.SubmitSellerResponse(declared(signedIn(), "SubmitSellerResponse"), connect.NewRequest(req))
@@ -350,7 +350,7 @@ func TestGetSellerPublicationReturnsReferenceImageURLsAndKeepsRemovedOnes(t *tes
 		t.Fatal(err)
 	}
 	m := &fakeModule{detail: &procurement.SellerPublicationDetail{Payload: procurement.SellerFacing{
-		Currency: "TWD", ReferenceImages: []procurement.ReferenceImage{{ID: uuid.NewV7(), ObjectKey: "public/a.jpg"}, {ID: uuid.NewV7()}},
+		Currency: "TWD", ReferenceImages: []procurement.ReferenceImage{{ID: ids.New[ids.ReferenceImageID](uuid.NewV7), ObjectKey: "public/a.jpg"}, {ID: ids.New[ids.ReferenceImageID](uuid.NewV7)}},
 	}}}
 	app, err := NewApp(m, callerFor(fakeStores{own: true}), images, slog.New(slog.DiscardHandler))
 	if err != nil {

@@ -110,7 +110,8 @@ type (
 
 	Checkout           = read.Checkout
 	StoreAmount        = read.StoreAmount
-	Cursor             = read.Cursor
+	VoucherCursor      = read.VoucherCursor
+	CampaignCursor     = read.CampaignCursor
 	VoucherView        = read.VoucherView
 	VoucherListInput   = read.VoucherListInput
 	VoucherPage        = read.VoucherPage
@@ -244,7 +245,7 @@ func (m *Module) CreateCampaign(ctx context.Context, in CreateCampaignInput) (Ca
 	return c, err
 }
 
-func (m *Module) PublishCampaign(ctx context.Context, id uuid.UUID) error {
+func (m *Module) PublishCampaign(ctx context.Context, id ids.CampaignID) error {
 	return m.campaign.Publish(ctx, id)
 }
 
@@ -256,7 +257,7 @@ func (m *Module) SetSellerQuota(ctx context.Context, storeID ids.StoreID, maxCou
 	return m.campaign.SetQuota(ctx, storeID, maxCount)
 }
 
-func (m *Module) Claim(ctx context.Context, campaignID uuid.UUID, buyerID ids.BuyerID, members MemberStores) (ClaimResult, error) {
+func (m *Module) Claim(ctx context.Context, campaignID ids.CampaignID, buyerID ids.BuyerID, members MemberStores) (ClaimResult, error) {
 	return m.voucher.Claim(ctx, campaignID, buyerID, members)
 }
 
@@ -296,7 +297,7 @@ func (m *Module) ListSellerCampaigns(ctx context.Context, in SellerListInput) (S
 	return m.read.ListSellerCampaigns(ctx, in)
 }
 
-func (m *Module) GetSellerCampaign(ctx context.Context, storeID ids.StoreID, id uuid.UUID) (CampaignDetail, error) {
+func (m *Module) GetSellerCampaign(ctx context.Context, storeID ids.StoreID, id ids.CampaignID) (CampaignDetail, error) {
 	return m.read.GetSellerCampaign(ctx, storeID, id)
 }
 

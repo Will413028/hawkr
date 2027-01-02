@@ -25,6 +25,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -154,7 +155,7 @@ func TestOnlyAnAccountCanCall(t *testing.T) {
 
 func TestBeginUploadPassesTheDeclarationAndReturnsTheSignedUpload(t *testing.T) {
 	exp := time.Date(2026, 11, 23, 1, 2, 3, 0, time.UTC)
-	f := &fakeUploads{beginRes: media.BeginResult{ID: uuid.New(), Token: "tok", URL: "https://s.example/tmp/a", Headers: map[string]string{"Content-Type": "image/png", "Content-MD5": "m"}, ExpiresAt: exp}}
+	f := &fakeUploads{beginRes: media.BeginResult{ID: ids.New[ids.UploadID](uuid.New), Token: "tok", URL: "https://s.example/tmp/a", Headers: map[string]string{"Content-Type": "image/png", "Content-MD5": "m"}, ExpiresAt: exp}}
 	e := newEnv(t, newApp(f, rpc.Caller{}, nil, slog.New(slog.DiscardHandler)))
 	resp, err := e.client.BeginUpload(t.Context(), signedIn(&pb.BeginUploadRequest{Size: 1234, ContentType: "image/png", Md5: "m"}))
 	if err != nil {

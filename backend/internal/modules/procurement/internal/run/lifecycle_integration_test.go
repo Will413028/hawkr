@@ -23,9 +23,9 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-func seedRun(ctx context.Context, t *testing.T, d *db.DB, req uuid.UUID, buyer ids.BuyerID, status string, jobID *int64) uuid.UUID {
+func seedRun(ctx context.Context, t *testing.T, d *db.DB, req ids.ProcurementRequestID, buyer ids.BuyerID, status string, jobID *int64) ids.AgentRunID {
 	t.Helper()
-	id := uuid.NewV7()
+	id := ids.New[ids.AgentRunID](uuid.NewV7)
 	if _, err := d.Pool().Exec(ctx, `INSERT INTO procurement.agent_runs (id, buyer_id, request_id, run_type, status, client_request_id, job_id, quota_period_start, created_at, updated_at)
 		VALUES ($1, $2, $3, 'TURN', $4, $5, $6, $7, $7, $7)`, id, buyer, req, status, uuid.NewV7(), jobID, now); err != nil {
 		t.Fatal(err)
@@ -41,7 +41,7 @@ func seedUsage(ctx context.Context, t *testing.T, d *db.DB, buyer ids.BuyerID, u
 	}
 }
 
-func runOf(ctx context.Context, t *testing.T, d *db.DB, id uuid.UUID) store.ProcurementAgentRun {
+func runOf(ctx context.Context, t *testing.T, d *db.DB, id ids.AgentRunID) store.ProcurementAgentRun {
 	t.Helper()
 	r, err := store.New(d.Conn(ctx)).GetRun(ctx, id)
 	if err != nil {
@@ -50,7 +50,7 @@ func runOf(ctx context.Context, t *testing.T, d *db.DB, id uuid.UUID) store.Proc
 	return r
 }
 
-func eventCount(ctx context.Context, t *testing.T, d *db.DB, id uuid.UUID) int {
+func eventCount(ctx context.Context, t *testing.T, d *db.DB, id ids.AgentRunID) int {
 	t.Helper()
 	return count(ctx, t, d, `SELECT count(*) FROM procurement.agent_run_events WHERE run_id = $1`, id)
 }
@@ -121,7 +121,7 @@ func TestTransitionAppliesOnlyTheEdgesOfTheTable(t *testing.T) {
 			})
 		}
 	}
-	if _, err := l.Transition(ctx, uuid.NewV7(), run.StatusRunning, ""); err == nil || apperr.KindOf(err) != apperr.KindNotFound {
+	if _, err := l.Transition(ctx, ids.New[ids.AgentRunID](uuid.NewV7), run.StatusRunning, ""); err == nil || apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("不存在的 run 要 NOT_FOUND：%v", err)
 	}
 }
@@ -142,7 +142,7 @@ func TestAppendAfterTerminalIsRejectedWithATypedError(t *testing.T) {
 			t.Fatalf("%s：非終態要能寫事件：%v", status, err)
 		}
 	}
-	if _, err := l.Append(ctx, uuid.NewV7(), "text", []byte(`{}`)); err == nil || apperr.KindOf(err) != apperr.KindNotFound {
+	if _, err := l.Append(ctx, ids.New[ids.AgentRunID](uuid.NewV7), "text", []byte(`{}`)); err == nil || apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("不存在的 run 要 NOT_FOUND：%v", err)
 	}
 }
@@ -254,7 +254,7 @@ func TestReconcilerIgnoresWaitingForInputAndTerminalRunsWithoutReadingJobs(t *te
 	d := newDB(t)
 	req := seedRequest(ctx, t, d, idfixture.Buyer(1))
 	waiting := seedRun(ctx, t, d, req, idfixture.Buyer(1), run.StatusWaitingForInput, i64(7))
-	var terminals []uuid.UUID
+	var terminals []ids.AgentRunID
 	for _, s := range []string{run.StatusSucceeded, run.StatusFailed, run.StatusCancelled} {
 		terminals = append(terminals, seedRun(ctx, t, d, req, idfixture.Buyer(1), s, i64(8)))
 	}
@@ -327,7 +327,7 @@ func TestReconcilerSkipsARowLockedByAnotherWriter(t *testing.T) {
 	}
 }
 
-func submitOne(ctx context.Context, t *testing.T, d *db.DB, jobs run.JobQueue, buyer ids.BuyerID) uuid.UUID {
+func submitOne(ctx context.Context, t *testing.T, d *db.DB, jobs run.JobQueue, buyer ids.BuyerID) ids.AgentRunID {
 	t.Helper()
 	id, err := run.Submitter{DB: d, Ledger: ledger(d, now), Jobs: jobs}.Submit(ctx, input(buyer, seedRequest(ctx, t, d, buyer), 5))
 	if err != nil {
@@ -412,7 +412,7 @@ func TestCancelOnRunsThatAreNotInFlight(t *testing.T) {
 
 type cancellingExecutor struct {
 	c  run.Canceller
-	id uuid.UUID
+	id ids.AgentRunID
 }
 
 func (e cancellingExecutor) Execute(ctx context.Context, _ store.ProcurementAgentRun) error {
@@ -545,16 +545,16 @@ func TestCancelSettlesInTheSameTransactionWhenTheJobIsAlreadyCancelled(t *testin
 	}
 }
 
-func seedConversation(ctx context.Context, t *testing.T, d *db.DB, buyer ids.BuyerID, req uuid.UUID) uuid.UUID {
+func seedConversation(ctx context.Context, t *testing.T, d *db.DB, buyer ids.BuyerID, req ids.ProcurementRequestID) ids.ProcurementConversationID {
 	t.Helper()
-	id := uuid.NewV7()
+	id := ids.New[ids.ProcurementConversationID](uuid.NewV7)
 	if err := store.New(d.Conn(ctx)).InsertConversation(ctx, store.InsertConversationParams{ID: id, BuyerID: buyer, RequestID: req, Now: now}); err != nil {
 		t.Fatal(err)
 	}
 	return id
 }
 
-func seedConversationRun(ctx context.Context, t *testing.T, d *db.DB, req uuid.UUID, buyer ids.BuyerID, conv uuid.UUID, status string) uuid.UUID {
+func seedConversationRun(ctx context.Context, t *testing.T, d *db.DB, req ids.ProcurementRequestID, buyer ids.BuyerID, conv ids.ProcurementConversationID, status string) ids.AgentRunID {
 	t.Helper()
 	id := seedRun(ctx, t, d, req, buyer, status, nil)
 	if _, err := d.Pool().Exec(ctx, `UPDATE procurement.agent_runs SET conversation_id = $2 WHERE id = $1`, id, conv); err != nil {
@@ -632,7 +632,7 @@ func TestDispatcherSkipsARunDeletedBeforeOrDuringExecution(t *testing.T) {
 	ctx := context.Background()
 	d := newDB(t)
 	disp := run.Dispatcher{Logger: slog.New(slog.DiscardHandler), DB: d, Ledger: ledger(d, now), Executors: turnOnly(funcExecutor(func(context.Context, store.ProcurementAgentRun) error { return errors.New("不該執行") }))}
-	if err := disp.Run(ctx, run.RunArgs{RunID: uuid.NewV7()}); err != nil {
+	if err := disp.Run(ctx, run.RunArgs{RunID: ids.New[ids.AgentRunID](uuid.NewV7)}); err != nil {
 		t.Fatalf("run 已被刪除（BuyerDeleted）job 不該報錯：%v", err)
 	}
 	id := submitOne(ctx, t, d, &recordingJobs{}, idfixture.Buyer(1))
@@ -670,7 +670,7 @@ func TestInterruptOnARunThatIsNotRunningReturnsAnInvalidTransition(t *testing.T)
 			d := newDB(t)
 			req := seedRequest(ctx, t, d, idfixture.Buyer(1))
 			id := seedRun(ctx, t, d, req, idfixture.Buyer(1), run.StatusCancelRequested, nil)
-			_, err := ledger(d, now).Interrupt(ctx, run.InterruptInput{ID: uuid.NewV7(), RunID: id, Payload: []byte(`{}`), TurnResultEvent: event})
+			_, err := ledger(d, now).Interrupt(ctx, run.InterruptInput{ID: ids.New[ids.AgentInterruptID](uuid.NewV7), RunID: id, Payload: []byte(`{}`), TurnResultEvent: event})
 			var inv *run.InvalidTransitionError
 			if !errors.As(err, &inv) || inv.From != run.StatusCancelRequested || inv.To != run.StatusWaitingForInput {
 				t.Fatalf("err = %v，要 InvalidTransitionError", err)

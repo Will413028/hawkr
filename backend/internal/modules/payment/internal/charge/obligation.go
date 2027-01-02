@@ -7,7 +7,6 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
-	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
@@ -17,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -52,7 +52,7 @@ func revivable(a store.PaymentRefundAttempt) bool {
 	return derefString(a.State) == stateFailed && (reason == failedNotFound || reason == failedResolved)
 }
 
-func activeClosure(ctx context.Context, q *store.Queries, refundID uuid.UUID) (*store.PaymentRefundClosure, error) {
+func activeClosure(ctx context.Context, q *store.Queries, refundID ids.RefundID) (*store.PaymentRefundClosure, error) {
 	c, err := q.ActiveRefundClosure(ctx, refundID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
@@ -63,7 +63,7 @@ func activeClosure(ctx context.Context, q *store.Queries, refundID uuid.UUID) (*
 	return &c, nil
 }
 
-func (s *Service) recompute(ctx context.Context, q *store.Queries, refundID uuid.UUID) (store.PaymentRefund, error) {
+func (s *Service) recompute(ctx context.Context, q *store.Queries, refundID ids.RefundID) (store.PaymentRefund, error) {
 	attempts, err := q.RefundAttempts(ctx, refundID)
 	if err != nil {
 		return store.PaymentRefund{}, err
@@ -94,7 +94,7 @@ func (s *Service) recompute(ctx context.Context, q *store.Queries, refundID uuid
 	return q.SetRefundStatus(ctx, store.SetRefundStatusParams{ID: refundID, Status: string(status), Now: now})
 }
 
-func withdrawDuplicates(ctx context.Context, q *store.Queries, refundID uuid.UUID, closure model.RefundClosureKind, attempts []store.PaymentRefundAttempt) error {
+func withdrawDuplicates(ctx context.Context, q *store.Queries, refundID ids.RefundID, closure model.RefundClosureKind, attempts []store.PaymentRefundAttempt) error {
 	rows, err := q.RefundDuplicates(ctx, refundID)
 	if err != nil {
 		return err
@@ -107,8 +107,8 @@ func withdrawDuplicates(ctx context.Context, q *store.Queries, refundID uuid.UUI
 	return nil
 }
 
-func staleDuplicates(closure model.RefundClosureKind, attempts []store.PaymentRefundAttempt, rows []store.PaymentRefundDuplicate) []uuid.UUID {
-	succeeded := map[uuid.UUID]bool{}
+func staleDuplicates(closure model.RefundClosureKind, attempts []store.PaymentRefundAttempt, rows []store.PaymentRefundDuplicate) []ids.RefundDuplicateID {
+	succeeded := map[ids.RefundAttemptID]bool{}
 	for _, a := range attempts {
 		if derefString(a.State) == stateSucceeded {
 			succeeded[a.ID] = true
@@ -123,7 +123,7 @@ func staleDuplicates(closure model.RefundClosureKind, attempts []store.PaymentRe
 			surplus++
 		}
 	}
-	var out []uuid.UUID
+	var out []ids.RefundDuplicateID
 	for _, d := range rows {
 		if d.Resolution != nil {
 			continue
@@ -140,7 +140,7 @@ func staleDuplicates(closure model.RefundClosureKind, attempts []store.PaymentRe
 	return out
 }
 
-func (s *Service) recordLateSuccess(ctx context.Context, q *store.Queries, refundID, attemptID uuid.UUID, now time.Time) (voided, duplicated bool, err error) {
+func (s *Service) recordLateSuccess(ctx context.Context, q *store.Queries, refundID ids.RefundID, attemptID ids.RefundAttemptID, now time.Time) (voided, duplicated bool, err error) {
 	closure, err := activeClosure(ctx, q, refundID)
 	if err != nil {
 		return false, false, err
@@ -158,7 +158,7 @@ func (s *Service) recordLateSuccess(ctx context.Context, q *store.Queries, refun
 	if closure == nil && !other {
 		return false, false, nil
 	}
-	return false, true, q.InsertRefundDuplicate(ctx, store.InsertRefundDuplicateParams{ID: s.d.NewID(), RefundID: refundID, AttemptID: attemptID, Now: now})
+	return false, true, q.InsertRefundDuplicate(ctx, store.InsertRefundDuplicateParams{ID: ids.New[ids.RefundDuplicateID](s.d.NewID), RefundID: refundID, AttemptID: attemptID, Now: now})
 }
 
 func (s *Service) publishWaiverVoided(ctx context.Context, q *store.Queries, r store.PaymentRefund) error {
@@ -177,7 +177,7 @@ type obligation struct {
 	order  store.PaymentPaymentOrder
 }
 
-func lockObligation(ctx context.Context, q *store.Queries, refundID uuid.UUID) (obligation, error) {
+func lockObligation(ctx context.Context, q *store.Queries, refundID ids.RefundID) (obligation, error) {
 	r, err := q.RefundByID(ctx, refundID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return obligation{}, apperr.ForUser(apperr.KindNotFound, text.PaymentAdminRefundMissing())
@@ -207,7 +207,7 @@ func closureText(value, field string, message uitext.Message) (string, error) {
 	return value, nil
 }
 
-func rejectOpenDispute(ctx context.Context, q *store.Queries, paymentID uuid.UUID) error {
+func rejectOpenDispute(ctx context.Context, q *store.Queries, paymentID ids.PaymentID) error {
 	open, err := q.PaymentHasOpenDispute(ctx, paymentID)
 	if err != nil {
 		return err
@@ -219,7 +219,7 @@ func rejectOpenDispute(ctx context.Context, q *store.Queries, paymentID uuid.UUI
 }
 
 func (s *Service) close(ctx context.Context, q *store.Queries, actor adminActor, o obligation, row store.InsertRefundClosureParams, detail map[string]any) error {
-	row.ID, row.RefundID, row.AdminID, row.Now = s.d.NewID(), o.refund.ID, actor.AdminID, s.d.Now().UTC()
+	row.ID, row.RefundID, row.AdminID, row.Now = ids.New[ids.RefundClosureID](s.d.NewID), o.refund.ID, actor.AdminID, s.d.Now().UTC()
 	if err := q.InsertRefundClosure(ctx, row); err != nil {
 		return err
 	}
@@ -233,7 +233,7 @@ func (s *Service) close(ctx context.Context, q *store.Queries, actor adminActor,
 	return s.recordAudit(ctx, actor, "payment_refund", o.refund.ID.String(), detail)
 }
 
-func (s *Service) RetryRefund(ctx context.Context, actor adminActor, refundID uuid.UUID, confirmedAtProvider bool, note string) error {
+func (s *Service) RetryRefund(ctx context.Context, actor adminActor, refundID ids.RefundID, confirmedAtProvider bool, note string) error {
 	if err := s.requireProvider(ctx); err != nil {
 		return err
 	}
@@ -270,7 +270,7 @@ func (s *Service) RetryRefund(ctx context.Context, actor adminActor, refundID uu
 			return apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentRefundUnavailable())
 		}
 		now := s.d.Now().UTC()
-		attempt, err := q.InsertRefundAttempt(ctx, store.InsertRefundAttemptParams{ID: s.d.NewID(), RefundID: refundID, Now: now})
+		attempt, err := q.InsertRefundAttempt(ctx, store.InsertRefundAttemptParams{ID: ids.New[ids.RefundAttemptID](s.d.NewID), RefundID: refundID, Now: now})
 		if err != nil {
 			return err
 		}
@@ -287,7 +287,7 @@ func (s *Service) RetryRefund(ctx context.Context, actor adminActor, refundID uu
 	})
 }
 
-func (s *Service) RecordExternalRefund(ctx context.Context, actor adminActor, refundID uuid.UUID, transferredOn time.Time, reference string) error {
+func (s *Service) RecordExternalRefund(ctx context.Context, actor adminActor, refundID ids.RefundID, transferredOn time.Time, reference string) error {
 	if _, ok := db.TxFrom(ctx); ok {
 		return errInTransaction
 	}
@@ -312,7 +312,7 @@ func (s *Service) RecordExternalRefund(ctx context.Context, actor adminActor, re
 	})
 }
 
-func (s *Service) RecordDisputeRecovery(ctx context.Context, actor adminActor, refundID uuid.UUID, externalDisputeID string) error {
+func (s *Service) RecordDisputeRecovery(ctx context.Context, actor adminActor, refundID ids.RefundID, externalDisputeID string) error {
 	if _, ok := db.TxFrom(ctx); ok {
 		return errInTransaction
 	}
@@ -344,7 +344,7 @@ func (s *Service) RecordDisputeRecovery(ctx context.Context, actor adminActor, r
 	})
 }
 
-func (s *Service) WaiveRefund(ctx context.Context, actor adminActor, refundID uuid.UUID, reason string) error {
+func (s *Service) WaiveRefund(ctx context.Context, actor adminActor, refundID ids.RefundID, reason string) error {
 	reason, err := closureText(reason, "Reason", text.PaymentReasonInvalid(text.PaymentReasonInvalidArgs{Max: closureTextMax}))
 	if err != nil {
 		return err
@@ -359,7 +359,7 @@ func (s *Service) WaiveRefund(ctx context.Context, actor adminActor, refundID uu
 	})
 }
 
-func (s *Service) ResolveDuplicateRefund(ctx context.Context, actor adminActor, duplicateID uuid.UUID, resolution model.DuplicateResolution, note string) error {
+func (s *Service) ResolveDuplicateRefund(ctx context.Context, actor adminActor, duplicateID ids.RefundDuplicateID, resolution model.DuplicateResolution, note string) error {
 	if _, ok := db.TxFrom(ctx); ok {
 		return errInTransaction
 	}
@@ -384,7 +384,7 @@ func (s *Service) ResolveDuplicateRefund(ctx context.Context, actor adminActor, 
 }
 
 func (s *Service) voidDisputeClosures(ctx context.Context, q *store.Queries, dispute store.PaymentDispute) error {
-	ids, err := q.RefundIDsClosedByDispute(ctx, dispute.ID)
+	ids, err := q.RefundIDsClosedByDispute(ctx, dispute.ID.UUID())
 	if err != nil {
 		return err
 	}

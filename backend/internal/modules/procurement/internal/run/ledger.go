@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"time"
 
-	"uuid"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"github.com/jackc/pgx/v5"
 
@@ -69,7 +69,7 @@ type Ledger struct {
 	Now func() time.Time
 }
 
-func (l Ledger) Append(ctx context.Context, runID uuid.UUID, eventType string, payload []byte) (int64, error) {
+func (l Ledger) Append(ctx context.Context, runID ids.AgentRunID, eventType string, payload []byte) (int64, error) {
 	if IsTerminalEvent(eventType) {
 		return 0, fmt.Errorf("run：%s 事件只能隨終態轉換寫入", eventType)
 	}
@@ -82,7 +82,7 @@ func (l Ledger) Append(ctx context.Context, runID uuid.UUID, eventType string, p
 	return seq, err
 }
 
-func (l Ledger) append(ctx context.Context, runID uuid.UUID, eventType string, payload []byte, statuses []string) (int64, error) {
+func (l Ledger) append(ctx context.Context, runID ids.AgentRunID, eventType string, payload []byte, statuses []string) (int64, error) {
 	q := store.New(l.DB.Conn(ctx))
 	now := l.Now()
 	seq, err := q.NextRunSeq(ctx, store.NextRunSeqParams{ID: runID, Now: now, Statuses: statuses})
@@ -101,7 +101,7 @@ func (l Ledger) append(ctx context.Context, runID uuid.UUID, eventType string, p
 	return seq, nil
 }
 
-func (l Ledger) missingOrTerminal(ctx context.Context, q *store.Queries, runID uuid.UUID) error {
+func (l Ledger) missingOrTerminal(ctx context.Context, q *store.Queries, runID ids.AgentRunID) error {
 	r, err := q.GetRun(ctx, runID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return apperr.ForUser(apperr.KindNotFound, proctext.ErrorRunNotFound(uitext.LocaleFrom(ctx)))
@@ -115,14 +115,14 @@ func (l Ledger) missingOrTerminal(ctx context.Context, q *store.Queries, runID u
 	return fmt.Errorf("run：狀態 %s 不接受寫入", r.Status)
 }
 
-func (l Ledger) Transition(ctx context.Context, runID uuid.UUID, to, failureReason string) (store.ProcurementAgentRun, error) {
+func (l Ledger) Transition(ctx context.Context, runID ids.AgentRunID, to, failureReason string) (store.ProcurementAgentRun, error) {
 	if to == StatusWaitingForInput {
 		return store.ProcurementAgentRun{}, fmt.Errorf("run：%s 只能經 Ledger.Interrupt 轉入", to)
 	}
 	return l.commitTransition(ctx, runID, to, failureReason, publicFrom(to))
 }
 
-func (l Ledger) commitTransition(ctx context.Context, runID uuid.UUID, to, failureReason string, from []string) (store.ProcurementAgentRun, error) {
+func (l Ledger) commitTransition(ctx context.Context, runID ids.AgentRunID, to, failureReason string, from []string) (store.ProcurementAgentRun, error) {
 	var out store.ProcurementAgentRun
 	err := l.DB.InTx(ctx, func(ctx context.Context) error {
 		if err := l.lockAskingOf(ctx, runID); err != nil {
@@ -141,11 +141,11 @@ func (l Ledger) commitTransition(ctx context.Context, runID uuid.UUID, to, failu
 	return out, err
 }
 
-func (l Ledger) LockAskingOf(ctx context.Context, runID uuid.UUID) error {
+func (l Ledger) LockAskingOf(ctx context.Context, runID ids.AgentRunID) error {
 	return l.lockAskingOf(ctx, runID)
 }
 
-func (l Ledger) lockAskingOf(ctx context.Context, runID uuid.UUID) error {
+func (l Ledger) lockAskingOf(ctx context.Context, runID ids.AgentRunID) error {
 	q := store.New(l.DB.Conn(ctx))
 	r, err := q.GetRun(ctx, runID)
 	if err != nil {
@@ -167,7 +167,7 @@ func (l Ledger) lockAskingOf(ctx context.Context, runID uuid.UUID) error {
 	return nil
 }
 
-func (l Ledger) lockRun(ctx context.Context, runID uuid.UUID) (store.ProcurementAgentRun, error) {
+func (l Ledger) lockRun(ctx context.Context, runID ids.AgentRunID) (store.ProcurementAgentRun, error) {
 	if err := l.lockAskingOf(ctx, runID); err != nil {
 		return store.ProcurementAgentRun{}, err
 	}
@@ -185,7 +185,7 @@ func lockErr(l uitext.Locale, err error, what string) error {
 	return fmt.Errorf("run：%s：%w", what, err)
 }
 
-func (l Ledger) transition(ctx context.Context, runID uuid.UUID, to, failureReason string, from []string) (store.ProcurementAgentRun, error) {
+func (l Ledger) transition(ctx context.Context, runID ids.AgentRunID, to, failureReason string, from []string) (store.ProcurementAgentRun, error) {
 	if err := checkTarget(to, failureReason); err != nil {
 		return store.ProcurementAgentRun{}, err
 	}
@@ -228,7 +228,7 @@ func (l Ledger) transition(ctx context.Context, runID uuid.UUID, to, failureReas
 
 var ErrInterruptNotPending = errors.New("run：被回答的中斷已不在等待回答")
 
-func (l Ledger) commitAnswer(ctx context.Context, interruptID uuid.UUID) error {
+func (l Ledger) commitAnswer(ctx context.Context, interruptID ids.AgentInterruptID) error {
 	q := store.New(l.DB.Conn(ctx))
 	irq, err := q.GetInterrupt(ctx, interruptID)
 	if err != nil {
@@ -249,7 +249,7 @@ func (l Ledger) commitAnswer(ctx context.Context, interruptID uuid.UUID) error {
 	return nil
 }
 
-func (l Ledger) rejectedTransition(ctx context.Context, q *store.Queries, runID uuid.UUID, to string) error {
+func (l Ledger) rejectedTransition(ctx context.Context, q *store.Queries, runID ids.AgentRunID, to string) error {
 	r, err := q.LockRun(ctx, runID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return apperr.ForUser(apperr.KindNotFound, proctext.ErrorRunNotFound(uitext.LocaleFrom(ctx)))

@@ -6,7 +6,6 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
-	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -45,11 +44,11 @@ type cursor struct {
 func (c cursor) Valid() bool { return !c.ID.IsZero() }
 
 type afterSaleCursor struct {
-	PlacedAt int64     `json:"t"`
-	ID       uuid.UUID `json:"i"`
+	PlacedAt int64               `json:"t"`
+	ID       ids.AfterSaleCaseID `json:"i"`
 }
 
-func (c afterSaleCursor) Valid() bool { return c.ID != (uuid.UUID{}) }
+func (c afterSaleCursor) Valid() bool { return !c.ID.IsZero() }
 
 func decodeCursor(scope, token string) (*modordering.OrderCursor, error) {
 	c, err := rpc.ValidCursor[cursor](scope, token)

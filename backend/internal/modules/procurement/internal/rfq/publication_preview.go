@@ -26,14 +26,16 @@ import (
 )
 
 type PreviewPublicationInput struct {
-	BuyerID                                        ids.BuyerID
-	RequestID, ClientRequestID, ExpectedRevisionID uuid.UUID
-	LowerBoundAmount, UpperBoundAmount             int64
-	BuyerNote                                      string
-	ExactMatchRequired                             bool
-	CandidateSetID                                 uuid.UUID
-	SelectedCandidateIDs                           []uuid.UUID
-	ResponseDeadline                               *time.Time
+	BuyerID                            ids.BuyerID
+	RequestID                          ids.ProcurementRequestID
+	ClientRequestID                    uuid.UUID
+	ExpectedRevisionID                 ids.RequestRevisionID
+	LowerBoundAmount, UpperBoundAmount int64
+	BuyerNote                          string
+	ExactMatchRequired                 bool
+	CandidateSetID                     ids.CandidateSetID
+	SelectedCandidateIDs               []ids.CandidateID
+	ResponseDeadline                   *time.Time
 }
 
 func (s Service) PreviewPublication(ctx context.Context, in PreviewPublicationInput) (model.PublicationPreview, error) {
@@ -45,7 +47,7 @@ func (s Service) PreviewPublication(ctx context.Context, in PreviewPublicationIn
 	err = s.DB.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.DB.Conn(ctx))
 		var err error
-		if out, err = replayApproval(ctx, q, in, note); err != nil || out.ApprovalID != (uuid.UUID{}) {
+		if out, err = replayApproval(ctx, q, in, note); err != nil || !out.ApprovalID.IsZero() {
 			return err
 		}
 		now := s.Now()
@@ -88,7 +90,7 @@ func (s Service) PreviewPublication(ctx context.Context, in PreviewPublicationIn
 			return err
 		}
 		a := store.InsertApprovalParams{
-			ID: uuid.NewV7(), BuyerID: &in.BuyerID, RequestID: in.RequestID, RequestRevisionID: rev.ID,
+			ID: ids.New[ids.PublicationApprovalID](uuid.NewV7), BuyerID: &in.BuyerID, RequestID: in.RequestID, RequestRevisionID: rev.ID,
 			Currency: model.BuyerCurrency(), RangeLowerAmount: in.LowerBoundAmount, RangeUpperAmount: in.UpperBoundAmount, BuyerNote: note, CandidateSetID: in.CandidateSetID,
 			ExactMatchRequired: in.ExactMatchRequired, SchemaVersion: rfqhash.SchemaV3, ClientRequestID: in.ClientRequestID, Now: now, ExpiresAt: now.Add(ApprovalTTL), ResponseDeadline: deadline,
 		}
@@ -97,7 +99,7 @@ func (s Service) PreviewPublication(ctx context.Context, in PreviewPublicationIn
 			return fmt.Errorf("rfq：寫入發布核准：%w", err)
 		}
 		if n == 0 {
-			if out, err = replayApproval(ctx, q, in, note); err != nil || out.ApprovalID != (uuid.UUID{}) {
+			if out, err = replayApproval(ctx, q, in, note); err != nil || !out.ApprovalID.IsZero() {
 				return err
 			}
 			return fmt.Errorf("rfq：發布核准的冪等鍵衝突卻讀不到列")
@@ -134,13 +136,13 @@ func checkAudienceShape(l uitext.Locale, in PreviewPublicationInput) error {
 	if in.ResponseDeadline != nil && in.ResponseDeadline.IsZero() {
 		return apperr.ForUser(apperr.KindInvalidInput, proctext.ErrorDeadlineInvalid(l)).On("ResponseDeadline")
 	}
-	if in.CandidateSetID == (uuid.UUID{}) {
+	if in.CandidateSetID.IsZero() {
 		return apperr.DeveloperOnly(apperr.KindInvalidInput, "candidate_set_id is required").On("CandidateSetID")
 	}
 	if len(in.SelectedCandidateIDs) == 0 {
 		return apperr.ForUser(apperr.KindInvalidInput, proctext.ErrorCandidateRequired(l)).On("SelectedCandidateIDs")
 	}
-	seen := make(map[uuid.UUID]bool, len(in.SelectedCandidateIDs))
+	seen := make(map[ids.CandidateID]bool, len(in.SelectedCandidateIDs))
 	for i, id := range in.SelectedCandidateIDs {
 		if seen[id] {
 			return apperr.DeveloperOnly(apperr.KindInvalidInput, "candidate is selected more than once").On(apperr.IndexedField("SelectedCandidateIDs", i))
@@ -155,7 +157,7 @@ func resolveStores(ctx context.Context, q *store.Queries, in PreviewPublicationI
 	if err != nil {
 		return nil, fmt.Errorf("rfq：讀取候選：%w", err)
 	}
-	byID := make(map[uuid.UUID]ids.StoreID, len(candidates))
+	byID := make(map[ids.CandidateID]ids.StoreID, len(candidates))
 	for _, c := range candidates {
 		byID[c.ID] = c.StoreID
 	}

@@ -48,7 +48,7 @@ type paymentModule struct {
 	balances      payment.StoreBalances
 	month         payment.EarningsMonth
 	summaries     []payment.CurrencySummary
-	after         *payment.TimeCursor
+	after         *payment.TimeCursor[ids.EarningsEntryID]
 	entries       payment.EarningsEntryPage
 	transfers     payment.PayoutTransferPage
 }

@@ -45,37 +45,37 @@ var settleQueueConfig = workqueue.Config{
 
 func SettleBackoff(attempts int32) time.Duration { return settleQueueConfig.Backoff(attempts) }
 
-func (s *Service) queue() *workqueue.Queue[uuid.UUID] { return s.settleQueue }
+func (s *Service) queue() *workqueue.Queue[ids.PaymentOrderID] { return s.settleQueue }
 
 type settleStore struct{ db *db.DB }
 
 func (s settleStore) q(ctx context.Context) *store.Queries { return store.New(s.db.Conn(ctx)) }
 
-func (s settleStore) Claim(ctx context.Context, c workqueue.Claim) ([]workqueue.Item[uuid.UUID], error) {
+func (s settleStore) Claim(ctx context.Context, c workqueue.Claim) ([]workqueue.Item[ids.PaymentOrderID], error) {
 	rows, err := s.q(ctx).ClaimSettle(ctx, store.ClaimSettleParams{Now: c.Now, LeaseUntil: c.LeaseUntil, ClaimToken: c.Token, MaxRows: c.Max})
 	if err != nil {
 		return nil, err
 	}
-	out := make([]workqueue.Item[uuid.UUID], len(rows))
+	out := make([]workqueue.Item[ids.PaymentOrderID], len(rows))
 	for i, r := range rows {
-		out[i] = workqueue.Item[uuid.UUID]{Key: r.PaymentOrderID, Seq: r.Seq, Attempts: r.Attempts}
+		out[i] = workqueue.Item[ids.PaymentOrderID]{Key: r.PaymentOrderID, Seq: r.Seq, Attempts: r.Attempts}
 	}
 	return out, nil
 }
 
-func (s settleStore) Start(ctx context.Context, it workqueue.Item[uuid.UUID], token uuid.UUID) (int64, error) {
+func (s settleStore) Start(ctx context.Context, it workqueue.Item[ids.PaymentOrderID], token uuid.UUID) (int64, error) {
 	return s.q(ctx).StartSettle(ctx, store.StartSettleParams{PaymentOrderID: it.Key, ClaimToken: token})
 }
 
-func (s settleStore) Finish(ctx context.Context, it workqueue.Item[uuid.UUID], token uuid.UUID) (int64, error) {
+func (s settleStore) Finish(ctx context.Context, it workqueue.Item[ids.PaymentOrderID], token uuid.UUID) (int64, error) {
 	return s.q(ctx).FinishSettle(ctx, store.FinishSettleParams{PaymentOrderID: it.Key, Seq: it.Seq, ClaimToken: token})
 }
 
-func (s settleStore) Rearm(ctx context.Context, it workqueue.Item[uuid.UUID], token uuid.UUID, dueAt time.Time) (int64, error) {
+func (s settleStore) Rearm(ctx context.Context, it workqueue.Item[ids.PaymentOrderID], token uuid.UUID, dueAt time.Time) (int64, error) {
 	return s.q(ctx).RearmSettle(ctx, store.RearmSettleParams{PaymentOrderID: it.Key, DueAt: dueAt, Attempts: it.Attempts, ClaimToken: token})
 }
 
-func (s settleStore) Fail(ctx context.Context, it workqueue.Item[uuid.UUID], f workqueue.Failure) (int64, error) {
+func (s settleStore) Fail(ctx context.Context, it workqueue.Item[ids.PaymentOrderID], f workqueue.Failure) (int64, error) {
 	var n int64
 	err := s.db.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
@@ -94,8 +94,8 @@ func (s settleStore) Fail(ctx context.Context, it workqueue.Item[uuid.UUID], f w
 	return n, err
 }
 
-func (s *Service) requestSettle(ctx context.Context, q *store.Queries, paymentOrderIDs ...uuid.UUID) error {
-	return q.RequestSettle(ctx, store.RequestSettleParams{Now: s.d.Now().UTC(), OrderIds: paymentOrderIDs})
+func (s *Service) requestSettle(ctx context.Context, q *store.Queries, paymentOrderIDs ...ids.PaymentOrderID) error {
+	return q.RequestSettle(ctx, store.RequestSettleParams{Now: s.d.Now().UTC(), OrderIds: ids.UUIDs(paymentOrderIDs)})
 }
 
 func (s *Service) RunSettle(ctx context.Context) error {
@@ -106,29 +106,29 @@ func (s *Service) RunSettle(ctx context.Context) error {
 }
 
 func (s *Service) requestDueRetries(ctx context.Context) error {
-	after := uuid.Nil()
+	var after ids.PaymentOrderID
 	for {
-		var ids []uuid.UUID
+		var due []ids.PaymentOrderID
 		err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 			q := store.New(s.d.DB.Conn(ctx))
 			var err error
-			ids, err = q.RetryDueOrderIDs(ctx, store.RetryDueOrderIDsParams{Now: s.d.Now().UTC(), AfterID: after, Batch: sweepBatch})
-			if err != nil || len(ids) == 0 {
+			due, err = q.RetryDueOrderIDs(ctx, store.RetryDueOrderIDsParams{Now: s.d.Now().UTC(), AfterID: after.UUID(), Batch: sweepBatch})
+			if err != nil || len(due) == 0 {
 				return err
 			}
-			return q.WakeSettle(ctx, store.WakeSettleParams{Now: s.d.Now().UTC(), OrderIds: ids})
+			return q.WakeSettle(ctx, store.WakeSettleParams{Now: s.d.Now().UTC(), OrderIds: ids.UUIDs(due)})
 		})
 		if err != nil {
 			return fmt.Errorf("charge：叫醒延後重送的訂單：%w", err)
 		}
-		if len(ids) < sweepBatch {
+		if len(due) < sweepBatch {
 			return nil
 		}
-		after = ids[len(ids)-1]
+		after = due[len(due)-1]
 	}
 }
 
-func (s *Service) reconcileItem(ctx context.Context, it workqueue.Item[uuid.UUID]) error {
+func (s *Service) reconcileItem(ctx context.Context, it workqueue.Item[ids.PaymentOrderID]) error {
 	return s.Reconcile(ctx, it.Key)
 }
 
@@ -212,10 +212,10 @@ type decision struct {
 	step        settleStep
 	kind        model.MovementKind
 	amount      int64
-	target      *uuid.UUID
+	target      *ids.MovementID
 	destination string
 	stoppedBy   *store.PaymentMovement
-	delayedBy   *uuid.UUID
+	delayedBy   *ids.MovementID
 	retryAt     time.Time
 	reason      model.SettleBlockedReason
 	resend      bool
@@ -314,7 +314,8 @@ func (s *Service) evaluate(ctx context.Context, q *store.Queries, order store.Pa
 		d.retryAt = streak.LastAt.Add(retryDelay(streak.N))
 		if now.Before(d.retryAt) && !streak.LastApproved {
 			d.step = stepDelayed
-			d.delayedBy = &streak.LastID
+			lastID := ids.From[ids.MovementID](streak.LastID)
+			d.delayedBy = &lastID
 			return d, nil
 		}
 	}
@@ -322,7 +323,7 @@ func (s *Service) evaluate(ctx context.Context, q *store.Queries, order store.Pa
 	return d, nil
 }
 
-func (s *Service) writeSettleState(ctx context.Context, q *store.Queries, paymentOrderID uuid.UUID, reason model.SettleBlockedReason, retryAt *time.Time, now time.Time) error {
+func (s *Service) writeSettleState(ctx context.Context, q *store.Queries, paymentOrderID ids.PaymentOrderID, reason model.SettleBlockedReason, retryAt *time.Time, now time.Time) error {
 	var r *string
 	if reason != "" {
 		v := string(reason)
@@ -331,7 +332,7 @@ func (s *Service) writeSettleState(ctx context.Context, q *store.Queries, paymen
 	return q.SetSettleState(ctx, store.SetSettleStateParams{ID: paymentOrderID, Reason: r, RetryAt: retryAt, Now: now})
 }
 
-func (s *Service) Reconcile(ctx context.Context, paymentOrderID uuid.UUID) error {
+func (s *Service) Reconcile(ctx context.Context, paymentOrderID ids.PaymentOrderID) error {
 	q := store.New(s.d.DB.Conn(ctx))
 	_, order, err := lockOrder(ctx, q, paymentOrderID)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -368,7 +369,7 @@ func (s *Service) Reconcile(ctx context.Context, paymentOrderID uuid.UUID) error
 			destination = &d.destination
 		}
 		row, err := q.InsertMovement(ctx, store.InsertMovementParams{
-			ID: s.d.NewID(), PaymentOrderID: order.ID, Kind: string(d.kind), TargetMovementID: d.target, Amount: d.amount, Currency: *order.SettlementCurrency, DestinationAccountID: destination, Now: now,
+			ID: ids.New[ids.MovementID](s.d.NewID), PaymentOrderID: order.ID, Kind: string(d.kind), TargetMovementID: d.target, Amount: d.amount, Currency: *order.SettlementCurrency, DestinationAccountID: destination, Now: now,
 		})
 		if err != nil {
 			return err
@@ -439,7 +440,7 @@ func (s *Service) ReleaseOrderSettlement(ctx context.Context, orderNo string) (m
 	return out, err
 }
 
-func (s *Service) RetryOrderSettlement(ctx context.Context, actor adminActor, paymentOrderID uuid.UUID, note string) error {
+func (s *Service) RetryOrderSettlement(ctx context.Context, actor adminActor, paymentOrderID ids.PaymentOrderID, note string) error {
 	if _, ok := db.TxFrom(ctx); ok {
 		return errInTransaction
 	}
@@ -466,7 +467,7 @@ func (s *Service) RetryOrderSettlement(ctx context.Context, actor adminActor, pa
 			if err != nil {
 				return err
 			}
-			var approve *uuid.UUID
+			var approve *ids.MovementID
 			switch d.step { //nolint:exhaustive
 			case stepStopped:
 				approve = &d.stoppedBy.ID
