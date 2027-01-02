@@ -215,16 +215,16 @@ func (s *Service) eraseTagBatch(ctx context.Context, storeID ids.StoreID) (int, 
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		n = 0
 		q := s.q(ctx)
-		ids, err := q.LockUnusedTagsByStore(ctx, store.LockUnusedTagsByStoreParams{StoreID: storeID, MaxRows: batchSize})
-		if err != nil || len(ids) == 0 {
+		tagIDs, err := q.LockUnusedTagsByStore(ctx, store.LockUnusedTagsByStoreParams{StoreID: storeID, MaxRows: batchSize})
+		if err != nil || len(tagIDs) == 0 {
 			return err
 		}
 		releasable, err := eraseHolds.Releasable(ctx, s.gate, customer{storeID: storeID})
 		if err != nil || !releasable {
 			return err
 		}
-		n = len(ids)
-		return q.DeleteTags(ctx, ids)
+		n = len(tagIDs)
+		return q.DeleteTags(ctx, ids.UUIDs(tagIDs))
 	})
 	return n, err
 }

@@ -93,16 +93,16 @@ func (r *recordingJobs) CancelJob(_ context.Context, id int64) (rivertype.JobSta
 	return r.cancelState, true, nil
 }
 
-func seedRequest(ctx context.Context, t *testing.T, d *db.DB, buyer ids.BuyerID) uuid.UUID {
+func seedRequest(ctx context.Context, t *testing.T, d *db.DB, buyer ids.BuyerID) ids.ProcurementRequestID {
 	t.Helper()
-	id := uuid.NewV7()
+	id := ids.New[ids.ProcurementRequestID](uuid.NewV7)
 	if err := store.New(d.Conn(ctx)).InsertRequest(ctx, store.InsertRequestParams{ID: id, BuyerID: &buyer, Now: now}); err != nil {
 		t.Fatalf("InsertRequest：%v", err)
 	}
 	return id
 }
 
-func input(buyer ids.BuyerID, request uuid.UUID, limit int32) run.SubmitInput {
+func input(buyer ids.BuyerID, request ids.ProcurementRequestID, limit int32) run.SubmitInput {
 	return run.SubmitInput{
 		BuyerID: buyer, RequestID: request, RunType: "TURN", ClientRequestID: uuid.NewV7(), Message: "我要三件外套", Locale: uitext.ZhTW,
 		QuotaLimit: limit, PeriodStart: now, PeriodEnd: now.AddDate(0, 1, 0),
@@ -200,7 +200,7 @@ func TestResubmittingTheSameClientRequestDoesNotChargeTwice(t *testing.T) {
 	}
 }
 
-func errOf(_ uuid.UUID, err error) error { return err }
+func errOf(_ ids.AgentRunID, err error) error { return err }
 
 func TestEnqueueFailureRollsBackTheCharge(t *testing.T) {
 	ctx := context.Background()
@@ -247,7 +247,7 @@ func TestExecutorFailureFailsTheRunAndRefundsTheQuota(t *testing.T) {
 	}
 }
 
-func lastEventType(ctx context.Context, t *testing.T, d *db.DB, id uuid.UUID) string {
+func lastEventType(ctx context.Context, t *testing.T, d *db.DB, id ids.AgentRunID) string {
 	t.Helper()
 	var typ string
 	if err := d.Pool().QueryRow(ctx, `SELECT event_type FROM procurement.agent_run_events WHERE run_id = $1 ORDER BY seq DESC LIMIT 1`, id).Scan(&typ); err != nil {
@@ -256,7 +256,7 @@ func lastEventType(ctx context.Context, t *testing.T, d *db.DB, id uuid.UUID) st
 	return typ
 }
 
-func finishedRun(ctx context.Context, t *testing.T, d *db.DB, req uuid.UUID, buyer ids.BuyerID, completedAt time.Time, events int) uuid.UUID {
+func finishedRun(ctx context.Context, t *testing.T, d *db.DB, req ids.ProcurementRequestID, buyer ids.BuyerID, completedAt time.Time, events int) ids.AgentRunID {
 	t.Helper()
 	id := seedRun(ctx, t, d, req, buyer, run.StatusRunning, nil)
 	l := ledger(d, completedAt)
@@ -517,7 +517,7 @@ func TestSubmitWritesTheConversationIDInRunAccepted(t *testing.T) {
 	ctx := context.Background()
 	d := newDB(t)
 	req := seedRequest(ctx, t, d, idfixture.Buyer(1))
-	conv := uuid.NewV7()
+	conv := ids.New[ids.ProcurementConversationID](uuid.NewV7)
 	if _, err := d.Pool().Exec(ctx, `INSERT INTO procurement.conversations (id, request_id, buyer_id, created_at, updated_at) VALUES ($1, $2, '00000000-0000-7000-800b-000000000001', $3, $3)`, conv, req, now); err != nil {
 		t.Skipf("conversations 欄位與測試假設不同：%v", err)
 	}
@@ -534,7 +534,7 @@ func TestSubmitWritesTheConversationIDInRunAccepted(t *testing.T) {
 	}
 }
 
-func watch(w run.Watcher, ctx context.Context, buyerID ids.BuyerID, runID uuid.UUID, cursor string, send func(run.Event) error) error {
+func watch(w run.Watcher, ctx context.Context, buyerID ids.BuyerID, runID ids.AgentRunID, cursor string, send func(run.Event) error) error {
 	s, err := w.Open(ctx, buyerID, runID, cursor)
 	if err != nil {
 		return err

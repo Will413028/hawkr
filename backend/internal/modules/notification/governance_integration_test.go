@@ -630,9 +630,9 @@ func TestRfqPublishedInvitesEachStoreOnce(t *testing.T) {
 	for range 3 {
 		a, s := f.storeOwner(t)
 		accounts = append(accounts, a)
-		invites = append(invites, procurement.RfqInvite{InviteID: uuid.NewV7(), StoreID: s})
+		invites = append(invites, procurement.RfqInvite{InviteID: ids.New[ids.PublicationInviteID](uuid.NewV7), StoreID: s})
 	}
-	e := procurement.RfqPublished{PublicationID: uuid.NewV7(), RequestID: uuid.NewV7(), ApprovalID: uuid.NewV7(), PublishedAt: governanceAt, Invites: invites}
+	e := procurement.RfqPublished{PublicationID: ids.New[ids.RfqPublicationID](uuid.NewV7), RequestID: ids.New[ids.ProcurementRequestID](uuid.NewV7), ApprovalID: ids.New[ids.PublicationApprovalID](uuid.NewV7), PublishedAt: governanceAt, Invites: invites}
 	emit(t, f, e)
 	emit(t, f, e)
 	for _, a := range accounts {

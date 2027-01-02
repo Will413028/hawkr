@@ -46,7 +46,7 @@ SELECT id, buyer_id, request_id, conversation_id, interrupt_id, candidate_set_id
 `
 
 type GetRunForBuyerParams struct {
-	ID      uuid.UUID
+	ID      ids.AgentRunID
 	BuyerID ids.BuyerID
 }
 
@@ -84,7 +84,7 @@ WHERE i.run_id = $1 AND r.buyer_id = $2
 `
 
 type GetRunInputParams struct {
-	RunID   uuid.UUID
+	RunID   ids.AgentRunID
 	BuyerID ids.BuyerID
 }
 
@@ -124,12 +124,12 @@ ON CONFLICT (buyer_id, client_request_id) DO NOTHING
 `
 
 type InsertRunParams struct {
-	ID               uuid.UUID
+	ID               ids.AgentRunID
 	BuyerID          ids.BuyerID
-	RequestID        uuid.UUID
-	ConversationID   *uuid.UUID
-	InterruptID      *uuid.UUID
-	CandidateSetID   *uuid.UUID
+	RequestID        ids.ProcurementRequestID
+	ConversationID   *ids.ProcurementConversationID
+	InterruptID      *ids.AgentInterruptID
+	CandidateSetID   *ids.CandidateSetID
 	RunType          string
 	ClientRequestID  uuid.UUID
 	QuotaPeriodStart *time.Time
@@ -160,7 +160,7 @@ INSERT INTO procurement.agent_run_inputs (run_id, buyer_message, option_id, loca
 `
 
 type InsertRunInputParams struct {
-	RunID        uuid.UUID
+	RunID        ids.AgentRunID
 	BuyerMessage string
 	OptionID     *string
 	Locale       string

@@ -174,7 +174,7 @@ func (s *Service) CreateTag(ctx context.Context, storeID ids.StoreID, name strin
 	if err != nil {
 		return model.Tag{}, err
 	}
-	tag := model.Tag{ID: s.d.NewID(), Name: n}
+	tag := model.Tag{ID: ids.New[ids.CustomerTagID](s.d.NewID), Name: n}
 	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
 		if err := s.requireStore(ctx, storeID, tagNotFound); err != nil {
@@ -212,7 +212,7 @@ func (s *Service) checkStoreCap(ctx context.Context, q *store.Queries, storeID i
 	return nil
 }
 
-func (s *Service) RenameTag(ctx context.Context, storeID ids.StoreID, tagID uuid.UUID, name string) (model.Tag, error) {
+func (s *Service) RenameTag(ctx context.Context, storeID ids.StoreID, tagID ids.CustomerTagID, name string) (model.Tag, error) {
 	if storeID.IsZero() {
 		return model.Tag{}, fmt.Errorf("crm：店家 %s 不可為空", storeID)
 	}
@@ -246,7 +246,7 @@ func (s *Service) RenameTag(ctx context.Context, storeID ids.StoreID, tagID uuid
 	return out, err
 }
 
-func (s *Service) DeleteTag(ctx context.Context, storeID ids.StoreID, tagID uuid.UUID) error {
+func (s *Service) DeleteTag(ctx context.Context, storeID ids.StoreID, tagID ids.CustomerTagID) error {
 	if storeID.IsZero() {
 		return fmt.Errorf("crm：店家 %s 不可為空", storeID)
 	}
@@ -312,26 +312,26 @@ func (s *Service) AddCustomerTags(ctx context.Context, storeID ids.StoreID, buye
 		if err != nil {
 			return err
 		}
-		ids := make(map[string]uuid.UUID, len(uniq))
+		tagByName := make(map[string]ids.CustomerTagID, len(uniq))
 		for _, t := range existing {
-			ids[t.Name] = t.ID
+			tagByName[t.Name] = t.ID
 		}
 		var missing []string
 		for _, n := range uniq {
-			if _, ok := ids[n]; !ok {
+			if _, ok := tagByName[n]; !ok {
 				missing = append(missing, n)
 			}
 		}
 		if err := s.checkStoreCap(ctx, q, storeID, len(missing)); err != nil {
 			return err
 		}
-		tagIDs := make([]uuid.UUID, 0, len(uniq))
+		tagIDs := make([]ids.CustomerTagID, 0, len(uniq))
 		for _, n := range uniq {
-			if id, ok := ids[n]; ok {
+			if id, ok := tagByName[n]; ok {
 				tagIDs = append(tagIDs, id)
 			}
 		}
-		linked, err := q.CountCustomerTagsAmong(ctx, store.CountCustomerTagsAmongParams{StoreID: storeID, BuyerID: buyerID, TagIds: tagIDs})
+		linked, err := q.CountCustomerTagsAmong(ctx, store.CountCustomerTagsAmongParams{StoreID: storeID, BuyerID: buyerID, TagIds: ids.UUIDs(tagIDs)})
 		if err != nil {
 			return err
 		}
@@ -344,7 +344,7 @@ func (s *Service) AddCustomerTags(ctx context.Context, storeID ids.StoreID, buye
 		}
 		now := s.d.Now().UTC()
 		for _, n := range missing {
-			id := s.d.NewID()
+			id := ids.New[ids.CustomerTagID](s.d.NewID)
 			rows, err := q.InsertTag(ctx, store.InsertTagParams{ID: id, StoreID: storeID, Name: n, Now: now})
 			if err != nil {
 				return err
@@ -354,7 +354,7 @@ func (s *Service) AddCustomerTags(ctx context.Context, storeID ids.StoreID, buye
 			}
 			tagIDs = append(tagIDs, id)
 		}
-		if _, err = q.InsertCustomerTags(ctx, store.InsertCustomerTagsParams{StoreID: storeID, BuyerID: buyerID, TagIds: tagIDs, Now: now}); err != nil {
+		if _, err = q.InsertCustomerTags(ctx, store.InsertCustomerTagsParams{StoreID: storeID, BuyerID: buyerID, TagIds: ids.UUIDs(tagIDs), Now: now}); err != nil {
 			return err
 		}
 		out, err = withTags(ctx, q, customer)
@@ -363,7 +363,7 @@ func (s *Service) AddCustomerTags(ctx context.Context, storeID ids.StoreID, buye
 	return out, err
 }
 
-func (s *Service) RemoveCustomerTag(ctx context.Context, storeID ids.StoreID, buyerID ids.BuyerID, tagID uuid.UUID) (model.Customer, error) {
+func (s *Service) RemoveCustomerTag(ctx context.Context, storeID ids.StoreID, buyerID ids.BuyerID, tagID ids.CustomerTagID) (model.Customer, error) {
 	if err := checkIDs(storeID, buyerID); err != nil {
 		return model.Customer{}, err
 	}

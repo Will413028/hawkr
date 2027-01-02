@@ -6,7 +6,6 @@ import (
 	"log/slog"
 	"slices"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/refimage"
@@ -55,7 +54,7 @@ const eraseRequestBatch = 100
 
 type eraseBatch struct {
 	buyerID             ids.BuyerID
-	requests, clearable []uuid.UUID
+	requests, clearable []ids.ProcurementRequestID
 }
 
 type step struct {
@@ -71,47 +70,47 @@ var exempt = map[string]string{
 
 var steps = []step{
 	{name: "run", tables: []string{"agent_runs"}, run: func(ctx context.Context, _ *Service, q *store.Queries, b eraseBatch) (int64, error) {
-		return q.DeleteBuyerRuns(ctx, store.DeleteBuyerRunsParams{BuyerID: b.buyerID, RequestIds: b.requests})
+		return q.DeleteBuyerRuns(ctx, store.DeleteBuyerRunsParams{BuyerID: b.buyerID, RequestIds: ids.UUIDs(b.requests)})
 	}},
 	{name: "對話", tables: []string{"conversations"}, run: func(ctx context.Context, _ *Service, q *store.Queries, b eraseBatch) (int64, error) {
-		return q.DeleteBuyerConversations(ctx, store.DeleteBuyerConversationsParams{BuyerID: b.buyerID, RequestIds: b.requests})
+		return q.DeleteBuyerConversations(ctx, store.DeleteBuyerConversationsParams{BuyerID: b.buyerID, RequestIds: ids.UUIDs(b.requests)})
 	}},
 	{name: "參考圖", tables: []string{"request_reference_images"}, run: func(ctx context.Context, s *Service, q *store.Queries, b eraseBatch) (int64, error) {
 		return refimage.DeleteOfBuyer(ctx, q, s.media, b.buyerID, b.clearable, s.now())
 	}},
 	{name: "報價清單", run: func(ctx context.Context, _ *Service, q *store.Queries, b eraseBatch) (int64, error) {
-		return q.DeleteBuyerShortlists(ctx, store.DeleteBuyerShortlistsParams{BuyerID: &b.buyerID, RequestIds: b.clearable})
+		return q.DeleteBuyerShortlists(ctx, store.DeleteBuyerShortlistsParams{BuyerID: &b.buyerID, RequestIds: ids.UUIDs(b.clearable)})
 	}},
 	{name: "未發布的需求", tables: []string{"requests"}, run: func(ctx context.Context, _ *Service, q *store.Queries, b eraseBatch) (int64, error) {
-		return q.DeleteUnpublishedBuyerRequests(ctx, store.DeleteUnpublishedBuyerRequestsParams{BuyerID: &b.buyerID, RequestIds: b.requests})
+		return q.DeleteUnpublishedBuyerRequests(ctx, store.DeleteUnpublishedBuyerRequestsParams{BuyerID: &b.buyerID, RequestIds: ids.UUIDs(b.requests)})
 	}},
 	{name: "候選集", tables: []string{"candidate_sets"}, run: func(ctx context.Context, _ *Service, q *store.Queries, b eraseBatch) (int64, error) {
-		n, err := q.DeleteBuyerCandidateSets(ctx, store.DeleteBuyerCandidateSetsParams{BuyerID: b.buyerID.UUID(), RequestIds: b.clearable})
+		n, err := q.DeleteBuyerCandidateSets(ctx, store.DeleteBuyerCandidateSetsParams{BuyerID: b.buyerID.UUID(), RequestIds: ids.UUIDs(b.clearable)})
 		if err != nil {
 			return 0, err
 		}
-		m, err := q.AnonymizeBuyerCandidateSets(ctx, store.AnonymizeBuyerCandidateSetsParams{BuyerID: &b.buyerID, RequestIds: b.clearable})
+		m, err := q.AnonymizeBuyerCandidateSets(ctx, store.AnonymizeBuyerCandidateSetsParams{BuyerID: &b.buyerID, RequestIds: ids.UUIDs(b.clearable)})
 		return n + m, err
 	}},
 	{name: "核准", tables: []string{"rfq_publication_approvals"}, run: func(ctx context.Context, _ *Service, q *store.Queries, b eraseBatch) (int64, error) {
-		n, err := q.DeleteUnexecutedApprovals(ctx, b.clearable)
+		n, err := q.DeleteUnexecutedApprovals(ctx, ids.UUIDs(b.clearable))
 		if err != nil {
 			return 0, err
 		}
 		if err := scrubRevisions(ctx, q, b.clearable); err != nil {
 			return 0, err
 		}
-		m, err := q.AnonymizeBuyerApprovals(ctx, store.AnonymizeBuyerApprovalsParams{BuyerID: &b.buyerID, RequestIds: b.clearable})
+		m, err := q.AnonymizeBuyerApprovals(ctx, store.AnonymizeBuyerApprovalsParams{BuyerID: &b.buyerID, RequestIds: ids.UUIDs(b.clearable)})
 		return n + m, err
 	}},
 	{name: "發布", tables: []string{"rfq_publications"}, run: func(ctx context.Context, _ *Service, q *store.Queries, b eraseBatch) (int64, error) {
-		return q.AnonymizeBuyerPublications(ctx, store.AnonymizeBuyerPublicationsParams{BuyerID: &b.buyerID, RequestIds: b.clearable})
+		return q.AnonymizeBuyerPublications(ctx, store.AnonymizeBuyerPublicationsParams{BuyerID: &b.buyerID, RequestIds: ids.UUIDs(b.clearable)})
 	}},
 	{name: "接受單", tables: []string{"buyer_quote_acceptances"}, run: func(ctx context.Context, _ *Service, q *store.Queries, b eraseBatch) (int64, error) {
-		return q.AnonymizeBuyerAcceptances(ctx, store.AnonymizeBuyerAcceptancesParams{BuyerID: &b.buyerID, RequestIds: b.clearable})
+		return q.AnonymizeBuyerAcceptances(ctx, store.AnonymizeBuyerAcceptancesParams{BuyerID: &b.buyerID, RequestIds: ids.UUIDs(b.clearable)})
 	}},
 	{name: "已發布的需求", tables: []string{"requests"}, run: func(ctx context.Context, _ *Service, q *store.Queries, b eraseBatch) (int64, error) {
-		return q.AnonymizeBuyerRequests(ctx, store.AnonymizeBuyerRequestsParams{BuyerID: &b.buyerID, RequestIds: b.clearable})
+		return q.AnonymizeBuyerRequests(ctx, store.AnonymizeBuyerRequestsParams{BuyerID: &b.buyerID, RequestIds: ids.UUIDs(b.clearable)})
 	}},
 	{name: "刪掉的送出鍵", tables: []string{"deleted_run_keys"}, afterLast: true, run: func(ctx context.Context, _ *Service, q *store.Queries, b eraseBatch) (int64, error) {
 		return q.DeleteBuyerDeletedRunKeys(ctx, b.buyerID)
@@ -145,35 +144,36 @@ func (s *Service) Erase(ctx context.Context, buyerID ids.BuyerID) error {
 	if err := s.Hide(ctx, buyerID); err != nil {
 		return err
 	}
-	after := uuid.Nil()
+	after := ids.ProcurementRequestID{}
 	for {
 		next, err := s.eraseRequestsAfter(ctx, buyerID, after)
-		if err != nil || next == uuid.Nil() {
+		if err != nil || next.IsZero() {
 			return err
 		}
 		after = next
 	}
 }
 
-func (s *Service) eraseRequestsAfter(ctx context.Context, buyerID ids.BuyerID, after uuid.UUID) (uuid.UUID, error) {
-	var next uuid.UUID
+func (s *Service) eraseRequestsAfter(ctx context.Context, buyerID ids.BuyerID, after ids.ProcurementRequestID) (ids.ProcurementRequestID, error) {
+	var next ids.ProcurementRequestID
 	err := s.db.InTx(ctx, func(ctx context.Context) error {
-		next = uuid.Nil()
+		next = ids.ProcurementRequestID{}
 		q := store.New(s.db.Conn(ctx))
-		ids, err := q.ListBuyerRequestIDs(ctx, store.ListBuyerRequestIDsParams{BuyerID: buyerID.UUID(), AfterID: after, MaxRows: eraseRequestBatch})
+		listed, err := q.ListBuyerRequestIDs(ctx, store.ListBuyerRequestIDsParams{BuyerID: buyerID.UUID(), AfterID: after.UUID(), MaxRows: eraseRequestBatch})
 		if err != nil {
 			return fmt.Errorf("retention：讀取買家 %s 的需求：%w", buyerID, err)
 		}
-		if _, err := q.LockBuyerRuns(ctx, store.LockBuyerRunsParams{BuyerID: buyerID, RequestIds: ids}); err != nil {
+		requestIDs := ids.FromSlice[ids.ProcurementRequestID](listed)
+		if _, err := q.LockBuyerRuns(ctx, store.LockBuyerRunsParams{BuyerID: buyerID, RequestIds: ids.UUIDs(requestIDs)}); err != nil {
 			return fmt.Errorf("retention：鎖買家 %s 的 run：%w", buyerID, err)
 		}
-		if _, err := q.LockBuyerRevisions(ctx, store.LockBuyerRevisionsParams{BuyerID: &buyerID, RequestIds: ids}); err != nil {
+		if _, err := q.LockBuyerRevisions(ctx, store.LockBuyerRevisionsParams{BuyerID: &buyerID, RequestIds: ids.UUIDs(requestIDs)}); err != nil {
 			return fmt.Errorf("retention：鎖買家 %s 的需求版本：%w", buyerID, err)
 		}
-		if _, err := q.LockBuyerRequests(ctx, store.LockBuyerRequestsParams{BuyerID: &buyerID, RequestIds: ids}); err != nil {
+		if _, err := q.LockBuyerRequests(ctx, store.LockBuyerRequestsParams{BuyerID: &buyerID, RequestIds: ids.UUIDs(requestIDs)}); err != nil {
 			return fmt.Errorf("retention：鎖買家 %s 的需求：%w", buyerID, err)
 		}
-		shared, err := q.ListBuyerRequestStores(ctx, store.ListBuyerRequestStoresParams{BuyerID: &buyerID, RequestIds: ids})
+		shared, err := q.ListBuyerRequestStores(ctx, store.ListBuyerRequestStoresParams{BuyerID: &buyerID, RequestIds: ids.UUIDs(requestIDs)})
 		if err != nil {
 			return fmt.Errorf("retention：讀取買家 %s 往來的店家：%w", buyerID, err)
 		}
@@ -189,14 +189,14 @@ func (s *Service) eraseRequestsAfter(ctx context.Context, buyerID ids.BuyerID, a
 		if err != nil {
 			return heldError(err)
 		}
-		kept := []uuid.UUID{}
+		kept := []ids.ProcurementRequestID{}
 		for _, r := range held {
 			if !slices.Contains(kept, r.requestID) {
 				kept = append(kept, r.requestID)
 			}
 		}
-		b := eraseBatch{buyerID: buyerID, requests: ids, clearable: slices.DeleteFunc(slices.Clone(ids), func(id uuid.UUID) bool { return slices.Contains(kept, id) })}
-		more := len(ids) == eraseRequestBatch
+		b := eraseBatch{buyerID: buyerID, requests: requestIDs, clearable: slices.DeleteFunc(slices.Clone(requestIDs), func(id ids.ProcurementRequestID) bool { return slices.Contains(kept, id) })}
+		more := len(requestIDs) == eraseRequestBatch
 		for _, st := range steps {
 			if st.afterLast && more {
 				continue
@@ -206,7 +206,7 @@ func (s *Service) eraseRequestsAfter(ctx context.Context, buyerID ids.BuyerID, a
 			}
 		}
 		if more {
-			next = ids[len(ids)-1]
+			next = requestIDs[len(requestIDs)-1]
 		}
 		return nil
 	})
@@ -216,7 +216,7 @@ func (s *Service) eraseRequestsAfter(ctx context.Context, buyerID ids.BuyerID, a
 type requester struct {
 	buyerID   ids.BuyerID
 	storeID   ids.StoreID
-	requestID uuid.UUID
+	requestID ids.ProcurementRequestID
 }
 
 func requesterBuyers(r requester) []ids.BuyerID {
@@ -246,7 +246,7 @@ func heldError(err error) error {
 	return nil
 }
 
-func (s *Service) requestHeld(ctx context.Context, q *store.Queries, policy platformretention.Policy[requester], buyerID *ids.BuyerID, requestID uuid.UUID, extraStores ...ids.StoreID) (bool, error) {
+func (s *Service) requestHeld(ctx context.Context, q *store.Queries, policy platformretention.Policy[requester], buyerID *ids.BuyerID, requestID ids.ProcurementRequestID, extraStores ...ids.StoreID) (bool, error) {
 	stores, err := q.ListRequestStores(ctx, requestID)
 	if err != nil {
 		return false, fmt.Errorf("retention：讀取需求 %s 往來的店家：%w", requestID, err)

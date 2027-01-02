@@ -6,7 +6,6 @@ import (
 	"io/fs"
 	"math"
 	"net/http"
-	"uuid"
 
 	"github.com/riverqueue/river"
 
@@ -121,7 +120,7 @@ func inboxReader(a *app.Service) func(context.Context, stream.Key, ids.StoreID) 
 
 type dbSignals struct{ db *db.DB }
 
-func (s dbSignals) InboxChanged(ctx context.Context, accountID ids.AccountID, audience model.Audience, storeID ids.StoreID, hint model.StateHint, itemID uuid.UUID) error {
+func (s dbSignals) InboxChanged(ctx context.Context, accountID ids.AccountID, audience model.Audience, storeID ids.StoreID, hint model.StateHint, itemID ids.InboxItemID) error {
 	return stream.NotifyInbox(ctx, s.db, stream.Key{AccountID: accountID, Audience: audience}, storeID, hint, itemID)
 }
 

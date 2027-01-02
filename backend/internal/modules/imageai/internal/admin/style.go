@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"slices"
 	"unicode/utf8"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/imageai/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/imageai/internal/store"
@@ -35,7 +34,7 @@ func (s *Service) ListStyles(ctx context.Context, category *model.StyleCategory)
 	return out, nil
 }
 
-func (s *Service) Style(ctx context.Context, id uuid.UUID) (model.AdminStyle, error) {
+func (s *Service) Style(ctx context.Context, id ids.ImageStyleID) (model.AdminStyle, error) {
 	row, err := s.d.Q(ctx).GetStyle(ctx, id)
 	if notFound(err) {
 		return model.AdminStyle{}, styleNotFound(ctx)
@@ -75,7 +74,7 @@ func (s *Service) CreateStyle(ctx context.Context, in model.CreateStyleInput) (m
 	if in.ThumbnailToken == "" {
 		return model.AdminStyle{}, apperr.ForUser(apperr.KindInvalidInput, text.AdminStyleThumbnailRequired(l)).On("ThumbnailToken")
 	}
-	id := s.d.NewID()
+	id := ids.New[ids.ImageStyleID](s.d.NewID)
 	var row store.ImageaiStyle
 	err = s.d.Tx(ctx, func(ctx context.Context) error {
 		now := s.d.Now().UTC()
@@ -160,7 +159,7 @@ func (s *Service) UpdateStyle(ctx context.Context, in model.UpdateStyleInput) (m
 	return toStyle(row), nil
 }
 
-func (s *Service) SetDefault(ctx context.Context, actor model.Actor, id uuid.UUID, version int64) (model.AdminStyle, error) {
+func (s *Service) SetDefault(ctx context.Context, actor model.Actor, id ids.ImageStyleID, version int64) (model.AdminStyle, error) {
 	var out store.ImageaiStyle
 	err := s.d.Tx(ctx, func(ctx context.Context) error {
 		now := s.d.Now().UTC()
@@ -227,7 +226,7 @@ func changedFields(old, now store.ImageaiStyle, thumbnail bool) []string {
 	return out
 }
 
-func (s *Service) DeleteStyle(ctx context.Context, actor model.Actor, id uuid.UUID, version int64) error {
+func (s *Service) DeleteStyle(ctx context.Context, actor model.Actor, id ids.ImageStyleID, version int64) error {
 	return s.d.Tx(ctx, func(ctx context.Context) error {
 		q := s.d.Q(ctx)
 		old, err := q.LockStyle(ctx, id)

@@ -7,8 +7,6 @@ import (
 	"fmt"
 	"strings"
 
-	"uuid"
-
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
@@ -34,7 +32,7 @@ type Reader struct {
 	Ledger run.Ledger
 }
 
-func (r Reader) Get(ctx context.Context, buyerID ids.BuyerID, conversationID uuid.UUID) (model.RuntimeSnapshot, error) {
+func (r Reader) Get(ctx context.Context, buyerID ids.BuyerID, conversationID ids.ProcurementConversationID) (model.RuntimeSnapshot, error) {
 	var out model.RuntimeSnapshot
 	err := r.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
 		var err error
@@ -44,7 +42,7 @@ func (r Reader) Get(ctx context.Context, buyerID ids.BuyerID, conversationID uui
 	return out, err
 }
 
-func (r Reader) read(ctx context.Context, buyerID ids.BuyerID, conversationID uuid.UUID) (model.RuntimeSnapshot, error) {
+func (r Reader) read(ctx context.Context, buyerID ids.BuyerID, conversationID ids.ProcurementConversationID) (model.RuntimeSnapshot, error) {
 	q := store.New(r.DB.Conn(ctx))
 	conv, err := q.GetConversationForBuyer(ctx, store.GetConversationForBuyerParams{ID: conversationID, BuyerID: buyerID})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -77,12 +75,12 @@ func (r Reader) read(ctx context.Context, buyerID ids.BuyerID, conversationID uu
 
 type progress struct {
 	runs         []model.RunSummary
-	active       *uuid.UUID
+	active       *ids.AgentRunID
 	confirmation *model.OpenConfirmation
 	published    *model.PublishedRfq
 }
 
-func (r Reader) progress(ctx context.Context, q *store.Queries, buyerID ids.BuyerID, requestID uuid.UUID) (progress, error) {
+func (r Reader) progress(ctx context.Context, q *store.Queries, buyerID ids.BuyerID, requestID ids.ProcurementRequestID) (progress, error) {
 	var out progress
 	runs, err := q.ListRunsByRequest(ctx, store.ListRunsByRequestParams{RequestID: requestID, BuyerID: buyerID, MaxRows: model.RuntimeSnapshotMaxRuns})
 	if err != nil {
@@ -146,7 +144,7 @@ func messagesOf(turns []store.ProcurementTurn) ([]model.ConversationMessage, err
 		if err := json.Unmarshal(t.RecordedThisTurn, &rec); err != nil {
 			return nil, fmt.Errorf("snapshot：解析輪次 %s 的 recorded_this_turn：%w", t.ID, err)
 		}
-		m := model.ConversationMessage{ID: t.ID, Role: roleAssistant, Text: t.AssistantReply, CreateTime: t.CreatedAt}
+		m := model.ConversationMessage{ID: t.ID.UUID(), Role: roleAssistant, Text: t.AssistantReply, CreateTime: t.CreatedAt}
 		for _, f := range rec {
 			m.RecordedThisTurn = append(m.RecordedThisTurn, model.RecordedField{Key: slotKeyOf(f.Key), Label: f.Label, Value: f.Value})
 		}

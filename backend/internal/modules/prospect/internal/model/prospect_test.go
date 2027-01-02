@@ -6,9 +6,9 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func ptrTo(s string) *string { return &s }
@@ -132,8 +132,10 @@ func TestSameContactsIgnoresOrderButNotThePrimary(t *testing.T) {
 }
 
 func TestProspectMatchFoundCarriesTheReasonAndSortedIDs(t *testing.T) {
-	id := func(s string) uuid.UUID { return uuid.MustParse("00000000-0000-7000-8000-00000000000" + s) }
-	err := error(NewProspectMatchFound([]uuid.UUID{id("c"), id("3"), id("9")}))
+	id := func(s string) ids.ProspectID {
+		return ids.MustParse[ids.ProspectID]("00000000-0000-7000-8000-00000000000" + s)
+	}
+	err := error(NewProspectMatchFound([]ids.ProspectID{id("c"), id("3"), id("9")}))
 	var ae *apperr.Error
 	if !errors.As(err, &ae) || ae.Kind() != apperr.KindFailedPrecondition || ae.Reason != apperr.ReasonProspectMatchFound ||
 		ae.Metadata[ProspectIDsMetadataKey] != id("3").String()+","+id("9").String()+","+id("c").String() || len(ae.Metadata) != 1 {

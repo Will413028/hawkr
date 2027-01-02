@@ -50,7 +50,7 @@ func TestNotifyRejectsInvalidInputBeforeTouchingTheDatabase(t *testing.T) {
 	if err := NotifyWorkspace(ctx, nil, idfixture.Store(7), 0); err == nil {
 		t.Fatal("未指定的變更應被拒絕")
 	}
-	if err := NotifyInbox(ctx, nil, storeKey(idfixture.Account(1)), ids.StoreID{}, model.StateHintNone, uuid.Nil()); err == nil {
+	if err := NotifyInbox(ctx, nil, storeKey(idfixture.Account(1)), ids.StoreID{}, model.StateHintNone, ids.InboxItemID{}); err == nil {
 		t.Fatal("STORE 沒有店應被拒絕")
 	}
 }
@@ -228,9 +228,9 @@ func TestDispatchDeliversTheItemIDOfTheNotification(t *testing.T) {
 	h := newHub(fakeRead, 8, slog.New(slog.DiscardHandler))
 	s := subscribe(t, h, buyer(idfixture.Account(1)), ids.StoreID{})
 	next(t, s)
-	id := uuid.NewV7()
+	id := ids.New[ids.InboxItemID](uuid.NewV7)
 	h.dispatch(payload{V: payloadVersion, Kind: kindInbox, Account: idfixture.Account(1), Audience: "BUYER", Item: id.String()}.encode())
-	if ev := next(t, s); !slices.Equal(ev.Inbox.NewItemIDs, []uuid.UUID{id}) {
+	if ev := next(t, s); !slices.Equal(ev.Inbox.NewItemIDs, []ids.InboxItemID{id}) {
 		t.Fatalf("payload 的 ID 應進訊號：%+v", ev.Inbox)
 	}
 	h.dispatch(payload{V: payloadVersion, Kind: kindInbox, Account: idfixture.Account(1), Audience: "BUYER"}.encode())

@@ -8,11 +8,10 @@ import (
 	"time"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
-	"uuid"
 )
 
 type DelegationAdminOperationAuditLog struct {
-	ID                    uuid.UUID
+	ID                    ids.AdminAuditLogID
 	SessionID             ids.DelegationSessionID
 	ActorAdminID          ids.AdminID
 	ActorDisplayName      string
@@ -38,7 +37,7 @@ type DelegationAdminOperationAuditLog struct {
 }
 
 type DelegationAdminOperationAuditLogItem struct {
-	AuditLogID            uuid.UUID
+	AuditLogID            ids.AdminAuditLogID
 	ResourceID            string
 	ResourceName          *string
 	ResourceVersionBefore *int64
@@ -74,8 +73,8 @@ type DelegationDelegatedOperationSession struct {
 }
 
 type DelegationDelegationAuthorizationAuditLog struct {
-	ID                   uuid.UUID
-	AuthorizationID      uuid.UUID
+	ID                   ids.DelegationAuditLogID
+	AuthorizationID      ids.DelegationAuthorizationID
 	TargetStoreID        ids.StoreID
 	Action               string
 	ActorAdminID         ids.AdminID
@@ -93,7 +92,7 @@ type DelegationDelegationAuthorizationAuditLog struct {
 }
 
 type DelegationSellerDelegationAuthorization struct {
-	ID                  uuid.UUID
+	ID                  ids.DelegationAuthorizationID
 	TargetStoreID       ids.StoreID
 	Source              string
 	SourceReference     string

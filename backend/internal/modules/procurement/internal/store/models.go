@@ -34,16 +34,16 @@ type BuyerPubInactiveBuyer struct {
 }
 
 type ProcurementAgentRun struct {
-	ID               uuid.UUID
+	ID               ids.AgentRunID
 	BuyerID          ids.BuyerID
-	RequestID        uuid.UUID
-	ConversationID   *uuid.UUID
-	InterruptID      *uuid.UUID
-	CandidateSetID   *uuid.UUID
+	RequestID        ids.ProcurementRequestID
+	ConversationID   *ids.ProcurementConversationID
+	InterruptID      *ids.AgentInterruptID
+	CandidateSetID   *ids.CandidateSetID
 	RunType          string
 	Status           string
 	FailureReason    *string
-	ResultRevisionID *uuid.UUID
+	ResultRevisionID *ids.RequestRevisionID
 	LastEventSeq     int64
 	MinAvailableSeq  int64
 	ClientRequestID  uuid.UUID
@@ -56,7 +56,7 @@ type ProcurementAgentRun struct {
 }
 
 type ProcurementAgentRunEvent struct {
-	RunID      uuid.UUID
+	RunID      ids.AgentRunID
 	Seq        int64
 	EventType  string
 	Payload    []byte
@@ -65,7 +65,7 @@ type ProcurementAgentRunEvent struct {
 }
 
 type ProcurementAgentRunInput struct {
-	RunID        uuid.UUID
+	RunID        ids.AgentRunID
 	BuyerMessage string
 	OptionID     *string
 	Locale       string
@@ -73,9 +73,9 @@ type ProcurementAgentRunInput struct {
 }
 
 type ProcurementAgentRunInterrupt struct {
-	ID            uuid.UUID
-	RunID         uuid.UUID
-	RequestID     uuid.UUID
+	ID            ids.AgentInterruptID
+	RunID         ids.AgentRunID
+	RequestID     ids.ProcurementRequestID
 	InterruptKind string
 	Status        string
 	Payload       []byte
@@ -87,9 +87,9 @@ type ProcurementAgentRunInterrupt struct {
 type ProcurementBuyerQuoteAcceptance struct {
 	ID                        ids.QuoteAcceptanceID
 	BuyerID                   *ids.BuyerID
-	RequestID                 uuid.UUID
-	PublicationID             uuid.UUID
-	SellerResponseID          uuid.UUID
+	RequestID                 ids.ProcurementRequestID
+	PublicationID             ids.RfqPublicationID
+	SellerResponseID          ids.SellerResponseID
 	SellerResponseVersion     int32
 	SellerResponsePayloadHash string
 	SellerFacingHash          string
@@ -110,17 +110,17 @@ type ProcurementBuyerQuoteAcceptance struct {
 }
 
 type ProcurementBuyerShortlistEntry struct {
-	ID                    uuid.UUID
-	RequestID             uuid.UUID
-	SellerResponseID      uuid.UUID
+	ID                    ids.ShortlistEntryID
+	RequestID             ids.ProcurementRequestID
+	SellerResponseID      ids.SellerResponseID
 	SellerResponseVersion int32
 	CreatedAt             time.Time
 	UpdatedAt             time.Time
 }
 
 type ProcurementCandidate struct {
-	ID             uuid.UUID
-	CandidateSetID uuid.UUID
+	ID             ids.CandidateID
+	CandidateSetID ids.CandidateSetID
 	StoreID        ids.StoreID
 	SourceID       string
 	Rank           int32
@@ -130,17 +130,17 @@ type ProcurementCandidate struct {
 }
 
 type ProcurementCandidateSet struct {
-	ID                uuid.UUID
-	RequestID         uuid.UUID
-	RequestRevisionID uuid.UUID
+	ID                ids.CandidateSetID
+	RequestID         ids.ProcurementRequestID
+	RequestRevisionID ids.RequestRevisionID
 	BuyerID           *ids.BuyerID
 	CreatedAt         time.Time
 }
 
 type ProcurementConversation struct {
-	ID                 uuid.UUID
+	ID                 ids.ProcurementConversationID
 	BuyerID            ids.BuyerID
-	RequestID          uuid.UUID
+	RequestID          ids.ProcurementRequestID
 	Title              string
 	TitleSource        string
 	LastMessagePreview string
@@ -156,7 +156,7 @@ type ProcurementDeletedRunKey struct {
 }
 
 type ProcurementRequest struct {
-	ID        uuid.UUID
+	ID        ids.ProcurementRequestID
 	BuyerID   *ids.BuyerID
 	Status    string
 	CreatedAt time.Time
@@ -164,8 +164,8 @@ type ProcurementRequest struct {
 }
 
 type ProcurementRequestReferenceImage struct {
-	ID              uuid.UUID
-	RequestID       uuid.UUID
+	ID              ids.ReferenceImageID
+	RequestID       ids.ProcurementRequestID
 	AssetID         ids.AssetID
 	ObjectKey       string
 	UploadDigest    []byte
@@ -175,10 +175,10 @@ type ProcurementRequestReferenceImage struct {
 }
 
 type ProcurementRequestRevision struct {
-	ID                       uuid.UUID
-	RequestID                uuid.UUID
+	ID                       ids.RequestRevisionID
+	RequestID                ids.ProcurementRequestID
 	RevisionNo               int32
-	ParentRevisionID         *uuid.UUID
+	ParentRevisionID         *ids.RequestRevisionID
 	Status                   string
 	Item                     *string
 	ItemResolutionKind       *string
@@ -193,17 +193,17 @@ type ProcurementRequestRevision struct {
 	Locality                 *string
 	DeliveryDate             *time.Time
 	Spec                     *string
-	ReferenceImageIds        []uuid.UUID
+	ReferenceImageIds        []ids.ReferenceImageID
 	CreatedAt                time.Time
 }
 
 type ProcurementRfqPublication struct {
-	ID                uuid.UUID
+	ID                ids.RfqPublicationID
 	Version           int32
 	BuyerID           *ids.BuyerID
-	RequestID         uuid.UUID
-	RequestRevisionID uuid.UUID
-	ApprovalID        uuid.UUID
+	RequestID         ids.ProcurementRequestID
+	RequestRevisionID ids.RequestRevisionID
+	ApprovalID        ids.PublicationApprovalID
 	ApprovalVersion   int32
 	State             string
 	SchemaVersion     string
@@ -214,16 +214,16 @@ type ProcurementRfqPublication struct {
 }
 
 type ProcurementRfqPublicationApproval struct {
-	ID                 uuid.UUID
+	ID                 ids.PublicationApprovalID
 	Version            int32
 	BuyerID            *ids.BuyerID
-	RequestID          uuid.UUID
-	RequestRevisionID  uuid.UUID
+	RequestID          ids.ProcurementRequestID
+	RequestRevisionID  ids.RequestRevisionID
 	Currency           string
 	RangeLowerAmount   int64
 	RangeUpperAmount   int64
 	BuyerNote          string
-	CandidateSetID     uuid.UUID
+	CandidateSetID     ids.CandidateSetID
 	ResponseDeadline   time.Time
 	ExactMatchRequired bool
 	State              string
@@ -236,14 +236,14 @@ type ProcurementRfqPublicationApproval struct {
 }
 
 type ProcurementRfqPublicationApprovalRecipient struct {
-	ApprovalID uuid.UUID
+	ApprovalID ids.PublicationApprovalID
 	Position   int32
 	StoreID    ids.StoreID
 }
 
 type ProcurementRfqPublicationInvite struct {
-	ID            uuid.UUID
-	PublicationID uuid.UUID
+	ID            ids.PublicationInviteID
+	PublicationID ids.RfqPublicationID
 	Position      int32
 	StoreID       ids.StoreID
 	CreatedAt     time.Time
@@ -251,9 +251,9 @@ type ProcurementRfqPublicationInvite struct {
 }
 
 type ProcurementSellerResponse struct {
-	ID                    uuid.UUID
-	PublicationID         uuid.UUID
-	RequestID             uuid.UUID
+	ID                    ids.SellerResponseID
+	PublicationID         ids.RfqPublicationID
+	RequestID             ids.ProcurementRequestID
 	StoreID               ids.StoreID
 	LatestVersion         int32
 	WithdrawnVersion      *int32
@@ -267,8 +267,8 @@ type ProcurementSellerResponse struct {
 }
 
 type ProcurementSellerResponseVersion struct {
-	ID                   uuid.UUID
-	SellerResponseID     uuid.UUID
+	ID                   ids.SellerResponseVersionID
+	SellerResponseID     ids.SellerResponseID
 	Version              int32
 	ResponseType         string
 	SpecNote             string
@@ -289,11 +289,11 @@ type ProcurementSellerResponseVersion struct {
 }
 
 type ProcurementTurn struct {
-	ID               uuid.UUID
-	RequestID        uuid.UUID
-	ConversationID   uuid.UUID
+	ID               ids.TurnID
+	RequestID        ids.ProcurementRequestID
+	ConversationID   ids.ProcurementConversationID
 	BuyerID          ids.BuyerID
-	ResultRevisionID uuid.UUID
+	ResultRevisionID ids.RequestRevisionID
 	Source           string
 	BuyerMessage     string
 	AssistantReply   string

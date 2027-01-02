@@ -383,7 +383,7 @@ func TestRetryAfterABlockDoesNotScrubAnAlreadyDeliveredIntent(t *testing.T) {
 		t.Fatalf("第一次處理寫了 %d 列，預期 1", n)
 	}
 	ok(t)(f.buyer.BlockBuyer(ctx, b2, b1))
-	var intentID uuid.UUID
+	var intentID ids.NotificationIntentID
 	if err := f.db.Pool().QueryRow(ctx, `SELECT id FROM notification.intents WHERE idempotency_key = 'test_buyer_reply:retry'`).Scan(&intentID); err != nil {
 		t.Fatal(err)
 	}
@@ -448,7 +448,7 @@ func TestFanoutPagesFollowersAndRerunningCreatesNoDuplicates(t *testing.T) {
 	if n, _ := f.runAll(t, svc); len(n) != 3 {
 		t.Fatalf("5 位追蹤者、一頁 2 位，預期 3 頁，實際 %d 頁", len(n))
 	}
-	var parent uuid.UUID
+	var parent ids.NotificationIntentID
 	if err := f.db.Pool().QueryRow(ctx, `SELECT id FROM notification.intents WHERE type = 'test_follow_post'`).Scan(&parent); err != nil {
 		t.Fatal(err)
 	}

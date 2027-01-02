@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/run"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/turn"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -28,7 +29,7 @@ func (f *fixture) answerExecutor() turn.AnswerExecutor {
 	}
 }
 
-func (f *fixture) ask(ctx context.Context) (uuid.UUID, uuid.UUID) {
+func (f *fixture) ask(ctx context.Context) (ids.AgentRunID, ids.AgentInterruptID) {
 	f.t.Helper()
 	id := f.submit("蘋果", uitext.ZhTW)
 	l := &scripted{steps: []func(context.Context) (*adkmodel.LLMResponse, error){say(`{"item":"蘋果"}`)}}
@@ -45,7 +46,7 @@ func (f *fixture) ask(ctx context.Context) (uuid.UUID, uuid.UUID) {
 	return id, irq.ID
 }
 
-func (f *fixture) resume(irq uuid.UUID, optionID, text string) uuid.UUID {
+func (f *fixture) resume(irq ids.AgentInterruptID, optionID, text string) ids.AgentRunID {
 	f.t.Helper()
 	id, err := run.Submitter{DB: f.d, Ledger: f.ledger(), Jobs: f.jobs}.Resume(context.Background(), run.ResumeInput{
 		BuyerID: buyer, InterruptID: irq, ClientRequestID: uuid.NewV7(), Message: text, OptionID: optionID, Locale: uitext.ZhTW,
@@ -56,13 +57,13 @@ func (f *fixture) resume(irq uuid.UUID, optionID, text string) uuid.UUID {
 	return id
 }
 
-func (f *fixture) runAnswer(ctx context.Context, id uuid.UUID) error {
+func (f *fixture) runAnswer(ctx context.Context, id ids.AgentRunID) error {
 	f.t.Helper()
 	return run.Dispatcher{DB: f.d, Ledger: f.ledger(), Executors: map[string]run.Executor{run.RunTypeResume: f.answerExecutor()}, Logger: slog.New(slog.DiscardHandler)}.
 		Run(ctx, run.RunArgs{RunID: id})
 }
 
-func (f *fixture) interruptStatus(id uuid.UUID) string {
+func (f *fixture) interruptStatus(id ids.AgentInterruptID) string {
 	f.t.Helper()
 	var s string
 	if err := f.d.Pool().QueryRow(context.Background(), `SELECT status FROM procurement.agent_run_interrupts WHERE id = $1`, id).Scan(&s); err != nil {

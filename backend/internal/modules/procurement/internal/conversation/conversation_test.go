@@ -15,11 +15,12 @@ import (
 
 	proctext "github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-func rawToken(t *testing.T, micro int64, id uuid.UUID) string {
+func rawToken(t *testing.T, micro int64, id ids.ProcurementConversationID) string {
 	t.Helper()
 	b, err := json.Marshal(token{UpdatedAt: micro, ID: id})
 	if err != nil {
@@ -29,7 +30,7 @@ func rawToken(t *testing.T, micro int64, id uuid.UUID) string {
 }
 
 func TestDecodeTokenRoundTripsAndRejectsTimestampsOutsideTimestamptzRange(t *testing.T) {
-	id := uuid.NewV7()
+	id := ids.New[ids.ProcurementConversationID](uuid.NewV7)
 	at := time.Date(2026, 11, 23, 3, 0, 0, 123456000, time.UTC)
 	got, ok := decodeToken(encodeToken(at, id))
 	if !ok || got.ID != id || got.UpdatedAt != at.UnixMicro() {
@@ -69,7 +70,7 @@ func TestValidTitleRejectsEveryLineBreakAndControlRune(t *testing.T) {
 }
 
 func TestRenameRefusalSpeaksTheRequestLocale(t *testing.T) {
-	err := Service{}.Rename(uitext.WithLocale(context.Background(), uitext.EN), idfixture.Buyer(1), uuid.NewV7(), "")
+	err := Service{}.Rename(uitext.WithLocale(context.Background(), uitext.EN), idfixture.Buyer(1), ids.New[ids.ProcurementConversationID](uuid.NewV7), "")
 	var ae *apperr.Error
 	if !errors.As(err, &ae) {
 		t.Fatalf("Rename = %v", err)

@@ -11,6 +11,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/slots"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -19,7 +20,7 @@ var townOf = map[string]string{"臺北市": "63000020", "臺中市": "66000060",
 func chainOf(cities []string, parents []int) []store.ProcurementRequestRevision {
 	var out []store.ProcurementRequestRevision
 	for i, c := range cities {
-		r := store.ProcurementRequestRevision{ID: uuid.NewV7(), RevisionNo: int32(i + 1), Item: sp("蘋果")}
+		r := store.ProcurementRequestRevision{ID: ids.New[ids.RequestRevisionID](uuid.NewV7), RevisionNo: int32(i + 1), Item: sp("蘋果")}
 		if c != "" {
 			d := dest(townOf[c])
 			r.RegionCode, r.AdministrativeArea, r.Locality = &d.RegionCode, &d.AdministrativeArea, &d.Locality
@@ -76,7 +77,7 @@ func TestRewindTargetCanLandOnAVersionWhereTheSlotWasUnset(t *testing.T) {
 	if err != nil || got.ID != revs[0].ID || got.Locality != nil {
 		t.Fatalf("target = %+v %v，要欄位還沒填的第一版", got, err)
 	}
-	revs = append(revs, store.ProcurementRequestRevision{ID: uuid.NewV7(), RevisionNo: 3, Item: sp("蘋果"), ParentRevisionID: &revs[0].ID})
+	revs = append(revs, store.ProcurementRequestRevision{ID: ids.New[ids.RequestRevisionID](uuid.NewV7), RevisionNo: 3, Item: sp("蘋果"), ParentRevisionID: &revs[0].ID})
 	_, err = rewindTarget(uitext.ZhTW, revs, revs[2], slots.DeliveryAddress)
 	wantNothingToRewind(t, err)
 }
@@ -94,10 +95,10 @@ func TestRewindTargetOfTheFirstValueHasNoParentToLandOn(t *testing.T) {
 }
 
 func TestRewindTargetQuantityCoversTheUnit(t *testing.T) {
-	a := store.ProcurementRequestRevision{ID: uuid.NewV7(), RevisionNo: 1, Item: sp("蘋果"), Quantity: new(int32), Unit: sp("BOX")}
+	a := store.ProcurementRequestRevision{ID: ids.New[ids.RequestRevisionID](uuid.NewV7), RevisionNo: 1, Item: sp("蘋果"), Quantity: new(int32), Unit: sp("BOX")}
 	*a.Quantity = 3
 	b := a
-	b.ID, b.RevisionNo, b.ParentRevisionID, b.Unit = uuid.NewV7(), 2, &a.ID, sp("SET")
+	b.ID, b.RevisionNo, b.ParentRevisionID, b.Unit = ids.New[ids.RequestRevisionID](uuid.NewV7), 2, &a.ID, sp("SET")
 	got, err := rewindTarget(uitext.ZhTW, []store.ProcurementRequestRevision{a, b}, b, slots.Quantity)
 	if err != nil || got.ID != a.ID {
 		t.Fatalf("只改單位也算改了數量這一格：%v %v", got, err)
@@ -105,11 +106,11 @@ func TestRewindTargetQuantityCoversTheUnit(t *testing.T) {
 }
 
 func TestRewindTargetItemIgnoresTheServerFilledResolution(t *testing.T) {
-	a := store.ProcurementRequestRevision{ID: uuid.NewV7(), RevisionNo: 1, Item: sp("梨")}
-	b := store.ProcurementRequestRevision{ID: uuid.NewV7(), RevisionNo: 2, ParentRevisionID: &a.ID, Item: sp("蘋果")}
+	a := store.ProcurementRequestRevision{ID: ids.New[ids.RequestRevisionID](uuid.NewV7), RevisionNo: 1, Item: sp("梨")}
+	b := store.ProcurementRequestRevision{ID: ids.New[ids.RequestRevisionID](uuid.NewV7), RevisionNo: 2, ParentRevisionID: &a.ID, Item: sp("蘋果")}
 	c := b
 	kind, label, cat := "CATEGORY_CONFIRMED", "蘋果", catID(21)
-	c.ID, c.RevisionNo, c.ParentRevisionID, c.ItemResolutionKind, c.ItemResolutionLabel, c.ItemResolutionCategoryID = uuid.NewV7(), 3, &b.ID, &kind, &label, &cat
+	c.ID, c.RevisionNo, c.ParentRevisionID, c.ItemResolutionKind, c.ItemResolutionLabel, c.ItemResolutionCategoryID = ids.New[ids.RequestRevisionID](uuid.NewV7), 3, &b.ID, &kind, &label, &cat
 	got, err := rewindTarget(uitext.ZhTW, []store.ProcurementRequestRevision{a, b, c}, c, slots.Item)
 	if err != nil || got.ID != a.ID {
 		t.Fatalf("品項倒回要越過只補上解析的版本，落在第一版：%v %v", got, err)

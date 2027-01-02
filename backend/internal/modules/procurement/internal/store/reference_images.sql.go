@@ -55,7 +55,7 @@ RETURNING i.asset_id
 
 type DeleteRequestReferenceImagesParams struct {
 	Now       *time.Time
-	RequestID uuid.UUID
+	RequestID ids.ProcurementRequestID
 }
 
 func (q *Queries) DeleteRequestReferenceImages(ctx context.Context, arg DeleteRequestReferenceImagesParams) ([]ids.AssetID, error) {
@@ -84,8 +84,8 @@ VALUES ($1, $2, $3, $4, $5, $6)
 `
 
 type InsertReferenceImageParams struct {
-	ID           uuid.UUID
-	RequestID    uuid.UUID
+	ID           ids.ReferenceImageID
+	RequestID    ids.ProcurementRequestID
 	AssetID      ids.AssetID
 	ObjectKey    string
 	UploadDigest []byte
@@ -219,7 +219,7 @@ FOR UPDATE OF i
 `
 
 type LockBuyerPublicReferenceImagesRow struct {
-	ID      uuid.UUID
+	ID      ids.ReferenceImageID
 	AssetID ids.AssetID
 }
 
@@ -247,7 +247,7 @@ const markReferenceImageWithdrawn = `-- name: MarkReferenceImageWithdrawn :exec
 UPDATE procurement.request_reference_images SET public_withdrawn = TRUE WHERE id = $1
 `
 
-func (q *Queries) MarkReferenceImageWithdrawn(ctx context.Context, id uuid.UUID) error {
+func (q *Queries) MarkReferenceImageWithdrawn(ctx context.Context, id ids.ReferenceImageID) error {
 	_, err := q.db.Exec(ctx, markReferenceImageWithdrawn, id)
 	return err
 }
@@ -258,7 +258,7 @@ UPDATE procurement.request_reference_images SET asset_id = $1, public_withdrawn 
 
 type RepointReferenceImageParams struct {
 	KeptAssetID ids.AssetID
-	ID          uuid.UUID
+	ID          ids.ReferenceImageID
 }
 
 func (q *Queries) RepointReferenceImage(ctx context.Context, arg RepointReferenceImageParams) error {

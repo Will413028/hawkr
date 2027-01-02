@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"time"
 
-	"uuid"
-
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
@@ -20,16 +18,16 @@ type Media interface {
 	CopyToSecure(ctx context.Context, uploader media.Uploader, sourceID ids.AssetID) (ids.AssetID, error)
 }
 
-func Of(ids []uuid.UUID) []model.ReferenceImage {
+func Of(imageIDs []ids.ReferenceImageID) []model.ReferenceImage {
 	var out []model.ReferenceImage
-	for _, id := range ids {
+	for _, id := range imageIDs {
 		out = append(out, model.ReferenceImage{ID: id})
 	}
 	return out
 }
 
-func IDs(images []model.ReferenceImage) []uuid.UUID {
-	var out []uuid.UUID
+func IDs(images []model.ReferenceImage) []ids.ReferenceImageID {
+	var out []ids.ReferenceImageID
 	for _, image := range images {
 		out = append(out, image.ID)
 	}
@@ -42,14 +40,14 @@ func TokenDigest(token string) []byte {
 }
 
 func Fill(ctx context.Context, q *store.Queries, lists ...[]model.ReferenceImage) error {
-	var ids []uuid.UUID
+	var imageIDs []ids.ReferenceImageID
 	for _, list := range lists {
-		ids = append(ids, IDs(list)...)
+		imageIDs = append(imageIDs, IDs(list)...)
 	}
-	if len(ids) == 0 {
+	if len(imageIDs) == 0 {
 		return nil
 	}
-	rows, err := q.ListReferenceImages(ctx, ids)
+	rows, err := q.ListReferenceImages(ctx, ids.UUIDs(imageIDs))
 	if err != nil {
 		return fmt.Errorf("refimage：讀取參考圖：%w", err)
 	}
@@ -62,21 +60,21 @@ func Fill(ctx context.Context, q *store.Queries, lists ...[]model.ReferenceImage
 	return nil
 }
 
-func OfBuyer(ctx context.Context, q *store.Queries, buyerID ids.BuyerID, ids []uuid.UUID) ([]model.ReferenceImage, error) {
-	rows, err := q.ListBuyerReferenceImages(ctx, store.ListBuyerReferenceImagesParams{Ids: ids, BuyerID: &buyerID})
+func OfBuyer(ctx context.Context, q *store.Queries, buyerID ids.BuyerID, imageIDs []ids.ReferenceImageID) ([]model.ReferenceImage, error) {
+	rows, err := q.ListBuyerReferenceImages(ctx, store.ListBuyerReferenceImagesParams{Ids: ids.UUIDs(imageIDs), BuyerID: &buyerID})
 	if err != nil {
 		return nil, fmt.Errorf("refimage：讀取買家 %s 的參考圖：%w", buyerID, err)
 	}
 	keys := keysOf(rows)
-	out := Of(ids)
+	out := Of(imageIDs)
 	for i := range out {
 		out[i].ObjectKey = keys[out[i].ID]
 	}
 	return out, nil
 }
 
-func keysOf(rows []store.ProcurementRequestReferenceImage) map[uuid.UUID]string {
-	keys := make(map[uuid.UUID]string, len(rows))
+func keysOf(rows []store.ProcurementRequestReferenceImage) map[ids.ReferenceImageID]string {
+	keys := make(map[ids.ReferenceImageID]string, len(rows))
 	for _, row := range rows {
 		if row.DeletedAt == nil && !row.PublicWithdrawn {
 			keys[row.ID] = row.ObjectKey
@@ -85,7 +83,7 @@ func keysOf(rows []store.ProcurementRequestReferenceImage) map[uuid.UUID]string 
 	return keys
 }
 
-func DeleteOfRequest(ctx context.Context, q *store.Queries, m Media, requestID uuid.UUID, now time.Time) error {
+func DeleteOfRequest(ctx context.Context, q *store.Queries, m Media, requestID ids.ProcurementRequestID, now time.Time) error {
 	assets, err := q.DeleteRequestReferenceImages(ctx, store.DeleteRequestReferenceImagesParams{RequestID: requestID, Now: &now})
 	if err != nil {
 		return fmt.Errorf("refimage：刪除需求 %s 的參考圖：%w", requestID, err)
@@ -93,8 +91,8 @@ func DeleteOfRequest(ctx context.Context, q *store.Queries, m Media, requestID u
 	return markDeleted(ctx, m, assets)
 }
 
-func DeleteOfBuyer(ctx context.Context, q *store.Queries, m Media, buyerID ids.BuyerID, requestIDs []uuid.UUID, now time.Time) (int64, error) {
-	assets, err := q.DeleteBuyerReferenceImages(ctx, store.DeleteBuyerReferenceImagesParams{BuyerID: &buyerID, RequestIds: requestIDs, Now: &now})
+func DeleteOfBuyer(ctx context.Context, q *store.Queries, m Media, buyerID ids.BuyerID, requestIDs []ids.ProcurementRequestID, now time.Time) (int64, error) {
+	assets, err := q.DeleteBuyerReferenceImages(ctx, store.DeleteBuyerReferenceImagesParams{BuyerID: &buyerID, RequestIds: ids.UUIDs(requestIDs), Now: &now})
 	if err != nil {
 		return 0, fmt.Errorf("refimage：刪除買家 %s 的參考圖：%w", buyerID, err)
 	}

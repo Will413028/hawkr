@@ -166,7 +166,7 @@ type ChangedField struct {
 
 type AuditLog struct {
 	Items        []AuditItem
-	ID           uuid.UUID
+	ID           ids.AdminAuditLogID
 	SessionID    ids.DelegationSessionID
 	Actor        DelegationActor
 	Target       DelegationTarget
@@ -221,7 +221,7 @@ type OperationAuditInput struct {
 	CorrelationID string
 	UserAgent     string
 
-	AuditID uuid.UUID
+	AuditID ids.AdminAuditLogID
 }
 
 type OperationOutcome struct {

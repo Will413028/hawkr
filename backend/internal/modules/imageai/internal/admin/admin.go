@@ -22,14 +22,14 @@ import (
 
 type Queries interface {
 	ListStylesForAdmin(ctx context.Context, category string) ([]store.ImageaiStyle, error)
-	GetStyle(ctx context.Context, id uuid.UUID) (store.ImageaiStyle, error)
-	LockStyle(ctx context.Context, id uuid.UUID) (store.ImageaiStyle, error)
+	GetStyle(ctx context.Context, id ids.ImageStyleID) (store.ImageaiStyle, error)
+	LockStyle(ctx context.Context, id ids.ImageStyleID) (store.ImageaiStyle, error)
 	InsertStyle(ctx context.Context, arg store.InsertStyleParams) (store.ImageaiStyle, error)
 	UpdateStyle(ctx context.Context, arg store.UpdateStyleParams) (store.ImageaiStyle, error)
 	LockCategoryStyles(ctx context.Context, category string) ([]store.ImageaiStyle, error)
-	ClearDefaultStyle(ctx context.Context, arg store.ClearDefaultStyleParams) ([]uuid.UUID, error)
+	ClearDefaultStyle(ctx context.Context, arg store.ClearDefaultStyleParams) ([]ids.ImageStyleID, error)
 	MarkStyleDefault(ctx context.Context, arg store.MarkStyleDefaultParams) (store.ImageaiStyle, error)
-	DeleteStyle(ctx context.Context, id uuid.UUID) (int64, error)
+	DeleteStyle(ctx context.Context, id ids.ImageStyleID) (int64, error)
 	GetQuota(ctx context.Context, storeID ids.StoreID) (store.ImageaiQuota, error)
 	LockQuota(ctx context.Context, storeID ids.StoreID) (store.ImageaiQuota, error)
 	InsertQuota(ctx context.Context, arg store.InsertQuotaParams) (store.ImageaiQuota, error)

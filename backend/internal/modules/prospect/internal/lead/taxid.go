@@ -30,7 +30,7 @@ func (s *Service) scanTaxIDMatches(ctx context.Context, size int, after *model.T
 	q := store.New(s.d.DB.Conn(ctx))
 	var from store.ProspectsWithTaxIDParams
 	if after != nil {
-		from = store.ProspectsWithTaxIDParams{FromCreatedAt: &after.CreatedAt, FromID: &after.ProspectID, IncludeFrom: true}
+		from = store.ProspectsWithTaxIDParams{FromCreatedAt: &after.CreatedAt, FromID: ids.UUIDPtr(&after.ProspectID), IncludeFrom: true}
 	}
 	var items []model.TaxIDMatch
 	var next *model.TaxIDMatchCursor
@@ -60,7 +60,7 @@ func (s *Service) scanTaxIDMatches(ctx context.Context, size int, after *model.T
 			break
 		}
 		last := rows[len(rows)-1]
-		from = store.ProspectsWithTaxIDParams{FromCreatedAt: &last.CreatedAt, FromID: &last.ProspectID}
+		from = store.ProspectsWithTaxIDParams{FromCreatedAt: &last.CreatedAt, FromID: ids.UUIDPtr(&last.ProspectID)}
 	}
 	return model.TaxIDMatchPage{Items: items, Next: next}, nil
 }

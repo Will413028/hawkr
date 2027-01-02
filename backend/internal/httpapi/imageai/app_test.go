@@ -264,7 +264,7 @@ func TestListAiStylesDefaultsToProductAndRejectsUnspecified(t *testing.T) {
 }
 
 func TestListAiStylesBuildsStylesThumbnailsAndUsage(t *testing.T) {
-	id := uuid.MustParse("11111111-1111-4111-8111-111111111111")
+	id := ids.MustParse[ids.ImageStyleID]("11111111-1111-4111-8111-111111111111")
 	m := &fakeModule{
 		list: imageai.StyleList{DefaultPrompt: "預設提示詞", Styles: []imageai.Style{
 			{ID: id, Name: "white", Label: "白底", Prompt: "p1", ThumbnailKey: "styles/a.jpg", DisplayOrder: 1},

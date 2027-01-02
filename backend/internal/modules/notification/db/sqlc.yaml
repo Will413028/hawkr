@@ -15,10 +15,22 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AdminID"
+          - column: "notification.announcements.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AnnouncementID"
           - column: "notification.deliveries.account_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AccountID"
+          - column: "notification.deliveries.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "DeliveryID"
+          - column: "notification.deliveries.intent_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "NotificationIntentID"
           - column: "notification.deliveries.store_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -28,6 +40,14 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AccountID"
+          - column: "notification.inbox_item_intents.inbox_item_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "InboxItemID"
+          - column: "notification.inbox_item_intents.intent_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "NotificationIntentID"
           - column: "notification.inbox_items.account_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -37,11 +57,24 @@ sql:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AccountID"
               slice: true
+          - column: "notification.inbox_items.announcement_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AnnouncementID"
+              pointer: true
+          - column: "notification.inbox_items.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "InboxItemID"
           - column: "notification.inbox_items.store_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "StoreID"
               pointer: true
+          - column: "notification.intents.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "NotificationIntentID"
           - column: "notification.intents.recipient_account_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"

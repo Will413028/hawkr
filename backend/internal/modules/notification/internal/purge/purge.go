@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log/slog"
 	"time"
-	"uuid"
 
 	"github.com/riverqueue/river"
 
@@ -52,80 +51,100 @@ func New(d Deps) *Service {
 	return &Service{d: d, gate: retention.NewStoreGate(d.Preservation, d.StoreAccounts)}
 }
 
-var expiryHolds = retention.Policy[expiredRow]{
-	Job:      "notification.retention_sweep",
-	Accounts: func(r expiredRow) []ids.AccountID { return retention.Optional(r.account) },
-	Stores:   func(r expiredRow) []ids.StoreID { return retention.Optional(r.store) },
-}
+var (
+	expiredDeliveryHolds  = retention.Policy[expiredRow[ids.DeliveryID]]{Job: "notification.retention_sweep", Accounts: expiredAccounts[ids.DeliveryID], Stores: expiredStores[ids.DeliveryID]}
+	expiredIntentHolds    = retention.Policy[expiredRow[ids.NotificationIntentID]]{Job: "notification.retention_sweep", Accounts: expiredAccounts[ids.NotificationIntentID], Stores: expiredStores[ids.NotificationIntentID]}
+	expiredInboxItemHolds = retention.Policy[expiredRow[ids.InboxItemID]]{Job: "notification.retention_sweep", Accounts: expiredAccounts[ids.InboxItemID], Stores: expiredStores[ids.InboxItemID]}
+)
+
+func expiredAccounts[I any](r expiredRow[I]) []ids.AccountID { return retention.Optional(r.account) }
+
+func expiredStores[I any](r expiredRow[I]) []ids.StoreID { return retention.Optional(r.store) }
 
 type Swept struct{ Deliveries, Intents, InboxItems int64 }
 
-type expiredRow struct {
-	id      uuid.UUID
+type expiredRow[I any] struct {
+	id      I
 	account *ids.AccountID
 	store   *ids.StoreID
 	at      time.Time
 }
 
-type expiry struct {
-	name string
-	n    *int64
-	lock func(q *store.Queries, cutoff, afterAt time.Time, afterID uuid.UUID) ([]expiredRow, error)
-	drop func(q *store.Queries, ids []uuid.UUID) (int64, error)
+type expiry[I any] struct {
+	holds retention.Policy[expiredRow[I]]
+	name  string
+	n     *int64
+	lock  func(q *store.Queries, cutoff, afterAt time.Time, afterID I) ([]expiredRow[I], error)
+	drop  func(q *store.Queries, ids []I) (int64, error)
 }
 
 func (s *Service) Sweep(ctx context.Context) (Swept, error) {
 	cutoff := s.d.Now().UTC().Add(-retentionDays * 24 * time.Hour)
 	var out Swept
-	steps := []expiry{
-		{"投遞紀錄", &out.Deliveries, func(q *store.Queries, cutoff, afterAt time.Time, afterID uuid.UUID) ([]expiredRow, error) {
-			rows, err := q.LockExpiredDeliveries(ctx, store.LockExpiredDeliveriesParams{Cutoff: cutoff, AfterAt: afterAt, AfterID: afterID, MaxRows: batchSize})
-			list := make([]expiredRow, len(rows))
+	steps := []func() error{
+		expiryStep(ctx, s, cutoff, expiry[ids.DeliveryID]{expiredDeliveryHolds, "投遞紀錄", &out.Deliveries, func(q *store.Queries, cutoff, afterAt time.Time, afterID ids.DeliveryID) ([]expiredRow[ids.DeliveryID], error) {
+			rows, err := q.LockExpiredDeliveries(ctx, store.LockExpiredDeliveriesParams{Cutoff: cutoff, AfterAt: afterAt, AfterID: afterID.UUID(), MaxRows: batchSize})
+			list := make([]expiredRow[ids.DeliveryID], len(rows))
 			for i, r := range rows {
-				list[i] = expiredRow{r.ID, &r.AccountID, r.StoreID, r.CreatedAt}
+				list[i] = expiredRow[ids.DeliveryID]{r.ID, &r.AccountID, r.StoreID, r.CreatedAt}
 			}
 			return list, err
-		}, func(q *store.Queries, ids []uuid.UUID) (int64, error) { return q.DeleteDeliveriesByID(ctx, ids) }},
-		{"意圖", &out.Intents, func(q *store.Queries, cutoff, afterAt time.Time, afterID uuid.UUID) ([]expiredRow, error) {
-			rows, err := q.LockExpiredIntents(ctx, store.LockExpiredIntentsParams{Cutoff: cutoff, AfterAt: afterAt, AfterID: afterID, MaxRows: batchSize})
-			list := make([]expiredRow, len(rows))
+		}, func(q *store.Queries, batch []ids.DeliveryID) (int64, error) {
+			return q.DeleteDeliveriesByID(ctx, ids.UUIDs(batch))
+		}}),
+		expiryStep(ctx, s, cutoff, expiry[ids.NotificationIntentID]{expiredIntentHolds, "意圖", &out.Intents, func(q *store.Queries, cutoff, afterAt time.Time, afterID ids.NotificationIntentID) ([]expiredRow[ids.NotificationIntentID], error) {
+			rows, err := q.LockExpiredIntents(ctx, store.LockExpiredIntentsParams{Cutoff: cutoff, AfterAt: afterAt, AfterID: afterID.UUID(), MaxRows: batchSize})
+			list := make([]expiredRow[ids.NotificationIntentID], len(rows))
 			for i, r := range rows {
-				list[i] = expiredRow{r.ID, r.RecipientAccountID, r.RecipientStoreID, r.CreatedAt}
+				list[i] = expiredRow[ids.NotificationIntentID]{r.ID, r.RecipientAccountID, r.RecipientStoreID, r.CreatedAt}
 			}
 			return list, err
-		}, func(q *store.Queries, ids []uuid.UUID) (int64, error) { return q.DeleteIntentsByID(ctx, ids) }},
-		{"收件匣", &out.InboxItems, func(q *store.Queries, cutoff, afterAt time.Time, afterID uuid.UUID) ([]expiredRow, error) {
-			rows, err := q.LockExpiredInboxItems(ctx, store.LockExpiredInboxItemsParams{Cutoff: cutoff, AfterAt: afterAt, AfterID: afterID, MaxRows: batchSize})
-			list := make([]expiredRow, len(rows))
+		}, func(q *store.Queries, batch []ids.NotificationIntentID) (int64, error) {
+			return q.DeleteIntentsByID(ctx, ids.UUIDs(batch))
+		}}),
+		expiryStep(ctx, s, cutoff, expiry[ids.InboxItemID]{expiredInboxItemHolds, "收件匣", &out.InboxItems, func(q *store.Queries, cutoff, afterAt time.Time, afterID ids.InboxItemID) ([]expiredRow[ids.InboxItemID], error) {
+			rows, err := q.LockExpiredInboxItems(ctx, store.LockExpiredInboxItemsParams{Cutoff: cutoff, AfterAt: afterAt, AfterID: afterID.UUID(), MaxRows: batchSize})
+			list := make([]expiredRow[ids.InboxItemID], len(rows))
 			for i, r := range rows {
-				list[i] = expiredRow{r.ID, &r.AccountID, r.StoreID, r.UpdatedAt}
+				list[i] = expiredRow[ids.InboxItemID]{r.ID, &r.AccountID, r.StoreID, r.UpdatedAt}
 			}
 			return list, err
-		}, func(q *store.Queries, ids []uuid.UUID) (int64, error) { return q.DeleteInboxItemsByID(ctx, ids) }},
+		}, func(q *store.Queries, batch []ids.InboxItemID) (int64, error) {
+			return q.DeleteInboxItemsByID(ctx, ids.UUIDs(batch))
+		}}),
 	}
 	for _, step := range steps {
-		if err := s.expire(ctx, cutoff, step); err != nil {
-			return out, fmt.Errorf("清除過期的%s：%w", step.name, err)
+		if err := step(); err != nil {
+			return out, err
 		}
 	}
 	return out, nil
 }
 
-func (s *Service) expire(ctx context.Context, cutoff time.Time, step expiry) error {
-	done, err := retention.Drain(ctx, s.d.DB, s.gate, expiryHolds, batchSize,
-		func(ctx context.Context, after expiredRow) ([]expiredRow, error) {
+func expiryStep[I any](ctx context.Context, s *Service, cutoff time.Time, step expiry[I]) func() error {
+	return func() error {
+		if err := expire(ctx, s, cutoff, step); err != nil {
+			return fmt.Errorf("清除過期的%s：%w", step.name, err)
+		}
+		return nil
+	}
+}
+
+func expire[I any](ctx context.Context, s *Service, cutoff time.Time, step expiry[I]) error {
+	done, err := retention.Drain(ctx, s.d.DB, s.gate, step.holds, batchSize,
+		func(ctx context.Context, after expiredRow[I]) ([]expiredRow[I], error) {
 			return step.lock(store.New(s.d.DB.Conn(ctx)), cutoff, after.at, after.id)
 		},
-		func(r expiredRow) expiredRow { return r },
-		func(ctx context.Context, free, _ []expiredRow) (int64, error) {
+		func(r expiredRow[I]) expiredRow[I] { return r },
+		func(ctx context.Context, free, _ []expiredRow[I]) (int64, error) {
 			if len(free) == 0 {
 				return 0, nil
 			}
-			ids := make([]uuid.UUID, len(free))
+			batch := make([]I, len(free))
 			for i, r := range free {
-				ids[i] = r.id
+				batch[i] = r.id
 			}
-			return step.drop(store.New(s.d.DB.Conn(ctx)), ids)
+			return step.drop(store.New(s.d.DB.Conn(ctx)), batch)
 		})
 	*step.n += done.Cleared
 	return err

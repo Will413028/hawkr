@@ -4,8 +4,6 @@ import (
 	"context"
 	"fmt"
 
-	"uuid"
-
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/procurementwire"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
@@ -17,15 +15,15 @@ func (h *App) fillReferenceImages(ctx context.Context, buyerID ids.BuyerID, slot
 	if len(slots.GetReferenceImages()) == 0 {
 		return nil
 	}
-	ids := make([]uuid.UUID, len(slots.ReferenceImages))
+	imageIDs := make([]ids.ReferenceImageID, len(slots.ReferenceImages))
 	for i, image := range slots.ReferenceImages {
-		id, err := uuid.Parse(image.GetReferenceImageId())
+		id, err := ids.Parse[ids.ReferenceImageID](image.GetReferenceImageId())
 		if err != nil {
 			return fmt.Errorf("buyerprocurement：參考圖 ID %q 不合法：%w", image.GetReferenceImageId(), err)
 		}
-		ids[i] = id
+		imageIDs[i] = id
 	}
-	refs, err := h.m.ReferenceImages(ctx, buyerID, ids)
+	refs, err := h.m.ReferenceImages(ctx, buyerID, imageIDs)
 	if err != nil {
 		return err
 	}
@@ -52,7 +50,7 @@ func referenceImageInputs(list *pb.ReferenceImageList) (*[]procurement.Reference
 	for i, image := range list.GetImages() {
 		switch source := image.GetSource().(type) {
 		case *pb.ReferenceImageInput_ReferenceImageId:
-			id, err := rpc.ParseUUID(fmt.Sprintf("reference_images.images[%d].reference_image_id", i), source.ReferenceImageId)
+			id, err := rpc.ParseEntityUUID[ids.ReferenceImageID](fmt.Sprintf("reference_images.images[%d].reference_image_id", i), source.ReferenceImageId)
 			if err != nil {
 				return nil, err
 			}

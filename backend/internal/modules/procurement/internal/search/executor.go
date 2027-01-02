@@ -177,7 +177,7 @@ func (e Executor) commit(ctx context.Context, ld loaded, hits []candidate.Hit) e
 		}
 		for rank, h := range hits {
 			if err := q.InsertCandidate(ctx, store.InsertCandidateParams{
-				ID: uuid.NewV7(), CandidateSetID: ld.set.ID, StoreID: h.StoreID, SourceID: fmt.Sprint(h.ProductID), Rank: int32(rank), Now: now,
+				ID: ids.New[ids.CandidateID](uuid.NewV7), CandidateSetID: ld.set.ID, StoreID: h.StoreID, SourceID: fmt.Sprint(h.ProductID), Rank: int32(rank), Now: now,
 			}); err != nil {
 				return fmt.Errorf("search：寫入候選：%w", err)
 			}
@@ -215,7 +215,7 @@ func (e Executor) failCategoryUnavailable(ctx context.Context, ld loaded) error 
 			return fmt.Errorf("search：版本序號：%w", err)
 		}
 		n, err := q.InsertRevision(ctx, withoutResolution(active, store.InsertRevisionParams{
-			ID: uuid.NewV7(), RevisionNo: no, ParentRevisionID: &active.ID, Now: now, RequestID: ld.run.RequestID, BuyerID: &buyer,
+			ID: ids.New[ids.RequestRevisionID](uuid.NewV7), RevisionNo: no, ParentRevisionID: &active.ID, Now: now, RequestID: ld.run.RequestID, BuyerID: &buyer,
 		}))
 		if err != nil {
 			return fmt.Errorf("search：寫入版本：%w", err)
@@ -239,6 +239,6 @@ func withoutResolution(v store.ProcurementRequestRevision, p store.InsertRevisio
 	p.Item, p.Quantity, p.Unit, p.Spec, p.BudgetPerUnit, p.Currency = v.Item, v.Quantity, v.Unit, v.Spec, v.BudgetPerUnit, v.Currency
 	p.RegionCode, p.AdministrativeArea, p.Locality = v.RegionCode, v.AdministrativeArea, v.Locality
 	p.DeliveryDate = v.DeliveryDate
-	p.ReferenceImageIds = append([]uuid.UUID{}, v.ReferenceImageIds...)
+	p.ReferenceImageIds = ids.UUIDs(append([]ids.ReferenceImageID{}, v.ReferenceImageIds...))
 	return p
 }

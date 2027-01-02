@@ -22,14 +22,14 @@ var day = time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 
 func revisionRow() store.ProcurementRequestRevision {
 	return store.ProcurementRequestRevision{
-		ID: uuid.NewV7(), Item: ptr("帆布袋"), ItemResolutionLabel: ptr("帆布袋"), Quantity: ptr(int32(3)), Unit: ptr("PIECE"), Spec: ptr("米白"), BudgetPerUnit: ptr(int64(90)),
+		ID: ids.New[ids.RequestRevisionID](uuid.NewV7), Item: ptr("帆布袋"), ItemResolutionLabel: ptr("帆布袋"), Quantity: ptr(int32(3)), Unit: ptr("PIECE"), Spec: ptr("米白"), BudgetPerUnit: ptr(int64(90)),
 		RegionCode: ptr("TW"), AdministrativeArea: ptr("63000"), Locality: ptr("63000020"), DeliveryDate: ptr(day),
 	}
 }
 
 func approvalRow() store.ProcurementRfqPublicationApproval {
 	return store.ProcurementRfqPublicationApproval{
-		ID: uuid.NewV7(), SchemaVersion: rfqhash.SchemaV3,
+		ID: ids.New[ids.PublicationApprovalID](uuid.NewV7), SchemaVersion: rfqhash.SchemaV3,
 		RangeLowerAmount: 100, RangeUpperAmount: 200, BuyerNote: "請盡快", ResponseDeadline: day.AddDate(0, 0, -3),
 	}
 }
@@ -68,7 +68,7 @@ func TestAssembledSellerHashCoversEveryApprovalAndRevisionField(t *testing.T) {
 			r.Unit = ptr("SET")
 		},
 		"revision images": func(_ *store.ProcurementRfqPublicationApproval, r *store.ProcurementRequestRevision) {
-			r.ReferenceImageIds = []uuid.UUID{uuid.NewV7()}
+			r.ReferenceImageIds = []ids.ReferenceImageID{ids.New[ids.ReferenceImageID](uuid.NewV7)}
 		},
 		"revision spec": func(_ *store.ProcurementRfqPublicationApproval, r *store.ProcurementRequestRevision) {
 			r.Spec = nil
@@ -96,7 +96,7 @@ func TestAssembledSellerHashIgnoresFieldsTheSellerNeverSees(t *testing.T) {
 	base, _ := assemble(approvalRow(), revisionRow(), compiled{})
 	a, r := approvalRow(), revisionRow()
 	r.BudgetPerUnit = ptr(int64(1))
-	a.ID, a.ExpiresAt = uuid.NewV7(), day
+	a.ID, a.ExpiresAt = ids.New[ids.PublicationApprovalID](uuid.NewV7), day
 	got, _ := assemble(a, r, compiled{})
 	if got.sellerHash != base.sellerHash {
 		t.Error("買家自己的預算、核准的 ID 與到期時間賣家看不到，不該進賣家可見內容的 hash")
@@ -153,17 +153,17 @@ func TestAudienceHashCoversEveryApprovalField(t *testing.T) {
 }
 
 func TestAudienceShape(t *testing.T) {
-	set, a, b := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	set, a, b := ids.New[ids.CandidateSetID](uuid.NewV7), ids.New[ids.CandidateID](uuid.NewV7), ids.New[ids.CandidateID](uuid.NewV7)
 	zero := time.Time{}
 	for _, tc := range []struct {
 		name  string
 		in    PreviewPublicationInput
 		field string
 	}{
-		{"direct", PreviewPublicationInput{CandidateSetID: set, SelectedCandidateIDs: []uuid.UUID{a, b}}, ""},
-		{"direct without a set", PreviewPublicationInput{SelectedCandidateIDs: []uuid.UUID{a}}, "CandidateSetID"},
+		{"direct", PreviewPublicationInput{CandidateSetID: set, SelectedCandidateIDs: []ids.CandidateID{a, b}}, ""},
+		{"direct without a set", PreviewPublicationInput{SelectedCandidateIDs: []ids.CandidateID{a}}, "CandidateSetID"},
 		{"direct without candidates", PreviewPublicationInput{CandidateSetID: set}, "SelectedCandidateIDs"},
-		{"direct with a duplicate", PreviewPublicationInput{CandidateSetID: set, SelectedCandidateIDs: []uuid.UUID{a, b, a}}, "SelectedCandidateIDs[2]"},
+		{"direct with a duplicate", PreviewPublicationInput{CandidateSetID: set, SelectedCandidateIDs: []ids.CandidateID{a, b, a}}, "SelectedCandidateIDs[2]"},
 		{"empty", PreviewPublicationInput{}, "CandidateSetID"},
 		{"zero deadline", PreviewPublicationInput{ResponseDeadline: &zero}, "ResponseDeadline"},
 	} {

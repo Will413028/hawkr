@@ -212,7 +212,7 @@ func TestGoldenAnnouncementRendering(t *testing.T) {
 }
 
 type announcementSource struct {
-	texts map[uuid.UUID]AnnouncementText
+	texts map[ids.AnnouncementID]AnnouncementText
 	codes map[ids.StoreID]int64
 	calls int
 	asked []ids.StoreID
@@ -230,9 +230,9 @@ func (s *announcementSource) StoreCodes(_ context.Context, storeIDs []ids.StoreI
 	return out, nil
 }
 
-func (s *announcementSource) Announcements(_ context.Context, idList []uuid.UUID) (map[uuid.UUID]AnnouncementText, error) {
+func (s *announcementSource) Announcements(_ context.Context, idList []ids.AnnouncementID) (map[ids.AnnouncementID]AnnouncementText, error) {
 	s.calls++
-	out := map[uuid.UUID]AnnouncementText{}
+	out := map[ids.AnnouncementID]AnnouncementText{}
 	for _, id := range idList {
 		if t, ok := s.texts[id]; ok {
 			out[id] = t
@@ -243,9 +243,9 @@ func (s *announcementSource) Announcements(_ context.Context, idList []uuid.UUID
 
 func TestLoadResolvesTheAnnouncementsInOneCall(t *testing.T) {
 	e, _ := Lookup("announcement")
-	known := uuid.MustParse("0190a000-0000-7000-8000-0000000000a1")
+	known := ids.MustParse[ids.AnnouncementID]("0190a000-0000-7000-8000-0000000000a1")
 	missing := uuid.MustParse("0190a000-0000-7000-8000-0000000000a2")
-	src := &announcementSource{texts: map[uuid.UUID]AnnouncementText{known: {Title: "t", Body: "b"}}}
+	src := &announcementSource{texts: map[ids.AnnouncementID]AnnouncementText{known: {Title: "t", Body: "b"}}}
 	raws := []json.RawMessage{
 		[]byte(`{"announcement_id":"` + known.String() + `"}`),
 		[]byte(`{"announcement_id":"` + missing.String() + `"}`),

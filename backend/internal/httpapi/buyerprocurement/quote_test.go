@@ -43,14 +43,14 @@ func (f *fakeModule) ListSellerResponses(_ context.Context, in procurement.ListS
 	return f.quote.page, f.quote.err
 }
 
-func (f *fakeModule) PutShortlistEntry(_ context.Context, _ ids.BuyerID, _, _ uuid.UUID, version int32) (procurement.ShortlistEntry, error) {
+func (f *fakeModule) PutShortlistEntry(_ context.Context, _ ids.BuyerID, _ ids.ProcurementRequestID, _ ids.SellerResponseID, version int32) (procurement.ShortlistEntry, error) {
 	f.quote.puts = append(f.quote.puts, version)
 	e := f.quote.entry
 	e.Version = version
 	return e, f.quote.err
 }
 
-func (f *fakeModule) DeleteShortlistEntry(_ context.Context, _ ids.BuyerID, _, _ uuid.UUID, version int32) (procurement.ShortlistEntry, error) {
+func (f *fakeModule) DeleteShortlistEntry(_ context.Context, _ ids.BuyerID, _ ids.ProcurementRequestID, _ ids.SellerResponseID, version int32) (procurement.ShortlistEntry, error) {
 	f.quote.deletes = append(f.quote.deletes, version)
 	e := f.quote.entry
 	e.Version, e.Present = version, false
@@ -174,7 +174,7 @@ func TestQuoteMethodsRequireTheBuyerAccount(t *testing.T) {
 
 func TestListSellerResponsesMapsTheRowsAndStoreCards(t *testing.T) {
 	m := &fakeModule{}
-	id := uuid.MustParse("44444444-4444-4444-8444-444444444444")
+	id := ids.MustParse[ids.SellerResponseID]("44444444-4444-4444-8444-444444444444")
 	m.quote.page = procurement.SellerResponsePage{
 		NextPageToken: "next",
 		Responses: []procurement.SellerResponse{
@@ -211,7 +211,7 @@ func TestListSellerResponsesMapsTheRowsAndStoreCards(t *testing.T) {
 
 func TestListSellerResponsesMapsARequestThatChanged(t *testing.T) {
 	m := &fakeModule{}
-	m.quote.page = procurement.SellerResponsePage{Responses: []procurement.SellerResponse{{ID: uuid.NewV7(), Version: 1, Status: procurement.ResponseActive, StoreID: idfixture.Store(7), Quote: testQuote(), Acceptability: procurement.AcceptabilityRequestChanged}}}
+	m.quote.page = procurement.SellerResponsePage{Responses: []procurement.SellerResponse{{ID: ids.New[ids.SellerResponseID](uuid.NewV7), Version: 1, Status: procurement.ResponseActive, StoreID: idfixture.Store(7), Quote: testQuote(), Acceptability: procurement.AcceptabilityRequestChanged}}}
 	c := setup(t, m)
 	res, err := c.ListSellerResponses(t.Context(), as(connect.NewRequest(&pb.ListSellerResponsesRequest{RequestId: goodID, PublicationId: goodID}), accountID))
 	if err != nil {
@@ -224,7 +224,7 @@ func TestListSellerResponsesMapsARequestThatChanged(t *testing.T) {
 
 func TestListSellerResponsesRejectsAnUnknownStatusCode(t *testing.T) {
 	m := &fakeModule{}
-	m.quote.page = procurement.SellerResponsePage{Responses: []procurement.SellerResponse{{ID: uuid.NewV7(), Version: 1, Status: "UNKNOWN", Quote: testQuote(), Acceptability: procurement.AcceptabilityAcceptable}}}
+	m.quote.page = procurement.SellerResponsePage{Responses: []procurement.SellerResponse{{ID: ids.New[ids.SellerResponseID](uuid.NewV7), Version: 1, Status: "UNKNOWN", Quote: testQuote(), Acceptability: procurement.AcceptabilityAcceptable}}}
 	c := setup(t, m)
 	_, err := c.ListSellerResponses(t.Context(), as(connect.NewRequest(&pb.ListSellerResponsesRequest{RequestId: goodID, PublicationId: goodID}), accountID))
 	if connect.CodeOf(err) != connect.CodeInternal {
@@ -234,7 +234,7 @@ func TestListSellerResponsesRejectsAnUnknownStatusCode(t *testing.T) {
 
 func TestShortlistMethodsEchoTheVersionAndReportPresence(t *testing.T) {
 	m := &fakeModule{}
-	m.quote.entry = procurement.ShortlistEntry{SellerResponseID: uuid.MustParse(goodID), Present: true}
+	m.quote.entry = procurement.ShortlistEntry{SellerResponseID: ids.MustParse[ids.SellerResponseID](goodID), Present: true}
 	c := setup(t, m)
 	put, err := c.PutShortlistEntry(t.Context(), as(connect.NewRequest(&pb.PutShortlistEntryRequest{RequestId: goodID, SellerResponseId: goodID, SellerResponseVersion: "3"}), accountID))
 	if err != nil || put.Msg.GetSellerResponseVersion() != "3" || !put.Msg.GetPresent() || put.Msg.GetSellerResponseId() != goodID {
@@ -250,7 +250,7 @@ func TestAcceptSellerQuoteMapsTheAcceptanceAndTheErrors(t *testing.T) {
 	m := &fakeModule{}
 	deadline := rfqTime.Add(24 * time.Hour)
 	m.quote.accepted = procurement.QuoteAcceptance{
-		ID: ids.From[ids.QuoteAcceptanceID](rfqID), SellerResponseID: rfqID, Version: 2, Currency: "TWD", AcceptedDealPrice: 1050, AcceptedAt: rfqTime, OrderNo: "HK1", PaymentDeadline: &deadline, Replayed: true,
+		ID: ids.From[ids.QuoteAcceptanceID](rfqID), SellerResponseID: ids.From[ids.SellerResponseID](rfqID), Version: 2, Currency: "TWD", AcceptedDealPrice: 1050, AcceptedAt: rfqTime, OrderNo: "HK1", PaymentDeadline: &deadline, Replayed: true,
 	}
 	c := setup(t, m)
 	req := acceptRequest()
@@ -272,7 +272,7 @@ func TestAcceptSellerQuoteMapsTheAcceptanceAndTheErrors(t *testing.T) {
 		t.Fatalf("回應 = %+v", r)
 	}
 
-	m.quote.accepted = procurement.QuoteAcceptance{ID: ids.From[ids.QuoteAcceptanceID](rfqID), SellerResponseID: rfqID, Version: 2, Currency: "TWD", OrderNo: "HK2", AcceptedAt: rfqTime}
+	m.quote.accepted = procurement.QuoteAcceptance{ID: ids.From[ids.QuoteAcceptanceID](rfqID), SellerResponseID: ids.From[ids.SellerResponseID](rfqID), Version: 2, Currency: "TWD", OrderNo: "HK2", AcceptedAt: rfqTime}
 	res, err = c.AcceptSellerQuote(t.Context(), as(connect.NewRequest(req), accountID))
 	if err != nil || res.Msg.GetOrderNo() != "HK2" || res.Msg.GetPaymentDeadline() != nil || res.Msg.GetReplayed() {
 		t.Fatalf("應付 0 元沒有 payment_deadline：%+v %v", res, err)

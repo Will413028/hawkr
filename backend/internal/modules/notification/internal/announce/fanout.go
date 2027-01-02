@@ -26,17 +26,17 @@ const (
 )
 
 type InboxArgs struct {
-	AnnouncementID uuid.UUID      `json:"announcement_id"`
-	Audience       model.Audience `json:"audience"`
-	After          uuid.UUID      `json:"after"`
+	AnnouncementID ids.AnnouncementID `json:"announcement_id"`
+	Audience       model.Audience     `json:"audience"`
+	After          uuid.UUID          `json:"after"`
 }
 
 func (InboxArgs) Kind() string { return "notification.announcement_inbox" }
 
 type PushArgs struct {
-	AnnouncementID uuid.UUID      `json:"announcement_id"`
-	Audience       model.Audience `json:"audience"`
-	After          uuid.UUID      `json:"after"`
+	AnnouncementID ids.AnnouncementID `json:"announcement_id"`
+	Audience       model.Audience     `json:"audience"`
+	After          uuid.UUID          `json:"after"`
 }
 
 func (PushArgs) Kind() string { return "notification.announcement_push" }
@@ -97,7 +97,7 @@ func (s *Service) AddWorkers(workers *river.Workers) {
 }
 
 type pageSpec struct {
-	id           uuid.UUID
+	id           ids.AnnouncementID
 	audience     model.Audience
 	after        uuid.UUID
 	write        func(context.Context, store.NotificationAnnouncement, model.Audience, Recipient) error
@@ -172,10 +172,10 @@ func (s *Service) writeInbox(ctx context.Context, ann store.NotificationAnnounce
 			return err
 		}
 		q := store.New(s.d.DB.Conn(ctx))
-		id := s.d.NewID()
+		id := ids.New[ids.InboxItemID](s.d.NewID)
 		n, err := q.InsertAnnouncementInbox(ctx, store.InsertAnnouncementInboxParams{
 			ID: id, AccountID: r.AccountID, Audience: string(aud), StoreID: storeID(r),
-			OccurredAt: ann.CreatedAt, Now: s.d.Now(), AnnouncementID: ann.ID,
+			OccurredAt: ann.CreatedAt, Now: s.d.Now(), AnnouncementID: ann.ID.UUID(),
 		})
 		if err != nil {
 			return fmt.Errorf("寫入公告的收件匣列：%w", err)
@@ -216,7 +216,7 @@ func (s *Service) writePush(ctx context.Context, ann store.NotificationAnnouncem
 			return nil
 		}
 		deliveryID, err := q.InsertDelivery(ctx, store.InsertDeliveryParams{
-			ID: s.d.NewID(), IntentID: ann.ID, AccountID: r.AccountID, Audience: string(aud), StoreID: storeID(r),
+			ID: ids.New[ids.DeliveryID](s.d.NewID), IntentID: ids.From[ids.NotificationIntentID](ann.ID.UUID()), AccountID: r.AccountID, Audience: string(aud), StoreID: storeID(r),
 			Channel: string(model.ChannelPush), Now: s.d.Now(),
 		})
 		if errors.Is(err, pgx.ErrNoRows) {

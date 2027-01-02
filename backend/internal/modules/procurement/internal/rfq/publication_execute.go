@@ -21,10 +21,13 @@ import (
 )
 
 type ExecuteInput struct {
-	BuyerID                                                    ids.BuyerID
-	RequestID, ClientRequestID, ApprovalID, ExpectedRevisionID uuid.UUID
-	ApprovalVersion                                            int32
-	PayloadHash                                                string
+	BuyerID            ids.BuyerID
+	RequestID          ids.ProcurementRequestID
+	ClientRequestID    uuid.UUID
+	ApprovalID         ids.PublicationApprovalID
+	ExpectedRevisionID ids.RequestRevisionID
+	ApprovalVersion    int32
+	PayloadHash        string
 }
 
 func (s Service) ExecutePublication(ctx context.Context, in ExecuteInput) (model.Publication, error) {
@@ -32,7 +35,7 @@ func (s Service) ExecutePublication(ctx context.Context, in ExecuteInput) (model
 	err := s.DB.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.DB.Conn(ctx))
 		var err error
-		if out, err = replayPublication(ctx, q, in); err != nil || out.ID != (uuid.UUID{}) {
+		if out, err = replayPublication(ctx, q, in); err != nil || !out.ID.IsZero() {
 			return err
 		}
 		if s.Buyers == nil {
@@ -62,7 +65,7 @@ func (s Service) ExecutePublication(ctx context.Context, in ExecuteInput) (model
 		now := s.Now()
 		claimed, err := q.ClaimApprovalForExecute(ctx, store.ClaimApprovalForExecuteParams{ID: in.ApprovalID, Version: in.ApprovalVersion, BuyerID: &in.BuyerID, Now: now})
 		if errors.Is(err, pgx.ErrNoRows) {
-			if out, err = replayPublication(ctx, q, in); err != nil || out.ID != (uuid.UUID{}) {
+			if out, err = replayPublication(ctx, q, in); err != nil || !out.ID.IsZero() {
 				return err
 			}
 			return stale
@@ -91,7 +94,7 @@ func (s Service) ExecutePublication(ctx context.Context, in ExecuteInput) (model
 			return err
 		}
 		pub := store.InsertPublicationParams{
-			ID: uuid.NewV7(), BuyerID: &in.BuyerID, RequestID: in.RequestID, RequestRevisionID: rev.ID, ApprovalID: claimed.ID, ApprovalVersion: in.ApprovalVersion,
+			ID: ids.New[ids.RfqPublicationID](uuid.NewV7), BuyerID: &in.BuyerID, RequestID: in.RequestID, RequestRevisionID: rev.ID, ApprovalID: claimed.ID, ApprovalVersion: in.ApprovalVersion,
 			SchemaVersion: rfqhash.SchemaV3, ClientRequestID: in.ClientRequestID, Now: now,
 		}
 		n, err := q.InsertPublication(ctx, pub)
@@ -103,7 +106,7 @@ func (s Service) ExecutePublication(ctx context.Context, in ExecuteInput) (model
 		}
 		invites := make([]model.RfqInvite, 0, len(c.storeIDs))
 		for i, storeID := range c.storeIDs {
-			inv := store.InsertInviteParams{ID: uuid.NewV7(), PublicationID: pub.ID, Position: int32(i), StoreID: storeID, Now: now} //nolint:gosec // 位置不超過候選數
+			inv := store.InsertInviteParams{ID: ids.New[ids.PublicationInviteID](uuid.NewV7), PublicationID: pub.ID, Position: int32(i), StoreID: storeID, Now: now} //nolint:gosec // 位置不超過候選數
 			if err := q.InsertInvite(ctx, inv); err != nil {
 				return fmt.Errorf("rfq：寫入邀請：%w", err)
 			}

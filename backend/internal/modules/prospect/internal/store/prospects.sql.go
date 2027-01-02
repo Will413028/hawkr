@@ -20,7 +20,7 @@ ON CONFLICT DO NOTHING
 `
 
 type AddProspectCategoriesParams struct {
-	ProspectID  uuid.UUID
+	ProspectID  ids.ProspectID
 	CategoryIds []string
 }
 
@@ -70,10 +70,10 @@ RETURNING prospect_id, version, display_name, vendor_type, status, outreach_stat
 `
 
 type ArchiveMergedLoserParams struct {
-	WinnerID *uuid.UUID
+	WinnerID *ids.ProspectID
 	AdminID  *ids.AdminID
 	Now      time.Time
-	LoserID  uuid.UUID
+	LoserID  ids.ProspectID
 }
 
 func (q *Queries) ArchiveMergedLoser(ctx context.Context, arg ArchiveMergedLoserParams) (ProspectProspect, error) {
@@ -132,7 +132,7 @@ RETURNING prospect_id, version, display_name, vendor_type, status, outreach_stat
 type ArchiveProspectParams struct {
 	AdminID    *ids.AdminID
 	Now        time.Time
-	ProspectID uuid.UUID
+	ProspectID ids.ProspectID
 }
 
 func (q *Queries) ArchiveProspect(ctx context.Context, arg ArchiveProspectParams) (ProspectProspect, error) {
@@ -185,7 +185,7 @@ type CarryProspectTaxIDParams struct {
 	TaxID    *string
 	AdminID  *ids.AdminID
 	Now      time.Time
-	WinnerID uuid.UUID
+	WinnerID ids.ProspectID
 }
 
 func (q *Queries) CarryProspectTaxID(ctx context.Context, arg CarryProspectTaxIDParams) (ProspectProspect, error) {
@@ -257,7 +257,7 @@ const clearProspectCategories = `-- name: ClearProspectCategories :exec
 DELETE FROM prospect.prospect_categories WHERE prospect_id = $1
 `
 
-func (q *Queries) ClearProspectCategories(ctx context.Context, prospectID uuid.UUID) error {
+func (q *Queries) ClearProspectCategories(ctx context.Context, prospectID ids.ProspectID) error {
 	_, err := q.db.Exec(ctx, clearProspectCategories, prospectID)
 	return err
 }
@@ -266,7 +266,7 @@ const clearProspectContacts = `-- name: ClearProspectContacts :exec
 DELETE FROM prospect.prospect_contacts WHERE prospect_id = $1
 `
 
-func (q *Queries) ClearProspectContacts(ctx context.Context, prospectID uuid.UUID) error {
+func (q *Queries) ClearProspectContacts(ctx context.Context, prospectID ids.ProspectID) error {
 	_, err := q.db.Exec(ctx, clearProspectContacts, prospectID)
 	return err
 }
@@ -312,7 +312,7 @@ type ConvertProspectParams struct {
 	StoreID    *ids.StoreID
 	Now        *time.Time
 	AdminID    *ids.AdminID
-	ProspectID uuid.UUID
+	ProspectID ids.ProspectID
 }
 
 func (q *Queries) ConvertProspect(ctx context.Context, arg ConvertProspectParams) (ProspectProspect, error) {
@@ -363,8 +363,8 @@ ON CONFLICT DO NOTHING
 `
 
 type CopyProspectCategoriesParams struct {
-	WinnerID uuid.UUID
-	LoserID  uuid.UUID
+	WinnerID ids.ProspectID
+	LoserID  ids.ProspectID
 }
 
 func (q *Queries) CopyProspectCategories(ctx context.Context, arg CopyProspectCategoriesParams) error {
@@ -388,7 +388,7 @@ RETURNING prospect_id, version, display_name, vendor_type, status, outreach_stat
 `
 
 type CreateProspectParams struct {
-	ProspectID      uuid.UUID
+	ProspectID      ids.ProspectID
 	DisplayName     string
 	VendorType      string
 	OutreachStatus  string
@@ -459,7 +459,7 @@ const deleteDistinctPairsOf = `-- name: DeleteDistinctPairsOf :exec
 DELETE FROM prospect.prospect_distinct_pairs WHERE low_prospect_id = $1 OR high_prospect_id = $1
 `
 
-func (q *Queries) DeleteDistinctPairsOf(ctx context.Context, lowProspectID uuid.UUID) error {
+func (q *Queries) DeleteDistinctPairsOf(ctx context.Context, lowProspectID ids.ProspectID) error {
 	_, err := q.db.Exec(ctx, deleteDistinctPairsOf, lowProspectID)
 	return err
 }
@@ -608,7 +608,7 @@ FROM (
 WHERE c.prospect_id = $1 AND c.kind = pick.kind AND c.value = pick.value
 `
 
-func (q *Queries) EnsureProspectPrimaries(ctx context.Context, prospectID uuid.UUID) error {
+func (q *Queries) EnsureProspectPrimaries(ctx context.Context, prospectID ids.ProspectID) error {
 	_, err := q.db.Exec(ctx, ensureProspectPrimaries, prospectID)
 	return err
 }
@@ -710,7 +710,7 @@ SELECT prospect_id, status FROM prospect.prospects WHERE tax_id = $1 AND live
 `
 
 type LiveProspectByTaxIDRow struct {
-	ProspectID uuid.UUID
+	ProspectID ids.ProspectID
 	Status     string
 }
 
@@ -810,7 +810,7 @@ const prospectByID = `-- name: ProspectByID :one
 SELECT prospect_id, version, display_name, vendor_type, status, outreach_status, live, tax_id, converted_store_id, converted_at, merged_into, category, region, product_summary, positioning, research_summary, priority_letter, priority_stars, logo_key, logo_asset_id, logo_source_url, cover_key, cover_asset_id, cover_source_url, created_by_admin_id, updated_by_admin_id, created_at, updated_at FROM prospect.prospects WHERE prospect_id = $1
 `
 
-func (q *Queries) ProspectByID(ctx context.Context, prospectID uuid.UUID) (ProspectProspect, error) {
+func (q *Queries) ProspectByID(ctx context.Context, prospectID ids.ProspectID) (ProspectProspect, error) {
 	row := q.db.QueryRow(ctx, prospectByID, prospectID)
 	var i ProspectProspect
 	err := row.Scan(
@@ -850,7 +850,7 @@ const prospectCategories = `-- name: ProspectCategories :many
 SELECT category_id FROM prospect.prospect_categories WHERE prospect_id = $1 ORDER BY category_id
 `
 
-func (q *Queries) ProspectCategories(ctx context.Context, prospectID uuid.UUID) ([]string, error) {
+func (q *Queries) ProspectCategories(ctx context.Context, prospectID ids.ProspectID) ([]string, error) {
 	rows, err := q.db.Query(ctx, prospectCategories, prospectID)
 	if err != nil {
 		return nil, err
@@ -880,7 +880,7 @@ type ProspectContactsRow struct {
 	IsPrimary bool
 }
 
-func (q *Queries) ProspectContacts(ctx context.Context, prospectID uuid.UUID) ([]ProspectContactsRow, error) {
+func (q *Queries) ProspectContacts(ctx context.Context, prospectID ids.ProspectID) ([]ProspectContactsRow, error) {
 	rows, err := q.db.Query(ctx, prospectContacts, prospectID)
 	if err != nil {
 		return nil, err
@@ -1110,8 +1110,8 @@ UPDATE prospect.prospects SET merged_into = $1 WHERE merged_into = $2
 `
 
 type RepointMergedProspectsParams struct {
-	WinnerID *uuid.UUID
-	LoserID  *uuid.UUID
+	WinnerID *ids.ProspectID
+	LoserID  *ids.ProspectID
 }
 
 func (q *Queries) RepointMergedProspects(ctx context.Context, arg RepointMergedProspectsParams) error {
@@ -1132,7 +1132,7 @@ RETURNING prospect_id, version, display_name, vendor_type, status, outreach_stat
 type RestoreProspectParams struct {
 	AdminID    *ids.AdminID
 	Now        time.Time
-	ProspectID uuid.UUID
+	ProspectID ids.ProspectID
 }
 
 func (q *Queries) RestoreProspect(ctx context.Context, arg RestoreProspectParams) (ProspectProspect, error) {
@@ -1189,7 +1189,7 @@ type SharedKeyHoldersParams struct {
 }
 
 type SharedKeyHoldersRow struct {
-	ProspectID uuid.UUID
+	ProspectID ids.ProspectID
 	MatchKey   string
 }
 
@@ -1223,7 +1223,7 @@ RETURNING prospect_id, version, display_name, vendor_type, status, outreach_stat
 type TouchProspectParams struct {
 	AdminID    *ids.AdminID
 	Now        time.Time
-	ProspectID uuid.UUID
+	ProspectID ids.ProspectID
 }
 
 func (q *Queries) TouchProspect(ctx context.Context, arg TouchProspectParams) (ProspectProspect, error) {
@@ -1332,7 +1332,7 @@ type UpdateProspectParams struct {
 	CoverSourceUrl  *string
 	AdminID         *ids.AdminID
 	Now             time.Time
-	ProspectID      uuid.UUID
+	ProspectID      ids.ProspectID
 	ExpectedVersion int64
 }
 

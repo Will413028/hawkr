@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"uuid"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"github.com/jackc/pgx/v5"
 
@@ -33,12 +33,12 @@ type Hub struct {
 	sleep    func(ctx context.Context, d time.Duration) error
 
 	mu    sync.Mutex
-	subs  map[uuid.UUID]map[*Subscription]struct{}
+	subs  map[ids.AgentRunID]map[*Subscription]struct{}
 	count int
 }
 
 func NewHub(d *db.DB, max int, logger *slog.Logger) *Hub {
-	h := &Hub{db: d, max: max, logger: logger, sleep: sleepCtx, subs: map[uuid.UUID]map[*Subscription]struct{}{}}
+	h := &Hub{db: d, max: max, logger: logger, sleep: sleepCtx, subs: map[ids.AgentRunID]map[*Subscription]struct{}{}}
 	h.listenFn = h.listen
 	return h
 }
@@ -56,11 +56,11 @@ func sleepCtx(ctx context.Context, d time.Duration) error {
 
 type Subscription struct {
 	C     chan struct{}
-	runID uuid.UUID
+	runID ids.AgentRunID
 	hub   *Hub
 }
 
-func (h *Hub) Subscribe(l uitext.Locale, runID uuid.UUID) (*Subscription, error) {
+func (h *Hub) Subscribe(l uitext.Locale, runID ids.AgentRunID) (*Subscription, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.count >= h.max {
@@ -103,7 +103,7 @@ func wake(s *Subscription) {
 	}
 }
 
-func (h *Hub) notify(runID uuid.UUID) {
+func (h *Hub) notify(runID ids.AgentRunID) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	for s := range h.subs[runID] {
@@ -154,7 +154,7 @@ func (h *Hub) listen(ctx context.Context, ready func()) error {
 		if err != nil {
 			return fmt.Errorf("等待通知：%w", err)
 		}
-		id, err := uuid.Parse(n.Payload)
+		id, err := ids.Parse[ids.AgentRunID](n.Payload)
 		if err != nil {
 			h.notifyAll()
 			continue

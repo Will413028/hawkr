@@ -39,10 +39,58 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "BuyerID"
+          - column: "procurement.agent_run_events.run_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AgentRunID"
+          - column: "procurement.agent_run_inputs.run_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AgentRunID"
+          - column: "procurement.agent_run_interrupts.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AgentInterruptID"
+          - column: "procurement.agent_run_interrupts.request_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ProcurementRequestID"
+          - column: "procurement.agent_run_interrupts.run_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AgentRunID"
           - column: "procurement.agent_runs.buyer_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "BuyerID"
+          - column: "procurement.agent_runs.candidate_set_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "CandidateSetID"
+              pointer: true
+          - column: "procurement.agent_runs.conversation_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ProcurementConversationID"
+              pointer: true
+          - column: "procurement.agent_runs.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AgentRunID"
+          - column: "procurement.agent_runs.interrupt_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AgentInterruptID"
+              pointer: true
+          - column: "procurement.agent_runs.request_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ProcurementRequestID"
+          - column: "procurement.agent_runs.result_revision_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "RequestRevisionID"
+              pointer: true
           - column: "procurement.buyer_quote_acceptances.buyer_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -52,15 +100,59 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "QuoteAcceptanceID"
+          - column: "procurement.buyer_quote_acceptances.publication_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "RfqPublicationID"
+          - column: "procurement.buyer_quote_acceptances.request_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ProcurementRequestID"
+          - column: "procurement.buyer_quote_acceptances.seller_response_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "SellerResponseID"
           - column: "procurement.buyer_quote_acceptances.store_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "StoreID"
+          - column: "procurement.buyer_shortlist_entries.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ShortlistEntryID"
+          - column: "procurement.buyer_shortlist_entries.request_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ProcurementRequestID"
+          - column: "procurement.buyer_shortlist_entries.seller_response_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "SellerResponseID"
           - column: "procurement.candidate_sets.buyer_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "BuyerID"
               pointer: true
+          - column: "procurement.candidate_sets.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "CandidateSetID"
+          - column: "procurement.candidate_sets.request_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ProcurementRequestID"
+          - column: "procurement.candidate_sets.request_revision_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "RequestRevisionID"
+          - column: "procurement.candidates.candidate_set_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "CandidateSetID"
+          - column: "procurement.candidates.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "CandidateID"
           - column: "procurement.candidates.store_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -69,6 +161,14 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "BuyerID"
+          - column: "procurement.conversations.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ProcurementConversationID"
+          - column: "procurement.conversations.request_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ProcurementRequestID"
           - column: "procurement.deleted_run_keys.buyer_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -77,16 +177,50 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AssetID"
+          - column: "procurement.request_reference_images.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ReferenceImageID"
+          - column: "procurement.request_reference_images.request_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ProcurementRequestID"
+          - column: "procurement.request_revisions.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "RequestRevisionID"
           - column: "procurement.request_revisions.item_resolution_category_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "CategoryID"
               pointer: true
+          - column: "procurement.request_revisions.parent_revision_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "RequestRevisionID"
+              pointer: true
+          - column: "procurement.request_revisions.reference_image_ids"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ReferenceImageID"
+              slice: true
+          - column: "procurement.request_revisions.request_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ProcurementRequestID"
           - column: "procurement.requests.buyer_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "BuyerID"
               pointer: true
+          - column: "procurement.requests.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ProcurementRequestID"
+          - column: "procurement.rfq_publication_approval_recipients.approval_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "PublicationApprovalID"
           - column: "procurement.rfq_publication_approval_recipients.store_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -96,15 +230,75 @@ sql:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "BuyerID"
               pointer: true
+          - column: "procurement.rfq_publication_approvals.candidate_set_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "CandidateSetID"
+          - column: "procurement.rfq_publication_approvals.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "PublicationApprovalID"
+          - column: "procurement.rfq_publication_approvals.request_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ProcurementRequestID"
+          - column: "procurement.rfq_publication_approvals.request_revision_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "RequestRevisionID"
+          - column: "procurement.rfq_publication_invites.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "PublicationInviteID"
+          - column: "procurement.rfq_publication_invites.publication_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "RfqPublicationID"
           - column: "procurement.rfq_publication_invites.store_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "StoreID"
+          - column: "procurement.rfq_publications.approval_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "PublicationApprovalID"
           - column: "procurement.rfq_publications.buyer_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "BuyerID"
               pointer: true
+          - column: "procurement.rfq_publications.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "RfqPublicationID"
+          - column: "procurement.rfq_publications.request_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ProcurementRequestID"
+          - column: "procurement.rfq_publications.request_revision_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "RequestRevisionID"
+          - column: "procurement.seller_response_versions.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "SellerResponseVersionID"
+          - column: "procurement.seller_response_versions.seller_response_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "SellerResponseID"
+          - column: "procurement.seller_responses.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "SellerResponseID"
+          - column: "procurement.seller_responses.publication_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "RfqPublicationID"
+          - column: "procurement.seller_responses.request_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ProcurementRequestID"
           - column: "procurement.seller_responses.store_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -113,6 +307,22 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "BuyerID"
+          - column: "procurement.turns.conversation_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ProcurementConversationID"
+          - column: "procurement.turns.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "TurnID"
+          - column: "procurement.turns.request_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ProcurementRequestID"
+          - column: "procurement.turns.result_revision_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "RequestRevisionID"
           - column: "procurement.usage.buyer_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"

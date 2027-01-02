@@ -6,8 +6,6 @@ import (
 	"errors"
 	"fmt"
 
-	"uuid"
-
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
@@ -21,7 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-func (r Reader) GetByRequest(ctx context.Context, buyerID ids.BuyerID, requestID uuid.UUID) (model.RequestSnapshot, error) {
+func (r Reader) GetByRequest(ctx context.Context, buyerID ids.BuyerID, requestID ids.ProcurementRequestID) (model.RequestSnapshot, error) {
 	var out model.RequestSnapshot
 	err := r.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
 		var err error
@@ -31,7 +29,7 @@ func (r Reader) GetByRequest(ctx context.Context, buyerID ids.BuyerID, requestID
 	return out, err
 }
 
-func (r Reader) readRequest(ctx context.Context, buyerID ids.BuyerID, requestID uuid.UUID) (model.RequestSnapshot, error) {
+func (r Reader) readRequest(ctx context.Context, buyerID ids.BuyerID, requestID ids.ProcurementRequestID) (model.RequestSnapshot, error) {
 	q := store.New(r.DB.Conn(ctx))
 	owner := buyerID
 	req, err := q.GetRequestForBuyer(ctx, store.GetRequestForBuyerParams{ID: requestID, BuyerID: &owner})
@@ -72,7 +70,7 @@ func (r Reader) readRequest(ctx context.Context, buyerID ids.BuyerID, requestID 
 	}, nil
 }
 
-func pendingQuestion(ctx context.Context, q *store.Queries, buyerID ids.BuyerID, requestID, revisionID uuid.UUID) (*model.ClarifyQuestion, error) {
+func pendingQuestion(ctx context.Context, q *store.Queries, buyerID ids.BuyerID, requestID ids.ProcurementRequestID, revisionID ids.RequestRevisionID) (*model.ClarifyQuestion, error) {
 	latest, err := q.GetLatestTurnByRequest(ctx, store.GetLatestTurnByRequestParams{RequestID: requestID, BuyerID: buyerID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
@@ -110,7 +108,7 @@ func slotsOf(s slots.Set) model.RequirementSlots {
 	return out
 }
 
-func (r Reader) Messages(ctx context.Context, buyerID ids.BuyerID, conversationID uuid.UUID) (model.ConversationMessages, error) {
+func (r Reader) Messages(ctx context.Context, buyerID ids.BuyerID, conversationID ids.ProcurementConversationID) (model.ConversationMessages, error) {
 	var out model.ConversationMessages
 	err := r.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
 		q := store.New(r.DB.Conn(ctx))

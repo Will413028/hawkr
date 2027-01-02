@@ -29,7 +29,7 @@ func namesKind(name string, kinds, known []string) (string, bool) {
 	best := ""
 	for _, kind := range kinds {
 		k := strings.ToLower(kind)
-		if (strings.HasSuffix(lower, k) || strings.HasSuffix(lower, k+"s")) && len(kind) > len(best) {
+		if (endsWithWord(name, lower, k) || endsWithWord(name, lower, k+"s")) && len(kind) > len(best) {
 			best = kind
 		}
 	}
@@ -37,6 +37,11 @@ func namesKind(name string, kinds, known []string) (string, bool) {
 		return "", false
 	}
 	return best, true
+}
+
+func endsWithWord(name, lower, suffix string) bool {
+	at := len(name) - len(suffix)
+	return strings.HasSuffix(lower, suffix) && (at == 0 || unicode.IsUpper(rune(name[at])))
 }
 
 func longerKind(name, kind string, known []string) string {
@@ -48,8 +53,7 @@ func longerKind(name, kind string, known []string) string {
 		}
 		k := strings.ToLower(other)
 		for _, suffix := range []string{k, k + "s"} {
-			at := len(name) - len(suffix)
-			if strings.HasSuffix(lower, suffix) && (at == 0 || unicode.IsUpper(rune(name[at]))) {
+			if endsWithWord(name, lower, suffix) {
 				best = other
 			}
 		}

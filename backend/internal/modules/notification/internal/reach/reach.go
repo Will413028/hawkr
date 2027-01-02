@@ -208,11 +208,11 @@ type UnreachedInput struct {
 }
 
 type Cursor struct {
-	CreatedAt  time.Time `json:"created_at"`
-	DeliveryID uuid.UUID `json:"delivery_id"`
+	CreatedAt  time.Time      `json:"created_at"`
+	DeliveryID ids.DeliveryID `json:"delivery_id"`
 }
 
-func (c Cursor) Valid() bool { return !c.CreatedAt.IsZero() && c.DeliveryID != uuid.UUID{} }
+func (c Cursor) Valid() bool { return !c.CreatedAt.IsZero() && !c.DeliveryID.IsZero() }
 
 type Channel struct {
 	Channel model.Channel
@@ -220,8 +220,8 @@ type Channel struct {
 }
 
 type Notification struct {
-	DeliveryID uuid.UUID
-	IntentID   uuid.UUID
+	DeliveryID ids.DeliveryID
+	IntentID   ids.NotificationIntentID
 	Type       string
 	Category   model.PrefCategory
 	Audience   model.Audience
@@ -269,7 +269,7 @@ func (s *Service) Unreached(ctx context.Context, in UnreachedInput) (Page, error
 	}
 	p := store.ListUnreachedNotificationsParams{Since: since, Types: types, ExcludedReasons: notReached, PageSize: size + 1}
 	if in.After != nil {
-		p.AfterCreatedAt, p.AfterID = &in.After.CreatedAt, &in.After.DeliveryID
+		p.AfterCreatedAt, p.AfterID = &in.After.CreatedAt, ids.UUIDPtr(&in.After.DeliveryID)
 	}
 	rows, err := q.ListUnreachedNotifications(ctx, p)
 	if err != nil {
@@ -286,7 +286,7 @@ func (s *Service) Unreached(ctx context.Context, in UnreachedInput) (Page, error
 	}
 	for i, r := range rows {
 		n := Notification{
-			DeliveryID: r.RefID, IntentID: r.IntentID, Type: r.Type, Category: byType[r.Type], Audience: model.Audience(r.Audience),
+			DeliveryID: ids.From[ids.DeliveryID](r.RefID), IntentID: r.IntentID, Type: r.Type, Category: byType[r.Type], Audience: model.Audience(r.Audience),
 			AccountID: r.AccountID, CreatedAt: r.IntentCreatedAt, Channels: make([]Channel, len(r.Channels)),
 		}
 		if r.StoreID != nil {
@@ -299,7 +299,7 @@ func (s *Service) Unreached(ctx context.Context, in UnreachedInput) (Page, error
 	}
 	if more {
 		last := rows[len(rows)-1]
-		out.Next = &Cursor{CreatedAt: last.IntentCreatedAt, DeliveryID: last.RefID}
+		out.Next = &Cursor{CreatedAt: last.IntentCreatedAt, DeliveryID: ids.From[ids.DeliveryID](last.RefID)}
 	}
 	return out, nil
 }

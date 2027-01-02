@@ -39,7 +39,7 @@ type Stores interface {
 }
 
 type Signals interface {
-	InboxChanged(ctx context.Context, accountID ids.AccountID, audience model.Audience, storeID ids.StoreID, hint model.StateHint, itemID uuid.UUID) error
+	InboxChanged(ctx context.Context, accountID ids.AccountID, audience model.Audience, storeID ids.StoreID, hint model.StateHint, itemID ids.InboxItemID) error
 }
 
 type Registry interface {
@@ -76,7 +76,7 @@ func New(d Deps) *Service {
 }
 
 type ProcessArgs struct {
-	IntentID uuid.UUID `json:"intent_id"`
+	IntentID ids.NotificationIntentID `json:"intent_id"`
 }
 
 const KindProcessIntent = "notification.process_intent"
@@ -84,8 +84,8 @@ const KindProcessIntent = "notification.process_intent"
 func (ProcessArgs) Kind() string { return KindProcessIntent }
 
 type DeliverArgs struct {
-	DeliveryID uuid.UUID `json:"delivery_id"`
-	RequeuedAt int64     `json:"requeued_at,omitempty"`
+	DeliveryID ids.DeliveryID `json:"delivery_id"`
+	RequeuedAt int64          `json:"requeued_at,omitempty"`
 }
 
 func (DeliverArgs) Kind() string { return "notification.deliver" }
@@ -107,7 +107,7 @@ func (s *Service) Accept(ctx context.Context, typeName string, params any) error
 	if err != nil {
 		return err
 	}
-	id := s.d.NewID()
+	id := ids.New[ids.NotificationIntentID](s.d.NewID)
 	_, err = store.New(s.d.DB.Conn(ctx)).InsertIntent(ctx, store.InsertIntentParams{
 		ID: id, Type: typeName, IdempotencyKey: key, Params: raw, OccurredAt: occurredAt, CreatedAt: s.d.Now(),
 	})
@@ -120,7 +120,7 @@ func (s *Service) Accept(ctx context.Context, typeName string, params any) error
 	return s.d.Jobs.Enqueue(ctx, ProcessArgs{IntentID: id}, &river.InsertOpts{UniqueOpts: river.UniqueOpts{ByArgs: true}})
 }
 
-func (s *Service) Process(ctx context.Context, intentID uuid.UUID) error {
+func (s *Service) Process(ctx context.Context, intentID ids.NotificationIntentID) error {
 	intent, err := store.New(s.d.DB.Conn(ctx)).IntentByID(ctx, intentID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
@@ -218,7 +218,7 @@ func (s *Service) skipDeparted(ctx context.Context, e registry.Entry, intent sto
 	})
 }
 
-func (s *Service) skipRecipient(ctx context.Context, intentID uuid.UUID, to registry.Recipient) error {
+func (s *Service) skipRecipient(ctx context.Context, intentID ids.NotificationIntentID, to registry.Recipient) error {
 	releasable, err := skippedIntentHolds.Releasable(ctx, s.gate, to)
 	if err != nil {
 		return fmt.Errorf("讀取收件人的依法保留：%w", err)
@@ -230,7 +230,7 @@ func (s *Service) skipRecipient(ctx context.Context, intentID uuid.UUID, to regi
 	return err
 }
 
-func (s *Service) claimRecipient(ctx context.Context, intentID uuid.UUID, to registry.Recipient) (bool, error) {
+func (s *Service) claimRecipient(ctx context.Context, intentID ids.NotificationIntentID, to registry.Recipient) (bool, error) {
 	var storeID *ids.StoreID
 	if !to.StoreID.IsZero() {
 		storeID = &to.StoreID
@@ -253,7 +253,7 @@ var skippedIntentHolds = retention.Policy[registry.Recipient]{
 	},
 }
 
-func (s *Service) scrubSkipped(ctx context.Context, intentID uuid.UUID) error {
+func (s *Service) scrubSkipped(ctx context.Context, intentID ids.NotificationIntentID) error {
 	if err := store.New(s.d.DB.Conn(ctx)).ScrubIntentParams(ctx, intentID); err != nil {
 		return fmt.Errorf("清除略過的通知意圖參數：%w", err)
 	}
@@ -276,7 +276,7 @@ func (s *Service) logGone(ctx context.Context, intent store.NotificationIntent, 
 	}
 }
 
-func (s *Service) deliver(ctx context.Context, intent store.NotificationIntent, spec registry.Spec, r registry.Resolved) (bool, uuid.UUID, error) {
+func (s *Service) deliver(ctx context.Context, intent store.NotificationIntent, spec registry.Spec, r registry.Resolved) (bool, ids.InboxItemID, error) {
 	q := store.New(s.d.DB.Conn(ctx))
 	var storeID *ids.StoreID
 	if !r.Recipient.StoreID.IsZero() {
@@ -286,7 +286,7 @@ func (s *Service) deliver(ctx context.Context, intent store.NotificationIntent, 
 		AccountID: r.Recipient.AccountID, Audience: string(spec.Audience()), Category: string(spec.Category),
 	})
 	if err != nil {
-		return false, uuid.Nil(), fmt.Errorf("讀取偏好：%w", err)
+		return false, ids.InboxItemID{}, fmt.Errorf("讀取偏好：%w", err)
 	}
 	override := make(map[model.Channel]bool, len(overrides))
 	for _, o := range overrides {
@@ -295,31 +295,31 @@ func (s *Service) deliver(ctx context.Context, intent store.NotificationIntent, 
 	enabled := func(ch model.Channel) bool { return model.Enabled(spec.Audience(), spec.Category, ch, override) }
 	now := s.d.Now()
 	touchedInbox := false
-	var itemID uuid.UUID
+	var itemID ids.InboxItemID
 	for _, ch := range spec.Channels {
 		if !enabled(ch) {
 			continue
 		}
 		if model.DeliveryChannel(ch) {
 			id, err := q.InsertDelivery(ctx, store.InsertDeliveryParams{
-				ID: s.d.NewID(), IntentID: intent.ID, AccountID: r.Recipient.AccountID, Audience: string(spec.Audience()),
+				ID: ids.New[ids.DeliveryID](s.d.NewID), IntentID: intent.ID, AccountID: r.Recipient.AccountID, Audience: string(spec.Audience()),
 				StoreID: storeID, Channel: string(ch), Now: now,
 			})
 			if errors.Is(err, pgx.ErrNoRows) {
 				continue
 			}
 			if err != nil {
-				return false, uuid.Nil(), fmt.Errorf("寫入投遞紀錄：%w", err)
+				return false, ids.InboxItemID{}, fmt.Errorf("寫入投遞紀錄：%w", err)
 			}
 			opts := &river.InsertOpts{UniqueOpts: river.UniqueOpts{ByArgs: true}}
 			if err := s.d.Jobs.Enqueue(ctx, DeliverArgs{DeliveryID: id}, opts); err != nil {
-				return false, uuid.Nil(), fmt.Errorf("排入渠道 job：%w", err)
+				return false, ids.InboxItemID{}, fmt.Errorf("排入渠道 job：%w", err)
 			}
 			continue
 		}
 		id, err := s.writeInbox(ctx, q, intent, spec, r, storeID, now)
 		if err != nil {
-			return false, uuid.Nil(), err
+			return false, ids.InboxItemID{}, err
 		}
 		touchedInbox = true
 		itemID = id
@@ -327,7 +327,7 @@ func (s *Service) deliver(ctx context.Context, intent store.NotificationIntent, 
 	return touchedInbox, itemID, nil
 }
 
-func (s *Service) writeInbox(ctx context.Context, q *store.Queries, intent store.NotificationIntent, spec registry.Spec, r registry.Resolved, storeID *ids.StoreID, now time.Time) (uuid.UUID, error) {
+func (s *Service) writeInbox(ctx context.Context, q *store.Queries, intent store.NotificationIntent, spec registry.Spec, r registry.Resolved, storeID *ids.StoreID, now time.Time) (ids.InboxItemID, error) {
 	var aggKey *string
 	if r.AggregationKey != "" {
 		aggKey = &r.AggregationKey
@@ -337,14 +337,14 @@ func (s *Service) writeInbox(ctx context.Context, q *store.Queries, intent store
 		actors = []ids.AccountID{}
 	}
 	itemID, err := q.UpsertInboxItem(ctx, store.UpsertInboxItemParams{
-		ID: s.d.NewID(), AccountID: r.Recipient.AccountID, Audience: string(spec.Audience()), StoreID: storeID, Type: intent.Type,
+		ID: ids.New[ids.InboxItemID](s.d.NewID), AccountID: r.Recipient.AccountID, Audience: string(spec.Audience()), StoreID: storeID, Type: intent.Type,
 		Params: intent.Params, AggregationKey: aggKey, ActorAccountIds: ids.UUIDs(actors), OccurredAt: intent.OccurredAt, Now: now,
 	})
 	if err != nil {
-		return uuid.Nil(), fmt.Errorf("寫入收件匣：%w", err)
+		return ids.InboxItemID{}, fmt.Errorf("寫入收件匣：%w", err)
 	}
 	if err := q.LinkInboxItemIntent(ctx, store.LinkInboxItemIntentParams{IntentID: intent.ID, InboxItemID: itemID}); err != nil {
-		return uuid.Nil(), fmt.Errorf("寫入收件匣連結：%w", err)
+		return ids.InboxItemID{}, fmt.Errorf("寫入收件匣連結：%w", err)
 	}
 	return itemID, nil
 }

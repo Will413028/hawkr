@@ -74,7 +74,7 @@ func TestAcceptReplayWithDifferentContentIsRejected(t *testing.T) {
 		"版本":   func(i *quote.AcceptInput) { i.ExpectedVersion = 1 },
 		"回價":   func(i *quote.AcceptInput) { i.ResponseID = g },
 		"hash": func(i *quote.AcceptInput) { i.ExpectedSellerFacingHash = "other" },
-		"需求":   func(i *quote.AcceptInput) { i.RequestID = uuid.NewV7() },
+		"需求":   func(i *quote.AcceptInput) { i.RequestID = ids.New[ids.ProcurementRequestID](uuid.NewV7) },
 		"收件人":  func(i *quote.AcceptInput) { i.Recipient.ReceiverName = "收件人乙" },
 		"電話":   func(i *quote.AcceptInput) { i.Recipient.ReceiverPhone = "0922222222" },
 		"地址":   func(i *quote.AcceptInput) { i.Recipient.Destination.Lines = []string{"秘密路一段100號"} },
@@ -216,7 +216,7 @@ func TestAcceptChecksOwnership(t *testing.T) {
 	in.RequestID = g.request
 	_, err = f.service().Accept(t.Context(), in)
 	wantKind(t, err, apperr.KindNotFound)
-	_, err = f.service().Accept(t.Context(), f.acceptIn(uuid.NewV7(), 1))
+	_, err = f.service().Accept(t.Context(), f.acceptIn(ids.New[ids.SellerResponseID](uuid.NewV7), 1))
 	wantKind(t, err, apperr.KindNotFound)
 	f.noAcceptance()
 }

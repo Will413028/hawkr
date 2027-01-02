@@ -57,7 +57,7 @@ func handlerErr(err error) error {
 
 type wroteProduct struct {
 	Product    catalog.Product
-	AuditLogID uuid.UUID
+	AuditLogID ids.AdminAuditLogID
 }
 
 func (f *fixture) writeProduct(c DelegatedCaller, w DelegatedWrite,
@@ -108,11 +108,11 @@ func (f *fixture) setProductStatus(c DelegatedCaller, op uuid.UUID, id ids.Produ
 		})
 }
 
-func (f *fixture) batchUnpublish(c DelegatedCaller, op uuid.UUID, items []catalog.VersionedProduct) (uuid.UUID, error) {
+func (f *fixture) batchUnpublish(c DelegatedCaller, op uuid.UUID, items []catalog.VersionedProduct) (ids.AdminAuditLogID, error) {
 	sorted := slices.Clone(items)
 	slices.SortFunc(sorted, func(a, b catalog.VersionedProduct) int { return a.ProductID.Compare(b.ProductID) })
 	w := DelegatedWrite{RequestID: op, ResourceName: BatchResourceName(len(items))}
-	var auditID uuid.UUID
+	var auditID ids.AdminAuditLogID
 	err := runDelegatedWrite(f.m, context.Background(), c, w,
 		func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) error {
 			auditID = actor.AuditID
@@ -199,7 +199,7 @@ func TestEveryDelegatedProductWriteLeavesOneSucceededAuditRow(t *testing.T) {
 		var (
 			result, capability, resourceType, resourceID, name string
 			after                                              *int64
-			id                                                 uuid.UUID
+			id                                                 ids.AdminAuditLogID
 		)
 		if err := f.db.Pool().QueryRow(ctx, `SELECT id, result, capability, resource_type, resource_id, resource_name,
 			resource_version_after FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND action = $2`, sid, w.action).
@@ -225,7 +225,7 @@ type batchItemRow struct {
 	before, after *int64
 }
 
-func (f *fixture) batchItemRows(t *testing.T, auditID uuid.UUID) []batchItemRow {
+func (f *fixture) batchItemRows(t *testing.T, auditID ids.AdminAuditLogID) []batchItemRow {
 	t.Helper()
 	rows, err := f.db.Pool().Query(context.Background(), `SELECT resource_id, resource_version_before, resource_version_after
 		FROM delegation.admin_operation_audit_log_items WHERE audit_log_id = $1 ORDER BY resource_id`, auditID)

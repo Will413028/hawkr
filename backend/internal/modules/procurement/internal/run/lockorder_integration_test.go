@@ -9,7 +9,7 @@ import (
 	"sync"
 	"testing"
 
-	"uuid"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/run"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
@@ -23,8 +23,10 @@ func benignCommitLoss(err error) bool {
 }
 
 type racePair struct {
-	parent, irq, answer uuid.UUID
-	ready               chan struct{}
+	parent ids.AgentRunID
+	irq    ids.AgentInterruptID
+	answer ids.AgentRunID
+	ready  chan struct{}
 }
 
 func TestAnswerCommitRacingWithEveryLockingPathNeitherDeadlocksNorSplitsState(t *testing.T) {
@@ -38,7 +40,7 @@ func TestAnswerCommitRacingWithEveryLockingPathNeitherDeadlocksNorSplitsState(t 
 			l := ledger(d, now)
 			gate := make(chan struct{})
 			ps := make([]*racePair, pairs)
-			byAnswer := map[uuid.UUID]*racePair{}
+			byAnswer := map[ids.AgentRunID]*racePair{}
 			for i := range ps {
 				parent, irq, _ := waitingParent(ctx, t, d, s, idfixture.Buyer(1))
 				answer, err := s.Resume(ctx, resumeInput(irq, "L"))

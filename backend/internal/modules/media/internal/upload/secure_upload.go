@@ -9,7 +9,6 @@ import (
 	"io"
 	"strconv"
 	"time"
-	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
@@ -116,7 +115,7 @@ func (s *Service) BeginSecureUpload(ctx context.Context, uploader model.Uploader
 		return SecureBeginResult{}, err
 	}
 	now := s.d.Now()
-	uploadID, assetID, token := s.d.NewID(), ids.New[ids.AssetID](s.d.NewID), newToken()
+	uploadID, assetID, token := ids.New[ids.UploadID](s.d.NewID), ids.New[ids.AssetID](s.d.NewID), newToken()
 	kekID, wrapped, err := s.d.Keyring.Wrap(assetID, dek)
 	if err != nil {
 		return SecureBeginResult{}, err
@@ -302,7 +301,7 @@ func (s *Service) chunkResult(row store.MediaStagedUpload, index, count int, sni
 	}, nil
 }
 
-func (s *Service) deleteChunkObject(ctx context.Context, uploadID uuid.UUID, key string) {
+func (s *Service) deleteChunkObject(ctx context.Context, uploadID ids.UploadID, key string) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), model.DirectAbortTimeout)
 	defer cancel()
 	if err := s.d.Store.Delete(ctx, key); err != nil {
@@ -310,7 +309,7 @@ func (s *Service) deleteChunkObject(ctx context.Context, uploadID uuid.UUID, key
 	}
 }
 
-func (s *Service) rejectFirstChunk(ctx context.Context, uploadID uuid.UUID, cause error) error {
+func (s *Service) rejectFirstChunk(ctx context.Context, uploadID ids.UploadID, cause error) error {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), model.DirectAbortTimeout)
 	defer cancel()
 	reason := string(model.RejectUnrecognizedFormat)

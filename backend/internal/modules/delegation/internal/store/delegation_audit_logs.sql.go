@@ -189,7 +189,7 @@ VALUES ($1, $2, $3, $4, $5)
 `
 
 type InsertDelegationAuditLogItemParams struct {
-	AuditLogID            uuid.UUID
+	AuditLogID            ids.AdminAuditLogID
 	ResourceID            string
 	ResourceName          *string
 	ResourceVersionBefore *int64
@@ -226,7 +226,7 @@ INSERT INTO delegation.admin_operation_audit_logs (
 `
 
 type InsertFailedAuditLogParams struct {
-	ID                    uuid.UUID
+	ID                    ids.AdminAuditLogID
 	SessionID             ids.DelegationSessionID
 	ActorAdminID          ids.AdminID
 	ActorDisplayName      string
@@ -293,7 +293,7 @@ INSERT INTO delegation.admin_operation_audit_logs (
 `
 
 type InsertOperationAuditLogParams struct {
-	ID                    uuid.UUID
+	ID                    ids.AdminAuditLogID
 	SessionID             ids.DelegationSessionID
 	ActorAdminID          ids.AdminID
 	ActorDisplayName      string
@@ -362,7 +362,7 @@ INSERT INTO delegation.admin_operation_audit_logs (
 `
 
 type InsertScheduledPublishAuditLogParams struct {
-	ID                    uuid.UUID
+	ID                    ids.AdminAuditLogID
 	SessionID             ids.DelegationSessionID
 	ActorAdminID          ids.AdminID
 	ActorDisplayName      string
@@ -402,7 +402,7 @@ WHERE audit_log_id = $1
 ORDER BY resource_id
 `
 
-func (q *Queries) ListDelegationAuditLogItems(ctx context.Context, auditLogID uuid.UUID) ([]DelegationAdminOperationAuditLogItem, error) {
+func (q *Queries) ListDelegationAuditLogItems(ctx context.Context, auditLogID ids.AdminAuditLogID) ([]DelegationAdminOperationAuditLogItem, error) {
 	rows, err := q.db.Query(ctx, listDelegationAuditLogItems, auditLogID)
 	if err != nil {
 		return nil, err
@@ -545,7 +545,7 @@ type ListExpiredAuditLogsParams struct {
 }
 
 type ListExpiredAuditLogsRow struct {
-	ID                    uuid.UUID
+	ID                    ids.AdminAuditLogID
 	CreatedAt             time.Time
 	TargetStoreID         ids.StoreID
 	TargetSellerAccountID ids.AccountID
@@ -727,7 +727,7 @@ const succeededAuditLogExists = `-- name: SucceededAuditLogExists :one
 SELECT EXISTS (SELECT 1 FROM delegation.admin_operation_audit_logs WHERE id = $1 AND result = 'SUCCEEDED')
 `
 
-func (q *Queries) SucceededAuditLogExists(ctx context.Context, id uuid.UUID) (bool, error) {
+func (q *Queries) SucceededAuditLogExists(ctx context.Context, id ids.AdminAuditLogID) (bool, error) {
 	row := q.db.QueryRow(ctx, succeededAuditLogExists, id)
 	var exists bool
 	err := row.Scan(&exists)

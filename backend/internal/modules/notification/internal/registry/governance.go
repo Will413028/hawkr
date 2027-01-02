@@ -589,10 +589,10 @@ var payoutAccountDeadline = Define(Definition[PayoutAccountDeadlineParams]{
 })
 
 type RfqInvitedParams struct {
-	StoreID       ids.StoreID `json:"store_id"`
-	PublicationID uuid.UUID   `json:"publication_id"`
-	InviteID      uuid.UUID   `json:"invite_id"`
-	OccurredAt    time.Time   `json:"occurred_at"`
+	StoreID       ids.StoreID             `json:"store_id"`
+	PublicationID ids.RfqPublicationID    `json:"publication_id"`
+	InviteID      ids.PublicationInviteID `json:"invite_id"`
+	OccurredAt    time.Time               `json:"occurred_at"`
 }
 
 var rfqInvited = Define(Definition[RfqInvitedParams]{
@@ -609,7 +609,7 @@ var rfqInvited = Define(Definition[RfqInvitedParams]{
 		return Content{Title: text.RfqInvitedTitle(l), Body: text.RfqInvitedBody(l)}, nil
 	},
 	DeepLink: func(p RfqInvitedParams) string { return sellerRfqsPath + "/" + p.PublicationID.String() },
-	Example:  RfqInvitedParams{StoreID: exampleStoreID, PublicationID: exampleReportID.UUID(), InviteID: exampleRequestID, OccurredAt: exampleAt},
+	Example:  RfqInvitedParams{StoreID: exampleStoreID, PublicationID: ids.MustParse[ids.RfqPublicationID](exampleReportID.String()), InviteID: ids.MustParse[ids.PublicationInviteID](exampleRequestID.String()), OccurredAt: exampleAt},
 })
 
 func contentSourceLabel(l uitext.Locale, source string) (uitext.Message, error) {

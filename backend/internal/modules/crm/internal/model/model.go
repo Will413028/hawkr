@@ -3,7 +3,6 @@ package model
 import (
 	"errors"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -48,7 +47,7 @@ const (
 func (s SortBy) Valid() bool { return s >= SortFirstOrderAt && s <= SortOrderCount }
 
 type Tag struct {
-	ID   uuid.UUID
+	ID   ids.CustomerTagID
 	Name string
 }
 
@@ -72,7 +71,7 @@ type CustomerCursor struct {
 type CustomerListInput struct {
 	StoreID ids.StoreID
 	Type    *CustomerType
-	TagID   *uuid.UUID
+	TagID   *ids.CustomerTagID
 	Sort    SortBy
 	Desc    bool
 	After   *CustomerCursor

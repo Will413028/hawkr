@@ -7,7 +7,7 @@ import (
 	"log/slog"
 	"time"
 
-	"uuid"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
@@ -59,7 +59,7 @@ func decide(r store.ProcurementAgentRun, state rivertype.JobState, found bool) o
 	return outcome{action: actionFail, reason: reason, refund: true}
 }
 
-func (l Ledger) converge(ctx context.Context, id uuid.UUID, o outcome) error {
+func (l Ledger) converge(ctx context.Context, id ids.AgentRunID, o outcome) error {
 	var err error
 	switch o.action {
 	case actionFail:
@@ -87,13 +87,13 @@ type ReconcileResult struct {
 
 func (r Reconciler) Reconcile(ctx context.Context, states JobStates) (ReconcileResult, error) {
 	var total ReconcileResult
-	var after uuid.UUID
+	var after ids.AgentRunID
 	for {
-		ids, err := store.New(r.DB.Conn(ctx)).ListActiveRunIDsAfter(ctx, store.ListActiveRunIDsAfterParams{After: after, Batch: reconcileBatch})
+		runIDs, err := store.New(r.DB.Conn(ctx)).ListActiveRunIDsAfter(ctx, store.ListActiveRunIDsAfterParams{After: after, Batch: reconcileBatch})
 		if err != nil {
 			return total, fmt.Errorf("run：列出要對帳的 run：%w", err)
 		}
-		res, err := reconcileEach(ctx, r.DB, ids, func(ctx context.Context, id uuid.UUID) (action, error) {
+		res, err := reconcileEach(ctx, r.DB, runIDs, func(ctx context.Context, id ids.AgentRunID) (action, error) {
 			return r.reconcileOne(ctx, states, id)
 		}, r.Logger)
 		total.Failed += res.Failed
@@ -102,10 +102,10 @@ func (r Reconciler) Reconcile(ctx context.Context, states JobStates) (ReconcileR
 		if err != nil {
 			return total, err
 		}
-		if len(ids) < reconcileBatch {
+		if len(runIDs) < reconcileBatch {
 			break
 		}
-		after = ids[len(ids)-1]
+		after = runIDs[len(runIDs)-1]
 		if err := ctx.Err(); err != nil {
 			return total, err
 		}
@@ -120,9 +120,9 @@ type txRunner interface {
 	InTx(ctx context.Context, fn func(ctx context.Context) error) error
 }
 
-func reconcileEach(ctx context.Context, tx txRunner, ids []uuid.UUID, process func(ctx context.Context, id uuid.UUID) (action, error), log *slog.Logger) (ReconcileResult, error) {
+func reconcileEach(ctx context.Context, tx txRunner, runIDs []ids.AgentRunID, process func(ctx context.Context, id ids.AgentRunID) (action, error), log *slog.Logger) (ReconcileResult, error) {
 	var res ReconcileResult
-	for _, id := range ids {
+	for _, id := range runIDs {
 		if err := ctx.Err(); err != nil {
 			return res, err
 		}
@@ -151,7 +151,7 @@ func reconcileEach(ctx context.Context, tx txRunner, ids []uuid.UUID, process fu
 	return res, nil
 }
 
-func (r Reconciler) reconcileOne(ctx context.Context, states JobStates, id uuid.UUID) (action, error) {
+func (r Reconciler) reconcileOne(ctx context.Context, states JobStates, id ids.AgentRunID) (action, error) {
 	if err := r.Ledger.lockAskingOf(ctx, id); err != nil {
 		if apperr.KindOf(err) == apperr.KindNotFound {
 			return actionSkip, nil

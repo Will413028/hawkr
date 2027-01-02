@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"time"
 
-	"uuid"
-
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
@@ -20,11 +18,12 @@ import (
 )
 
 type judgeInput struct {
-	BuyerID               ids.BuyerID
-	RequestID, ResponseID uuid.UUID
-	Version               int32
-	SellerFacingHash      *string
-	Now                   time.Time
+	BuyerID          ids.BuyerID
+	RequestID        ids.ProcurementRequestID
+	ResponseID       ids.SellerResponseID
+	Version          int32
+	SellerFacingHash *string
+	Now              time.Time
 }
 
 type judgement struct {
@@ -46,8 +45,8 @@ func (j *judgement) refuse(acceptability string, err error) {
 type judgeFacts interface {
 	parties(ctx context.Context, buyerID ids.BuyerID, storeID ids.StoreID) error
 	response(ctx context.Context, q *store.Queries, seen store.ProcurementSellerResponse) (store.ProcurementSellerResponse, error)
-	currentRevision(ctx context.Context, q *store.Queries, buyerID ids.BuyerID, requestID uuid.UUID) (*store.ProcurementRequestRevision, error)
-	conversation(ctx context.Context, q *store.Queries, buyerID ids.BuyerID, requestID uuid.UUID) error
+	currentRevision(ctx context.Context, q *store.Queries, buyerID ids.BuyerID, requestID ids.ProcurementRequestID) (*store.ProcurementRequestRevision, error)
+	conversation(ctx context.Context, q *store.Queries, buyerID ids.BuyerID, requestID ids.ProcurementRequestID) error
 }
 
 type lockedFacts struct{ s Service }
@@ -64,11 +63,11 @@ func (lockedFacts) response(ctx context.Context, q *store.Queries, seen store.Pr
 	return locked, nil
 }
 
-func (lockedFacts) currentRevision(ctx context.Context, q *store.Queries, buyerID ids.BuyerID, requestID uuid.UUID) (*store.ProcurementRequestRevision, error) {
+func (lockedFacts) currentRevision(ctx context.Context, q *store.Queries, buyerID ids.BuyerID, requestID ids.ProcurementRequestID) (*store.ProcurementRequestRevision, error) {
 	return lockCurrentRevision(ctx, q, buyerID, requestID)
 }
 
-func (lockedFacts) conversation(ctx context.Context, q *store.Queries, _ ids.BuyerID, requestID uuid.UUID) error {
+func (lockedFacts) conversation(ctx context.Context, q *store.Queries, _ ids.BuyerID, requestID ids.ProcurementRequestID) error {
 	return lockLiveConversation(ctx, q, requestID)
 }
 
@@ -82,7 +81,7 @@ func (readFacts) response(_ context.Context, _ *store.Queries, seen store.Procur
 	return seen, nil
 }
 
-func (readFacts) currentRevision(ctx context.Context, q *store.Queries, buyerID ids.BuyerID, requestID uuid.UUID) (*store.ProcurementRequestRevision, error) {
+func (readFacts) currentRevision(ctx context.Context, q *store.Queries, buyerID ids.BuyerID, requestID ids.ProcurementRequestID) (*store.ProcurementRequestRevision, error) {
 	active, err := q.GetActiveRevision(ctx, store.GetActiveRevisionParams{RequestID: requestID, BuyerID: &buyerID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
@@ -93,7 +92,7 @@ func (readFacts) currentRevision(ctx context.Context, q *store.Queries, buyerID 
 	return &active, nil
 }
 
-func (readFacts) conversation(ctx context.Context, q *store.Queries, buyerID ids.BuyerID, requestID uuid.UUID) error {
+func (readFacts) conversation(ctx context.Context, q *store.Queries, buyerID ids.BuyerID, requestID ids.ProcurementRequestID) error {
 	_, err := q.GetConversationByRequest(ctx, store.GetConversationByRequestParams{RequestID: requestID, BuyerID: buyerID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return conversationGone(ctx)
@@ -104,7 +103,7 @@ func (readFacts) conversation(ctx context.Context, q *store.Queries, buyerID ids
 	return nil
 }
 
-func compareRequest(ctx context.Context, q *store.Queries, facts judgeFacts, buyerID ids.BuyerID, requestID, approvalID uuid.UUID) (bool, store.ProcurementRequestRevision, error) {
+func compareRequest(ctx context.Context, q *store.Queries, facts judgeFacts, buyerID ids.BuyerID, requestID ids.ProcurementRequestID, approvalID ids.PublicationApprovalID) (bool, store.ProcurementRequestRevision, error) {
 	approval, published, err := publishedRequest(ctx, q, buyerID, requestID, approvalID)
 	if err != nil {
 		return false, published, err

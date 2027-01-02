@@ -24,7 +24,7 @@ const MaxFreeTextRunes = 2000
 
 type ResumeInput struct {
 	BuyerID         ids.BuyerID
-	InterruptID     uuid.UUID
+	InterruptID     ids.AgentInterruptID
 	ClientRequestID uuid.UUID
 	OptionID        string
 	FreeText        string
@@ -32,7 +32,7 @@ type ResumeInput struct {
 }
 
 type Resumed struct {
-	RunID  uuid.UUID
+	RunID  ids.AgentRunID
 	Status string
 }
 

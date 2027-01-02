@@ -2,7 +2,6 @@ package notification
 
 import (
 	"context"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/app"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
@@ -55,7 +54,7 @@ func (m *Module) UnreadCount(ctx context.Context, r Recipient) (int64, error) {
 	return m.app.UnreadCount(ctx, r)
 }
 
-func (m *Module) MarkInboxItemRead(ctx context.Context, accountID ids.AccountID, id uuid.UUID) error {
+func (m *Module) MarkInboxItemRead(ctx context.Context, accountID ids.AccountID, id ids.InboxItemID) error {
 	return m.app.MarkRead(ctx, accountID, id)
 }
 
@@ -63,7 +62,7 @@ func (m *Module) MarkAllInboxItemsRead(ctx context.Context, r Recipient) (int64,
 	return m.app.MarkAllRead(ctx, r)
 }
 
-func (m *Module) BatchDeleteInboxItems(ctx context.Context, accountID ids.AccountID, ids []uuid.UUID) error {
+func (m *Module) BatchDeleteInboxItems(ctx context.Context, accountID ids.AccountID, ids []ids.InboxItemID) error {
 	return m.app.BatchDelete(ctx, accountID, ids)
 }
 

@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
@@ -12,6 +11,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/prospect/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/prospect/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func (s *Service) Archive(ctx context.Context, in model.ArchiveProspectInput) (model.Prospect, error) {
@@ -113,7 +113,7 @@ func (s *Service) MarkDistinct(ctx context.Context, in model.MarkProspectsDistin
 	}
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
-		rows, err := q.LockProspects(ctx, []uuid.UUID{in.FirstID, in.SecondID})
+		rows, err := q.LockProspects(ctx, ids.UUIDs([]ids.ProspectID{in.FirstID, in.SecondID}))
 		if err != nil {
 			return err
 		}
@@ -125,7 +125,7 @@ func (s *Service) MarkDistinct(ctx context.Context, in model.MarkProspectsDistin
 				return apperr.ForUser(apperr.KindFailedPrecondition, text.DistinctActiveOnly(text.DistinctActiveOnlyArgs{Name: row.DisplayName}))
 			}
 		}
-		return q.MarkDistinctPair(ctx, store.MarkDistinctPairParams{FirstID: in.FirstID, SecondID: in.SecondID, AdminID: in.AdminID, Now: s.d.Now().UTC()})
+		return q.MarkDistinctPair(ctx, store.MarkDistinctPairParams{FirstID: in.FirstID.UUID(), SecondID: in.SecondID.UUID(), AdminID: in.AdminID, Now: s.d.Now().UTC()})
 	})
 }
 
@@ -145,7 +145,7 @@ func (s *Service) Merge(ctx context.Context, in model.MergeProspectsInput) (mode
 	var out model.Prospect
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
-		rows, err := q.LockProspects(ctx, []uuid.UUID{in.WinnerID, in.LoserID})
+		rows, err := q.LockProspects(ctx, ids.UUIDs([]ids.ProspectID{in.WinnerID, in.LoserID}))
 		if err != nil {
 			return err
 		}
@@ -165,7 +165,7 @@ func (s *Service) Merge(ctx context.Context, in model.MergeProspectsInput) (mode
 			}
 		}
 		now := s.d.Now().UTC()
-		if err := q.UnionProspectContacts(ctx, store.UnionProspectContactsParams{WinnerID: winner.ProspectID, LoserID: loser.ProspectID}); err != nil {
+		if err := q.UnionProspectContacts(ctx, store.UnionProspectContactsParams{WinnerID: winner.ProspectID.UUID(), LoserID: loser.ProspectID.UUID()}); err != nil {
 			return err
 		}
 		if err := q.EnsureProspectPrimaries(ctx, winner.ProspectID); err != nil {
@@ -174,7 +174,7 @@ func (s *Service) Merge(ctx context.Context, in model.MergeProspectsInput) (mode
 		if err := q.ClearProspectContacts(ctx, loser.ProspectID); err != nil {
 			return err
 		}
-		if err := q.RepointDistinctPairs(ctx, store.RepointDistinctPairsParams{WinnerID: winner.ProspectID, LoserID: loser.ProspectID}); err != nil {
+		if err := q.RepointDistinctPairs(ctx, store.RepointDistinctPairsParams{WinnerID: winner.ProspectID.UUID(), LoserID: loser.ProspectID.UUID()}); err != nil {
 			return err
 		}
 		if err := q.DeleteDistinctPairsOf(ctx, loser.ProspectID); err != nil {

@@ -29,16 +29,16 @@ func (f *fixture) reachService() *reach.Service {
 	})
 }
 
-func (f *fixture) seedIntent(t *testing.T, typ string, created time.Time) uuid.UUID {
+func (f *fixture) seedIntent(t *testing.T, typ string, created time.Time) ids.NotificationIntentID {
 	t.Helper()
-	id := uuid.NewV7()
+	id := ids.New[ids.NotificationIntentID](uuid.NewV7)
 	f.mustExec(t, `INSERT INTO notification.intents (id, type, idempotency_key, params, occurred_at, created_at) VALUES ($1, $2, $3, '{}', $4, $4)`, id, typ, typ+":"+id.String(), created)
 	return id
 }
 
-func (f *fixture) seedDelivery(t *testing.T, intent uuid.UUID, account ids.AccountID, channel, status, reason string, updated time.Time) uuid.UUID {
+func (f *fixture) seedDelivery(t *testing.T, intent ids.NotificationIntentID, account ids.AccountID, channel, status, reason string, updated time.Time) ids.DeliveryID {
 	t.Helper()
-	id := uuid.NewV7()
+	id := ids.New[ids.DeliveryID](uuid.NewV7)
 	var r *string
 	if reason != "" {
 		r = &reason
@@ -48,7 +48,7 @@ func (f *fixture) seedDelivery(t *testing.T, intent uuid.UUID, account ids.Accou
 	return id
 }
 
-func (f *fixture) stateKey(t *testing.T, id uuid.UUID) string {
+func (f *fixture) stateKey(t *testing.T, id ids.DeliveryID) string {
 	t.Helper()
 	s := f.state(t, id)
 	reason := "-"
@@ -74,12 +74,12 @@ func TestResendRequeuesOnlyEligibleFailedDeliveriesOnce(t *testing.T) {
 	svc := f.reachService()
 	intent := f.seedIntent(t, "buyer_measure_issued", reachClock.Add(-6*time.Hour))
 	failedAt := reachClock.Add(-3 * time.Hour)
-	eligible := []uuid.UUID{
+	eligible := []ids.DeliveryID{
 		f.seedDelivery(t, intent, idfixture.Account(1), "EMAIL", "FAILED_PERMANENT", deliver.ReasonNoEmailAddress, failedAt),
 		f.seedDelivery(t, intent, idfixture.Account(2), "PUSH", "FAILED_PERMANENT", deliver.ReasonNoDeviceToken, failedAt.Add(time.Minute)),
 		f.seedDelivery(t, intent, idfixture.Account(3), "EMAIL", "FAILED_PERMANENT", deliver.ReasonRetriesExhausted, failedAt.Add(2*time.Minute)),
 	}
-	untouched := map[string]uuid.UUID{
+	untouched := map[string]ids.DeliveryID{
 		"no_longer_valid":  f.seedDelivery(t, intent, idfixture.Account(4), "EMAIL", "FAILED_PERMANENT", deliver.ReasonNoLongerValid, failedAt),
 		"email_suppressed": f.seedDelivery(t, intent, idfixture.Account(5), "EMAIL", "FAILED_PERMANENT", deliver.ReasonSuppressed, failedAt),
 		"recipient_gone":   f.seedDelivery(t, intent, idfixture.Account(6), "EMAIL", "FAILED_PERMANENT", deliver.ReasonRecipientGone, failedAt),
@@ -88,7 +88,7 @@ func TestResendRequeuesOnlyEligibleFailedDeliveriesOnce(t *testing.T) {
 		"pending":          f.seedDelivery(t, intent, idfixture.Account(9), "EMAIL", "PENDING", "", failedAt),
 		"outside window":   f.seedDelivery(t, intent, idfixture.Account(10), "EMAIL", "FAILED_PERMANENT", deliver.ReasonRetriesExhausted, reachClock.Add(-72*time.Hour)),
 	}
-	before := map[uuid.UUID]string{}
+	before := map[ids.DeliveryID]string{}
 	for _, id := range untouched {
 		before[id] = f.stateKey(t, id)
 	}
@@ -173,12 +173,12 @@ func TestResendFiltersSelectOnlyMatchingDeliveries(t *testing.T) {
 	d := f2.seedDelivery(t, acct, idfixture.Account(3), "EMAIL", "FAILED_PERMANENT", deliver.ReasonNoEmailAddress, failedAt)
 	for name, tc := range map[string]struct {
 		in   reach.ResendInput
-		want []uuid.UUID
+		want []ids.DeliveryID
 	}{
-		"分類":   {reach.ResendInput{Category: model.CategoryAccount}, []uuid.UUID{a, b, d}},
-		"渠道":   {reach.ResendInput{Channel: model.ChannelPush}, []uuid.UUID{c}},
-		"收件人":  {reach.ResendInput{AccountID: idfixture.Account(1)}, []uuid.UUID{a, c}},
-		"失敗原因": {reach.ResendInput{Reasons: []string{deliver.ReasonNoEmailAddress}}, []uuid.UUID{d}},
+		"分類":   {reach.ResendInput{Category: model.CategoryAccount}, []ids.DeliveryID{a, b, d}},
+		"渠道":   {reach.ResendInput{Channel: model.ChannelPush}, []ids.DeliveryID{c}},
+		"收件人":  {reach.ResendInput{AccountID: idfixture.Account(1)}, []ids.DeliveryID{a, c}},
+		"失敗原因": {reach.ResendInput{Reasons: []string{deliver.ReasonNoEmailAddress}}, []ids.DeliveryID{d}},
 	} {
 		in := f2.resendWindow(tc.in)
 		in.DryRun = true
@@ -216,7 +216,7 @@ func TestResentDeliveryIsSentOnceAndNeverToADeletedRecipient(t *testing.T) {
 	if err != nil || res.Count != 2 {
 		t.Fatalf("resend = %+v, %v", res, err)
 	}
-	for _, id := range []uuid.UUID{liveID, goneID} {
+	for _, id := range []ids.DeliveryID{liveID, goneID} {
 		if err := f.deliver(id, false); err != nil {
 			t.Fatal(err)
 		}
@@ -283,7 +283,7 @@ func TestUnreachedCountsOnlyTransactionalRecipientsWithoutAnySuccessfulChannel(t
 	if err != nil || page.Count != 3 || len(page.Notifications) != 3 || page.Next != nil {
 		t.Fatalf("7 天 = %+v, %v，預期 3 筆（收件人 1、4、10）", page, err)
 	}
-	refs := []uuid.UUID{page.Notifications[0].DeliveryID, page.Notifications[1].DeliveryID, page.Notifications[2].DeliveryID}
+	refs := []ids.DeliveryID{page.Notifications[0].DeliveryID, page.Notifications[1].DeliveryID, page.Notifications[2].DeliveryID}
 	if refs[0] != newerRef || !slices.Contains(refs, inboxOnly) || !slices.Contains(refs, unreachedBoth) {
 		t.Fatalf("明細 = %v，預期新到舊且含收件人 1（兩個渠道）與只有收件匣的收件人 4", refs)
 	}

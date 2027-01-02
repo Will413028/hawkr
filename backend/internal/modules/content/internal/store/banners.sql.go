@@ -22,7 +22,7 @@ type BannerAssetsRow struct {
 	PopupImageAssetID   ids.AssetID
 }
 
-func (q *Queries) BannerAssets(ctx context.Context, id uuid.UUID) (BannerAssetsRow, error) {
+func (q *Queries) BannerAssets(ctx context.Context, id ids.BannerID) (BannerAssetsRow, error) {
 	row := q.db.QueryRow(ctx, bannerAssets, id)
 	var i BannerAssetsRow
 	err := row.Scan(&i.PreviewImageAssetID, &i.PopupImageAssetID)
@@ -46,7 +46,7 @@ WHERE id = $1 AND ($2::bigint = 0 OR version = $2::bigint)
 `
 
 type DeleteBannerParams struct {
-	ID              uuid.UUID
+	ID              ids.BannerID
 	ExpectedVersion int64
 }
 
@@ -62,7 +62,7 @@ const getBanner = `-- name: GetBanner :one
 SELECT id, title, button_text, preview_image_key, popup_image_key, preview_image_asset_id, popup_image_asset_id, canvas_json, action_type, action_target, display_order, is_active, start_date, end_date, version, created_at, updated_at FROM content.banners WHERE id = $1
 `
 
-func (q *Queries) GetBanner(ctx context.Context, id uuid.UUID) (ContentBanner, error) {
+func (q *Queries) GetBanner(ctx context.Context, id ids.BannerID) (ContentBanner, error) {
 	row := q.db.QueryRow(ctx, getBanner, id)
 	var i ContentBanner
 	err := row.Scan(
@@ -97,7 +97,7 @@ RETURNING id, title, button_text, preview_image_key, popup_image_key, preview_im
 `
 
 type InsertBannerParams struct {
-	ID                  uuid.UUID
+	ID                  ids.BannerID
 	Title               string
 	ButtonText          string
 	PreviewImageKey     string
@@ -287,7 +287,7 @@ type LockBannerAssetsRow struct {
 	PopupImageAssetID   ids.AssetID
 }
 
-func (q *Queries) LockBannerAssets(ctx context.Context, id uuid.UUID) (LockBannerAssetsRow, error) {
+func (q *Queries) LockBannerAssets(ctx context.Context, id ids.BannerID) (LockBannerAssetsRow, error) {
 	row := q.db.QueryRow(ctx, lockBannerAssets, id)
 	var i LockBannerAssetsRow
 	err := row.Scan(&i.PreviewImageAssetID, &i.PopupImageAssetID)
@@ -316,7 +316,7 @@ RETURNING id, title, button_text, preview_image_key, popup_image_key, preview_im
 `
 
 type UpdateBannerParams struct {
-	ID                  uuid.UUID
+	ID                  ids.BannerID
 	Title               string
 	ButtonText          string
 	PreviewImageKey     string

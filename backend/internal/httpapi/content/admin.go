@@ -11,6 +11,7 @@ import (
 	contentpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/content/v1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/content"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type Admin struct {
@@ -45,7 +46,7 @@ func (h *Admin) ListBanners(ctx context.Context, req *connect.Request[adminpb.Li
 }
 
 func (h *Admin) GetBanner(ctx context.Context, req *connect.Request[adminpb.GetBannerRequest]) (*connect.Response[adminpb.GetBannerResponse], error) {
-	id, err := rpc.ParseUUID("id", req.Msg.GetId())
+	id, err := rpc.ParseEntityUUID[ids.BannerID]("id", req.Msg.GetId())
 	if err != nil {
 		return nil, err
 	}
@@ -75,7 +76,7 @@ func (h *Admin) UpdateBanner(ctx context.Context, req *connect.Request[adminpb.U
 		return nil, err
 	}
 	msg := req.Msg.GetBanner()
-	id, err := rpc.ParseUUID("id", msg.GetId())
+	id, err := rpc.ParseEntityUUID[ids.BannerID]("id", msg.GetId())
 	if err != nil {
 		return nil, err
 	}
@@ -99,7 +100,7 @@ func (h *Admin) UpdateBanner(ctx context.Context, req *connect.Request[adminpb.U
 }
 
 func (h *Admin) DeleteBanner(ctx context.Context, req *connect.Request[adminpb.DeleteBannerRequest]) (*connect.Response[adminpb.DeleteBannerResponse], error) {
-	id, err := rpc.ParseUUID("id", req.Msg.GetId())
+	id, err := rpc.ParseEntityUUID[ids.BannerID]("id", req.Msg.GetId())
 	if err != nil {
 		return nil, err
 	}

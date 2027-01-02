@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"uuid"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/refimage"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
@@ -30,7 +30,7 @@ func (s *Service) PurgeConversation(ctx context.Context, conv store.ProcurementC
 	if err := refimage.DeleteOfRequest(ctx, q, s.media, conv.RequestID, s.now()); err != nil {
 		return err
 	}
-	if _, err := q.DeleteUnexecutedApprovals(ctx, []uuid.UUID{conv.RequestID}); err != nil {
+	if _, err := q.DeleteUnexecutedApprovals(ctx, ids.UUIDs([]ids.ProcurementRequestID{conv.RequestID})); err != nil {
 		return fmt.Errorf("retention：刪需求 %s 沒執行的發布預覽：%w", conv.RequestID, err)
 	}
 	if published {
@@ -59,7 +59,7 @@ func (s *Service) eraseText(ctx context.Context, q *store.Queries, conv store.Pr
 	if _, err := q.DeleteRequestTurns(ctx, conv.RequestID); err != nil {
 		return fmt.Errorf("retention：刪需求 %s 的輪次：%w", conv.RequestID, err)
 	}
-	if err := scrubRevisions(ctx, q, []uuid.UUID{conv.RequestID}); err != nil {
+	if err := scrubRevisions(ctx, q, []ids.ProcurementRequestID{conv.RequestID}); err != nil {
 		return err
 	}
 	now := s.now()
@@ -73,17 +73,17 @@ func (s *Service) eraseText(ctx context.Context, q *store.Queries, conv store.Pr
 	return nil
 }
 
-func scrubRevisions(ctx context.Context, q *store.Queries, requestIDs []uuid.UUID) error {
-	if _, err := q.DeleteDeadRevisions(ctx, requestIDs); err != nil {
+func scrubRevisions(ctx context.Context, q *store.Queries, requestIDs []ids.ProcurementRequestID) error {
+	if _, err := q.DeleteDeadRevisions(ctx, ids.UUIDs(requestIDs)); err != nil {
 		return fmt.Errorf("retention：刪沒送出的需求版本：%w", err)
 	}
-	if _, err := q.BlankUnsentRevisionText(ctx, requestIDs); err != nil {
+	if _, err := q.BlankUnsentRevisionText(ctx, ids.UUIDs(requestIDs)); err != nil {
 		return fmt.Errorf("retention：清空沒送出版本的文字：%w", err)
 	}
 	return nil
 }
 
-func (s *Service) deleteRequest(ctx context.Context, q *store.Queries, requestID uuid.UUID) error {
+func (s *Service) deleteRequest(ctx context.Context, q *store.Queries, requestID ids.ProcurementRequestID) error {
 	if _, err := q.DeleteRequestRuns(ctx, store.DeleteRequestRunsParams{RequestID: requestID, Now: s.now()}); err != nil {
 		return fmt.Errorf("retention：刪需求 %s 的 run：%w", requestID, err)
 	}

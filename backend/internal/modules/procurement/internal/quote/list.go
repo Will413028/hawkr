@@ -8,8 +8,6 @@ import (
 	"fmt"
 	"time"
 
-	"uuid"
-
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
@@ -22,10 +20,11 @@ import (
 )
 
 type ListInput struct {
-	BuyerID                  ids.BuyerID
-	RequestID, PublicationID uuid.UUID
-	PageSize                 int32
-	PageToken                string
+	BuyerID       ids.BuyerID
+	RequestID     ids.ProcurementRequestID
+	PublicationID ids.RfqPublicationID
+	PageSize      int32
+	PageToken     string
 }
 
 const (
@@ -33,32 +32,32 @@ const (
 	TokenSellerPublications = "seller_publications"
 )
 
-type Token struct {
-	Kind      string    `json:"k"`
-	CreatedAt int64     `json:"c"`
-	ID        uuid.UUID `json:"i"`
+type Token[I interface{ IsZero() bool }] struct {
+	Kind      string `json:"k"`
+	CreatedAt int64  `json:"c"`
+	ID        I      `json:"i"`
 }
 
-func EncodeToken(kind string, t time.Time, id uuid.UUID) string {
-	b, _ := json.Marshal(Token{Kind: kind, CreatedAt: t.UnixMicro(), ID: id})
+func EncodeToken[I interface{ IsZero() bool }](kind string, t time.Time, id I) string {
+	b, _ := json.Marshal(Token[I]{Kind: kind, CreatedAt: t.UnixMicro(), ID: id})
 	return base64.RawURLEncoding.EncodeToString(b)
 }
 
 var minTokenMicro = time.Date(-4712, 1, 2, 0, 0, 0, 0, time.UTC).UnixMicro()
 
-func DecodeToken(kind, raw string) (Token, bool) {
+func DecodeToken[I interface{ IsZero() bool }](kind, raw string) (Token[I], bool) {
 	b, err := base64.RawURLEncoding.DecodeString(raw)
 	if err != nil {
-		return Token{}, false
+		return Token[I]{}, false
 	}
-	var t Token
-	if err := json.Unmarshal(b, &t); err != nil || t.Kind != kind || t.ID == (uuid.UUID{}) || t.CreatedAt < minTokenMicro {
-		return Token{}, false
+	var t Token[I]
+	if err := json.Unmarshal(b, &t); err != nil || t.Kind != kind || t.ID.IsZero() || t.CreatedAt < minTokenMicro {
+		return Token[I]{}, false
 	}
 	return t, true
 }
 
-func publishedRequest(ctx context.Context, q *store.Queries, buyerID ids.BuyerID, requestID, approvalID uuid.UUID) (store.ProcurementRfqPublicationApproval, store.ProcurementRequestRevision, error) {
+func publishedRequest(ctx context.Context, q *store.Queries, buyerID ids.BuyerID, requestID ids.ProcurementRequestID, approvalID ids.PublicationApprovalID) (store.ProcurementRfqPublicationApproval, store.ProcurementRequestRevision, error) {
 	approval, err := q.GetApproval(ctx, store.GetApprovalParams{ID: approvalID, RequestID: requestID, BuyerID: &buyerID})
 	if err != nil {
 		return store.ProcurementRfqPublicationApproval{}, store.ProcurementRequestRevision{}, fmt.Errorf("quote：讀取核准 %s：%w", approvalID, err)
@@ -82,12 +81,12 @@ func (s Service) List(ctx context.Context, in ListInput) (model.SellerResponsePa
 	}
 	params := store.ListCurrentSellerResponsesParams{RequestID: in.RequestID, PublicationID: in.PublicationID, BuyerID: &in.BuyerID, PageSize: pageSize + 1}
 	if in.PageToken != "" {
-		t, ok := DecodeToken(TokenSellerResponses, in.PageToken)
+		t, ok := DecodeToken[ids.SellerResponseID](TokenSellerResponses, in.PageToken)
 		if !ok {
 			return model.SellerResponsePage{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "page_token is not a valid page token").On("page_token")
 		}
 		after, id := time.UnixMicro(t.CreatedAt).UTC(), t.ID
-		params.AfterCreatedAt, params.AfterID = &after, &id
+		params.AfterCreatedAt, params.AfterID = &after, ids.UUIDPtr(&id)
 	}
 	var out model.SellerResponsePage
 	err := s.DB.InReadSnapshot(ctx, func(ctx context.Context) error {

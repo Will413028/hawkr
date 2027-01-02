@@ -51,7 +51,7 @@ func TestReadAndConversationMethodsReturnNotFoundForAnotherBuyer(t *testing.T) {
 func TestListConversationsPassesPagingAndMapsViolations(t *testing.T) {
 	now := time.Date(2026, 11, 23, 1, 2, 3, 0, time.UTC)
 	m := &fakeModule{page: procurement.ConversationPage{
-		Conversations: []procurement.ConversationSummary{{ID: ownedRun, Title: "蘋果｜台北市", LastMessagePreview: "好的", UpdateTime: now}}, NextPageToken: "next",
+		Conversations: []procurement.ConversationSummary{{ID: ids.From[ids.ProcurementConversationID](ownedRun), Title: "蘋果｜台北市", LastMessagePreview: "好的", UpdateTime: now}}, NextPageToken: "next",
 	}}
 	c := setup(t, m)
 	res, err := c.ListConversations(t.Context(), as(connect.NewRequest(&pb.ListConversationsRequest{PageSize: 7, PageToken: "tok"}), accountID))
@@ -108,13 +108,13 @@ func TestGetSnapshotMapsEveryFieldAndRejectsUnspecified(t *testing.T) {
 	date := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	active := ownedRun
 	m := &fakeModule{requestSnapshot: procurement.RequestSnapshot{
-		RequestID: ownedRun, RevisionID: ownedRun, Status: "CLARIFYING",
+		RequestID: ids.From[ids.ProcurementRequestID](ownedRun), RevisionID: ids.From[ids.RequestRevisionID](ownedRun), Status: "CLARIFYING",
 		Slots: procurement.RequirementSlots{Item: &item, Quantity: &qty, DeliveryArea: &procurement.DeliveryArea{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000020"}, DeliveryDate: &date,
 			ItemResolution: &procurement.ItemResolution{Kind: "CATEGORY_CONFIRMED", Label: "蘋果", DisplayValue: "蘋果"}},
 		MissingRequired: []procurement.SlotKey{"UNIT"},
-		Runs:            []procurement.RunSummary{{RunID: ownedRun, RunType: "TURN", Status: "RUNNING", LastCursor: "2"}},
-		ActiveRunID:     &active,
-		PublishedRfq:    &procurement.PublishedRfq{PublicationID: ownedRun, Version: 1, PublishTime: now, SellerFacingHash: "abc"},
+		Runs:            []procurement.RunSummary{{RunID: ids.From[ids.AgentRunID](ownedRun), RunType: "TURN", Status: "RUNNING", LastCursor: "2"}},
+		ActiveRunID:     ids.FromPtr[ids.AgentRunID](&active),
+		PublishedRfq:    &procurement.PublishedRfq{PublicationID: ids.From[ids.RfqPublicationID](ownedRun), Version: 1, PublishTime: now, SellerFacingHash: "abc"},
 	}}
 	c := setup(t, m)
 	res, err := c.GetSnapshot(t.Context(), as(connect.NewRequest(&pb.GetSnapshotRequest{RequestId: ownedRun.String()}), accountID))
@@ -142,13 +142,13 @@ func TestGetCandidateSearchAssemblesStoreCardsAndFacts(t *testing.T) {
 	now := time.Date(2026, 11, 23, 0, 0, 0, 0, time.UTC)
 	cand := func(store ids.StoreID, selected bool) procurement.Candidate {
 		return procurement.Candidate{
-			ID: uuid.NewV7(), StoreID: store, Selected: selected, FactsAsOf: now,
+			ID: ids.New[ids.CandidateID](uuid.NewV7), StoreID: store, Selected: selected, FactsAsOf: now,
 			MatchedFacts:      []procurement.MatchedFact{{SlotKey: "ITEM", Label: "品項"}},
 			UnverifiableFacts: []procurement.UnverifiableFact{{SlotKey: "QUANTITY", Description: "請確認數量 3"}},
 		}
 	}
 	m := &fakeModule{search: procurement.CandidateSearch{
-		RequestID: ownedRun, RunID: ownedRun, CandidateSetID: ownedRun, Status: "SUCCEEDED",
+		RequestID: ids.From[ids.ProcurementRequestID](ownedRun), RunID: ids.From[ids.AgentRunID](ownedRun), CandidateSetID: ids.From[ids.CandidateSetID](ownedRun), Status: "SUCCEEDED",
 		Candidates: []procurement.Candidate{cand(idfixture.Store(900), true), cand(idfixture.Store(901), false)},
 	}}
 	c := setup(t, m)
@@ -176,12 +176,12 @@ func TestGetCandidateSearchAssemblesStoreCardsAndFacts(t *testing.T) {
 		t.Errorf("候選的店沒有店家卡片 = %v，要 INTERNAL（搜尋只收曾公開過的店）", err)
 	}
 
-	m.search = procurement.CandidateSearch{RequestID: ownedRun, RunID: ownedRun, CandidateSetID: ownedRun, Status: "QUEUED"}
+	m.search = procurement.CandidateSearch{RequestID: ids.From[ids.ProcurementRequestID](ownedRun), RunID: ids.From[ids.AgentRunID](ownedRun), CandidateSetID: ids.From[ids.CandidateSetID](ownedRun), Status: "QUEUED"}
 	res, err = c.GetCandidateSearch(t.Context(), req())
 	if err != nil || res.Msg.GetStatus() != pb.RunStatus_RUN_STATUS_QUEUED || len(res.Msg.GetCandidates()) != 0 || res.Msg.GetCandidateSetId() != ownedRun.String() {
 		t.Errorf("QUEUED = %v %v", res, err)
 	}
-	m.search = procurement.CandidateSearch{RequestID: ownedRun, RunID: ownedRun, CandidateSetID: ownedRun, Status: "FAILED", FailureReason: "SEARCH_FAILED"}
+	m.search = procurement.CandidateSearch{RequestID: ids.From[ids.ProcurementRequestID](ownedRun), RunID: ids.From[ids.AgentRunID](ownedRun), CandidateSetID: ids.From[ids.CandidateSetID](ownedRun), Status: "FAILED", FailureReason: "SEARCH_FAILED"}
 	res, err = c.GetCandidateSearch(t.Context(), req())
 	if err != nil || res.Msg.GetFailureReason() != pb.RunFailureReason_RUN_FAILURE_REASON_SEARCH_FAILED || len(res.Msg.GetCandidates()) != 0 {
 		t.Errorf("FAILED = %v %v", res, err)
@@ -213,7 +213,7 @@ func TestSlotsCarryTheBudgetAsMoneyWithItsStoredCurrency(t *testing.T) {
 
 func TestGetSnapshotMapsThePendingQuestion(t *testing.T) {
 	m := &fakeModule{requestSnapshot: procurement.RequestSnapshot{
-		RequestID: ownedRun, RevisionID: ownedRun, Status: "CLARIFYING",
+		RequestID: ids.From[ids.ProcurementRequestID](ownedRun), RevisionID: ids.From[ids.RequestRevisionID](ownedRun), Status: "CLARIFYING",
 		PendingQuestion: &procurement.ClarifyQuestion{SlotKey: "DELIVERY_ADDRESS", Prompt: "送到哪裡", CanSkip: true, AllowFreeText: true,
 			Options: []procurement.QuestionOption{{OptionID: "o1", Label: "A"}}, UnitOptions: []procurement.QuestionOption{{OptionID: "u1", Label: "kg"}}},
 	}}
@@ -238,9 +238,9 @@ func TestGetSnapshotMapsThePendingQuestion(t *testing.T) {
 }
 
 func TestGetSnapshotReturnsReferenceImageURLsAndKeepsRemovedOnes(t *testing.T) {
-	kept, removed := uuid.NewV7(), uuid.NewV7()
+	kept, removed := ids.New[ids.ReferenceImageID](uuid.NewV7), ids.New[ids.ReferenceImageID](uuid.NewV7)
 	c := setup(t, &fakeModule{requestSnapshot: procurement.RequestSnapshot{
-		RequestID: ownedRun, RevisionID: ownedRun, Status: "CLARIFYING",
+		RequestID: ids.From[ids.ProcurementRequestID](ownedRun), RevisionID: ids.From[ids.RequestRevisionID](ownedRun), Status: "CLARIFYING",
 		Slots: procurement.RequirementSlots{ReferenceImages: []procurement.ReferenceImage{{ID: kept, ObjectKey: "public/a.jpg"}, {ID: removed}}},
 	}})
 	res, err := c.GetSnapshot(t.Context(), as(connect.NewRequest(&pb.GetSnapshotRequest{RequestId: ownedRun.String()}), accountID))

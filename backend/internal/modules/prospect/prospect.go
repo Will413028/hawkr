@@ -7,6 +7,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
+
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/prospect/internal/lead"
 	"github.com/Will413028/hawkr/backend/internal/modules/prospect/internal/model"
@@ -179,7 +181,7 @@ func (m *Module) PreviewProspect(ctx context.Context, in ProspectPreviewInput) (
 	return m.lead.Preview(ctx, in)
 }
 
-func (m *Module) Prospect(ctx context.Context, id uuid.UUID) (Prospect, error) {
+func (m *Module) Prospect(ctx context.Context, id ids.ProspectID) (Prospect, error) {
 	return m.lead.Get(ctx, id)
 }
 

@@ -12,11 +12,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-func byID(rs []model.BuyerSellerResponse) map[uuid.UUID]model.BuyerSellerResponse {
-	out := map[uuid.UUID]model.BuyerSellerResponse{}
+func byID(rs []model.BuyerSellerResponse) map[ids.SellerResponseID]model.BuyerSellerResponse {
+	out := map[ids.SellerResponseID]model.BuyerSellerResponse{}
 	for _, r := range rs {
 		out[r.ID] = r
 	}
@@ -46,7 +47,7 @@ func TestListShowsEachSellersCurrentVersionWithStatusAcceptabilityAndRange(t *te
 	}
 	got := byID(page.Responses)
 	for name, c := range map[string]struct {
-		id            uuid.UUID
+		id            ids.SellerResponseID
 		version       int32
 		status        string
 		acceptability string
@@ -108,7 +109,7 @@ func TestListMarksTheShortlistOnlyOnTheVersionThatIsInIt(t *testing.T) {
 func TestListPaginatesByIdentityCreationTimeThenIDWithoutDuplicatesOrGaps(t *testing.T) {
 	f := newFixture(t)
 	type row struct {
-		id uuid.UUID
+		id ids.SellerResponseID
 		at time.Time
 	}
 	var rows []row
@@ -123,16 +124,16 @@ func TestListPaginatesByIdentityCreationTimeThenIDWithoutDuplicatesOrGaps(t *tes
 		}
 		return b.id.Compare(a.id)
 	})
-	var want []uuid.UUID
+	var want []ids.SellerResponseID
 	for _, r := range rows {
 		want = append(want, r.id)
 	}
-	var got []uuid.UUID
+	var got []ids.SellerResponseID
 	in := f.listIn()
 	in.PageSize = 3
 	pages := 0
 	maxPages := (len(want)+int(in.PageSize)-1)/int(in.PageSize) + 2
-	seen := map[uuid.UUID]bool{}
+	seen := map[ids.SellerResponseID]bool{}
 	for {
 		page, err := f.service().List(t.Context(), in)
 		must(t, err)
@@ -159,7 +160,7 @@ func TestListPaginatesByIdentityCreationTimeThenIDWithoutDuplicatesOrGaps(t *tes
 
 func TestListPaginationSurvivesASellerRevisingBetweenPages(t *testing.T) {
 	f := newFixture(t)
-	var ids []uuid.UUID
+	var ids []ids.SellerResponseID
 	for i := range 4 {
 		ids = append(ids, f.respondAt(start.Add(time.Duration(i)*time.Minute), f.publication, idfixture.Store(int64(100+i)), version{goods: 400}))
 	}
@@ -238,14 +239,14 @@ func TestListOnlyShowsTheRequestedPublicationOfTheBuyersOwnRequest(t *testing.T)
 	_, strangerErr := f.service().List(t.Context(), stranger)
 	wantKind(t, strangerErr, apperr.KindNotFound)
 	unknown := f.listIn()
-	unknown.PublicationID = uuid.NewV7()
+	unknown.PublicationID = ids.New[ids.RfqPublicationID](uuid.NewV7)
 	_, unknownErr := f.service().List(t.Context(), unknown)
 	wantKind(t, unknownErr, apperr.KindNotFound)
 	if strangerErr.Error() != unknownErr.Error() || errsentence.Of(strangerErr) != errsentence.Of(unknownErr) {
 		t.Fatalf("別人的發布要和不存在的發布回一樣的錯誤：%v／%v", strangerErr, unknownErr)
 	}
 	wrongRequest := f.listIn()
-	wrongRequest.RequestID = uuid.NewV7()
+	wrongRequest.RequestID = ids.New[ids.ProcurementRequestID](uuid.NewV7)
 	_, err = f.service().List(t.Context(), wrongRequest)
 	wantKind(t, err, apperr.KindNotFound)
 

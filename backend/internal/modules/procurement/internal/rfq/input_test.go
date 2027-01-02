@@ -9,12 +9,13 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 func directRecipients() PreviewPublicationInput {
-	set := uuid.NewV7()
-	return PreviewPublicationInput{LowerBoundAmount: 100, UpperBoundAmount: 200, CandidateSetID: set, SelectedCandidateIDs: []uuid.UUID{uuid.NewV7()}}
+	set := ids.New[ids.CandidateSetID](uuid.NewV7)
+	return PreviewPublicationInput{LowerBoundAmount: 100, UpperBoundAmount: 200, CandidateSetID: set, SelectedCandidateIDs: []ids.CandidateID{ids.New[ids.CandidateID](uuid.NewV7)}}
 }
 
 func TestCheckInputReportsEachInvalidInputOnItsField(t *testing.T) {
@@ -29,7 +30,7 @@ func TestCheckInputReportsEachInvalidInputOnItsField(t *testing.T) {
 		{"note at the limit", func(i *PreviewPublicationInput) { i.BuyerNote = strings.Repeat("字", MaxBuyerNoteRunes) }, ""},
 		{"note over the limit", func(i *PreviewPublicationInput) { i.BuyerNote = strings.Repeat("字", MaxBuyerNoteRunes+1) }, "BuyerNote"},
 		{"note only the padding pushes it over", func(i *PreviewPublicationInput) { i.BuyerNote = "  " + strings.Repeat("字", MaxBuyerNoteRunes) + "  " }, ""},
-		{"no candidate set", func(i *PreviewPublicationInput) { i.CandidateSetID = uuid.UUID{} }, "CandidateSetID"},
+		{"no candidate set", func(i *PreviewPublicationInput) { i.CandidateSetID = ids.CandidateSetID{} }, "CandidateSetID"},
 	} {
 		in := directRecipients()
 		tc.edit(&in)

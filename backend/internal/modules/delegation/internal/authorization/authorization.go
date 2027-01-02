@@ -239,7 +239,7 @@ func (m *Module) GrantDelegationAuthorization(ctx context.Context, in model.Dele
 		if err != nil {
 			return err
 		}
-		id := m.d.NewID()
+		id := ids.New[ids.DelegationAuthorizationID](m.d.NewID)
 		granted, err := q.GrantDelegationAuthorization(ctx, store.GrantDelegationAuthorizationParams{
 			ID: id, TargetStoreID: in.StoreID.UUID(), Source: string(in.Source), SourceReference: in.SourceReference,
 			GrantedCapabilities: model.FromCapabilities(in.Capabilities), Now: now, EffectiveUntil: in.EffectiveUntil,
@@ -426,7 +426,7 @@ type authorizationAudit struct {
 
 func (m *Module) writeAuthorizationAudit(ctx context.Context, q *store.Queries, a authorizationAudit, now time.Time) error {
 	params := store.InsertDelegationAuthorizationAuditLogParams{
-		ID:                  m.d.NewID(),
+		ID:                  ids.New[ids.DelegationAuditLogID](m.d.NewID),
 		AuthorizationID:     a.row.ID,
 		TargetStoreID:       a.row.TargetStoreID,
 		Action:              string(a.action),

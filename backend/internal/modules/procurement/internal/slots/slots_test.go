@@ -9,6 +9,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/twaddr"
 )
 
@@ -453,7 +454,7 @@ func TestApplyStampsTheDeliveryRegionCurrencyOnlyWhenABudgetIsAccepted(t *testin
 }
 
 func TestApplyItemChangeClearsSpecAndReferenceImages(t *testing.T) {
-	images := []uuid.UUID{uuid.NewV7()}
+	images := []ids.ReferenceImageID{ids.New[ids.ReferenceImageID](uuid.NewV7)}
 	base, _ := Set{}.Apply(Patch{Item: ptr("帆布袋"), Spec: ptr("米白"), Images: &images}, refNow)
 	if base.Spec == nil || len(base.Images) != 1 {
 		t.Fatalf("setup: spec = %v, images = %v", base.Spec, base.Images)

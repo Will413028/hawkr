@@ -32,7 +32,7 @@ func unfinishedPreview(ctx context.Context, t *testing.T, d *db.DB, c chain) {
 	t.Helper()
 	b := c.buyer
 	n, err := store.New(d.Conn(ctx)).InsertApproval(ctx, store.InsertApprovalParams{
-		ID: id(), BuyerID: &b, RequestID: c.request, RequestRevisionID: c.revision, Currency: "TWD", RangeLowerAmount: 400, RangeUpperAmount: 600, BuyerNote: "草稿備註", CandidateSetID: c.candidateSet,
+		ID: ids.New[ids.PublicationApprovalID](id), BuyerID: &b, RequestID: c.request, RequestRevisionID: c.revision, Currency: "TWD", RangeLowerAmount: 400, RangeUpperAmount: 600, BuyerNote: "草稿備註", CandidateSetID: c.candidateSet,
 		SchemaVersion: "v3", ClientRequestID: id(), Now: epoch, ExpiresAt: epoch.Add(time.Hour), ResponseDeadline: epoch.AddDate(0, 0, 30),
 	})
 	if err != nil || n != 1 {
@@ -92,7 +92,7 @@ func TestDeletingAPublishedConversationErasesItsTextAndKeepsTheRecord(t *testing
 		if n := count(ctx, t, d, "conversations", "id = $1 AND deleted_at IS NOT NULL", mine.conversation); n != 1 {
 			t.Error("已發布的需求要留下已刪除的對話列")
 		}
-		for table, where := range map[string]uuid.UUID{"requests": mine.request, "rfq_publications": mine.publication, "seller_responses": mine.sellerResponse, "buyer_quote_acceptances": mine.acceptance.UUID(), "request_revisions": mine.revision} {
+		for table, where := range map[string]uuid.UUID{"requests": mine.request.UUID(), "rfq_publications": mine.publication.UUID(), "seller_responses": mine.sellerResponse.UUID(), "buyer_quote_acceptances": mine.acceptance.UUID(), "request_revisions": mine.revision.UUID()} {
 			if n := count(ctx, t, d, table, "id = $1", where); n != 1 {
 				t.Errorf("%s 要保留，有 %d 列", table, n)
 			}
@@ -198,7 +198,7 @@ func settled(ctx context.Context, t *testing.T, d *db.DB, buyerID ids.BuyerID) c
 func addQuote(ctx context.Context, t *testing.T, q *store.Queries, c chain, validUntil time.Time) {
 	t.Helper()
 	if _, err := q.InsertSellerResponseVersion(ctx, store.InsertSellerResponseVersionParams{
-		ID: id(), SellerResponseID: c.sellerResponse, Version: 1, ResponseType: "MANUAL_QUOTE", OfferedQuantity: 3, Currency: "TWD",
+		ID: ids.New[ids.SellerResponseVersionID](id), SellerResponseID: c.sellerResponse, Version: 1, ResponseType: "MANUAL_QUOTE", OfferedQuantity: 3, Currency: "TWD",
 		GoodsAmount: 1000, ShippingAmount: 100, TotalAmount: 1100, HandlingDays: 3, ValidUntil: validUntil, PublicationVersion: 1, ClientRequestID: id(), Now: epoch,
 	}); err != nil {
 		t.Fatal(err)
@@ -307,14 +307,14 @@ func TestExpiryClearsEveryPageAndOneFailureDoesNotBlockTheRest(t *testing.T) {
 	ctx := context.Background()
 	m, d := runtimeModule(t)
 	old := epoch.AddDate(0, 0, -chatDays-1)
-	var first uuid.UUID
+	var first ids.ProcurementConversationID
 	for i := range retention.SweepPageSize + 3 {
 		conv := newConversation(ctx, t, d, idfixture.Buyer(int64(100+i)), old.Add(time.Duration(i)*time.Second))
 		if i == 0 {
 			first = conv
 		}
 	}
-	var request uuid.UUID
+	var request ids.ProcurementRequestID
 	if err := d.Pool().QueryRow(ctx, `SELECT request_id FROM procurement.conversations WHERE id = $1`, first).Scan(&request); err != nil {
 		t.Fatal(err)
 	}
@@ -400,8 +400,8 @@ func TestPurgingRemovesTheTextOfRevisionsNoSellerReceived(t *testing.T) {
 	}
 	for i, tc := range paths {
 		c := seedFinished(ctx, t, d, idfixture.Buyer(int64(60+i)), true)
-		first, second, fourth, abandoned := id(), id(), id(), id()
-		add := func(revision uuid.UUID, no int, parent *uuid.UUID, status, text string) {
+		first, second, fourth, abandoned := ids.New[ids.RequestRevisionID](id), ids.New[ids.RequestRevisionID](id), ids.New[ids.RequestRevisionID](id), ids.New[ids.RequestRevisionID](id)
+		add := func(revision ids.RequestRevisionID, no int, parent *ids.RequestRevisionID, status, text string) {
 			exec(ctx, t, d, `INSERT INTO procurement.request_revisions (id, request_id, revision_no, parent_revision_id, status, item, item_resolution_kind, item_resolution_label, spec, created_at)
 				VALUES ($1, $2, $3, $4, $5, $6::text, 'BUYER_DESCRIBED', $6::text, $6::text, $7)`, revision, c.request, no, parent, status, text, epoch)
 		}
@@ -414,7 +414,7 @@ func TestPurgingRemovesTheTextOfRevisionsNoSellerReceived(t *testing.T) {
 		if err := tc.purge(c); err != nil {
 			t.Fatal(err)
 		}
-		for _, revision := range []uuid.UUID{first, second, fourth} {
+		for _, revision := range []ids.RequestRevisionID{first, second, fourth} {
 			if n := count(ctx, t, d, "request_revisions", "id = $1 AND item IS NULL AND item_resolution_label IS NULL AND spec IS NULL", revision); n != 1 {
 				t.Errorf("%s：沒送出的版本 %s 還有文字", tc.name, revision)
 			}

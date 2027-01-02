@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
-	"uuid"
 )
 
 type ContentAppVersionGate struct {
@@ -24,7 +23,7 @@ type ContentAppVersionGate struct {
 }
 
 type ContentBanner struct {
-	ID                  uuid.UUID
+	ID                  ids.BannerID
 	Title               string
 	ButtonText          string
 	PreviewImageKey     string

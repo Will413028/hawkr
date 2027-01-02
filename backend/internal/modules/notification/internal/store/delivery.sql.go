@@ -96,8 +96,8 @@ FROM notification.deliveries WHERE id = $1
 `
 
 type DeliveryByIDRow struct {
-	ID        uuid.UUID
-	IntentID  uuid.UUID
+	ID        ids.DeliveryID
+	IntentID  ids.NotificationIntentID
 	AccountID ids.AccountID
 	Audience  string
 	StoreID   *ids.StoreID
@@ -105,7 +105,7 @@ type DeliveryByIDRow struct {
 	Status    string
 }
 
-func (q *Queries) DeliveryByID(ctx context.Context, id uuid.UUID) (DeliveryByIDRow, error) {
+func (q *Queries) DeliveryByID(ctx context.Context, id ids.DeliveryID) (DeliveryByIDRow, error) {
 	row := q.db.QueryRow(ctx, deliveryByID, id)
 	var i DeliveryByIDRow
 	err := row.Scan(
@@ -126,8 +126,8 @@ FROM notification.deliveries WHERE id = $1 FOR UPDATE
 `
 
 type DeliveryForUpdateRow struct {
-	ID        uuid.UUID
-	IntentID  uuid.UUID
+	ID        ids.DeliveryID
+	IntentID  ids.NotificationIntentID
 	AccountID ids.AccountID
 	Audience  string
 	StoreID   *ids.StoreID
@@ -135,7 +135,7 @@ type DeliveryForUpdateRow struct {
 	Status    string
 }
 
-func (q *Queries) DeliveryForUpdate(ctx context.Context, id uuid.UUID) (DeliveryForUpdateRow, error) {
+func (q *Queries) DeliveryForUpdate(ctx context.Context, id ids.DeliveryID) (DeliveryForUpdateRow, error) {
 	row := q.db.QueryRow(ctx, deliveryForUpdate, id)
 	var i DeliveryForUpdateRow
 	err := row.Scan(
@@ -231,14 +231,14 @@ type InboxItemForDeliveryParams struct {
 	IntentID  uuid.UUID
 }
 
-func (q *Queries) InboxItemForDelivery(ctx context.Context, arg InboxItemForDeliveryParams) (uuid.UUID, error) {
+func (q *Queries) InboxItemForDelivery(ctx context.Context, arg InboxItemForDeliveryParams) (ids.InboxItemID, error) {
 	row := q.db.QueryRow(ctx, inboxItemForDelivery,
 		arg.AccountID,
 		arg.Audience,
 		arg.StoreID,
 		arg.IntentID,
 	)
-	var id uuid.UUID
+	var id ids.InboxItemID
 	err := row.Scan(&id)
 	return id, err
 }
@@ -270,7 +270,7 @@ WHERE id = $3 AND status = 'PENDING'
 type MarkDeliveryFailedParams struct {
 	Reason string
 	Now    time.Time
-	ID     uuid.UUID
+	ID     ids.DeliveryID
 }
 
 func (q *Queries) MarkDeliveryFailed(ctx context.Context, arg MarkDeliveryFailedParams) (int64, error) {
@@ -292,7 +292,7 @@ type MarkDeliverySentParams struct {
 	Title  *string
 	Body   *string
 	Now    time.Time
-	ID     uuid.UUID
+	ID     ids.DeliveryID
 }
 
 func (q *Queries) MarkDeliverySent(ctx context.Context, arg MarkDeliverySentParams) (int64, error) {

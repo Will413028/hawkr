@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/turn"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
@@ -46,11 +47,11 @@ func areaOf(id int64) *model.DeliveryArea {
 
 var seedTowns = map[string][2]string{"臺北市": {"63000", "63000020"}}
 
-func (f *fixture) seed(city, status string) uuid.UUID {
+func (f *fixture) seed(city, status string) ids.RequestRevisionID {
 	f.t.Helper()
 	ctx := context.Background()
 	q := store.New(f.d.Conn(ctx))
-	id := uuid.NewV7()
+	id := ids.New[ids.RequestRevisionID](uuid.NewV7)
 	item, kind, label, cat, unit, qty := "帆布袋", "CATEGORY_CONFIRMED", "帆布袋", catID(18), "BOX", int32(10)
 	p := store.InsertRevisionParams{
 		ID: id, RevisionNo: 1, Item: &item, ItemResolutionKind: &kind, ItemResolutionLabel: &label, ItemResolutionCategoryID: &cat, Quantity: &qty, Unit: &unit,
@@ -105,7 +106,7 @@ func (f *fixture) revisions() []store.ProcurementRequestRevision {
 	return r
 }
 
-func (f *fixture) answerAddress(expected uuid.UUID, addressID int64, cid uuid.UUID) ([]byte, error) {
+func (f *fixture) answerAddress(expected ids.RequestRevisionID, addressID int64, cid uuid.UUID) ([]byte, error) {
 	return f.direct().Answer(context.Background(), turn.AnswerSlotInput{
 		BuyerID: buyer, RequestID: f.request, Slot: slots.DeliveryAddress, DeliveryArea: areaOf(addressID), ExpectedRevisionID: expected, ClientRequestID: cid, Locale: uitext.ZhTW,
 	})
@@ -127,7 +128,7 @@ func requireDestination(t *testing.T, got, want store.ProcurementRequestRevision
 	}
 }
 
-func (f *fixture) rewind(expected uuid.UUID, slot string, cid uuid.UUID) ([]byte, error) {
+func (f *fixture) rewind(expected ids.RequestRevisionID, slot string, cid uuid.UUID) ([]byte, error) {
 	return f.direct().Rewind(context.Background(), turn.RewindInput{
 		BuyerID: buyer, RequestID: f.request, Slot: model.SlotKey(slot), ExpectedRevisionID: expected, ClientRequestID: cid, Locale: uitext.ZhTW,
 	})
@@ -225,7 +226,7 @@ func TestAnswerTextAndQuantityAndSkipBranches(t *testing.T) {
 	f := newFixture(t)
 	rev := f.seed("臺北市", "REQUIREMENT_READY")
 	d := f.direct()
-	run := func(in turn.AnswerSlotInput) (uuid.UUID, resultView) {
+	run := func(in turn.AnswerSlotInput) (ids.RequestRevisionID, resultView) {
 		t.Helper()
 		in.BuyerID, in.RequestID, in.ExpectedRevisionID, in.ClientRequestID, in.Locale = buyer, f.request, rev, uuid.NewV7(), uitext.ZhTW
 		raw, err := d.Answer(context.Background(), in)
@@ -356,7 +357,7 @@ func TestAnswerAndRewindOfSomeoneElsesRequestAreNotFound(t *testing.T) {
 	})
 	wantErr(t, err, apperr.KindNotFound, "")
 	_, err = f.direct().Answer(context.Background(), turn.AnswerSlotInput{
-		BuyerID: buyer, RequestID: uuid.NewV7(), Slot: slots.DeliveryAddress, DeliveryArea: areaOf(addrTaipei), ExpectedRevisionID: rev, ClientRequestID: uuid.NewV7(), Locale: uitext.ZhTW,
+		BuyerID: buyer, RequestID: ids.New[ids.ProcurementRequestID](uuid.NewV7), Slot: slots.DeliveryAddress, DeliveryArea: areaOf(addrTaipei), ExpectedRevisionID: rev, ClientRequestID: uuid.NewV7(), Locale: uitext.ZhTW,
 	})
 	wantErr(t, err, apperr.KindNotFound, "")
 }
@@ -581,7 +582,7 @@ func TestRewindItemFromMatchingGoesBackToReadyButRewindingTheCityStaysMatching(t
 	if _, err := q.SupersedeActiveRevision(context.Background(), store.SupersedeActiveRevisionParams{RequestID: f.request, BuyerID: ptr(buyer)}); err != nil {
 		t.Fatal(err)
 	}
-	rev2 := uuid.NewV7()
+	rev2 := ids.New[ids.RequestRevisionID](uuid.NewV7)
 	if n, err := q.InsertRevision(context.Background(), store.InsertRevisionParams{
 		ID: rev2, RevisionNo: 2, ParentRevisionID: &rev1, Item: &item, ItemResolutionKind: &kind, ItemResolutionLabel: &label, ItemResolutionCategoryID: &cat,
 		Quantity: &qty, Unit: &unit, RegionCode: &region, AdministrativeArea: &area, Locality: &town, Now: now, RequestID: f.request, BuyerID: ptr(buyer),
@@ -629,7 +630,7 @@ func TestADirectTurnIsTheBaseOfTheNextRunBasedTurn(t *testing.T) {
 	f.requireStoredTurnResult(id)
 }
 
-func (f *fixture) answer(expected uuid.UUID, in turn.AnswerSlotInput, cid uuid.UUID) ([]byte, error) {
+func (f *fixture) answer(expected ids.RequestRevisionID, in turn.AnswerSlotInput, cid uuid.UUID) ([]byte, error) {
 	in.BuyerID, in.RequestID, in.ExpectedRevisionID, in.ClientRequestID, in.Locale = buyer, f.request, expected, cid, uitext.ZhTW
 	return f.direct().Answer(context.Background(), in)
 }

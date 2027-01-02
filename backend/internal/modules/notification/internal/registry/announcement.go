@@ -3,18 +3,19 @@ package registry
 import (
 	"context"
 	"fmt"
-	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type AnnouncementParams struct {
-	AnnouncementID uuid.UUID `json:"announcement_id"`
+	AnnouncementID ids.AnnouncementID `json:"announcement_id"`
 }
 
 var (
-	exampleAnnouncementID = uuid.MustParse("0190a000-0000-7000-8000-0000000000a1")
+	exampleAnnouncementID = ids.MustParse[ids.AnnouncementID]("0190a000-0000-7000-8000-0000000000a1")
 	announcement          = Define(Definition[AnnouncementParams]{
 		Name:         "announcement",
 		Audiences:    model.Audiences(),
@@ -24,7 +25,7 @@ var (
 		Presentation: model.PresentationSystem,
 		Channels:     []model.Channel{model.ChannelInbox, model.ChannelPush},
 		Load: func(ctx context.Context, src Sources, ps []AnnouncementParams) ([]Loaded, error) {
-			ids := make([]uuid.UUID, len(ps))
+			ids := make([]ids.AnnouncementID, len(ps))
 			for i, p := range ps {
 				ids[i] = p.AnnouncementID
 			}

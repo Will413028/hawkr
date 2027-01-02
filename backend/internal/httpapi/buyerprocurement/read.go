@@ -26,7 +26,7 @@ func (h *App) GetSnapshot(ctx context.Context, req *connect.Request[pb.GetSnapsh
 	if err != nil {
 		return nil, err
 	}
-	requestID, err := rpc.ParseUUID("request_id", req.Msg.GetRequestId())
+	requestID, err := rpc.ParseEntityUUID[ids.ProcurementRequestID]("request_id", req.Msg.GetRequestId())
 	if err != nil {
 		return nil, err
 	}
@@ -47,7 +47,7 @@ func (h *App) GetConversationMessages(ctx context.Context, req *connect.Request[
 	if err != nil {
 		return nil, err
 	}
-	conversationID, err := rpc.ParseUUID("conversation_id", req.Msg.GetConversationId())
+	conversationID, err := rpc.ParseEntityUUID[ids.ProcurementConversationID]("conversation_id", req.Msg.GetConversationId())
 	if err != nil {
 		return nil, err
 	}
@@ -91,7 +91,7 @@ func (h *App) RenameConversation(ctx context.Context, req *connect.Request[pb.Re
 	if err != nil {
 		return nil, err
 	}
-	conversationID, err := rpc.ParseUUID("conversation_id", req.Msg.GetConversationId())
+	conversationID, err := rpc.ParseEntityUUID[ids.ProcurementConversationID]("conversation_id", req.Msg.GetConversationId())
 	if err != nil {
 		return nil, err
 	}
@@ -109,7 +109,7 @@ func (h *App) DeleteConversation(ctx context.Context, req *connect.Request[pb.De
 	if err != nil {
 		return nil, err
 	}
-	conversationID, err := rpc.ParseUUID("conversation_id", req.Msg.GetConversationId())
+	conversationID, err := rpc.ParseEntityUUID[ids.ProcurementConversationID]("conversation_id", req.Msg.GetConversationId())
 	if err != nil {
 		return nil, err
 	}
@@ -127,11 +127,11 @@ func (h *App) GetCandidateSearch(ctx context.Context, req *connect.Request[pb.Ge
 	if err != nil {
 		return nil, err
 	}
-	requestID, err := rpc.ParseUUID("request_id", req.Msg.GetRequestId())
+	requestID, err := rpc.ParseEntityUUID[ids.ProcurementRequestID]("request_id", req.Msg.GetRequestId())
 	if err != nil {
 		return nil, err
 	}
-	runID, err := rpc.ParseUUID("run_id", req.Msg.GetRunId())
+	runID, err := rpc.ParseEntityUUID[ids.AgentRunID]("run_id", req.Msg.GetRunId())
 	if err != nil {
 		return nil, err
 	}

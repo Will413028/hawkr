@@ -75,7 +75,7 @@ func TestInboxSignalReachesOnlyTheSameAccountAndAudience(t *testing.T) {
 	for _, s := range []*Subscription{b, st, other} {
 		next(t, s)
 	}
-	h.InboxChanged(buyer(idfixture.Account(1)), ids.StoreID{}, model.StateHintOrder, uuid.Nil())
+	h.InboxChanged(buyer(idfixture.Account(1)), ids.StoreID{}, model.StateHintOrder, ids.InboxItemID{})
 	if ev := next(t, b); ev.Inbox == nil || !slices.Equal(ev.Inbox.Hints, []model.StateHint{model.StateHintOrder}) {
 		t.Fatalf("買家訂閱者應收到帶提示的訊號：%+v", ev)
 	}
@@ -89,7 +89,7 @@ func TestStoreInboxSignalIsScopedToTheStore(t *testing.T) {
 	b := subscribe(t, h, storeKey(idfixture.Account(1)), idfixture.Store(8))
 	next(t, a)
 	next(t, b)
-	h.InboxChanged(storeKey(idfixture.Account(1)), idfixture.Store(8), model.StateHintNone, uuid.Nil())
+	h.InboxChanged(storeKey(idfixture.Account(1)), idfixture.Store(8), model.StateHintNone, ids.InboxItemID{})
 	if ev := next(t, b); ev.Inbox == nil || ev.Inbox.UnreadCount != 18 {
 		t.Fatalf("店 8 的訂閱者應收到訊號：%+v", ev)
 	}
@@ -100,10 +100,10 @@ func TestSignalsCoalesceAndHintsAreAUnion(t *testing.T) {
 	h := newHub(fakeRead, 8, slog.New(slog.DiscardHandler))
 	s := subscribe(t, h, buyer(idfixture.Account(1)), ids.StoreID{})
 	next(t, s)
-	h.InboxChanged(buyer(idfixture.Account(1)), ids.StoreID{}, model.StateHintOrder, uuid.Nil())
-	h.InboxChanged(buyer(idfixture.Account(1)), ids.StoreID{}, model.StateHintOrder, uuid.Nil())
-	h.InboxChanged(buyer(idfixture.Account(1)), ids.StoreID{}, model.StateHintNone, uuid.Nil())
-	h.InboxChanged(buyer(idfixture.Account(1)), ids.StoreID{}, model.StateHintAfterSale, uuid.Nil())
+	h.InboxChanged(buyer(idfixture.Account(1)), ids.StoreID{}, model.StateHintOrder, ids.InboxItemID{})
+	h.InboxChanged(buyer(idfixture.Account(1)), ids.StoreID{}, model.StateHintOrder, ids.InboxItemID{})
+	h.InboxChanged(buyer(idfixture.Account(1)), ids.StoreID{}, model.StateHintNone, ids.InboxItemID{})
+	h.InboxChanged(buyer(idfixture.Account(1)), ids.StoreID{}, model.StateHintAfterSale, ids.InboxItemID{})
 	ev := next(t, s)
 	if ev.Inbox == nil || !slices.Equal(ev.Inbox.Hints, []model.StateHint{model.StateHintOrder, model.StateHintAfterSale}) {
 		t.Fatalf("提示應是不重複的聯集：%+v", ev)
@@ -191,12 +191,12 @@ func TestFailedReadKeepsTheDirtyMarkAndHints(t *testing.T) {
 	if ev := next(t, s); ev.Inbox == nil {
 		t.Fatalf("重試應再送第一則：%+v", ev)
 	}
-	h.InboxChanged(buyer(idfixture.Account(1)), ids.StoreID{}, model.StateHintOrder, uuid.Nil())
+	h.InboxChanged(buyer(idfixture.Account(1)), ids.StoreID{}, model.StateHintOrder, ids.InboxItemID{})
 	fail = true
 	if _, err := s.Next(context.Background()); err == nil {
 		t.Fatal("讀取失敗應回錯誤")
 	}
-	h.InboxChanged(buyer(idfixture.Account(1)), ids.StoreID{}, model.StateHintAfterSale, uuid.Nil())
+	h.InboxChanged(buyer(idfixture.Account(1)), ids.StoreID{}, model.StateHintAfterSale, ids.InboxItemID{})
 	fail = false
 	ev := next(t, s)
 	if ev.Inbox == nil || !slices.Equal(ev.Inbox.Hints, []model.StateHint{model.StateHintOrder, model.StateHintAfterSale}) {
@@ -205,10 +205,10 @@ func TestFailedReadKeepsTheDirtyMarkAndHints(t *testing.T) {
 	wantNone(t, s)
 }
 
-func numberedIDs(n int) []uuid.UUID {
-	out := make([]uuid.UUID, n)
+func numberedIDs(n int) []ids.InboxItemID {
+	out := make([]ids.InboxItemID, n)
 	for i := range out {
-		out[i] = uuid.NewV7()
+		out[i] = ids.New[ids.InboxItemID](uuid.NewV7)
 	}
 	return out
 }
@@ -238,7 +238,7 @@ func TestSignalsWithoutANewItemCarryNoIDs(t *testing.T) {
 	h := newHub(fakeRead, 8, slog.New(slog.DiscardHandler))
 	s := subscribe(t, h, buyer(idfixture.Account(1)), ids.StoreID{})
 	next(t, s)
-	h.InboxChanged(buyer(idfixture.Account(1)), ids.StoreID{}, model.StateHintNone, uuid.Nil())
+	h.InboxChanged(buyer(idfixture.Account(1)), ids.StoreID{}, model.StateHintNone, ids.InboxItemID{})
 	if ev := next(t, s); len(ev.Inbox.NewItemIDs) != 0 || ev.Inbox.NewItemsTruncated {
 		t.Fatalf("已讀或刪除的訊號不帶 ID：%+v", ev.Inbox)
 	}
@@ -261,7 +261,7 @@ func TestMoreThanTheCapMarksTruncatedAndDropsTheIDs(t *testing.T) {
 	if len(ev.Inbox.NewItemIDs) != 0 || !ev.Inbox.NewItemsTruncated {
 		t.Fatalf("超過上限應標 truncated 且不帶 ID：%d 個、truncated=%v", len(ev.Inbox.NewItemIDs), ev.Inbox.NewItemsTruncated)
 	}
-	h.InboxChanged(buyer(idfixture.Account(1)), ids.StoreID{}, model.StateHintNone, uuid.NewV7())
+	h.InboxChanged(buyer(idfixture.Account(1)), ids.StoreID{}, model.StateHintNone, ids.New[ids.InboxItemID](uuid.NewV7))
 	if ev := next(t, s); ev.Inbox.NewItemsTruncated || len(ev.Inbox.NewItemIDs) != 1 {
 		t.Fatalf("truncated 只管那一則訊號：%+v", ev.Inbox)
 	}
@@ -309,7 +309,7 @@ func TestRestoreOverTheCapBecomesTruncated(t *testing.T) {
 	if _, err := s.Next(context.Background()); err == nil {
 		t.Fatal("讀取失敗應回錯誤")
 	}
-	h.InboxChanged(buyer(idfixture.Account(1)), ids.StoreID{}, model.StateHintNone, uuid.NewV7())
+	h.InboxChanged(buyer(idfixture.Account(1)), ids.StoreID{}, model.StateHintNone, ids.New[ids.InboxItemID](uuid.NewV7))
 	fail = false
 	if ev := next(t, s); !ev.Inbox.NewItemsTruncated || len(ev.Inbox.NewItemIDs) != 0 {
 		t.Fatalf("放回的 ID 加上新來的超過上限應標 truncated：%+v", ev.Inbox)

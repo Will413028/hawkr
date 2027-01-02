@@ -39,8 +39,8 @@ type quoteWorld struct {
 	now          time.Time
 	buyerID      ids.BuyerID
 	storeID      ids.StoreID
-	requestID    uuid.UUID
-	revisionID   uuid.UUID
+	requestID    ids.ProcurementRequestID
+	revisionID   ids.RequestRevisionID
 	publication  procurement.Publication
 	unit         string
 	media        *media.Module
@@ -80,7 +80,7 @@ func buildQuoteWorld(t *testing.T, unit string, images ...string) *quoteWorld {
 	})
 	m := assembleQuoteModules(t, ctx, d)
 	now := time.Now().UTC()
-	w := &quoteWorld{t: t, ctx: ctx, d: d, ordering: m.ordering, procurement: m.procurement, sellers: m.sellers, now: now, requestID: uuid.NewV7(), revisionID: uuid.NewV7(), unit: unit, media: m.media, modules: m}
+	w := &quoteWorld{t: t, ctx: ctx, d: d, ordering: m.ordering, procurement: m.procurement, sellers: m.sellers, now: now, requestID: ids.New[ids.ProcurementRequestID](uuid.NewV7), revisionID: ids.New[ids.RequestRevisionID](uuid.NewV7), unit: unit, media: m.media, modules: m}
 
 	buyerAccount := lifecycleAccount(t, ctx, m.accounts, "quote-buyer")
 	profile, err := m.buyers.Profile(ctx, buyerAccount)
@@ -97,7 +97,7 @@ func buildQuoteWorld(t *testing.T, unit string, images ...string) *quoteWorld {
 func (w *quoteWorld) publish(images ...string) {
 	w.t.Helper()
 	ctx, now := w.ctx, w.now
-	set, candidate := uuid.NewV7(), uuid.NewV7()
+	set, candidate := ids.New[ids.CandidateSetID](uuid.NewV7), ids.New[ids.CandidateID](uuid.NewV7)
 	w.exec(`INSERT INTO procurement.requests (id, buyer_id, status, created_at, updated_at) VALUES ($1, $2, 'REQUIREMENT_READY', $3, $3)`, w.requestID, w.buyerID, now)
 	w.exec(`INSERT INTO procurement.conversations (id, buyer_id, request_id, created_at, updated_at) VALUES ($1, $2, $3, $4, $4)`, uuid.NewV7(), w.buyerID, w.requestID, now)
 	w.exec(`INSERT INTO procurement.request_revisions (id, request_id, revision_no, status, item, quantity, unit, region_code, administrative_area, locality, created_at)
@@ -114,7 +114,7 @@ func (w *quoteWorld) publish(images ...string) {
 
 	preview, err := w.procurement.PreviewRfqPublication(ctx, procurement.PreviewRfqPublicationInput{
 		BuyerID: w.buyerID, RequestID: w.requestID, ClientRequestID: uuid.NewV7(), ExpectedRevisionID: w.revisionID, LowerBoundAmount: 100, UpperBoundAmount: 900,
-		CandidateSetID: set, SelectedCandidateIDs: []uuid.UUID{candidate},
+		CandidateSetID: set, SelectedCandidateIDs: []ids.CandidateID{candidate},
 	})
 	w.must(err)
 	w.publication, err = w.procurement.ExecuteRfqPublication(ctx, procurement.ExecuteRfqPublicationInput{
@@ -156,7 +156,7 @@ func (w *quoteWorld) quote(terms quoteTerms) procurement.AcceptSellerQuoteInput 
 		},
 	})
 	w.must(err)
-	var responseID uuid.UUID
+	var responseID ids.SellerResponseID
 	w.must(w.d.Pool().QueryRow(w.ctx, `SELECT id FROM procurement.seller_responses WHERE publication_id = $1 AND store_id = $2`, w.publication.ID, w.storeID).Scan(&responseID))
 	return procurement.AcceptSellerQuoteInput{
 		BuyerID: w.buyerID, RequestID: w.requestID, ClientRequestID: uuid.NewV7(), ResponseID: responseID,
@@ -292,7 +292,7 @@ func TestAcceptSellerQuoteRefusesAnotherAreaAndAChangedAddressOnReplay(t *testin
 func TestDeletingTheConversationClosesTheQuoteRequest(t *testing.T) {
 	w := newQuoteWorld(t)
 	in := w.quote(defaultTerms)
-	var conversationID uuid.UUID
+	var conversationID ids.ProcurementConversationID
 	w.must(w.d.Pool().QueryRow(w.ctx, `SELECT id FROM procurement.conversations WHERE request_id = $1`, w.requestID).Scan(&conversationID))
 	w.must(w.procurement.DeleteConversation(w.ctx, w.buyerID, conversationID))
 

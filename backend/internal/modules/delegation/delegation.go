@@ -53,7 +53,7 @@ type Deps struct {
 
 type auditor interface {
 	RecordReplay(ctx context.Context, in model.OperationAuditInput) error
-	SucceededOperationExists(ctx context.Context, id uuid.UUID) (bool, error)
+	SucceededOperationExists(ctx context.Context, id ids.AdminAuditLogID) (bool, error)
 	RecordOperation(ctx context.Context, in model.OperationAuditInput, outcome model.OperationOutcome) error
 	RecordFailure(ctx context.Context, in model.FailureAuditInput) error
 	DelegationAuditLogs(ctx context.Context, f model.AuditLogFilter, p model.DelegationPaging) (model.AuditLogPage, error)

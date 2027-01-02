@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"time"
 
-	"uuid"
-
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
@@ -19,9 +17,11 @@ import (
 )
 
 type SelectInput struct {
-	BuyerID                                ids.BuyerID
-	RequestID, CandidateSetID, CandidateID uuid.UUID
-	Selected                               bool
+	BuyerID        ids.BuyerID
+	RequestID      ids.ProcurementRequestID
+	CandidateSetID ids.CandidateSetID
+	CandidateID    ids.CandidateID
+	Selected       bool
 }
 
 type Selector struct {
@@ -70,7 +70,7 @@ func (s Selector) Select(ctx context.Context, in SelectInput) error {
 	})
 }
 
-func IsEffective(ctx context.Context, q *store.Queries, req store.ProcurementRequest, buyerID ids.BuyerID, setID uuid.UUID) (bool, error) {
+func IsEffective(ctx context.Context, q *store.Queries, req store.ProcurementRequest, buyerID ids.BuyerID, setID ids.CandidateSetID) (bool, error) {
 	latest, err := q.GetLatestSucceededSearchSet(ctx, store.GetLatestSucceededSearchSetParams{RequestID: req.ID, BuyerID: buyerID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil

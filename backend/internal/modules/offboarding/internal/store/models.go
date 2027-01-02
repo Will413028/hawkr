@@ -8,11 +8,10 @@ import (
 	"time"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
-	"uuid"
 )
 
 type OffboardingDeletionRequest struct {
-	ID          uuid.UUID
+	ID          ids.DeletionRequestID
 	AccountID   ids.AccountID
 	Status      string
 	RequestedAt time.Time
@@ -20,8 +19,8 @@ type OffboardingDeletionRequest struct {
 }
 
 type OffboardingRequestAttempt struct {
-	ID              uuid.UUID
-	RequestID       uuid.UUID
+	ID              ids.RequestAttemptID
+	RequestID       ids.DeletionRequestID
 	Requester       string
 	OperatorAdminID *ids.AdminID
 	Reason          string

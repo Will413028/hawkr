@@ -41,6 +41,10 @@ sql:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "StoreID"
               pointer: true
+          - column: "media.staged_uploads.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "UploadID"
           - column: "media.staged_uploads.planned_asset_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -61,6 +65,10 @@ sql:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AssetID"
               pointer: true
+          - column: "media.upload_claims.upload_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "UploadID"
           - db_type: "uuid"
             go_type:
               import: "uuid"

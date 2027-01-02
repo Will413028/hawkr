@@ -4,13 +4,13 @@ import (
 	"context"
 	"fmt"
 
-	"uuid"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-func (l Ledger) StopIfRequesterClosed(ctx context.Context, runID uuid.UUID) (bool, error) {
+func (l Ledger) StopIfRequesterClosed(ctx context.Context, runID ids.AgentRunID) (bool, error) {
 	var stopped bool
 	err := l.DB.InTx(ctx, func(ctx context.Context) error {
 		stopped = false

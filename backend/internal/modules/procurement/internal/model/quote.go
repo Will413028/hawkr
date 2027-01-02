@@ -3,8 +3,6 @@ package model
 import (
 	"time"
 
-	"uuid"
-
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
@@ -41,7 +39,7 @@ type SellerQuote struct {
 }
 
 type BuyerSellerResponse struct {
-	ID          uuid.UUID
+	ID          ids.SellerResponseID
 	Version     int32
 	Status      string
 	PayloadHash string
@@ -79,14 +77,14 @@ type QuoteCheckout struct {
 }
 
 type ShortlistEntry struct {
-	SellerResponseID uuid.UUID
+	SellerResponseID ids.SellerResponseID
 	Version          int32
 	Present          bool
 }
 
 type Acceptance struct {
 	ID                ids.QuoteAcceptanceID
-	SellerResponseID  uuid.UUID
+	SellerResponseID  ids.SellerResponseID
 	Version           int32
 	Currency          string
 	AcceptedDealPrice int64

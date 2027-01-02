@@ -25,7 +25,7 @@ import (
 )
 
 var (
-	styleID = uuid.MustParse("01930000-0000-7000-8000-000000000001")
+	styleID = ids.MustParse[ids.ImageStyleID]("01930000-0000-7000-8000-000000000001")
 	created = time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
 )
 
@@ -35,12 +35,12 @@ type fakeAdmin struct {
 	created []imageai.CreateStyleInput
 	updated []imageai.UpdateStyleInput
 	setDef  []struct {
-		id      uuid.UUID
+		id      ids.ImageStyleID
 		version int64
 		actor   imageai.Actor
 	}
 	deleted []struct {
-		id      uuid.UUID
+		id      ids.ImageStyleID
 		version int64
 		actor   imageai.Actor
 	}
@@ -55,7 +55,7 @@ func (m *fakeAdmin) ListStylesForAdmin(_ context.Context, c *imageai.StyleCatego
 	return []imageai.AdminStyle{m.style}, nil
 }
 
-func (m *fakeAdmin) ReadStyleForAdmin(context.Context, uuid.UUID) (imageai.AdminStyle, error) {
+func (m *fakeAdmin) ReadStyleForAdmin(context.Context, ids.ImageStyleID) (imageai.AdminStyle, error) {
 	return m.style, nil
 }
 
@@ -69,18 +69,18 @@ func (m *fakeAdmin) UpdateStyle(_ context.Context, in imageai.UpdateStyleInput) 
 	return m.style, nil
 }
 
-func (m *fakeAdmin) SetDefaultStyle(_ context.Context, a imageai.Actor, id uuid.UUID, v int64) (imageai.AdminStyle, error) {
+func (m *fakeAdmin) SetDefaultStyle(_ context.Context, a imageai.Actor, id ids.ImageStyleID, v int64) (imageai.AdminStyle, error) {
 	m.setDef = append(m.setDef, struct {
-		id      uuid.UUID
+		id      ids.ImageStyleID
 		version int64
 		actor   imageai.Actor
 	}{id, v, a})
 	return m.style, nil
 }
 
-func (m *fakeAdmin) DeleteStyle(_ context.Context, a imageai.Actor, id uuid.UUID, v int64) error {
+func (m *fakeAdmin) DeleteStyle(_ context.Context, a imageai.Actor, id ids.ImageStyleID, v int64) error {
 	m.deleted = append(m.deleted, struct {
-		id      uuid.UUID
+		id      ids.ImageStyleID
 		version int64
 		actor   imageai.Actor
 	}{id, v, a})

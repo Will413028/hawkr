@@ -3,14 +3,14 @@ package deliver
 import (
 	"maps"
 	"testing"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/registry"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func TestPushMessageGolden(t *testing.T) {
-	id := uuid.MustParse("0190a000-0000-7000-8000-0000000000a1")
+	id := ids.MustParse[ids.InboxItemID]("0190a000-0000-7000-8000-0000000000a1")
 	full := pushMessage(plan{rendered: registry.Rendered{Title: "T", Body: "B", DeepLink: "/orders/1", StateHint: model.StateHintAfterSale}}, &id, "https://img.example/a.jpg")
 	want := map[string]string{"deep_link": "/orders/1", "state_refresh_hints": "STATE_REFRESH_HINT_AFTER_SALE", "inbox_item_id": id.String()}
 	if full.Title != "T" || full.Body != "B" || full.ImageURL != "https://img.example/a.jpg" || !maps.Equal(full.Data, want) {

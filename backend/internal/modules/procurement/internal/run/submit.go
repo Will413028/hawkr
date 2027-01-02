@@ -22,7 +22,7 @@ import (
 )
 
 type RunArgs struct {
-	RunID uuid.UUID `json:"runId"`
+	RunID ids.AgentRunID `json:"runId"`
 }
 
 func (RunArgs) Kind() string { return "procurement.run" }
@@ -63,8 +63,8 @@ func (l Limits) perMinute() int32 {
 
 type SubmitInput struct {
 	BuyerID         ids.BuyerID
-	RequestID       uuid.UUID
-	ConversationID  *uuid.UUID
+	RequestID       ids.ProcurementRequestID
+	ConversationID  *ids.ProcurementConversationID
 	RunType         string
 	ClientRequestID uuid.UUID
 	Message         string
@@ -75,7 +75,7 @@ type SubmitInput struct {
 
 	CheckRequest func(ctx context.Context, q *store.Queries) error
 
-	PrepareCandidateSet func(ctx context.Context, q *store.Queries) (uuid.UUID, error)
+	PrepareCandidateSet func(ctx context.Context, q *store.Queries) (ids.CandidateSetID, error)
 	QuotaLimit          int32
 	PeriodStart         time.Time
 	PeriodEnd           time.Time
@@ -88,8 +88,8 @@ type Submitter struct {
 	Limits Limits
 }
 
-func (s Submitter) Submit(ctx context.Context, in SubmitInput) (uuid.UUID, error) {
-	id := uuid.NewV7()
+func (s Submitter) Submit(ctx context.Context, in SubmitInput) (ids.AgentRunID, error) {
+	id := ids.New[ids.AgentRunID](uuid.NewV7)
 	err := s.DB.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.DB.Conn(ctx))
 		if err := q.LockBuyerSubmits(ctx, in.BuyerID.UUID()); err != nil {
@@ -150,7 +150,7 @@ func (s Submitter) Submit(ctx context.Context, in SubmitInput) (uuid.UUID, error
 		return s.start(ctx, q, id, in, now)
 	})
 	if err != nil {
-		return uuid.UUID{}, err
+		return ids.AgentRunID{}, err
 	}
 	return id, nil
 }
@@ -166,7 +166,7 @@ func (s Submitter) checkRequest(ctx context.Context, q *store.Queries, in Submit
 	return in.CheckRequest(ctx, q)
 }
 
-func (s Submitter) prepareCandidateSet(ctx context.Context, q *store.Queries, in SubmitInput) (*uuid.UUID, error) {
+func (s Submitter) prepareCandidateSet(ctx context.Context, q *store.Queries, in SubmitInput) (*ids.CandidateSetID, error) {
 	if in.PrepareCandidateSet == nil {
 		return nil, nil
 	}
@@ -188,7 +188,7 @@ func (s Submitter) insertRun(ctx context.Context, q *store.Queries, p store.Inse
 	return n, nil
 }
 
-func (s Submitter) checkLimits(ctx context.Context, q *store.Queries, buyerID ids.BuyerID, requestID *uuid.UUID, now time.Time) error {
+func (s Submitter) checkLimits(ctx context.Context, q *store.Queries, buyerID ids.BuyerID, requestID *ids.ProcurementRequestID, now time.Time) error {
 	if requestID != nil {
 		n, err := q.CountRequestActiveRuns(ctx, *requestID)
 		if err != nil {
@@ -244,7 +244,7 @@ func LocaleOf(code string) (uitext.Locale, error) {
 
 func HasInput(runType string) bool { return runType != RunTypeCandidateSearch }
 
-func (s Submitter) start(ctx context.Context, q *store.Queries, id uuid.UUID, in SubmitInput, now time.Time) error {
+func (s Submitter) start(ctx context.Context, q *store.Queries, id ids.AgentRunID, in SubmitInput, now time.Time) error {
 	if HasInput(in.RunType) {
 		code, err := LocaleCode(in.Locale)
 		if err != nil {
@@ -275,12 +275,12 @@ func (s Submitter) start(ctx context.Context, q *store.Queries, id uuid.UUID, in
 	return nil
 }
 
-func (s Submitter) cancelSuperseded(ctx context.Context, q *store.Queries, buyerID ids.BuyerID, requestID uuid.UUID) error {
-	ids, err := q.ListWaitingRunIDs(ctx, store.ListWaitingRunIDsParams{BuyerID: buyerID, RequestID: requestID})
+func (s Submitter) cancelSuperseded(ctx context.Context, q *store.Queries, buyerID ids.BuyerID, requestID ids.ProcurementRequestID) error {
+	waiting, err := q.ListWaitingRunIDs(ctx, store.ListWaitingRunIDsParams{BuyerID: buyerID, RequestID: requestID})
 	if err != nil {
 		return fmt.Errorf("run：列出等待輸入的 run：%w", err)
 	}
-	return cancelAll(ctx, ids, func(ctx context.Context, id uuid.UUID) error {
+	return cancelAll(ctx, waiting, func(ctx context.Context, id ids.AgentRunID) error {
 		r, err := s.Ledger.lockRun(ctx, id)
 		if apperr.KindOf(err) == apperr.KindNotFound || err == nil && r.Status != StatusWaitingForInput {
 			return nil
@@ -292,8 +292,8 @@ func (s Submitter) cancelSuperseded(ctx context.Context, q *store.Queries, buyer
 	})
 }
 
-func cancelAll(ctx context.Context, ids []uuid.UUID, cancel func(context.Context, uuid.UUID) error) error {
-	for _, id := range ids {
+func cancelAll(ctx context.Context, runIDs []ids.AgentRunID, cancel func(context.Context, ids.AgentRunID) error) error {
+	for _, id := range runIDs {
 		if err := cancel(ctx, id); err != nil {
 			return fmt.Errorf("run：取消被取代的 run %s：%w", id, err)
 		}
@@ -301,7 +301,7 @@ func cancelAll(ctx context.Context, ids []uuid.UUID, cancel func(context.Context
 	return nil
 }
 
-func acceptedPayload(runID uuid.UUID, conversationID *uuid.UUID) ([]byte, error) {
+func acceptedPayload(runID ids.AgentRunID, conversationID *ids.ProcurementConversationID) ([]byte, error) {
 	body := map[string]string{"runId": runID.String()}
 	if conversationID != nil {
 		body["conversationId"] = conversationID.String()
@@ -313,19 +313,19 @@ func acceptedPayload(runID uuid.UUID, conversationID *uuid.UUID) ([]byte, error)
 	return b, nil
 }
 
-func replay(ctx context.Context, q *store.Queries, r store.ProcurementAgentRun, in SubmitInput) (uuid.UUID, error) {
+func replay(ctx context.Context, q *store.Queries, r store.ProcurementAgentRun, in SubmitInput) (ids.AgentRunID, error) {
 	if r.RequestID != in.RequestID || r.RunType != in.RunType {
-		return uuid.UUID{}, errReplayMismatch()
+		return ids.AgentRunID{}, errReplayMismatch()
 	}
 	if !HasInput(r.RunType) {
 		return r.ID, nil
 	}
 	input, err := q.GetRunInput(ctx, store.GetRunInputParams{RunID: r.ID, BuyerID: in.BuyerID})
 	if err != nil {
-		return uuid.UUID{}, fmt.Errorf("run：讀取重送的輸入：%w", err)
+		return ids.AgentRunID{}, fmt.Errorf("run：讀取重送的輸入：%w", err)
 	}
 	if input.BuyerMessage != in.Message {
-		return uuid.UUID{}, errReplayMismatch()
+		return ids.AgentRunID{}, errReplayMismatch()
 	}
 	return r.ID, nil
 }

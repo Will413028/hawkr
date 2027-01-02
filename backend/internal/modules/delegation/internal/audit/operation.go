@@ -5,7 +5,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"github.com/jackc/pgx/v5"
 
@@ -39,8 +40,8 @@ func (m *Module) recordOperation(ctx context.Context, in model.OperationAuditInp
 	}
 	q := m.q(ctx)
 	id := in.AuditID
-	if id == (uuid.UUID{}) {
-		id = m.d.NewID()
+	if id.IsZero() {
+		id = ids.New[ids.AdminAuditLogID](m.d.NewID)
 	}
 	var after *int64
 	if outcome.VersionAfter != 0 {
@@ -91,7 +92,7 @@ func (m *Module) recordOperation(ctx context.Context, in model.OperationAuditInp
 	return nil
 }
 
-func (m *Module) SucceededOperationExists(ctx context.Context, id uuid.UUID) (bool, error) {
+func (m *Module) SucceededOperationExists(ctx context.Context, id ids.AdminAuditLogID) (bool, error) {
 	ok, err := m.q(ctx).SucceededAuditLogExists(ctx, id)
 	if err != nil {
 		return false, fmt.Errorf("delegation：讀取這次代行寫入的稽核列：%w", err)
@@ -148,7 +149,7 @@ func (m *Module) RecordFailure(ctx context.Context, in model.FailureAuditInput) 
 	s := in.Session
 	return m.d.DB.InTx(ctx, func(ctx context.Context) error {
 		err := m.q(ctx).InsertFailedAuditLog(ctx, store.InsertFailedAuditLogParams{
-			ID:                    m.d.NewID(),
+			ID:                    ids.New[ids.AdminAuditLogID](m.d.NewID),
 			SessionID:             s.ID,
 			ActorAdminID:          s.Actor.AdminID,
 			ActorDisplayName:      s.Actor.DisplayName,

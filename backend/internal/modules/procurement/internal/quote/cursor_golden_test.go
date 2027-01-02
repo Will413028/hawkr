@@ -5,11 +5,12 @@ import (
 	"testing"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/goldentest"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func TestTokenGolden(t *testing.T) {
 	var decoded []string
-	for _, token := range goldentest.Call(t, EncodeToken) {
+	for _, token := range goldentest.Call(t, EncodeToken[ids.SellerResponseID]) {
 		text, ok := token.(string)
 		if !ok {
 			t.Fatalf("token 是 %T，不是字串", token)

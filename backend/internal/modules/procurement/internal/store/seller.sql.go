@@ -21,7 +21,7 @@ WHERE id = $3 AND latest_version = $4::int
 type BumpSellerResponseVersionParams struct {
 	Version         int32
 	Now             time.Time
-	ID              uuid.UUID
+	ID              ids.SellerResponseID
 	ExpectedVersion int32
 }
 
@@ -47,7 +47,7 @@ WHERE id = $3 AND write_closed_at IS NULL
 type DeclineSellerResponseParams struct {
 	Now        time.Time
 	ReasonCode *string
-	ID         uuid.UUID
+	ID         ids.SellerResponseID
 }
 
 func (q *Queries) DeclineSellerResponse(ctx context.Context, arg DeclineSellerResponseParams) (int64, error) {
@@ -68,9 +68,9 @@ ON CONFLICT (publication_id, store_id) DO NOTHING
 `
 
 type EnsureSellerResponseParams struct {
-	ID            uuid.UUID
+	ID            ids.SellerResponseID
 	Now           time.Time
-	PublicationID uuid.UUID
+	PublicationID ids.RfqPublicationID
 	StoreID       ids.StoreID
 }
 
@@ -95,7 +95,7 @@ WHERE i.publication_id = $1 AND i.store_id = $2
 `
 
 type GetSellerPublicationViewParams struct {
-	PublicationID uuid.UUID
+	PublicationID ids.RfqPublicationID
 	StoreID       ids.StoreID
 }
 
@@ -172,7 +172,7 @@ SELECT id, seller_response_id, version, response_type, spec_note, offered_quanti
 `
 
 type GetSellerResponseVersionByKeyParams struct {
-	SellerResponseID uuid.UUID
+	SellerResponseID ids.SellerResponseID
 	ClientRequestID  uuid.UUID
 }
 
@@ -207,7 +207,7 @@ const hasActiveAcceptance = `-- name: HasActiveAcceptance :one
 SELECT EXISTS (SELECT 1 FROM procurement.buyer_quote_acceptances WHERE request_id = $1 AND state = 'ACTIVE') AS active
 `
 
-func (q *Queries) HasActiveAcceptance(ctx context.Context, requestID uuid.UUID) (bool, error) {
+func (q *Queries) HasActiveAcceptance(ctx context.Context, requestID ids.ProcurementRequestID) (bool, error) {
 	row := q.db.QueryRow(ctx, hasActiveAcceptance, requestID)
 	var active bool
 	err := row.Scan(&active)
@@ -225,8 +225,8 @@ RETURNING id, seller_response_id, version, response_type, spec_note, offered_qua
 `
 
 type InsertSellerResponseVersionParams struct {
-	ID                   uuid.UUID
-	SellerResponseID     uuid.UUID
+	ID                   ids.SellerResponseVersionID
+	SellerResponseID     ids.SellerResponseID
 	Version              int32
 	ResponseType         string
 	SpecNote             string
@@ -295,15 +295,15 @@ const listActiveAcceptanceRequests = `-- name: ListActiveAcceptanceRequests :man
 SELECT DISTINCT request_id FROM procurement.buyer_quote_acceptances WHERE request_id = ANY($1::uuid[]) AND state = 'ACTIVE'
 `
 
-func (q *Queries) ListActiveAcceptanceRequests(ctx context.Context, requestIds []uuid.UUID) ([]uuid.UUID, error) {
+func (q *Queries) ListActiveAcceptanceRequests(ctx context.Context, requestIds []uuid.UUID) ([]ids.ProcurementRequestID, error) {
 	rows, err := q.db.Query(ctx, listActiveAcceptanceRequests, requestIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.ProcurementRequestID{}
 	for rows.Next() {
-		var request_id uuid.UUID
+		var request_id ids.ProcurementRequestID
 		if err := rows.Scan(&request_id); err != nil {
 			return nil, err
 		}
@@ -364,15 +364,15 @@ const listDeletedConversationRequests = `-- name: ListDeletedConversationRequest
 SELECT request_id FROM procurement.conversations WHERE request_id = ANY($1::uuid[]) AND deleted_at IS NOT NULL
 `
 
-func (q *Queries) ListDeletedConversationRequests(ctx context.Context, requestIds []uuid.UUID) ([]uuid.UUID, error) {
+func (q *Queries) ListDeletedConversationRequests(ctx context.Context, requestIds []uuid.UUID) ([]ids.ProcurementRequestID, error) {
 	rows, err := q.db.Query(ctx, listDeletedConversationRequests, requestIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.ProcurementRequestID{}
 	for rows.Next() {
-		var request_id uuid.UUID
+		var request_id ids.ProcurementRequestID
 		if err := rows.Scan(&request_id); err != nil {
 			return nil, err
 		}
@@ -505,7 +505,7 @@ type ListSellerResponseStatesParams struct {
 }
 
 type ListSellerResponseStatesRow struct {
-	PublicationID    uuid.UUID
+	PublicationID    ids.RfqPublicationID
 	LatestVersion    int32
 	WithdrawnVersion *int32
 	WriteClosedAt    *time.Time
@@ -549,7 +549,7 @@ type ListStoreAcceptancesParams struct {
 }
 
 type ListStoreAcceptancesRow struct {
-	PublicationID         uuid.UUID
+	PublicationID         ids.RfqPublicationID
 	OrderNo               string
 	SellerResponseVersion int32
 }
@@ -578,7 +578,7 @@ const lockRequestConversationDeleted = `-- name: LockRequestConversationDeleted 
 SELECT (deleted_at IS NOT NULL)::boolean AS deleted FROM procurement.conversations WHERE request_id = $1 FOR SHARE
 `
 
-func (q *Queries) LockRequestConversationDeleted(ctx context.Context, requestID uuid.UUID) (bool, error) {
+func (q *Queries) LockRequestConversationDeleted(ctx context.Context, requestID ids.ProcurementRequestID) (bool, error) {
 	row := q.db.QueryRow(ctx, lockRequestConversationDeleted, requestID)
 	var deleted bool
 	err := row.Scan(&deleted)
@@ -590,7 +590,7 @@ SELECT id, publication_id, request_id, store_id, latest_version, withdrawn_versi
 `
 
 type LockSellerResponseForStoreParams struct {
-	PublicationID uuid.UUID
+	PublicationID ids.RfqPublicationID
 	StoreID       ids.StoreID
 }
 
@@ -620,7 +620,7 @@ SELECT (p.buyer_id IS NULL OR EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() c 
 FROM procurement.rfq_publications p WHERE p.id = $1
 `
 
-func (q *Queries) PublicationRequesterGone(ctx context.Context, id uuid.UUID) (bool, error) {
+func (q *Queries) PublicationRequesterGone(ctx context.Context, id ids.RfqPublicationID) (bool, error) {
 	row := q.db.QueryRow(ctx, publicationRequesterGone, id)
 	var requester_gone bool
 	err := row.Scan(&requester_gone)
@@ -637,7 +637,7 @@ type WithdrawSellerResponseParams struct {
 	Version    int32
 	Now        time.Time
 	ReasonCode *string
-	ID         uuid.UUID
+	ID         ids.SellerResponseID
 }
 
 func (q *Queries) WithdrawSellerResponse(ctx context.Context, arg WithdrawSellerResponseParams) (int64, error) {

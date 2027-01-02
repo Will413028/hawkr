@@ -131,15 +131,15 @@ func fail(err error) func(context.Context) (*adkmodel.LLMResponse, error) {
 type fixture struct {
 	t            *testing.T
 	d            *db.DB
-	request      uuid.UUID
-	conversation uuid.UUID
+	request      ids.ProcurementRequestID
+	conversation ids.ProcurementConversationID
 	jobs         *jobs
 }
 
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
 	ctx := context.Background()
-	f := &fixture{t: t, d: newDB(t), request: uuid.NewV7(), conversation: uuid.NewV7(), jobs: &jobs{}}
+	f := &fixture{t: t, d: newDB(t), request: ids.New[ids.ProcurementRequestID](uuid.NewV7), conversation: ids.New[ids.ProcurementConversationID](uuid.NewV7), jobs: &jobs{}}
 	q := store.New(f.d.Conn(ctx))
 	b := buyer
 	if err := q.InsertRequest(ctx, store.InsertRequestParams{ID: f.request, BuyerID: &b, Now: now}); err != nil {
@@ -155,7 +155,7 @@ func (f *fixture) ledger() run.Ledger {
 	return run.Ledger{DB: f.d, Now: func() time.Time { return now }}
 }
 
-func (f *fixture) submit(message string, locale uitext.Locale) uuid.UUID {
+func (f *fixture) submit(message string, locale uitext.Locale) ids.AgentRunID {
 	f.t.Helper()
 	id, err := run.Submitter{DB: f.d, Ledger: f.ledger(), Jobs: f.jobs}.Submit(context.Background(), run.SubmitInput{
 		BuyerID: buyer, RequestID: f.request, ConversationID: &f.conversation, RunType: run.RunTypeTurn, ClientRequestID: uuid.NewV7(),
@@ -205,13 +205,13 @@ func llmExtractor(l adkmodel.LLM) turn.SlotExtractor {
 	return extract.New(l, "fake", extract.ShapeSchema)
 }
 
-func (f *fixture) runWith(ctx context.Context, id uuid.UUID, e turn.Executor) error {
+func (f *fixture) runWith(ctx context.Context, id ids.AgentRunID, e turn.Executor) error {
 	f.t.Helper()
 	return run.Dispatcher{DB: f.d, Ledger: f.ledger(), Executors: map[string]run.Executor{run.RunTypeTurn: e}, Logger: slog.New(slog.DiscardHandler)}.
 		Run(ctx, run.RunArgs{RunID: id})
 }
 
-func (f *fixture) run(id uuid.UUID) store.ProcurementAgentRun {
+func (f *fixture) run(id ids.AgentRunID) store.ProcurementAgentRun {
 	f.t.Helper()
 	r, err := store.New(f.d.Conn(context.Background())).GetRun(context.Background(), id)
 	if err != nil {
@@ -237,7 +237,7 @@ func (f *fixture) used() int32 {
 	return u
 }
 
-func (f *fixture) eventTypes(id uuid.UUID) []string {
+func (f *fixture) eventTypes(id ids.AgentRunID) []string {
 	f.t.Helper()
 	rows, err := f.d.Pool().Query(context.Background(), `SELECT event_type FROM procurement.agent_run_events WHERE run_id = $1 ORDER BY seq`, id)
 	if err != nil {
@@ -255,7 +255,7 @@ func (f *fixture) eventTypes(id uuid.UUID) []string {
 	return out
 }
 
-func (f *fixture) noWrites(id uuid.UUID, why string) {
+func (f *fixture) noWrites(id ids.AgentRunID, why string) {
 	f.t.Helper()
 	if n := f.count(`SELECT count(*) FROM procurement.request_revisions WHERE request_id = $1`, f.request) + f.count(`SELECT count(*) FROM procurement.turns WHERE request_id = $1`, f.request); n != 0 {
 		f.t.Errorf("%s：不該有版本或輪次，找到 %d 列", why, n)
@@ -267,7 +267,7 @@ func (f *fixture) noWrites(id uuid.UUID, why string) {
 	}
 }
 
-func (f *fixture) requireStoredTurnResult(runID uuid.UUID) {
+func (f *fixture) requireStoredTurnResult(runID ids.AgentRunID) {
 	f.t.Helper()
 	var stored, event string
 	if err := f.d.Pool().QueryRow(context.Background(), `SELECT t.turn_result::text, e.payload->>'turn_result' FROM procurement.turns t
@@ -468,7 +468,7 @@ func TestCancelWhileTheModelIsRunningEndsCancelledWithoutWritesOrRefund(t *testi
 
 type cancelRacingExtractor struct {
 	f  *fixture
-	id uuid.UUID
+	id ids.AgentRunID
 }
 
 func (e cancelRacingExtractor) Extract(context.Context, string, slots.Set) (slots.Patch, error) {

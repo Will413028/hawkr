@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"slices"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
@@ -49,17 +48,28 @@ func (a RecipientArgs) scope() (audience *string, storeID *ids.StoreID) {
 	return audience, storeID
 }
 
-type ownedRow struct {
-	id        uuid.UUID
+type ownedRow[I any] struct {
+	id        I
 	accounts  []ids.AccountID
 	stores    []ids.StoreID
 	keepsLink bool
 }
 
-var recipientHolds = retention.Policy[ownedRow]{
-	Job:      "notification.purge_recipient",
-	Accounts: func(r ownedRow) []ids.AccountID { return r.accounts },
-	Stores:   func(r ownedRow) []ids.StoreID { return r.stores },
+var (
+	recipientDeliveryHolds  = retention.Policy[ownedRow[ids.DeliveryID]]{Job: "notification.purge_recipient", Accounts: ownerAccounts[ids.DeliveryID], Stores: ownerStores[ids.DeliveryID]}
+	recipientIntentHolds    = retention.Policy[ownedRow[ids.NotificationIntentID]]{Job: "notification.purge_recipient", Accounts: ownerAccounts[ids.NotificationIntentID], Stores: ownerStores[ids.NotificationIntentID]}
+	recipientInboxItemHolds = retention.Policy[ownedRow[ids.InboxItemID]]{Job: "notification.purge_recipient", Accounts: ownerAccounts[ids.InboxItemID], Stores: ownerStores[ids.InboxItemID]}
+)
+
+func ownerAccounts[I any](r ownedRow[I]) []ids.AccountID { return r.accounts }
+
+func ownerStores[I any](r ownedRow[I]) []ids.StoreID { return r.stores }
+
+type recipientStep[I any] struct {
+	holds retention.Policy[ownedRow[I]]
+	name  string
+	lock  func(q *store.Queries, after I) ([]ownedRow[I], error)
+	apply func(q *store.Queries, rows []ownedRow[I]) error
 }
 
 func (s *Service) Recipient(ctx context.Context, a RecipientArgs) error {
@@ -71,36 +81,36 @@ func (s *Service) Recipient(ctx context.Context, a RecipientArgs) error {
 	if storeID != nil {
 		scopeStores = []ids.StoreID{*storeID}
 	}
-	steps := []struct {
-		name  string
-		lock  func(q *store.Queries, after uuid.UUID) ([]ownedRow, error)
-		apply func(q *store.Queries, rows []ownedRow) error
-	}{
-		{"意圖參數", func(q *store.Queries, after uuid.UUID) ([]ownedRow, error) {
-			rows, err := q.LockRecipientIntents(ctx, store.LockRecipientIntentsParams{AfterID: after, AccountID: &a.AccountID, Audience: audience, StoreID: ids.UUIDPtr(storeID), MaxRows: batchSize})
-			list := make([]ownedRow, len(rows))
+	steps := []func() error{
+		drainRecipient(ctx, s, a.AccountID, scopeStores, recipientStep[ids.NotificationIntentID]{recipientIntentHolds, "意圖參數", func(q *store.Queries, after ids.NotificationIntentID) ([]ownedRow[ids.NotificationIntentID], error) {
+			rows, err := q.LockRecipientIntents(ctx, store.LockRecipientIntentsParams{AfterID: after.UUID(), AccountID: &a.AccountID, Audience: audience, StoreID: ids.UUIDPtr(storeID), MaxRows: batchSize})
+			list := make([]ownedRow[ids.NotificationIntentID], len(rows))
 			for i, r := range rows {
-				list[i] = ownedRow{id: r.ID, stores: optionalStore(r.RecipientStoreID)}
+				list[i] = ownedRow[ids.NotificationIntentID]{id: r.ID, stores: optionalStore(r.RecipientStoreID)}
 			}
 			return list, err
-		}, func(q *store.Queries, rows []ownedRow) error { return q.ScrubIntentsParams(ctx, rowIDs(rows)) }},
-		{"投遞紀錄的送出文字", func(q *store.Queries, after uuid.UUID) ([]ownedRow, error) {
-			rows, err := q.LockRecipientDeliveryText(ctx, store.LockRecipientDeliveryTextParams{AfterID: after, AccountID: a.AccountID, Audience: audience, StoreID: ids.UUIDPtr(storeID), MaxRows: batchSize})
-			list := make([]ownedRow, len(rows))
+		}, func(q *store.Queries, rows []ownedRow[ids.NotificationIntentID]) error {
+			return q.ScrubIntentsParams(ctx, ids.UUIDs(rowIDs(rows)))
+		}}),
+		drainRecipient(ctx, s, a.AccountID, scopeStores, recipientStep[ids.DeliveryID]{recipientDeliveryHolds, "投遞紀錄的送出文字", func(q *store.Queries, after ids.DeliveryID) ([]ownedRow[ids.DeliveryID], error) {
+			rows, err := q.LockRecipientDeliveryText(ctx, store.LockRecipientDeliveryTextParams{AfterID: after.UUID(), AccountID: a.AccountID, Audience: audience, StoreID: ids.UUIDPtr(storeID), MaxRows: batchSize})
+			list := make([]ownedRow[ids.DeliveryID], len(rows))
 			for i, r := range rows {
-				list[i] = ownedRow{id: r.ID, stores: optionalStore(r.StoreID)}
+				list[i] = ownedRow[ids.DeliveryID]{id: r.ID, stores: optionalStore(r.StoreID)}
 			}
 			return list, err
-		}, func(q *store.Queries, rows []ownedRow) error { return q.ScrubDeliveriesText(ctx, rowIDs(rows)) }},
-		{"收件匣列", func(q *store.Queries, after uuid.UUID) ([]ownedRow, error) {
-			rows, err := q.LockRecipientInboxItems(ctx, store.LockRecipientInboxItemsParams{AfterID: after, AccountID: a.AccountID, Audience: audience, StoreID: ids.UUIDPtr(storeID), MaxRows: batchSize})
-			list := make([]ownedRow, len(rows))
+		}, func(q *store.Queries, rows []ownedRow[ids.DeliveryID]) error {
+			return q.ScrubDeliveriesText(ctx, ids.UUIDs(rowIDs(rows)))
+		}}),
+		drainRecipient(ctx, s, a.AccountID, scopeStores, recipientStep[ids.InboxItemID]{recipientInboxItemHolds, "收件匣列", func(q *store.Queries, after ids.InboxItemID) ([]ownedRow[ids.InboxItemID], error) {
+			rows, err := q.LockRecipientInboxItems(ctx, store.LockRecipientInboxItemsParams{AfterID: after.UUID(), AccountID: a.AccountID, Audience: audience, StoreID: ids.UUIDPtr(storeID), MaxRows: batchSize})
+			list := make([]ownedRow[ids.InboxItemID], len(rows))
 			for i, r := range rows {
-				list[i] = ownedRow{id: r.ID, stores: optionalStore(r.StoreID), keepsLink: r.KeepsLink}
+				list[i] = ownedRow[ids.InboxItemID]{id: r.ID, stores: optionalStore(r.StoreID), keepsLink: r.KeepsLink}
 			}
 			return list, err
-		}, func(q *store.Queries, rows []ownedRow) error {
-			var keep, drop []ownedRow
+		}, func(q *store.Queries, rows []ownedRow[ids.InboxItemID]) error {
+			var keep, drop []ownedRow[ids.InboxItemID]
 			for _, r := range rows {
 				if r.keepsLink {
 					keep = append(keep, r)
@@ -109,36 +119,17 @@ func (s *Service) Recipient(ctx context.Context, a RecipientArgs) error {
 				}
 			}
 			if len(keep) > 0 {
-				if err := q.BlankInboxItemsByID(ctx, rowIDs(keep)); err != nil {
+				if err := q.BlankInboxItemsByID(ctx, ids.UUIDs(rowIDs(keep))); err != nil {
 					return err
 				}
 			}
-			_, err := q.DeleteInboxItemsByID(ctx, rowIDs(drop))
+			_, err := q.DeleteInboxItemsByID(ctx, ids.UUIDs(rowIDs(drop)))
 			return err
-		}},
+		}}),
 	}
 	for _, step := range steps {
-		_, err := retention.Drain(ctx, s.d.DB, s.gate, recipientHolds, batchSize,
-			func(ctx context.Context, after uuid.UUID) ([]ownedRow, error) {
-				rows, err := step.lock(store.New(s.d.DB.Conn(ctx)), after)
-				if err != nil {
-					return nil, err
-				}
-				scoped := make([]ownedRow, len(rows))
-				for i, r := range rows {
-					scoped[i] = ownedRow{id: r.id, keepsLink: r.keepsLink, accounts: append([]ids.AccountID{a.AccountID}, r.accounts...), stores: append(slices.Clone(scopeStores), r.stores...)}
-				}
-				return scoped, nil
-			},
-			func(r ownedRow) uuid.UUID { return r.id },
-			func(ctx context.Context, free, _ []ownedRow) (int64, error) {
-				if len(free) == 0 {
-					return 0, nil
-				}
-				return int64(len(free)), step.apply(store.New(s.d.DB.Conn(ctx)), free)
-			})
-		if err != nil {
-			return fmt.Errorf("清除%s：%w", step.name, err)
+		if err := step(); err != nil {
+			return err
 		}
 	}
 	if storeID != nil {
@@ -150,7 +141,7 @@ func (s *Service) Recipient(ctx context.Context, a RecipientArgs) error {
 		if err != nil || len(rows) == 0 {
 			return err
 		}
-		releasable, err := recipientHolds.Releasable(ctx, s.gate, ownedRow{accounts: []ids.AccountID{a.AccountID}})
+		releasable, err := recipientIntentHolds.Releasable(ctx, s.gate, ownedRow[ids.NotificationIntentID]{accounts: []ids.AccountID{a.AccountID}})
 		if err != nil || !releasable {
 			return err
 		}
@@ -162,12 +153,40 @@ func (s *Service) Recipient(ctx context.Context, a RecipientArgs) error {
 	return nil
 }
 
-func rowIDs(rows []ownedRow) []uuid.UUID {
-	ids := make([]uuid.UUID, len(rows))
-	for i, r := range rows {
-		ids[i] = r.id
+func drainRecipient[I any](ctx context.Context, s *Service, accountID ids.AccountID, scopeStores []ids.StoreID, step recipientStep[I]) func() error {
+	return func() error {
+		_, err := retention.Drain(ctx, s.d.DB, s.gate, step.holds, batchSize,
+			func(ctx context.Context, after I) ([]ownedRow[I], error) {
+				rows, err := step.lock(store.New(s.d.DB.Conn(ctx)), after)
+				if err != nil {
+					return nil, err
+				}
+				scoped := make([]ownedRow[I], len(rows))
+				for i, r := range rows {
+					scoped[i] = ownedRow[I]{id: r.id, keepsLink: r.keepsLink, accounts: append([]ids.AccountID{accountID}, r.accounts...), stores: append(slices.Clone(scopeStores), r.stores...)}
+				}
+				return scoped, nil
+			},
+			func(r ownedRow[I]) I { return r.id },
+			func(ctx context.Context, free, _ []ownedRow[I]) (int64, error) {
+				if len(free) == 0 {
+					return 0, nil
+				}
+				return int64(len(free)), step.apply(store.New(s.d.DB.Conn(ctx)), free)
+			})
+		if err != nil {
+			return fmt.Errorf("清除%s：%w", step.name, err)
+		}
+		return nil
 	}
-	return ids
+}
+
+func rowIDs[I any](rows []ownedRow[I]) []I {
+	batch := make([]I, len(rows))
+	for i, r := range rows {
+		batch[i] = r.id
+	}
+	return batch
 }
 
 func optionalStore(id *ids.StoreID) []ids.StoreID {

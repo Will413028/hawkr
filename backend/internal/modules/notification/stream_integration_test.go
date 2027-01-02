@@ -89,14 +89,14 @@ func TestInboxWriteSignalsTheRecipientsStreamOnly(t *testing.T) {
 	f.accept(t, "test_like", likeParams{AccountID: acct, EventID: "e1", PostID: "p", ActorID: other})
 	f.run(t)
 	ev := nextEvent(t, buyerSub)
-	var latest uuid.UUID
+	var latest ids.InboxItemID
 	if err := f.db.Pool().QueryRow(context.Background(), `SELECT id FROM notification.inbox_items WHERE account_id = $1`, acct).Scan(&latest); err != nil {
 		t.Fatal(err)
 	}
 	if ev.Inbox == nil || ev.Inbox.UnreadCount != 1 || ev.Inbox.LatestItemID == nil || *ev.Inbox.LatestItemID != latest {
 		t.Fatalf("買家串流應收到未讀 1 與最新的收件匣 ID %s：%+v", latest, ev)
 	}
-	if !slices.Equal(ev.Inbox.NewItemIDs, []uuid.UUID{latest}) || ev.Inbox.NewItemsTruncated {
+	if !slices.Equal(ev.Inbox.NewItemIDs, []ids.InboxItemID{latest}) || ev.Inbox.NewItemsTruncated {
 		t.Fatalf("新建的通知 ID 應在訊號裡：%+v", ev.Inbox)
 	}
 	noEvent(t, storeSub)
@@ -239,7 +239,7 @@ func TestStreamSignalCountsOnlyRegisteredTypesLikeUnreadCount(t *testing.T) {
 	other := f.newAccount(t)
 	f.accept(t, "test_like", likeParams{AccountID: acct, EventID: "e1", PostID: "p", ActorID: other})
 	f.run(t)
-	var registered uuid.UUID
+	var registered ids.InboxItemID
 	if err := f.db.Pool().QueryRow(context.Background(), `SELECT id FROM notification.inbox_items WHERE account_id = $1`, acct).Scan(&registered); err != nil {
 		t.Fatal(err)
 	}
@@ -266,21 +266,21 @@ func TestInboxReadAndDeleteSignalTheRecipientsOtherSubscribers(t *testing.T) {
 	f.accept(t, "test_store_note", storeNoteParams{AccountID: acct, StoreID: idfixture.Store(7), EventID: "s1"})
 	f.run(t)
 	listen(t, f.module)
-	var ids []uuid.UUID
+	var itemIDs []ids.InboxItemID
 	rows, err := f.db.Pool().Query(context.Background(), `SELECT id FROM notification.inbox_items WHERE account_id = $1 AND audience = 'BUYER' ORDER BY id`, acct)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for rows.Next() {
-		var id uuid.UUID
+		var id ids.InboxItemID
 		if err := rows.Scan(&id); err != nil {
 			t.Fatal(err)
 		}
-		ids = append(ids, id)
+		itemIDs = append(itemIDs, id)
 	}
 	rows.Close()
-	if len(ids) != 3 {
-		t.Fatalf("買家收件匣應有 3 則：%d", len(ids))
+	if len(itemIDs) != 3 {
+		t.Fatalf("買家收件匣應有 3 則：%d", len(itemIDs))
 	}
 	buyerSub := watch(t, f, WatchParams{AccountID: acct, Audience: AudienceBuyer})
 	storeSub := watch(t, f, WatchParams{AccountID: acct, Audience: AudienceStore, StoreID: idfixture.Store(7)})
@@ -301,13 +301,13 @@ func TestInboxReadAndDeleteSignalTheRecipientsOtherSubscribers(t *testing.T) {
 	}
 
 	t.Run("mark one read", func(t *testing.T) {
-		if err := f.module.MarkInboxItemRead(ctx, acct, ids[0]); err != nil {
+		if err := f.module.MarkInboxItemRead(ctx, acct, itemIDs[0]); err != nil {
 			t.Fatal(err)
 		}
 		wantUnread(t, 2)
 	})
 	t.Run("batch delete", func(t *testing.T) {
-		if err := f.module.BatchDeleteInboxItems(ctx, acct, []uuid.UUID{ids[1]}); err != nil {
+		if err := f.module.BatchDeleteInboxItems(ctx, acct, []ids.InboxItemID{itemIDs[1]}); err != nil {
 			t.Fatal(err)
 		}
 		wantUnread(t, 1)
@@ -324,12 +324,12 @@ func TestInboxReadAndDeleteSignalTheRecipientsOtherSubscribers(t *testing.T) {
 			DB:     f.db, Accounts: f.identity, Registry: testRegistry{}, Now: time.Now,
 			Signals: failAfterNotify{dbSignals{f.db}},
 		})
-		if err := failing.BatchDelete(ctx, acct, []uuid.UUID{ids[2]}); !errors.Is(err, errAfterNotify) {
+		if err := failing.BatchDelete(ctx, acct, []ids.InboxItemID{itemIDs[2]}); !errors.Is(err, errAfterNotify) {
 			t.Fatalf("通知之後的失敗應讓整個 transaction 回滾並回傳：%v", err)
 		}
 		noEvent(t, buyerSub)
 		var n int
-		if err := f.db.Pool().QueryRow(ctx, `SELECT count(*) FROM notification.inbox_items WHERE id = $1`, ids[2]).Scan(&n); err != nil || n != 1 {
+		if err := f.db.Pool().QueryRow(ctx, `SELECT count(*) FROM notification.inbox_items WHERE id = $1`, itemIDs[2]).Scan(&n); err != nil || n != 1 {
 			t.Fatalf("回滾後通知應還在：%d %v", n, err)
 		}
 	})
@@ -339,7 +339,7 @@ var errAfterNotify = errors.New("notify issued, then the transaction fails")
 
 type failAfterNotify struct{ dbSignals }
 
-func (s failAfterNotify) InboxChanged(ctx context.Context, accountID ids.AccountID, audience model.Audience, storeID ids.StoreID, hint model.StateHint, itemID uuid.UUID) error {
+func (s failAfterNotify) InboxChanged(ctx context.Context, accountID ids.AccountID, audience model.Audience, storeID ids.StoreID, hint model.StateHint, itemID ids.InboxItemID) error {
 	if err := s.dbSignals.InboxChanged(ctx, accountID, audience, storeID, hint, itemID); err != nil {
 		return err
 	}
@@ -378,37 +378,37 @@ func TestReadAndDeleteSignalsCarryNoItemIDs(t *testing.T) {
 	f.accept(t, "test_like", likeParams{AccountID: acct, EventID: "r1", PostID: "p1", ActorID: other})
 	f.accept(t, "test_like", likeParams{AccountID: acct, EventID: "r2", PostID: "p2", ActorID: other})
 	f.run(t)
-	var ids []uuid.UUID
+	var itemIDs []ids.InboxItemID
 	rows, err := f.db.Pool().Query(context.Background(), `SELECT id FROM notification.inbox_items WHERE account_id = $1 ORDER BY id`, acct)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for rows.Next() {
-		var id uuid.UUID
+		var id ids.InboxItemID
 		if err := rows.Scan(&id); err != nil {
 			t.Fatal(err)
 		}
-		ids = append(ids, id)
+		itemIDs = append(itemIDs, id)
 	}
 	rows.Close()
-	seen := make(map[uuid.UUID]struct{}, len(ids))
-	for len(seen) < len(ids) {
+	seen := make(map[uuid.UUID]struct{}, len(itemIDs))
+	for len(seen) < len(itemIDs) {
 		ev := nextEvent(t, sub)
 		if ev.Inbox == nil {
 			t.Fatalf("新通知應透過收件匣訊號送達：%+v", ev)
 		}
 		for _, id := range ev.Inbox.NewItemIDs {
-			seen[id] = struct{}{}
+			seen[id.UUID()] = struct{}{}
 		}
 	}
 	ctx := context.Background()
-	if err := f.module.MarkInboxItemRead(ctx, acct, ids[0]); err != nil {
+	if err := f.module.MarkInboxItemRead(ctx, acct, itemIDs[0]); err != nil {
 		t.Fatal(err)
 	}
 	if ev := nextEvent(t, sub); ev.Inbox == nil || len(ev.Inbox.NewItemIDs) != 0 || ev.Inbox.NewItemsTruncated {
 		t.Fatalf("已讀的訊號不帶 ID：%+v", ev)
 	}
-	if err := f.module.BatchDeleteInboxItems(ctx, acct, []uuid.UUID{ids[1]}); err != nil {
+	if err := f.module.BatchDeleteInboxItems(ctx, acct, []ids.InboxItemID{itemIDs[1]}); err != nil {
 		t.Fatal(err)
 	}
 	if ev := nextEvent(t, sub); ev.Inbox == nil || len(ev.Inbox.NewItemIDs) != 0 {
@@ -434,7 +434,7 @@ func TestEveryNewItemIDIsDeliveredWhetherOrNotSignalsCoalesce(t *testing.T) {
 		f.accept(t, "test_like", likeParams{AccountID: acct, EventID: fmt.Sprintf("c%d", i), PostID: fmt.Sprintf("p%d", i), ActorID: other})
 	}
 	f.run(t)
-	var got []uuid.UUID
+	var got []ids.InboxItemID
 	for range 3 {
 		ev := nextEvent(t, sub)
 		got = append(got, ev.Inbox.NewItemIDs...)
@@ -442,14 +442,14 @@ func TestEveryNewItemIDIsDeliveredWhetherOrNotSignalsCoalesce(t *testing.T) {
 			break
 		}
 	}
-	slices.SortFunc(got, uuid.UUID.Compare)
-	var want []uuid.UUID
+	slices.SortFunc(got, ids.InboxItemID.Compare)
+	var want []ids.InboxItemID
 	rows, err := f.db.Pool().Query(context.Background(), `SELECT id FROM notification.inbox_items WHERE account_id = $1 ORDER BY id`, acct)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for rows.Next() {
-		var id uuid.UUID
+		var id ids.InboxItemID
 		if err := rows.Scan(&id); err != nil {
 			t.Fatal(err)
 		}

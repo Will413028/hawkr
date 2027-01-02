@@ -21,7 +21,7 @@ WHERE run_id = $2 AND status = 'PENDING'
 
 type CancelInterruptsOfRunParams struct {
 	Now   *time.Time
-	RunID uuid.UUID
+	RunID ids.AgentRunID
 }
 
 func (q *Queries) CancelInterruptsOfRun(ctx context.Context, arg CancelInterruptsOfRunParams) (int64, error) {
@@ -49,7 +49,7 @@ SELECT count(*) FROM procurement.agent_runs
 WHERE request_id = $1 AND status IN ('QUEUED', 'RUNNING', 'CANCEL_REQUESTED')
 `
 
-func (q *Queries) CountRequestActiveRuns(ctx context.Context, requestID uuid.UUID) (int64, error) {
+func (q *Queries) CountRequestActiveRuns(ctx context.Context, requestID ids.ProcurementRequestID) (int64, error) {
 	row := q.db.QueryRow(ctx, countRequestActiveRuns, requestID)
 	var count int64
 	err := row.Scan(&count)
@@ -86,7 +86,7 @@ LIMIT 1
 `
 
 type GetInProgressRunForRequestParams struct {
-	RequestID uuid.UUID
+	RequestID ids.ProcurementRequestID
 	BuyerID   ids.BuyerID
 }
 
@@ -121,7 +121,7 @@ const getInterrupt = `-- name: GetInterrupt :one
 SELECT id, run_id, request_id, interrupt_kind, status, payload, facts_as_of, created_at, closed_at FROM procurement.agent_run_interrupts WHERE id = $1
 `
 
-func (q *Queries) GetInterrupt(ctx context.Context, id uuid.UUID) (ProcurementAgentRunInterrupt, error) {
+func (q *Queries) GetInterrupt(ctx context.Context, id ids.AgentInterruptID) (ProcurementAgentRunInterrupt, error) {
 	row := q.db.QueryRow(ctx, getInterrupt, id)
 	var i ProcurementAgentRunInterrupt
 	err := row.Scan(
@@ -145,7 +145,7 @@ WHERE i.id = $1 AND r.buyer_id = $2
 `
 
 type GetInterruptForBuyerParams struct {
-	ID      uuid.UUID
+	ID      ids.AgentInterruptID
 	BuyerID ids.BuyerID
 }
 
@@ -177,14 +177,14 @@ WHERE i.request_id = $1 AND r.buyer_id = $2 AND r.status = 'WAITING_FOR_INPUT' A
 `
 
 type GetOpenInterruptForRequestParams struct {
-	RequestID uuid.UUID
+	RequestID ids.ProcurementRequestID
 	BuyerID   ids.BuyerID
 }
 
 type GetOpenInterruptForRequestRow struct {
-	ID            uuid.UUID
-	RunID         uuid.UUID
-	RequestID     uuid.UUID
+	ID            ids.AgentInterruptID
+	RunID         ids.AgentRunID
+	RequestID     ids.ProcurementRequestID
 	InterruptKind string
 	Status        string
 	Payload       []byte
@@ -223,14 +223,14 @@ WHERE i.run_id = $1 AND r.buyer_id = $2 AND r.status = 'WAITING_FOR_INPUT' AND i
 `
 
 type GetOpenInterruptForRunParams struct {
-	RunID   uuid.UUID
+	RunID   ids.AgentRunID
 	BuyerID ids.BuyerID
 }
 
 type GetOpenInterruptForRunRow struct {
-	ID            uuid.UUID
-	RunID         uuid.UUID
-	RequestID     uuid.UUID
+	ID            ids.AgentInterruptID
+	RunID         ids.AgentRunID
+	RequestID     ids.ProcurementRequestID
 	InterruptKind string
 	Status        string
 	Payload       []byte
@@ -262,7 +262,7 @@ const getRun = `-- name: GetRun :one
 SELECT id, buyer_id, request_id, conversation_id, interrupt_id, candidate_set_id, run_type, status, failure_reason, result_revision_id, last_event_seq, min_available_seq, client_request_id, job_id, quota_period_start, created_at, started_at, completed_at, updated_at FROM procurement.agent_runs WHERE id = $1
 `
 
-func (q *Queries) GetRun(ctx context.Context, id uuid.UUID) (ProcurementAgentRun, error) {
+func (q *Queries) GetRun(ctx context.Context, id ids.AgentRunID) (ProcurementAgentRun, error) {
 	row := q.db.QueryRow(ctx, getRun, id)
 	var i ProcurementAgentRun
 	err := row.Scan(
@@ -332,11 +332,11 @@ FROM procurement.agent_runs r WHERE r.id = $5
 `
 
 type InsertInterruptParams struct {
-	ID        uuid.UUID
+	ID        ids.AgentInterruptID
 	Payload   []byte
 	FactsAsOf *time.Time
 	Now       time.Time
-	RunID     uuid.UUID
+	RunID     ids.AgentRunID
 }
 
 func (q *Queries) InsertInterrupt(ctx context.Context, arg InsertInterruptParams) error {
@@ -356,7 +356,7 @@ VALUES ($1, $2, $3, $4, $5, $5)
 `
 
 type InsertRunEventParams struct {
-	RunID     uuid.UUID
+	RunID     ids.AgentRunID
 	Seq       int64
 	EventType string
 	Payload   []byte
@@ -382,19 +382,19 @@ LIMIT $2
 `
 
 type ListActiveRunIDsAfterParams struct {
-	After uuid.UUID
+	After ids.AgentRunID
 	Batch int32
 }
 
-func (q *Queries) ListActiveRunIDsAfter(ctx context.Context, arg ListActiveRunIDsAfterParams) ([]uuid.UUID, error) {
+func (q *Queries) ListActiveRunIDsAfter(ctx context.Context, arg ListActiveRunIDsAfterParams) ([]ids.AgentRunID, error) {
 	rows, err := q.db.Query(ctx, listActiveRunIDsAfter, arg.After, arg.Batch)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.AgentRunID{}
 	for rows.Next() {
-		var id uuid.UUID
+		var id ids.AgentRunID
 		if err := rows.Scan(&id); err != nil {
 			return nil, err
 		}
@@ -414,7 +414,7 @@ LIMIT $3
 `
 
 type ListRunEventsAfterParams struct {
-	RunID    uuid.UUID
+	RunID    ids.AgentRunID
 	AfterSeq int64
 	PageSize int32
 }
@@ -454,7 +454,7 @@ LIMIT $3::int
 `
 
 type ListRunsByRequestParams struct {
-	RequestID uuid.UUID
+	RequestID ids.ProcurementRequestID
 	BuyerID   ids.BuyerID
 	MaxRows   int32
 }
@@ -506,19 +506,19 @@ ORDER BY id
 `
 
 type ListUnfinishedRunIDsByRequestParams struct {
-	RequestID uuid.UUID
+	RequestID ids.ProcurementRequestID
 	BuyerID   ids.BuyerID
 }
 
-func (q *Queries) ListUnfinishedRunIDsByRequest(ctx context.Context, arg ListUnfinishedRunIDsByRequestParams) ([]uuid.UUID, error) {
+func (q *Queries) ListUnfinishedRunIDsByRequest(ctx context.Context, arg ListUnfinishedRunIDsByRequestParams) ([]ids.AgentRunID, error) {
 	rows, err := q.db.Query(ctx, listUnfinishedRunIDsByRequest, arg.RequestID, arg.BuyerID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.AgentRunID{}
 	for rows.Next() {
-		var id uuid.UUID
+		var id ids.AgentRunID
 		if err := rows.Scan(&id); err != nil {
 			return nil, err
 		}
@@ -538,18 +538,18 @@ ORDER BY id
 
 type ListWaitingRunIDsParams struct {
 	BuyerID   ids.BuyerID
-	RequestID uuid.UUID
+	RequestID ids.ProcurementRequestID
 }
 
-func (q *Queries) ListWaitingRunIDs(ctx context.Context, arg ListWaitingRunIDsParams) ([]uuid.UUID, error) {
+func (q *Queries) ListWaitingRunIDs(ctx context.Context, arg ListWaitingRunIDsParams) ([]ids.AgentRunID, error) {
 	rows, err := q.db.Query(ctx, listWaitingRunIDs, arg.BuyerID, arg.RequestID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.AgentRunID{}
 	for rows.Next() {
-		var id uuid.UUID
+		var id ids.AgentRunID
 		if err := rows.Scan(&id); err != nil {
 			return nil, err
 		}
@@ -567,7 +567,7 @@ WHERE id = $1 AND status IN ('QUEUED', 'RUNNING', 'CANCEL_REQUESTED')
 FOR UPDATE SKIP LOCKED
 `
 
-func (q *Queries) LockActiveRun(ctx context.Context, id uuid.UUID) (ProcurementAgentRun, error) {
+func (q *Queries) LockActiveRun(ctx context.Context, id ids.AgentRunID) (ProcurementAgentRun, error) {
 	row := q.db.QueryRow(ctx, lockActiveRun, id)
 	var i ProcurementAgentRun
 	err := row.Scan(
@@ -620,7 +620,7 @@ type LockExpirableRunsParams struct {
 }
 
 type LockExpirableRunsRow struct {
-	ID          uuid.UUID
+	ID          ids.AgentRunID
 	BuyerID     ids.BuyerID
 	CompletedAt time.Time
 }
@@ -658,7 +658,7 @@ ORDER BY a.id
 FOR UPDATE OF a
 `
 
-func (q *Queries) LockInProgressAnswerRuns(ctx context.Context, runID uuid.UUID) ([]ProcurementAgentRun, error) {
+func (q *Queries) LockInProgressAnswerRuns(ctx context.Context, runID ids.AgentRunID) ([]ProcurementAgentRun, error) {
 	rows, err := q.db.Query(ctx, lockInProgressAnswerRuns, runID)
 	if err != nil {
 		return nil, err
@@ -702,7 +702,7 @@ const lockInterrupt = `-- name: LockInterrupt :one
 SELECT id, run_id, request_id, interrupt_kind, status, payload, facts_as_of, created_at, closed_at FROM procurement.agent_run_interrupts WHERE id = $1 FOR UPDATE
 `
 
-func (q *Queries) LockInterrupt(ctx context.Context, id uuid.UUID) (ProcurementAgentRunInterrupt, error) {
+func (q *Queries) LockInterrupt(ctx context.Context, id ids.AgentInterruptID) (ProcurementAgentRunInterrupt, error) {
 	row := q.db.QueryRow(ctx, lockInterrupt, id)
 	var i ProcurementAgentRunInterrupt
 	err := row.Scan(
@@ -723,7 +723,7 @@ const lockRun = `-- name: LockRun :one
 SELECT id, buyer_id, request_id, conversation_id, interrupt_id, candidate_set_id, run_type, status, failure_reason, result_revision_id, last_event_seq, min_available_seq, client_request_id, job_id, quota_period_start, created_at, started_at, completed_at, updated_at FROM procurement.agent_runs WHERE id = $1 FOR UPDATE
 `
 
-func (q *Queries) LockRun(ctx context.Context, id uuid.UUID) (ProcurementAgentRun, error) {
+func (q *Queries) LockRun(ctx context.Context, id ids.AgentRunID) (ProcurementAgentRun, error) {
 	row := q.db.QueryRow(ctx, lockRun, id)
 	var i ProcurementAgentRun
 	err := row.Scan(
@@ -759,7 +759,7 @@ RETURNING last_event_seq
 
 type NextRunSeqParams struct {
 	Now      time.Time
-	ID       uuid.UUID
+	ID       ids.AgentRunID
 	Statuses []string
 }
 
@@ -831,7 +831,7 @@ WHERE id = $2 AND status = 'PENDING'
 
 type ResolveInterruptParams struct {
 	Now *time.Time
-	ID  uuid.UUID
+	ID  ids.AgentInterruptID
 }
 
 func (q *Queries) ResolveInterrupt(ctx context.Context, arg ResolveInterruptParams) (int64, error) {
@@ -848,7 +848,7 @@ UPDATE procurement.agent_runs SET job_id = $1 WHERE id = $2
 
 type SetRunJobParams struct {
 	JobID *int64
-	ID    uuid.UUID
+	ID    ids.AgentRunID
 }
 
 func (q *Queries) SetRunJob(ctx context.Context, arg SetRunJobParams) error {
@@ -872,7 +872,7 @@ type TransitionRunParams struct {
 	FailureReason *string
 	Now           time.Time
 	Terminal      bool
-	ID            uuid.UUID
+	ID            ids.AgentRunID
 	FromStatuses  []string
 }
 

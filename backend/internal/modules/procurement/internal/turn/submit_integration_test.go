@@ -101,7 +101,7 @@ func TestReplayDoesNotReadTheQuotaAndMismatchesAreRejected(t *testing.T) {
 	if _, err := s.Submit(ctx, turn.SubmitInput{BuyerID: buyer, Message: "要香蕉", ClientRequestID: cid, Locale: uitext.ZhTW}); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("內容不同的重送 = %v，要 INVALID_ARGUMENT", err)
 	}
-	other := uuid.NewV7()
+	other := ids.New[ids.ProcurementRequestID](uuid.NewV7)
 	if _, err := s.Submit(ctx, turn.SubmitInput{BuyerID: buyer, RequestID: &other, Message: "要蘋果", ClientRequestID: cid, Locale: uitext.ZhTW}); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("重送指定不存在的需求 = %v，要 NOT_FOUND", err)
 	}

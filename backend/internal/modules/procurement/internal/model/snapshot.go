@@ -3,12 +3,14 @@ package model
 import (
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
+
 	"uuid"
 )
 
 type RuntimeSnapshot struct {
-	ConversationID uuid.UUID
-	RequestID      uuid.UUID
+	ConversationID ids.ProcurementConversationID
+	RequestID      ids.ProcurementRequestID
 	Status         string
 
 	Title    string
@@ -16,7 +18,7 @@ type RuntimeSnapshot struct {
 
 	Runs []RunSummary
 
-	ActiveRunID      *uuid.UUID
+	ActiveRunID      *ids.AgentRunID
 	OpenConfirmation *OpenConfirmation
 	PublishedRfq     *PublishedRfq
 }
@@ -38,7 +40,7 @@ type RecordedField struct {
 }
 
 type RunSummary struct {
-	RunID      uuid.UUID
+	RunID      ids.AgentRunID
 	RunType    string
 	Status     string
 	LastCursor string
@@ -46,7 +48,7 @@ type RunSummary struct {
 }
 
 type OpenConfirmation struct {
-	InterruptID uuid.UUID
+	InterruptID ids.AgentInterruptID
 	Kind        string
 	Question    ClarifyQuestion
 	Processing  bool
@@ -67,7 +69,7 @@ type QuestionOption struct {
 }
 
 type PublishedRfq struct {
-	PublicationID    uuid.UUID
+	PublicationID    ids.RfqPublicationID
 	Version          int32
 	PublishTime      time.Time
 	RecipientCount   int32

@@ -175,7 +175,7 @@ func (m *Service) ListBanners(ctx context.Context, after *model.BannerCursor, si
 	}
 	p := store.ListBannersParams{MaxRows: size + 1}
 	if after != nil {
-		p.HasCursor, p.AfterOrder, p.AfterCreated, p.AfterID = true, after.DisplayOrder, after.CreatedAt, after.ID
+		p.HasCursor, p.AfterOrder, p.AfterCreated, p.AfterID = true, after.DisplayOrder, after.CreatedAt, after.ID.UUID()
 	}
 	rows, err := m.q(ctx).ListBanners(ctx, p)
 	if err != nil {
@@ -191,7 +191,7 @@ func (m *Service) ListLiveBanners(ctx context.Context, after *model.BannerCursor
 	}
 	p := store.ListLiveBannersParams{Now: m.d.Now(), MaxRows: size + 1}
 	if after != nil {
-		p.HasCursor, p.AfterOrder, p.AfterCreated, p.AfterID = true, after.DisplayOrder, after.CreatedAt, after.ID
+		p.HasCursor, p.AfterOrder, p.AfterCreated, p.AfterID = true, after.DisplayOrder, after.CreatedAt, after.ID.UUID()
 	}
 	rows, err := m.q(ctx).ListLiveBanners(ctx, p)
 	if err != nil {
@@ -249,7 +249,7 @@ func toBannerPage(rows []store.ContentBanner, size int32) model.BannerPage {
 	return model.BannerPage{Banners: banners, Next: next}
 }
 
-func (m *Service) Banner(ctx context.Context, id uuid.UUID) (model.Banner, error) {
+func (m *Service) Banner(ctx context.Context, id ids.BannerID) (model.Banner, error) {
 	row, err := m.q(ctx).GetBanner(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return model.Banner{}, apperr.ForUser(apperr.KindNotFound, text.BannerNotFound())
@@ -285,11 +285,11 @@ func (m *Service) CreateBanner(ctx context.Context, adminID ids.AdminID, in mode
 		}
 	}
 	if in.IsActive {
-		if err := m.checkActiveBannerLimit(ctx, uuid.UUID{}); err != nil {
+		if err := m.checkActiveBannerLimit(ctx, ids.BannerID{}); err != nil {
 			return model.Banner{}, err
 		}
 	}
-	id := m.d.NewID()
+	id := ids.New[ids.BannerID](m.d.NewID)
 	action := normalizeAction(in.Action)
 	var row store.ContentBanner
 	err = m.d.DB.InTx(ctx, func(ctx context.Context) error {
@@ -415,7 +415,7 @@ func (m *Service) UpdateBanner(ctx context.Context, input model.UpdateBannerInpu
 	return toBanner(row), nil
 }
 
-func (m *Service) DeleteBanner(ctx context.Context, id uuid.UUID, version int64) error {
+func (m *Service) DeleteBanner(ctx context.Context, id ids.BannerID, version int64) error {
 	return m.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := m.q(ctx)
 		old, err := q.LockBannerAssets(ctx, id)
@@ -436,15 +436,15 @@ func (m *Service) DeleteBanner(ctx context.Context, id uuid.UUID, version int64)
 	})
 }
 
-func (m *Service) bannerWriteMissed(ctx context.Context, id uuid.UUID) error {
+func (m *Service) bannerWriteMissed(ctx context.Context, id ids.BannerID) error {
 	if _, err := m.Banner(ctx, id); err != nil {
 		return err
 	}
 	return bannerConflict()
 }
 
-func (m *Service) checkActiveBannerLimit(ctx context.Context, except uuid.UUID) error {
-	n, err := m.q(ctx).CountActiveBanners(ctx, except)
+func (m *Service) checkActiveBannerLimit(ctx context.Context, except ids.BannerID) error {
+	n, err := m.q(ctx).CountActiveBanners(ctx, except.UUID())
 	if err != nil {
 		return fmt.Errorf("content：計算上架中的 banner：%w", err)
 	}

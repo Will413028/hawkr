@@ -11,7 +11,7 @@ import (
 )
 
 func revision(kind, label *string, category *ids.CategoryID) store.ProcurementRequestRevision {
-	return store.ProcurementRequestRevision{ID: uuid.NewV7(), ItemResolutionKind: kind, ItemResolutionLabel: label, ItemResolutionCategoryID: category}
+	return store.ProcurementRequestRevision{ID: ids.New[ids.RequestRevisionID](uuid.NewV7), ItemResolutionKind: kind, ItemResolutionLabel: label, ItemResolutionCategoryID: category}
 }
 
 func sp(s string) *string { return &s }

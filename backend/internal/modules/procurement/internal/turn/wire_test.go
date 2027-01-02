@@ -7,18 +7,16 @@ import (
 	"path/filepath"
 	"testing"
 
-	"uuid"
-
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/resolver"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/slots"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 func goldenIDs() turnIDs {
-	mk := func(s string) uuid.UUID { return uuid.MustParse(s) }
 	return turnIDs{
-		request: mk("0192a000-0000-7000-8000-000000000001"), conversation: mk("0192a000-0000-7000-8000-000000000002"),
-		revision: mk("0192a000-0000-7000-8000-000000000003"), turn: mk("0192a000-0000-7000-8000-000000000004"), run: mk("0192a000-0000-7000-8000-000000000005"),
+		request: ids.MustParse[ids.ProcurementRequestID]("0192a000-0000-7000-8000-000000000001"), conversation: ids.MustParse[ids.ProcurementConversationID]("0192a000-0000-7000-8000-000000000002"),
+		revision: ids.MustParse[ids.RequestRevisionID]("0192a000-0000-7000-8000-000000000003"), turn: ids.MustParse[ids.TurnID]("0192a000-0000-7000-8000-000000000004"), run: ids.MustParse[ids.AgentRunID]("0192a000-0000-7000-8000-000000000005"),
 	}
 }
 
@@ -50,7 +48,7 @@ func TestWireGolden(t *testing.T) {
 	d := decideOK(t, rs, priorState{requestOf: statusClarifying}, slots.Patch{
 		Item: sp("帆布袋"), Unit: sp("box"), Destination: dest("63000020"), Quantity: ip(50), BudgetPerUnit: ip(30), DeliveryDate: sp("2026-12-01"),
 	})
-	ev, err := turnResultEvent(d, goldenIDs(), now, uuid.UUID{})
+	ev, err := turnResultEvent(d, goldenIDs(), now, ids.AgentInterruptID{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +56,7 @@ func TestWireGolden(t *testing.T) {
 
 	rs = &fakeResolver{res: resolver.Resolution{Matches: []resolver.Match{match(1, "蘋果", "水果 > 蘋果"), match(2, "蘋果", "加工品 > 蘋果")}}}
 	d = decideOK(t, rs, priorState{requestOf: statusClarifying}, slots.Patch{Item: sp("蘋果"), Quantity: ip(5), DeliveryDate: sp("2020-01-01")})
-	ev, err = turnResultEvent(d, goldenIDs(), now, uuid.MustParse("0192a000-0000-7000-8000-000000000006"))
+	ev, err = turnResultEvent(d, goldenIDs(), now, ids.MustParse[ids.AgentInterruptID]("0192a000-0000-7000-8000-000000000006"))
 	if err != nil {
 		t.Fatal(err)
 	}

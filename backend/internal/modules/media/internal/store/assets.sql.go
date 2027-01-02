@@ -305,7 +305,7 @@ WHERE u.id = $3 AND u.state = 'UPLOADING' AND u.next_index = u.chunk_count
 type InsertSecureAssetFromUploadParams struct {
 	ObjectKey string
 	Now       time.Time
-	UploadID  uuid.UUID
+	UploadID  ids.UploadID
 }
 
 func (q *Queries) InsertSecureAssetFromUpload(ctx context.Context, arg InsertSecureAssetFromUploadParams) error {

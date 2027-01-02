@@ -5,8 +5,6 @@ import (
 	"errors"
 	"time"
 
-	"uuid"
-
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/refimage"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/slots"
@@ -18,9 +16,10 @@ import (
 )
 
 type CheckoutInput struct {
-	BuyerID               ids.BuyerID
-	RequestID, ResponseID uuid.UUID
-	ExpectedVersion       int32
+	BuyerID         ids.BuyerID
+	RequestID       ids.ProcurementRequestID
+	ResponseID      ids.SellerResponseID
+	ExpectedVersion int32
 }
 
 func (s Service) PreviewCheckout(ctx context.Context, in CheckoutInput) (model.QuoteCheckout, error) {

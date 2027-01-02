@@ -169,7 +169,7 @@ type SellerSessionPage struct {
 }
 
 type SellerAction struct {
-	ID           uuid.UUID
+	ID           ids.AdminAuditLogID
 	Action       AuditAction
 	Capability   Capability
 	ResourceType AuditResourceType

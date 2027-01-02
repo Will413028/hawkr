@@ -9,7 +9,6 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/jackc/pgx/v5/pgtype"
-	"uuid"
 )
 
 type MediaAsset struct {
@@ -54,7 +53,7 @@ type MediaSecureChunk struct {
 }
 
 type MediaStagedUpload struct {
-	ID                  uuid.UUID
+	ID                  ids.UploadID
 	TokenHash           []byte
 	UploaderAccountID   *ids.AccountID
 	UploaderAdminID     *ids.AdminID
@@ -79,7 +78,7 @@ type MediaStagedUpload struct {
 }
 
 type MediaUploadClaim struct {
-	UploadID   uuid.UUID
+	UploadID   ids.UploadID
 	Kind       string
 	AssetID    *ids.AssetID
 	ClaimedXid pgtype.Uint64

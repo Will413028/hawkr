@@ -90,7 +90,9 @@ func TestEverySellerFacingFieldChangesTheHash(t *testing.T) {
 		"quantity": func(i *SellerFacingInput) { i.Quantity = ptr(int32(4)) },
 		"unit":     func(i *SellerFacingInput) { i.Unit = nil },
 		"spec":     func(i *SellerFacingInput) { i.Spec = "x" },
-		"images":   func(i *SellerFacingInput) { i.ReferenceImageIDs = []uuid.UUID{uuid.NewV7()} },
+		"images": func(i *SellerFacingInput) {
+			i.ReferenceImageIDs = []ids.ReferenceImageID{ids.New[ids.ReferenceImageID](uuid.NewV7)}
+		},
 		"exact":    func(i *SellerFacingInput) { i.ExactMatchRequired = true },
 		"region":   func(i *SellerFacingInput) { i.DeliveryArea.RegionCode = "x" },
 		"area":     func(i *SellerFacingInput) { i.DeliveryArea.AdministrativeArea = "x" },
@@ -119,9 +121,9 @@ func TestHashKindsDoNotCollide(t *testing.T) {
 }
 
 func TestReferenceImageOrderChangesTheSellerHash(t *testing.T) {
-	a, b := uuid.NewV7(), uuid.NewV7()
+	a, b := ids.New[ids.ReferenceImageID](uuid.NewV7), ids.New[ids.ReferenceImageID](uuid.NewV7)
 	first, second := sellerBase(), sellerBase()
-	first.ReferenceImageIDs, second.ReferenceImageIDs = []uuid.UUID{a, b}, []uuid.UUID{b, a}
+	first.ReferenceImageIDs, second.ReferenceImageIDs = []ids.ReferenceImageID{a, b}, []ids.ReferenceImageID{b, a}
 	x, _ := SellerFacing(first)
 	y, _ := SellerFacing(second)
 	if x == y {

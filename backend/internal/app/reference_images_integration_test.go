@@ -32,7 +32,7 @@ func (w *quoteWorld) staged(name string) stagedAsset {
 	if asset, ok := w.assets[name]; ok {
 		return asset
 	}
-	var known []uuid.UUID
+	var known []ids.ReferenceImageID
 	w.must(w.d.Pool().QueryRow(w.ctx, `SELECT coalesce(array_agg(id), '{}') FROM media.assets`).Scan(&known))
 	asset := stagedAsset{token: stagedImage(w.t, w.media, w.buyerAccount)}
 	w.must(w.d.Pool().QueryRow(w.ctx, `SELECT id, object_key FROM media.assets WHERE id <> ALL($1)`, known).Scan(&asset.id, &asset.objectKey))
@@ -52,9 +52,9 @@ func (w *quoteWorld) uploads(names ...string) []procurement.ReferenceImageInput 
 	return out
 }
 
-func (w *quoteWorld) activeRevision() uuid.UUID {
+func (w *quoteWorld) activeRevision() ids.RequestRevisionID {
 	w.t.Helper()
-	var id uuid.UUID
+	var id ids.RequestRevisionID
 	w.must(w.d.Pool().QueryRow(w.ctx, `SELECT id FROM procurement.request_revisions WHERE request_id = $1 AND status = 'ACTIVE'`, w.requestID).Scan(&id))
 	return id
 }
@@ -68,9 +68,9 @@ func (w *quoteWorld) attach(images ...procurement.ReferenceImageInput) error {
 	return err
 }
 
-func (w *quoteWorld) conversationID() uuid.UUID {
+func (w *quoteWorld) conversationID() ids.ProcurementConversationID {
 	w.t.Helper()
-	var id uuid.UUID
+	var id ids.ProcurementConversationID
 	w.must(w.d.Pool().QueryRow(w.ctx, `SELECT id FROM procurement.conversations WHERE request_id = $1`, w.requestID).Scan(&id))
 	return id
 }
@@ -255,7 +255,7 @@ func TestAFourthReferenceImageIsRefused(t *testing.T) {
 func TestAnotherRequestsReferenceImageIsRefused(t *testing.T) {
 	w := newQuoteWorld(t)
 	for _, owner := range []ids.BuyerID{w.buyerID, idfixture.OffsetBuyer(w.buyerID, 1000)} {
-		request, image := uuid.NewV7(), uuid.NewV7()
+		request, image := uuid.NewV7(), ids.New[ids.ReferenceImageID](uuid.NewV7)
 		w.exec(`INSERT INTO procurement.requests (id, buyer_id, status, created_at, updated_at) VALUES ($1, $2, 'CLARIFYING', $3, $3)`, request, owner, w.now)
 		w.exec(`INSERT INTO procurement.request_reference_images (id, request_id, asset_id, object_key, upload_digest, created_at) VALUES ($1, $2, $3, 'public/x.jpg', sha256('x'), $4)`, image, request, uuid.NewV7(), w.now)
 		err := w.attach(procurement.ReferenceImageInput{ID: image})

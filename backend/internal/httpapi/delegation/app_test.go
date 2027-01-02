@@ -140,7 +140,7 @@ func TestSessionAndActionMappingKeepsWhatTheSellerSees(t *testing.T) {
 		s.GetReadCount() != 1 || s.GetChangeCount() != 2 || s.GetRevealCount() != 3 || s.GetState() != dpb.SellerDelegationState_SELLER_DELEGATION_STATE_ENDED {
 		t.Fatalf("session = %+v", s)
 	}
-	id := uuid.NewV7()
+	id := ids.New[ids.AdminAuditLogID](uuid.NewV7)
 	a := sellerActionPB(moddelegation.SellerAction{
 		ID: id, Action: moddelegation.AuditOrderPIIReveal, Capability: moddelegation.CapabilityOrdersRead, ResourceType: moddelegation.ResourceOrder,
 		ResourceID: "O1", ResourceName: "", Result: moddelegation.AuditSucceeded, OccurredAt: end,

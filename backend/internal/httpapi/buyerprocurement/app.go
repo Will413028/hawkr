@@ -25,29 +25,29 @@ import (
 
 type Module interface {
 	SubmitTurn(ctx context.Context, in procurement.SubmitTurnInput) (procurement.TurnSubmitted, error)
-	WatchRun(ctx context.Context, buyerID ids.BuyerID, runID uuid.UUID, cursor string) (iter.Seq2[procurement.RunEvent, error], error)
-	CancelRun(ctx context.Context, buyerID ids.BuyerID, runID uuid.UUID) (procurement.CancelRunOutcome, error)
+	WatchRun(ctx context.Context, buyerID ids.BuyerID, runID ids.AgentRunID, cursor string) (iter.Seq2[procurement.RunEvent, error], error)
+	CancelRun(ctx context.Context, buyerID ids.BuyerID, runID ids.AgentRunID) (procurement.CancelRunOutcome, error)
 	ResumeRun(ctx context.Context, in procurement.ResumeRunInput) (procurement.ResumeRunResult, error)
 	StartCandidateSearch(ctx context.Context, in procurement.StartCandidateSearchInput) (procurement.CandidateSearchStarted, error)
 	ToggleSelection(ctx context.Context, in procurement.ToggleSelectionInput) error
 	SubmitAnswer(ctx context.Context, in procurement.SubmitAnswerInput) ([]byte, error)
 	Rewind(ctx context.Context, in procurement.RewindInput) ([]byte, error)
-	GetRuntimeSnapshot(ctx context.Context, buyerID ids.BuyerID, conversationID uuid.UUID) (procurement.RuntimeSnapshot, error)
-	GetSnapshot(ctx context.Context, buyerID ids.BuyerID, requestID uuid.UUID) (procurement.RequestSnapshot, error)
-	GetConversationMessages(ctx context.Context, buyerID ids.BuyerID, conversationID uuid.UUID) (procurement.ConversationMessages, error)
+	GetRuntimeSnapshot(ctx context.Context, buyerID ids.BuyerID, conversationID ids.ProcurementConversationID) (procurement.RuntimeSnapshot, error)
+	GetSnapshot(ctx context.Context, buyerID ids.BuyerID, requestID ids.ProcurementRequestID) (procurement.RequestSnapshot, error)
+	GetConversationMessages(ctx context.Context, buyerID ids.BuyerID, conversationID ids.ProcurementConversationID) (procurement.ConversationMessages, error)
 	ListConversations(ctx context.Context, buyerID ids.BuyerID, pageSize int32, pageToken string) (procurement.ConversationPage, error)
-	RenameConversation(ctx context.Context, buyerID ids.BuyerID, conversationID uuid.UUID, title string) error
-	DeleteConversation(ctx context.Context, buyerID ids.BuyerID, conversationID uuid.UUID) error
-	GetCandidateSearch(ctx context.Context, buyerID ids.BuyerID, requestID, runID uuid.UUID, locale uitext.Locale) (procurement.CandidateSearch, error)
+	RenameConversation(ctx context.Context, buyerID ids.BuyerID, conversationID ids.ProcurementConversationID, title string) error
+	DeleteConversation(ctx context.Context, buyerID ids.BuyerID, conversationID ids.ProcurementConversationID) error
+	GetCandidateSearch(ctx context.Context, buyerID ids.BuyerID, requestID ids.ProcurementRequestID, runID ids.AgentRunID, locale uitext.Locale) (procurement.CandidateSearch, error)
 	PreviewRfqPrice(ctx context.Context, in procurement.PreviewRfqPriceInput) (procurement.PriceQuote, error)
 	PreviewRfqPublication(ctx context.Context, in procurement.PreviewRfqPublicationInput) (procurement.PublicationPreview, error)
 	ExecuteRfqPublication(ctx context.Context, in procurement.ExecuteRfqPublicationInput) (procurement.Publication, error)
 	ListSellerResponses(ctx context.Context, in procurement.ListSellerResponsesInput) (procurement.SellerResponsePage, error)
-	PutShortlistEntry(ctx context.Context, buyerID ids.BuyerID, requestID, sellerResponseID uuid.UUID, version int32) (procurement.ShortlistEntry, error)
-	DeleteShortlistEntry(ctx context.Context, buyerID ids.BuyerID, requestID, sellerResponseID uuid.UUID, version int32) (procurement.ShortlistEntry, error)
+	PutShortlistEntry(ctx context.Context, buyerID ids.BuyerID, requestID ids.ProcurementRequestID, sellerResponseID ids.SellerResponseID, version int32) (procurement.ShortlistEntry, error)
+	DeleteShortlistEntry(ctx context.Context, buyerID ids.BuyerID, requestID ids.ProcurementRequestID, sellerResponseID ids.SellerResponseID, version int32) (procurement.ShortlistEntry, error)
 	PreviewQuoteCheckout(ctx context.Context, in procurement.PreviewQuoteCheckoutInput) (procurement.QuoteCheckout, error)
 	AcceptSellerQuote(ctx context.Context, in procurement.AcceptSellerQuoteInput) (procurement.QuoteAcceptance, error)
-	ReferenceImages(ctx context.Context, buyerID ids.BuyerID, ids []uuid.UUID) ([]procurement.ReferenceImage, error)
+	ReferenceImages(ctx context.Context, buyerID ids.BuyerID, ids []ids.ReferenceImageID) ([]procurement.ReferenceImage, error)
 }
 
 type StoreCards interface {
@@ -108,9 +108,9 @@ func (h *App) SubmitTurn(ctx context.Context, req *connect.Request[pb.SubmitTurn
 		return nil, err
 	}
 	msg := req.Msg
-	var requestID *uuid.UUID
+	var requestID *ids.ProcurementRequestID
 	if raw := msg.GetRequestId(); raw != "" {
-		id, err := rpc.ParseUUID("request_id", raw)
+		id, err := rpc.ParseEntityUUID[ids.ProcurementRequestID]("request_id", raw)
 		if err != nil {
 			return nil, err
 		}
@@ -139,7 +139,7 @@ func (h *App) WatchRun(ctx context.Context, req *connect.Request[pb.WatchRunRequ
 	if err != nil {
 		return err
 	}
-	runID, err := rpc.ParseUUID("run_id", req.Msg.GetRunId())
+	runID, err := rpc.ParseEntityUUID[ids.AgentRunID]("run_id", req.Msg.GetRunId())
 	if err != nil {
 		return err
 	}
@@ -158,7 +158,7 @@ func (h *App) WatchRun(ctx context.Context, req *connect.Request[pb.WatchRunRequ
 	return nil
 }
 
-func (h *App) sendEvent(ctx context.Context, buyerID ids.BuyerID, runID uuid.UUID, e procurement.RunEvent, stream *connect.ServerStream[pb.WatchRunResponse]) error {
+func (h *App) sendEvent(ctx context.Context, buyerID ids.BuyerID, runID ids.AgentRunID, e procurement.RunEvent, stream *connect.ServerStream[pb.WatchRunResponse]) error {
 	out, err := eventToProto(e)
 	if err != nil {
 		h.log.ErrorContext(ctx, "procurement.event_unconvertible", "run_id", runID, "cursor", e.Cursor, "error", err)
@@ -188,7 +188,7 @@ func (h *App) CancelRun(ctx context.Context, req *connect.Request[pb.CancelRunRe
 	if err != nil {
 		return nil, err
 	}
-	runID, err := rpc.ParseUUID("run_id", req.Msg.GetRunId())
+	runID, err := rpc.ParseEntityUUID[ids.AgentRunID]("run_id", req.Msg.GetRunId())
 	if err != nil {
 		return nil, err
 	}
@@ -213,7 +213,7 @@ func (h *App) ResumeRun(ctx context.Context, req *connect.Request[pb.ResumeRunRe
 		return nil, err
 	}
 	msg := req.Msg
-	interruptID, err := rpc.ParseUUID("interrupt_id", msg.GetInterruptId())
+	interruptID, err := rpc.ParseEntityUUID[ids.AgentInterruptID]("interrupt_id", msg.GetInterruptId())
 	if err != nil {
 		return nil, err
 	}
@@ -244,7 +244,7 @@ func (h *App) StartCandidateSearch(ctx context.Context, req *connect.Request[pb.
 	if err != nil {
 		return nil, err
 	}
-	requestID, err := rpc.ParseUUID("request_id", req.Msg.GetRequestId())
+	requestID, err := rpc.ParseEntityUUID[ids.ProcurementRequestID]("request_id", req.Msg.GetRequestId())
 	if err != nil {
 		return nil, err
 	}
@@ -271,15 +271,15 @@ func (h *App) ToggleSelection(ctx context.Context, req *connect.Request[pb.Toggl
 		return nil, err
 	}
 	msg := req.Msg
-	requestID, err := rpc.ParseUUID("request_id", msg.GetRequestId())
+	requestID, err := rpc.ParseEntityUUID[ids.ProcurementRequestID]("request_id", msg.GetRequestId())
 	if err != nil {
 		return nil, err
 	}
-	setID, err := rpc.ParseUUID("candidate_set_id", msg.GetCandidateSetId())
+	setID, err := rpc.ParseEntityUUID[ids.CandidateSetID]("candidate_set_id", msg.GetCandidateSetId())
 	if err != nil {
 		return nil, err
 	}
-	candidateID, err := rpc.ParseUUID("candidate_id", msg.GetCandidateId())
+	candidateID, err := rpc.ParseEntityUUID[ids.CandidateID]("candidate_id", msg.GetCandidateId())
 	if err != nil {
 		return nil, err
 	}
@@ -299,7 +299,7 @@ func (h *App) SubmitAnswer(ctx context.Context, req *connect.Request[pb.SubmitAn
 		return nil, err
 	}
 	msg := req.Msg
-	requestID, err := rpc.ParseUUID("request_id", msg.GetRequestId())
+	requestID, err := rpc.ParseEntityUUID[ids.ProcurementRequestID]("request_id", msg.GetRequestId())
 	if err != nil {
 		return nil, err
 	}
@@ -307,7 +307,7 @@ func (h *App) SubmitAnswer(ctx context.Context, req *connect.Request[pb.SubmitAn
 	if err != nil {
 		return nil, err
 	}
-	expected, err := rpc.ParseUUID("expected_revision_id", msg.GetExpectedRevisionId())
+	expected, err := rpc.ParseEntityUUID[ids.RequestRevisionID]("expected_revision_id", msg.GetExpectedRevisionId())
 	if err != nil {
 		return nil, err
 	}
@@ -348,7 +348,7 @@ func (h *App) Rewind(ctx context.Context, req *connect.Request[pb.RewindRequest]
 		return nil, err
 	}
 	msg := req.Msg
-	requestID, err := rpc.ParseUUID("request_id", msg.GetRequestId())
+	requestID, err := rpc.ParseEntityUUID[ids.ProcurementRequestID]("request_id", msg.GetRequestId())
 	if err != nil {
 		return nil, err
 	}
@@ -356,7 +356,7 @@ func (h *App) Rewind(ctx context.Context, req *connect.Request[pb.RewindRequest]
 	if err != nil {
 		return nil, err
 	}
-	expected, err := rpc.ParseUUID("expected_revision_id", msg.GetExpectedRevisionId())
+	expected, err := rpc.ParseEntityUUID[ids.RequestRevisionID]("expected_revision_id", msg.GetExpectedRevisionId())
 	if err != nil {
 		return nil, err
 	}
@@ -390,7 +390,7 @@ func (h *App) GetRuntimeSnapshot(ctx context.Context, req *connect.Request[pb.Ge
 	if err != nil {
 		return nil, err
 	}
-	conversationID, err := rpc.ParseUUID("conversation_id", req.Msg.GetConversationId())
+	conversationID, err := rpc.ParseEntityUUID[ids.ProcurementConversationID]("conversation_id", req.Msg.GetConversationId())
 	if err != nil {
 		return nil, err
 	}

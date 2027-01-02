@@ -100,7 +100,7 @@ var (
 )
 
 func postBanner(id uuid.UUID) model.Banner {
-	return model.Banner{ID: id, Action: model.BannerAction{Type: model.BannerActionPost, Target: postTarget(id)}}
+	return model.Banner{ID: ids.From[ids.BannerID](id), Action: model.BannerAction{Type: model.BannerActionPost, Target: postTarget(id)}}
 }
 
 func postTarget(id uuid.UUID) string { return id.String() }
@@ -139,7 +139,7 @@ func TestPublicReadHidesBannersWhosePostIsNoLongerReadable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 2 || got[0].ID != postPublic || got[1].Action.Type != model.BannerActionProduct {
+	if len(got) != 2 || got[0].ID.UUID() != postPublic || got[1].Action.Type != model.BannerActionProduct {
 		t.Errorf("留下 %+v，預期只剩公開貼文的 banner 與商品 banner", got)
 	}
 	if soc.calls != 1 {

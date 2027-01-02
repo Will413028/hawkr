@@ -16,7 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-func (f *fixture) checkoutIn(response uuid.UUID, version int32) quote.CheckoutInput {
+func (f *fixture) checkoutIn(response ids.SellerResponseID, version int32) quote.CheckoutInput {
 	return quote.CheckoutInput{BuyerID: f.buyer, RequestID: f.request, ResponseID: response, ExpectedVersion: version}
 }
 
@@ -40,28 +40,28 @@ func TestPreviewCheckoutShowsTheQuoteThatAcceptWouldOrder(t *testing.T) {
 
 func TestPreviewCheckoutAgreesWithAcceptWhenTheQuoteCannotBeAccepted(t *testing.T) {
 	for name, c := range map[string]struct {
-		arrange       func(*fixture, uuid.UUID)
+		arrange       func(*fixture, ids.SellerResponseID)
 		acceptability string
 		refused       func(*testing.T, error)
 	}{
 		"過期": {
-			func(f *fixture, _ uuid.UUID) { f.now = start.Add(96 * time.Hour) }, model.AcceptabilityExpired,
+			func(f *fixture, _ ids.SellerResponseID) { f.now = start.Add(96 * time.Hour) }, model.AcceptabilityExpired,
 			func(t *testing.T, err error) { _ = wantPrecondition(t, err, apperr.ReasonRfqResponseExpired) },
 		},
 		"撤回": {
-			func(f *fixture, r uuid.UUID) {
+			func(f *fixture, r ids.SellerResponseID) {
 				f.exec(`UPDATE procurement.seller_responses SET withdrawn_version = 1, withdrawn_at = $2 WHERE id = $1`, r, start)
 			}, model.AcceptabilityWithdrawn,
 			func(t *testing.T, err error) { wantConflict(t, err, quote.TargetSellerResponse) },
 		},
 		"有新版本": {
-			func(f *fixture, r uuid.UUID) {
+			func(f *fixture, r ids.SellerResponseID) {
 				f.exec(`UPDATE procurement.seller_responses SET latest_version = 2 WHERE id = $1`, r)
 			}, model.AcceptabilitySuperseded,
 			func(t *testing.T, err error) { wantConflict(t, err, quote.TargetSellerResponse) },
 		},
 		"規格改了": {
-			func(f *fixture, _ uuid.UUID) {
+			func(f *fixture, _ ids.SellerResponseID) {
 				f.revise(func(p *store.InsertRevisionParams) { p.Spec = ptr("黑色") })
 			}, model.AcceptabilityRequestChanged,
 			func(t *testing.T, err error) { wantConflict(t, err, quote.TargetPublication) },
@@ -90,7 +90,7 @@ func TestPreviewCheckoutIsNotFoundWhereAcceptIs(t *testing.T) {
 	foreign.BuyerID = ids.From[ids.BuyerID](uuid.NewV7())
 	_, err := f.service().PreviewCheckout(t.Context(), foreign)
 	wantKind(t, err, apperr.KindNotFound)
-	_, err = f.service().PreviewCheckout(t.Context(), f.checkoutIn(uuid.NewV7(), 1))
+	_, err = f.service().PreviewCheckout(t.Context(), f.checkoutIn(ids.New[ids.SellerResponseID](uuid.NewV7), 1))
 	wantKind(t, err, apperr.KindNotFound)
 	_, err = f.service().PreviewCheckout(t.Context(), f.checkoutIn(r, 2))
 	wantKind(t, err, apperr.KindNotFound)

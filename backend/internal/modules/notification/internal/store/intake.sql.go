@@ -21,8 +21,8 @@ RETURNING id
 `
 
 type InsertDeliveryParams struct {
-	ID        uuid.UUID
-	IntentID  uuid.UUID
+	ID        ids.DeliveryID
+	IntentID  ids.NotificationIntentID
 	AccountID ids.AccountID
 	Audience  string
 	StoreID   *ids.StoreID
@@ -30,7 +30,7 @@ type InsertDeliveryParams struct {
 	Now       time.Time
 }
 
-func (q *Queries) InsertDelivery(ctx context.Context, arg InsertDeliveryParams) (uuid.UUID, error) {
+func (q *Queries) InsertDelivery(ctx context.Context, arg InsertDeliveryParams) (ids.DeliveryID, error) {
 	row := q.db.QueryRow(ctx, insertDelivery,
 		arg.ID,
 		arg.IntentID,
@@ -40,7 +40,7 @@ func (q *Queries) InsertDelivery(ctx context.Context, arg InsertDeliveryParams) 
 		arg.Channel,
 		arg.Now,
 	)
-	var id uuid.UUID
+	var id ids.DeliveryID
 	err := row.Scan(&id)
 	return id, err
 }
@@ -53,7 +53,7 @@ RETURNING id
 `
 
 type InsertIntentParams struct {
-	ID             uuid.UUID
+	ID             ids.NotificationIntentID
 	Type           string
 	IdempotencyKey string
 	Params         []byte
@@ -61,7 +61,7 @@ type InsertIntentParams struct {
 	CreatedAt      time.Time
 }
 
-func (q *Queries) InsertIntent(ctx context.Context, arg InsertIntentParams) (uuid.UUID, error) {
+func (q *Queries) InsertIntent(ctx context.Context, arg InsertIntentParams) (ids.NotificationIntentID, error) {
 	row := q.db.QueryRow(ctx, insertIntent,
 		arg.ID,
 		arg.Type,
@@ -70,7 +70,7 @@ func (q *Queries) InsertIntent(ctx context.Context, arg InsertIntentParams) (uui
 		arg.OccurredAt,
 		arg.CreatedAt,
 	)
-	var id uuid.UUID
+	var id ids.NotificationIntentID
 	err := row.Scan(&id)
 	return id, err
 }
@@ -79,7 +79,7 @@ const intentByID = `-- name: IntentByID :one
 SELECT id, type, idempotency_key, params, occurred_at, created_at, recipient_account_id, recipient_store_id FROM notification.intents WHERE id = $1
 `
 
-func (q *Queries) IntentByID(ctx context.Context, id uuid.UUID) (NotificationIntent, error) {
+func (q *Queries) IntentByID(ctx context.Context, id ids.NotificationIntentID) (NotificationIntent, error) {
 	row := q.db.QueryRow(ctx, intentByID, id)
 	var i NotificationIntent
 	err := row.Scan(
@@ -102,8 +102,8 @@ ON CONFLICT (intent_id) DO NOTHING
 `
 
 type LinkInboxItemIntentParams struct {
-	IntentID    uuid.UUID
-	InboxItemID uuid.UUID
+	IntentID    ids.NotificationIntentID
+	InboxItemID ids.InboxItemID
 }
 
 func (q *Queries) LinkInboxItemIntent(ctx context.Context, arg LinkInboxItemIntentParams) error {
@@ -161,7 +161,7 @@ RETURNING id
 `
 
 type UpsertInboxItemParams struct {
-	ID              uuid.UUID
+	ID              ids.InboxItemID
 	AccountID       ids.AccountID
 	Audience        string
 	StoreID         *ids.StoreID
@@ -173,7 +173,7 @@ type UpsertInboxItemParams struct {
 	Now             time.Time
 }
 
-func (q *Queries) UpsertInboxItem(ctx context.Context, arg UpsertInboxItemParams) (uuid.UUID, error) {
+func (q *Queries) UpsertInboxItem(ctx context.Context, arg UpsertInboxItemParams) (ids.InboxItemID, error) {
 	row := q.db.QueryRow(ctx, upsertInboxItem,
 		arg.ID,
 		arg.AccountID,
@@ -186,7 +186,7 @@ func (q *Queries) UpsertInboxItem(ctx context.Context, arg UpsertInboxItemParams
 		arg.OccurredAt,
 		arg.Now,
 	)
-	var id uuid.UUID
+	var id ids.InboxItemID
 	err := row.Scan(&id)
 	return id, err
 }

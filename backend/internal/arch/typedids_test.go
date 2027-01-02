@@ -101,6 +101,7 @@ func TestCheckTypedIDs(t *testing.T) {
 		"別的種類標成訂單型別":     {"internal/a.go", head + "func f(paymentOrderID ids.OrderID, SourceAuthorityOrderIDs []ids.OrderID) {}\n", []string{"paymentOrderID", "SourceAuthorityOrderIDs"}, nil},
 		"較長的種類換完後要求它的型別": {"internal/a.go", head + "func f(paymentOrderID uuid.UUID) {}\n", []string{"paymentOrderID"}, []string{"OrderID", "PaymentOrderID"}},
 		"字中的大寫邊界":        {"internal/a.go", head + "func f(repaymentOrderID uuid.UUID) {}\n", []string{"repaymentOrderID"}, nil},
+		"種類名從字中間開始不算":    {"internal/a.go", head + "func f(returnID uuid.UUID) {}\n", nil, []string{"TurnID"}},
 	} {
 		kinds := c.kinds
 		if kinds == nil {

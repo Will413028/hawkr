@@ -32,7 +32,7 @@ func submitter(d *db.DB, jobs run.JobQueue, l run.Limits) run.Submitter {
 	return run.Submitter{DB: d, Ledger: ledger(d, now), Jobs: jobs, Limits: l}
 }
 
-func searchInput(buyer ids.BuyerID, request uuid.UUID) run.SubmitInput {
+func searchInput(buyer ids.BuyerID, request ids.ProcurementRequestID) run.SubmitInput {
 	in := input(buyer, request, 5)
 	in.RunType = run.RunTypeCandidateSearch
 	in.Message = ""
@@ -43,21 +43,21 @@ func searchInput(buyer ids.BuyerID, request uuid.UUID) run.SubmitInput {
 		}
 		return err
 	}
-	in.PrepareCandidateSet = func(ctx context.Context, q *store.Queries) (uuid.UUID, error) {
+	in.PrepareCandidateSet = func(ctx context.Context, q *store.Queries) (ids.CandidateSetID, error) {
 		rev, err := q.GetActiveRevision(ctx, store.GetActiveRevisionParams{RequestID: request, BuyerID: &buyer})
 		if errors.Is(err, pgx.ErrNoRows) {
-			rev.ID = uuid.NewV7()
+			rev.ID = ids.New[ids.RequestRevisionID](uuid.NewV7)
 			n, err := q.InsertRevision(ctx, store.InsertRevisionParams{ID: rev.ID, RevisionNo: 1, Now: now, RequestID: request, BuyerID: &buyer})
 			if err != nil {
-				return uuid.UUID{}, err
+				return ids.CandidateSetID{}, err
 			}
 			if n != 1 {
-				return uuid.UUID{}, fmt.Errorf("InsertRevision n=%d", n)
+				return ids.CandidateSetID{}, fmt.Errorf("InsertRevision n=%d", n)
 			}
 		} else if err != nil {
-			return uuid.UUID{}, err
+			return ids.CandidateSetID{}, err
 		}
-		id := uuid.NewV7()
+		id := ids.New[ids.CandidateSetID](uuid.NewV7)
 		return id, q.InsertCandidateSet(ctx, store.InsertCandidateSetParams{ID: id, RequestID: request, RequestRevisionID: rev.ID, BuyerID: buyer.UUID(), Now: now})
 	}
 	return in
@@ -126,7 +126,7 @@ func TestRunTypeWithoutAnExecutorIsSettledAsThatTypesPipelineFailure(t *testing.
 	disp := run.Dispatcher{DB: d, Ledger: ledger(d, now), Executors: map[string]run.Executor{}, Logger: discard()}
 	turn, _ := s.Submit(ctx, input(idfixture.Buyer(1), seedRequest(ctx, t, d, idfixture.Buyer(1)), 5))
 	search, _ := s.Submit(ctx, searchInput(idfixture.Buyer(1), seedRequest(ctx, t, d, idfixture.Buyer(1))))
-	for _, id := range []uuid.UUID{turn, search} {
+	for _, id := range []ids.AgentRunID{turn, search} {
 		if err := disp.Run(ctx, run.RunArgs{RunID: id}); err != nil {
 			t.Fatal(err)
 		}
@@ -146,7 +146,7 @@ func TestAtMostTwoRunsInProgressPerBuyerUnderConcurrency(t *testing.T) {
 	ctx := context.Background()
 	d := newDB(t)
 	s := submitter(d, &recordingJobs{}, run.Limits{MaxSubmitsPerMinute: 100})
-	reqs := make([]uuid.UUID, 8)
+	reqs := make([]ids.ProcurementRequestID, 8)
 	for i := range reqs {
 		reqs[i] = seedRequest(ctx, t, d, idfixture.Buyer(1))
 	}
@@ -257,7 +257,7 @@ func TestAtMostTenSubmitsPerBuyerPerMinute(t *testing.T) {
 	}
 }
 
-func waitingParent(ctx context.Context, t *testing.T, d *db.DB, s run.Submitter, buyer ids.BuyerID) (uuid.UUID, uuid.UUID, uuid.UUID) {
+func waitingParent(ctx context.Context, t *testing.T, d *db.DB, s run.Submitter, buyer ids.BuyerID) (ids.AgentRunID, ids.AgentInterruptID, ids.ProcurementRequestID) {
 	t.Helper()
 	req := seedRequest(ctx, t, d, buyer)
 	conv := seedConversation(ctx, t, d, buyer, req)
@@ -271,7 +271,7 @@ func waitingParent(ctx context.Context, t *testing.T, d *db.DB, s run.Submitter,
 	if _, err := l.Transition(ctx, id, run.StatusRunning, ""); err != nil {
 		t.Fatal(err)
 	}
-	irq, err := l.Interrupt(ctx, run.InterruptInput{ID: uuid.NewV7(), RunID: id, Payload: []byte(`{"question":"尺寸？"}`), TurnResultEvent: []byte(`{"turn_result":{}}`)})
+	irq, err := l.Interrupt(ctx, run.InterruptInput{ID: ids.New[ids.AgentInterruptID](uuid.NewV7), RunID: id, Payload: []byte(`{"question":"尺寸？"}`), TurnResultEvent: []byte(`{"turn_result":{}}`)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -300,7 +300,7 @@ func TestInterruptWritesEventInterruptAndWaitingStateTogether(t *testing.T) {
 	if _, ok, _ := l.OpenInterruptForRun(ctx, idfixture.Buyer(2), id); ok {
 		t.Fatal("別的買家看不到")
 	}
-	if _, err := l.Interrupt(ctx, run.InterruptInput{ID: uuid.NewV7(), RunID: id, Payload: []byte(`{}`)}); err == nil {
+	if _, err := l.Interrupt(ctx, run.InterruptInput{ID: ids.New[ids.AgentInterruptID](uuid.NewV7), RunID: id, Payload: []byte(`{}`)}); err == nil {
 		t.Fatal("不在 RUNNING 的 run 不能再寫中斷")
 	}
 	if n := count(ctx, t, d, `SELECT count(*) FROM procurement.agent_run_interrupts WHERE run_id = $1`, id); n != 1 {
@@ -308,7 +308,7 @@ func TestInterruptWritesEventInterruptAndWaitingStateTogether(t *testing.T) {
 	}
 }
 
-func interruptStatus(ctx context.Context, t *testing.T, d *db.DB, id uuid.UUID) string {
+func interruptStatus(ctx context.Context, t *testing.T, d *db.DB, id ids.AgentInterruptID) string {
 	t.Helper()
 	var status string
 	if err := d.Pool().QueryRow(ctx, `SELECT status FROM procurement.agent_run_interrupts WHERE id = $1`, id).Scan(&status); err != nil {
@@ -317,16 +317,16 @@ func interruptStatus(ctx context.Context, t *testing.T, d *db.DB, id uuid.UUID) 
 	return status
 }
 
-func pendingInterrupts(ctx context.Context, t *testing.T, d *db.DB, req uuid.UUID) int {
+func pendingInterrupts(ctx context.Context, t *testing.T, d *db.DB, req ids.ProcurementRequestID) int {
 	t.Helper()
 	return count(ctx, t, d, `SELECT count(*) FROM procurement.agent_run_interrupts WHERE request_id = $1 AND status = 'PENDING'`, req)
 }
 
-func resumeInput(irq uuid.UUID, message string) run.ResumeInput {
+func resumeInput(irq ids.AgentInterruptID, message string) run.ResumeInput {
 	return run.ResumeInput{BuyerID: idfixture.Buyer(1), InterruptID: irq, ClientRequestID: uuid.NewV7(), Message: message, Locale: uitext.ZhTW}
 }
 
-func start(ctx context.Context, t *testing.T, d *db.DB, id uuid.UUID) {
+func start(ctx context.Context, t *testing.T, d *db.DB, id ids.AgentRunID) {
 	t.Helper()
 	if _, err := ledger(d, now).Transition(ctx, id, run.StatusRunning, ""); err != nil {
 		t.Fatal(err)
@@ -338,7 +338,7 @@ func TestSupersededWaitingRunCancelsItsInterruptAndFreesThePendingSlot(t *testin
 	d := newDB(t)
 	s := submitter(d, &recordingJobs{}, wide())
 	id, irq, req := waitingParent(ctx, t, d, s, idfixture.Buyer(1))
-	var conv uuid.UUID
+	var conv ids.ProcurementConversationID
 	if err := d.Pool().QueryRow(ctx, `SELECT conversation_id FROM procurement.agent_runs WHERE id = $1`, id).Scan(&conv); err != nil {
 		t.Fatal(err)
 	}
@@ -359,7 +359,7 @@ func TestSupersededWaitingRunCancelsItsInterruptAndFreesThePendingSlot(t *testin
 		t.Fatalf("被取代的 run 的中斷要轉 CANCELLED 並放掉 PENDING 的名額：%s", st)
 	}
 	start(ctx, t, d, nextID)
-	newIrq, err := l.Interrupt(ctx, run.InterruptInput{ID: uuid.NewV7(), RunID: nextID, Payload: []byte(`{"question":"顏色？"}`)})
+	newIrq, err := l.Interrupt(ctx, run.InterruptInput{ID: ids.New[ids.AgentInterruptID](uuid.NewV7), RunID: nextID, Payload: []byte(`{"question":"顏色？"}`)})
 	if err != nil || pendingInterrupts(ctx, t, d, req) != 1 || interruptStatus(ctx, t, d, newIrq) != "PENDING" {
 		t.Fatalf("取代的那一輪可以提出新的問題：%v", err)
 	}
@@ -490,19 +490,19 @@ func TestAnswerRunCommitRollsBackWhenResolvingTheInterruptFails(t *testing.T) {
 }
 
 func TestAnswerRunThatFailsOrIsCancelledLeavesTheInterruptPendingAndTheBuyerCanAnswerAgain(t *testing.T) {
-	for name, end := range map[string]func(ctx context.Context, t *testing.T, d *db.DB, answer uuid.UUID){
-		"executor 失敗": func(ctx context.Context, t *testing.T, d *db.DB, answer uuid.UUID) {
+	for name, end := range map[string]func(ctx context.Context, t *testing.T, d *db.DB, answer ids.AgentRunID){
+		"executor 失敗": func(ctx context.Context, t *testing.T, d *db.DB, answer ids.AgentRunID) {
 			disp := run.Dispatcher{Logger: slog.New(slog.DiscardHandler), DB: d, Ledger: ledger(d, now), Executors: map[string]run.Executor{run.RunTypeResume: failingExecutor{}}}
 			if err := disp.Run(ctx, run.RunArgs{RunID: answer}); err != nil {
 				t.Fatal(err)
 			}
 		},
-		"worker 遺失": func(ctx context.Context, t *testing.T, d *db.DB, answer uuid.UUID) {
+		"worker 遺失": func(ctx context.Context, t *testing.T, d *db.DB, answer ids.AgentRunID) {
 			if _, err := reconciler(d).Reconcile(ctx, &fakeStates{states: map[int64]rivertype.JobState{}}); err != nil {
 				t.Fatal(err)
 			}
 		},
-		"買家取消": func(ctx context.Context, t *testing.T, d *db.DB, answer uuid.UUID) {
+		"買家取消": func(ctx context.Context, t *testing.T, d *db.DB, answer ids.AgentRunID) {
 			start(ctx, t, d, answer)
 			c := run.Canceller{DB: d, Ledger: ledger(d, now), Jobs: &recordingJobs{}}
 			if _, err := c.Cancel(ctx, idfixture.Buyer(1), answer); err != nil {
@@ -551,7 +551,7 @@ func TestAnswerRunThatAsksAgainResolvesTheOldInterruptAndLeavesOnlyTheNewOnePend
 	}
 	start(ctx, t, d, answer)
 	l := ledger(d, now)
-	next, err := l.Interrupt(ctx, run.InterruptInput{ID: uuid.NewV7(), RunID: answer, Payload: []byte(`{"question":"顏色？"}`), TurnResultEvent: []byte(`{"turn_result":{}}`)})
+	next, err := l.Interrupt(ctx, run.InterruptInput{ID: ids.New[ids.AgentInterruptID](uuid.NewV7), RunID: answer, Payload: []byte(`{"question":"顏色？"}`), TurnResultEvent: []byte(`{"turn_result":{}}`)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -605,7 +605,7 @@ func TestAtMostOnePendingInterruptPerRequest(t *testing.T) {
 	s := submitter(d, &recordingJobs{}, wide())
 	_, _, req := waitingParent(ctx, t, d, s, idfixture.Buyer(1))
 	other := seedRun(ctx, t, d, req, idfixture.Buyer(1), run.StatusRunning, nil)
-	if _, err := ledger(d, now).Interrupt(ctx, run.InterruptInput{ID: uuid.NewV7(), RunID: other, Payload: []byte(`{}`)}); err == nil {
+	if _, err := ledger(d, now).Interrupt(ctx, run.InterruptInput{ID: ids.New[ids.AgentInterruptID](uuid.NewV7), RunID: other, Payload: []byte(`{}`)}); err == nil {
 		t.Fatal("同一個需求已有 PENDING 中斷，第二筆要被唯一索引擋下")
 	}
 	if runOf(ctx, t, d, other).Status != run.StatusRunning || pendingInterrupts(ctx, t, d, req) != 1 {
@@ -653,7 +653,7 @@ func TestSubmitSupersedesTheWaitingRunOfTheSameRequestEvenWithoutAConversation(t
 		t.Fatal("同一個需求的新一輪要取代等待中的 run 並取消它的 PENDING 中斷，不論對話")
 	}
 	start(ctx, t, d, nextID)
-	if _, err := ledger(d, now).Interrupt(ctx, run.InterruptInput{ID: uuid.NewV7(), RunID: nextID, Payload: []byte(`{}`)}); err != nil {
+	if _, err := ledger(d, now).Interrupt(ctx, run.InterruptInput{ID: ids.New[ids.AgentInterruptID](uuid.NewV7), RunID: nextID, Payload: []byte(`{}`)}); err != nil {
 		t.Fatalf("取代之後新的一輪可以提出新問題：%v", err)
 	}
 }
@@ -749,7 +749,7 @@ func TestCandidateSearchChecksInProgressRunBeforePreparingTheCandidateSet(t *tes
 	}
 	in := searchInput(idfixture.Buyer(1), req)
 	prepare, prepared := in.PrepareCandidateSet, false
-	in.PrepareCandidateSet = func(ctx context.Context, q *store.Queries) (uuid.UUID, error) {
+	in.PrepareCandidateSet = func(ctx context.Context, q *store.Queries) (ids.CandidateSetID, error) {
 		prepared = true
 		return prepare(ctx, q)
 	}
@@ -786,7 +786,7 @@ func TestResumeReplayWithACandidateSearchRunsClientRequestIDIsInvalidInputNotAnI
 	if _, err := s.Submit(ctx, in); err != nil {
 		t.Fatal(err)
 	}
-	r := resumeInput(uuid.NewV7(), "L")
+	r := resumeInput(ids.New[ids.AgentInterruptID](uuid.NewV7), "L")
 	r.ClientRequestID = in.ClientRequestID
 	if _, err := s.Resume(ctx, r); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("err = %v，要 INVALID_ARGUMENT", err)

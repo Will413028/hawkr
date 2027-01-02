@@ -587,9 +587,9 @@ func operationInput(sessionID ids.DelegationSessionID, key string) model.Operati
 	}
 }
 
-func (f *fixture) succeeded(t *testing.T, in model.OperationAuditInput) uuid.UUID {
+func (f *fixture) succeeded(t *testing.T, in model.OperationAuditInput) ids.AdminAuditLogID {
 	t.Helper()
-	in.AuditID = uuid.NewV7()
+	in.AuditID = ids.New[ids.AdminAuditLogID](uuid.NewV7)
 	if err := f.m.audit.RecordOperation(context.Background(), in, model.OperationOutcome{ResourceID: in.ResourceID, ResourceName: in.ResourceName}); err != nil {
 		t.Fatal(err)
 	}
@@ -606,7 +606,7 @@ func (f *fixture) failed(t *testing.T, s DelegationSession, in model.OperationAu
 	}
 }
 
-func (f *fixture) auditRow(t *testing.T, id uuid.UUID) AuditLog {
+func (f *fixture) auditRow(t *testing.T, id ids.AdminAuditLogID) AuditLog {
 	t.Helper()
 	p, err := f.m.DelegationAuditLogs(context.Background(), AuditLogFilter{}, DelegationPaging{PageSize: 50})
 	if err != nil {
@@ -629,7 +629,7 @@ func TestRecordedOperationCarriesTheOutcomeAndSessionReason(t *testing.T) {
 	s := f.start(t, startInput(admin, testStore, "ik-1"))
 
 	in := operationInput(s.Session.ID, "ik-outcome")
-	in.ResourceVersionBefore, in.AuditID = ptr(int64(12)), uuid.NewV7()
+	in.ResourceVersionBefore, in.AuditID = ptr(int64(12)), ids.New[ids.AdminAuditLogID](uuid.NewV7)
 	if err := f.m.audit.RecordOperation(ctx, in, model.OperationOutcome{VersionAfter: 13, ChangedFields: []ChangedField{{Field: "title", Label: "標題", Before: "舊的", After: "新的"}}}); err != nil {
 		t.Fatal(err)
 	}

@@ -55,7 +55,7 @@ SELECT EXISTS (
 `
 
 type ConversationExpirableParams struct {
-	ID      uuid.UUID
+	ID      ids.ProcurementConversationID
 	BuyerID ids.BuyerID
 	Cutoff  time.Time
 	Today   time.Time
@@ -116,7 +116,7 @@ const deleteRequestRow = `-- name: DeleteRequestRow :execrows
 DELETE FROM procurement.requests WHERE id = $1
 `
 
-func (q *Queries) DeleteRequestRow(ctx context.Context, id uuid.UUID) (int64, error) {
+func (q *Queries) DeleteRequestRow(ctx context.Context, id ids.ProcurementRequestID) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteRequestRow, id)
 	if err != nil {
 		return 0, err
@@ -135,7 +135,7 @@ ON CONFLICT (buyer_id, client_request_id) DO UPDATE SET deleted_at = EXCLUDED.de
 
 type DeleteRequestRunsParams struct {
 	Now       time.Time
-	RequestID uuid.UUID
+	RequestID ids.ProcurementRequestID
 }
 
 func (q *Queries) DeleteRequestRuns(ctx context.Context, arg DeleteRequestRunsParams) (int64, error) {
@@ -150,7 +150,7 @@ const deleteRequestTurns = `-- name: DeleteRequestTurns :execrows
 DELETE FROM procurement.turns WHERE request_id = $1
 `
 
-func (q *Queries) DeleteRequestTurns(ctx context.Context, requestID uuid.UUID) (int64, error) {
+func (q *Queries) DeleteRequestTurns(ctx context.Context, requestID ids.ProcurementRequestID) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteRequestTurns, requestID)
 	if err != nil {
 		return 0, err
@@ -187,7 +187,7 @@ type ListExpiredConversationsParams struct {
 }
 
 type ListExpiredConversationsRow struct {
-	ID        uuid.UUID
+	ID        ids.ProcurementConversationID
 	BuyerID   ids.BuyerID
 	UpdatedAt time.Time
 }
@@ -221,9 +221,9 @@ const lockConversationRow = `-- name: LockConversationRow :one
 SELECT id FROM procurement.conversations WHERE id = $1 FOR UPDATE
 `
 
-func (q *Queries) LockConversationRow(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+func (q *Queries) LockConversationRow(ctx context.Context, id ids.ProcurementConversationID) (ids.ProcurementConversationID, error) {
 	row := q.db.QueryRow(ctx, lockConversationRow, id)
-	var id_2 uuid.UUID
+	var id_2 ids.ProcurementConversationID
 	err := row.Scan(&id_2)
 	return id_2, err
 }
@@ -232,15 +232,15 @@ const lockRequestRevisions = `-- name: LockRequestRevisions :many
 SELECT id FROM procurement.request_revisions WHERE request_id = $1 ORDER BY id FOR UPDATE
 `
 
-func (q *Queries) LockRequestRevisions(ctx context.Context, requestID uuid.UUID) ([]uuid.UUID, error) {
+func (q *Queries) LockRequestRevisions(ctx context.Context, requestID ids.ProcurementRequestID) ([]ids.RequestRevisionID, error) {
 	rows, err := q.db.Query(ctx, lockRequestRevisions, requestID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.RequestRevisionID{}
 	for rows.Next() {
-		var id uuid.UUID
+		var id ids.RequestRevisionID
 		if err := rows.Scan(&id); err != nil {
 			return nil, err
 		}
@@ -256,9 +256,9 @@ const lockRequestRow = `-- name: LockRequestRow :one
 SELECT id FROM procurement.requests WHERE id = $1 FOR UPDATE
 `
 
-func (q *Queries) LockRequestRow(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+func (q *Queries) LockRequestRow(ctx context.Context, id ids.ProcurementRequestID) (ids.ProcurementRequestID, error) {
 	row := q.db.QueryRow(ctx, lockRequestRow, id)
-	var id_2 uuid.UUID
+	var id_2 ids.ProcurementRequestID
 	err := row.Scan(&id_2)
 	return id_2, err
 }
@@ -279,7 +279,7 @@ const requestHasPublication = `-- name: RequestHasPublication :one
 SELECT EXISTS (SELECT 1 FROM procurement.rfq_publications WHERE request_id = $1) AS published
 `
 
-func (q *Queries) RequestHasPublication(ctx context.Context, requestID uuid.UUID) (bool, error) {
+func (q *Queries) RequestHasPublication(ctx context.Context, requestID ids.ProcurementRequestID) (bool, error) {
 	row := q.db.QueryRow(ctx, requestHasPublication, requestID)
 	var published bool
 	err := row.Scan(&published)

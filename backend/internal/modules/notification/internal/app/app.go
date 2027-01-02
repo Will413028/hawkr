@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log/slog"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
@@ -32,7 +31,7 @@ type Registry interface {
 }
 
 type Signals interface {
-	InboxChanged(ctx context.Context, accountID ids.AccountID, audience model.Audience, storeID ids.StoreID, hint model.StateHint, itemID uuid.UUID) error
+	InboxChanged(ctx context.Context, accountID ids.AccountID, audience model.Audience, storeID ids.StoreID, hint model.StateHint, itemID ids.InboxItemID) error
 }
 
 type Deps struct {
@@ -101,5 +100,5 @@ func (s *Service) inboxChanged(ctx context.Context, accountID ids.AccountID, aud
 	if storeID != nil {
 		sid = *storeID
 	}
-	return s.d.Signals.InboxChanged(ctx, accountID, model.Audience(audience), sid, model.StateHintNone, uuid.Nil())
+	return s.d.Signals.InboxChanged(ctx, accountID, model.Audience(audience), sid, model.StateHintNone, ids.InboxItemID{})
 }

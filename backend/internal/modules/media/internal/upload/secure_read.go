@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
@@ -218,7 +217,7 @@ func (s *Service) RewrapDEKs(ctx context.Context) (int, error) {
 func (s *Service) rewrapUploads(ctx context.Context, primary string) (int, error) {
 	var errs []error
 	total := 0
-	after := uuid.UUID{}
+	after := ids.UploadID{}
 	for {
 		rows, err := s.q(ctx).ListUploadsToRewrap(ctx, store.ListUploadsToRewrapParams{PrimaryKekID: &primary, AfterID: after, MaxRows: rewrapBatch})
 		if err != nil {

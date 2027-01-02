@@ -22,7 +22,7 @@ WHERE id = $3 AND state = 'UPLOADING' AND next_index = $4::integer AND expires_a
 type AdvanceSecureUploadParams struct {
 	ContentType *string
 	Now         time.Time
-	ID          uuid.UUID
+	ID          ids.UploadID
 	ChunkIndex  int32
 }
 
@@ -50,7 +50,7 @@ RETURNING asset_id
 
 type ClaimUploadParams struct {
 	Now time.Time
-	ID  uuid.UUID
+	ID  ids.UploadID
 }
 
 func (q *Queries) ClaimUpload(ctx context.Context, arg ClaimUploadParams) (*ids.AssetID, error) {
@@ -84,13 +84,13 @@ FROM media.upload_claims WHERE upload_id = $1
 `
 
 type GetClaimRow struct {
-	UploadID uuid.UUID
+	UploadID ids.UploadID
 	Kind     string
 	AssetID  *ids.AssetID
 	Here     bool
 }
 
-func (q *Queries) GetClaim(ctx context.Context, uploadID uuid.UUID) (GetClaimRow, error) {
+func (q *Queries) GetClaim(ctx context.Context, uploadID ids.UploadID) (GetClaimRow, error) {
 	row := q.db.QueryRow(ctx, getClaim, uploadID)
 	var i GetClaimRow
 	err := row.Scan(
@@ -122,7 +122,7 @@ const getUpload = `-- name: GetUpload :one
 SELECT id, token_hash, uploader_account_id, uploader_admin_id, delegated_store_id, visibility, declared_size, declared_content_type, declared_md5, state, reject_reason, tmp_key, final_key, asset_id, planned_asset_id, chunk_count, next_index, kek_id, wrapped_dek, expires_at, created_at, updated_at FROM media.staged_uploads WHERE id = $1
 `
 
-func (q *Queries) GetUpload(ctx context.Context, id uuid.UUID) (MediaStagedUpload, error) {
+func (q *Queries) GetUpload(ctx context.Context, id ids.UploadID) (MediaStagedUpload, error) {
 	row := q.db.QueryRow(ctx, getUpload, id)
 	var i MediaStagedUpload
 	err := row.Scan(
@@ -193,7 +193,7 @@ FROM media.staged_uploads AS u WHERE u.id = $1
 `
 
 type GetUploadViewRow struct {
-	ID                  uuid.UUID
+	ID                  ids.UploadID
 	TokenHash           []byte
 	UploaderAccountID   *ids.AccountID
 	UploaderAdminID     *ids.AdminID
@@ -218,7 +218,7 @@ type GetUploadViewRow struct {
 	Confirmed           bool
 }
 
-func (q *Queries) GetUploadView(ctx context.Context, id uuid.UUID) (GetUploadViewRow, error) {
+func (q *Queries) GetUploadView(ctx context.Context, id ids.UploadID) (GetUploadViewRow, error) {
 	row := q.db.QueryRow(ctx, getUploadView, id)
 	var i GetUploadViewRow
 	err := row.Scan(
@@ -255,7 +255,7 @@ VALUES ($1, 'CONFIRMED', $2, $3)
 `
 
 type InsertConfirmedClaimParams struct {
-	UploadID uuid.UUID
+	UploadID ids.UploadID
 	AssetID  *ids.AssetID
 	Now      time.Time
 }
@@ -276,7 +276,7 @@ VALUES (
 `
 
 type InsertCopyUploadParams struct {
-	ID                  uuid.UUID
+	ID                  ids.UploadID
 	TokenHash           []byte
 	UploaderAccountID   *ids.AccountID
 	UploaderAdminID     *ids.AdminID
@@ -355,7 +355,7 @@ VALUES (
 `
 
 type InsertSecureUploadParams struct {
-	ID                uuid.UUID
+	ID                ids.UploadID
 	TokenHash         []byte
 	UploaderAccountID *ids.AccountID
 	UploaderAdminID   *ids.AdminID
@@ -398,7 +398,7 @@ VALUES (
 `
 
 type InsertUploadParams struct {
-	ID                  uuid.UUID
+	ID                  ids.UploadID
 	TokenHash           []byte
 	UploaderAccountID   *ids.AccountID
 	UploaderAdminID     *ids.AdminID
@@ -449,12 +449,12 @@ LIMIT $2
 `
 
 type ListDeletingUploadsParams struct {
-	AfterID uuid.UUID
+	AfterID ids.UploadID
 	MaxRows int32
 }
 
 type ListDeletingUploadsRow struct {
-	ID             uuid.UUID
+	ID             ids.UploadID
 	TmpKey         *string
 	FinalKey       *string
 	AssetID        *ids.AssetID
@@ -538,7 +538,7 @@ type ListReclaimableUploadsParams struct {
 }
 
 type ListReclaimableUploadsRow struct {
-	ID        uuid.UUID
+	ID        ids.UploadID
 	ExpiresAt time.Time
 }
 
@@ -606,12 +606,12 @@ LIMIT $3
 
 type ListUploadsToRewrapParams struct {
 	PrimaryKekID *string
-	AfterID      uuid.UUID
+	AfterID      ids.UploadID
 	MaxRows      int32
 }
 
 type ListUploadsToRewrapRow struct {
-	ID             uuid.UUID
+	ID             ids.UploadID
 	PlannedAssetID *ids.AssetID
 	KekID          *string
 	WrappedDek     []byte
@@ -651,7 +651,7 @@ RETURNING asset_id, planned_asset_id
 
 type MarkReclaimedUploadDeletingParams struct {
 	Now time.Time
-	ID  uuid.UUID
+	ID  ids.UploadID
 }
 
 type MarkReclaimedUploadDeletingRow struct {
@@ -675,7 +675,7 @@ WHERE id = $3 AND state = 'UPLOADING' AND next_index = chunk_count
 type MarkSecureUploadReadyParams struct {
 	FinalKey *string
 	Now      time.Time
-	ID       uuid.UUID
+	ID       ids.UploadID
 }
 
 func (q *Queries) MarkSecureUploadReady(ctx context.Context, arg MarkSecureUploadReadyParams) (int64, error) {
@@ -693,7 +693,7 @@ WHERE id = $2 AND state = 'DELETING'
 
 type MarkUploadDeletedParams struct {
 	Now time.Time
-	ID  uuid.UUID
+	ID  ids.UploadID
 }
 
 func (q *Queries) MarkUploadDeleted(ctx context.Context, arg MarkUploadDeletedParams) (int64, error) {
@@ -713,7 +713,7 @@ WHERE id = $3 AND state = 'UPLOADED' AND expires_at > $2
 type MarkUploadReadyParams struct {
 	AssetID *ids.AssetID
 	Now     time.Time
-	ID      uuid.UUID
+	ID      ids.UploadID
 }
 
 func (q *Queries) MarkUploadReady(ctx context.Context, arg MarkUploadReadyParams) (int64, error) {
@@ -733,7 +733,7 @@ WHERE id = $3 AND state = 'UPLOADED'
 type MarkUploadRejectedParams struct {
 	Reason *string
 	Now    time.Time
-	ID     uuid.UUID
+	ID     ids.UploadID
 }
 
 func (q *Queries) MarkUploadRejected(ctx context.Context, arg MarkUploadRejectedParams) (int64, error) {
@@ -753,7 +753,7 @@ WHERE id = $3 AND state = 'PENDING' AND expires_at > $2
 type MarkUploadUploadedParams struct {
 	FinalKey *string
 	Now      time.Time
-	ID       uuid.UUID
+	ID       ids.UploadID
 }
 
 func (q *Queries) MarkUploadUploaded(ctx context.Context, arg MarkUploadUploadedParams) (int64, error) {
@@ -777,13 +777,13 @@ RETURNING upload_id
 
 type ReclaimUploadParams struct {
 	Now            time.Time
-	ID             uuid.UUID
+	ID             ids.UploadID
 	UploadedBefore time.Time
 }
 
-func (q *Queries) ReclaimUpload(ctx context.Context, arg ReclaimUploadParams) (uuid.UUID, error) {
+func (q *Queries) ReclaimUpload(ctx context.Context, arg ReclaimUploadParams) (ids.UploadID, error) {
 	row := q.db.QueryRow(ctx, reclaimUpload, arg.Now, arg.ID, arg.UploadedBefore)
-	var upload_id uuid.UUID
+	var upload_id ids.UploadID
 	err := row.Scan(&upload_id)
 	return upload_id, err
 }
@@ -797,7 +797,7 @@ WHERE id = $3 AND state = 'UPLOADING' AND next_index = 0
 type RejectSecureUploadAtFirstChunkParams struct {
 	Reason *string
 	Now    time.Time
-	ID     uuid.UUID
+	ID     ids.UploadID
 }
 
 func (q *Queries) RejectSecureUploadAtFirstChunk(ctx context.Context, arg RejectSecureUploadAtFirstChunkParams) (int64, error) {
@@ -817,7 +817,7 @@ type RewrapUploadParams struct {
 	NewKekID      *string
 	NewWrappedDek []byte
 	Now           time.Time
-	ID            uuid.UUID
+	ID            ids.UploadID
 	OldKekID      *string
 }
 

@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
+
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
@@ -25,8 +27,8 @@ func (s *Service) fanoutChunk() int {
 }
 
 type FanoutArgs struct {
-	IntentID uuid.UUID `json:"intent_id"`
-	AfterID  uuid.UUID `json:"after_id"`
+	IntentID ids.NotificationIntentID `json:"intent_id"`
+	AfterID  uuid.UUID                `json:"after_id"`
 }
 
 func (FanoutArgs) Kind() string { return "notification.fanout_intent" }
@@ -69,7 +71,7 @@ func (s *Service) Fanout(ctx context.Context, a FanoutArgs) error {
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
 		for _, t := range page.Items {
-			id := s.d.NewID()
+			id := ids.New[ids.NotificationIntentID](s.d.NewID)
 			_, err := q.InsertIntent(ctx, store.InsertIntentParams{
 				ID: id, Type: child, IdempotencyKey: registry.SpawnedKey(child, parent.IdempotencyKey, t.ID),
 				Params: t.Params, OccurredAt: parent.OccurredAt, CreatedAt: s.d.Now(),

@@ -2,7 +2,6 @@ package model
 
 import (
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
@@ -62,7 +61,7 @@ const (
 )
 
 type DelegationAuthorization struct {
-	ID                    uuid.UUID
+	ID                    ids.DelegationAuthorizationID
 	StoreID               ids.StoreID
 	Source                AuthorizationSource
 	SourceReference       string
@@ -84,8 +83,8 @@ type DelegationAuthorization struct {
 }
 
 type AuthorizationAuditEntry struct {
-	ID              uuid.UUID
-	AuthorizationID uuid.UUID
+	ID              ids.DelegationAuditLogID
+	AuthorizationID ids.DelegationAuthorizationID
 	StoreID         ids.StoreID
 	Action          AuthorizationAction
 	ActorAdminID    ids.AdminID

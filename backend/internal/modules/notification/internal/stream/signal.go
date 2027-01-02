@@ -98,9 +98,9 @@ func isHint(h model.StateHint) bool {
 	return false
 }
 
-func NotifyInbox(ctx context.Context, d *db.DB, key Key, storeID ids.StoreID, hint model.StateHint, itemID uuid.UUID) error {
+func NotifyInbox(ctx context.Context, d *db.DB, key Key, storeID ids.StoreID, hint model.StateHint, itemID ids.InboxItemID) error {
 	p := payload{V: payloadVersion, Kind: kindInbox, Account: key.AccountID, Audience: string(key.Audience), Store: storeID, Hint: string(hint)}
-	if itemID != uuid.Nil() {
+	if !itemID.IsZero() {
 		p.Item = itemID.String()
 	}
 	if _, err := decode(p.encode()); err != nil {

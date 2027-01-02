@@ -21,13 +21,13 @@ import (
 
 type StartInput struct {
 	BuyerID         ids.BuyerID
-	RequestID       uuid.UUID
+	RequestID       ids.ProcurementRequestID
 	ClientRequestID uuid.UUID
 }
 
 type Started struct {
-	RunID          uuid.UUID
-	CandidateSetID uuid.UUID
+	RunID          ids.AgentRunID
+	CandidateSetID ids.CandidateSetID
 	Status         string
 }
 
@@ -41,7 +41,7 @@ func (s Starter) Start(ctx context.Context, in StartInput) (Started, error) {
 		CheckRequest: func(ctx context.Context, q *store.Queries) error {
 			return s.check(ctx, q, in)
 		},
-		PrepareCandidateSet: func(ctx context.Context, q *store.Queries) (uuid.UUID, error) {
+		PrepareCandidateSet: func(ctx context.Context, q *store.Queries) (ids.CandidateSetID, error) {
 			return s.prepare(ctx, q, in)
 		},
 	})
@@ -78,21 +78,21 @@ func (s Starter) check(ctx context.Context, q *store.Queries, in StartInput) err
 	return nil
 }
 
-func (s Starter) prepare(ctx context.Context, q *store.Queries, in StartInput) (uuid.UUID, error) {
+func (s Starter) prepare(ctx context.Context, q *store.Queries, in StartInput) (ids.CandidateSetID, error) {
 	buyer := in.BuyerID
 	rev, err := q.GetActiveRevision(ctx, store.GetActiveRevisionParams{RequestID: in.RequestID, BuyerID: &buyer})
 	if err != nil {
-		return uuid.UUID{}, fmt.Errorf("search：讀取現行版本：%w", err)
+		return ids.CandidateSetID{}, fmt.Errorf("search：讀取現行版本：%w", err)
 	}
 	if _, err := queryOf(rev); err != nil {
-		return uuid.UUID{}, notReady()
+		return ids.CandidateSetID{}, notReady()
 	}
 	if slots.FromRevision(rev).Destination == nil {
-		return uuid.UUID{}, notReady()
+		return ids.CandidateSetID{}, notReady()
 	}
-	id := uuid.NewV7()
+	id := ids.New[ids.CandidateSetID](uuid.NewV7)
 	if err := q.InsertCandidateSet(ctx, store.InsertCandidateSetParams{ID: id, RequestID: in.RequestID, RequestRevisionID: rev.ID, BuyerID: in.BuyerID.UUID(), Now: s.Submitter.Ledger.Now()}); err != nil {
-		return uuid.UUID{}, fmt.Errorf("search：建立候選集：%w", err)
+		return ids.CandidateSetID{}, fmt.Errorf("search：建立候選集：%w", err)
 	}
 	return id, nil
 }

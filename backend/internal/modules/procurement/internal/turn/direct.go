@@ -34,10 +34,10 @@ type Direct struct {
 }
 
 type commandKey struct {
-	request  uuid.UUID
+	request  ids.ProcurementRequestID
 	source   string
 	message  string
-	expected uuid.UUID
+	expected ids.RequestRevisionID
 	slot     model.SlotKey
 }
 
@@ -49,13 +49,13 @@ type directState struct {
 
 type command struct {
 	buyer           ids.BuyerID
-	request         uuid.UUID
+	request         ids.ProcurementRequestID
 	clientRequestID uuid.UUID
-	expected        uuid.UUID
+	expected        ids.RequestRevisionID
 	key             commandKey
 	history         bool
 	images          *[]ReferenceImageInput
-	compute         func(context.Context, *store.Queries, directState) (decision, uuid.UUID, error)
+	compute         func(context.Context, *store.Queries, directState) (decision, ids.RequestRevisionID, error)
 	imageCount      int
 }
 
@@ -85,14 +85,14 @@ func (d Direct) Answer(ctx context.Context, in AnswerSlotInput) ([]byte, error) 
 			return nil, err
 		}
 	}
-	c.compute = func(ctx context.Context, q *store.Queries, st directState) (decision, uuid.UUID, error) {
+	c.compute = func(ctx context.Context, q *store.Queries, st directState) (decision, ids.RequestRevisionID, error) {
 		p := plan
 		if in.ReferenceImages != nil {
-			ids, err := d.attach(ctx, q, in)
+			imageIDs, err := d.attach(ctx, q, in)
 			if err != nil {
-				return decision{}, uuid.UUID{}, err
+				return decision{}, ids.RequestRevisionID{}, err
 			}
-			p.imageIDs = &ids
+			p.imageIDs = &imageIDs
 		}
 		dec, err := answerDecision(in.Locale, d.Now(), st.prior, p, res)
 		if c.imageCount > 0 {
@@ -128,10 +128,10 @@ func (d Direct) Rewind(ctx context.Context, in RewindInput) ([]byte, error) {
 		key:     commandKey{request: in.RequestID, source: sourceRewind, expected: in.ExpectedRevisionID, slot: slot},
 		history: true,
 	}
-	c.compute = func(ctx context.Context, q *store.Queries, st directState) (decision, uuid.UUID, error) {
+	c.compute = func(ctx context.Context, q *store.Queries, st directState) (decision, ids.RequestRevisionID, error) {
 		target, err := rewindTarget(uitext.LocaleFrom(ctx), st.revisions, st.active, slot)
 		if err != nil {
-			return decision{}, uuid.UUID{}, err
+			return decision{}, ids.RequestRevisionID{}, err
 		}
 		next := slots.FromRevision(*target)
 		return rewindDecision(in.Locale, st.prior, next, slot), target.ID, nil
@@ -192,7 +192,7 @@ func (d Direct) sameCommand(ctx context.Context, q *store.Queries, t store.Procu
 	return t.CommandSlot != nil && *t.CommandSlot == string(k.slot), nil
 }
 
-func hasRevision(revs []store.ProcurementRequestRevision, no int32, id uuid.UUID) bool {
+func hasRevision(revs []store.ProcurementRequestRevision, no int32, id ids.RequestRevisionID) bool {
 	for _, r := range revs {
 		if r.RevisionNo == no {
 			return r.ID == id
@@ -221,8 +221,8 @@ func (d Direct) execute(ctx context.Context, c command, source, message string) 
 			return err
 		}
 		now := d.Now()
-		id := turnIDs{request: c.request, conversation: conv.ID, revision: uuid.NewV7(), turn: uuid.NewV7()}
-		tr, err := turnResultWire(dec, id, now, uuid.UUID{})
+		id := turnIDs{request: c.request, conversation: conv.ID, revision: ids.New[ids.RequestRevisionID](uuid.NewV7), turn: ids.New[ids.TurnID](uuid.NewV7)}
+		tr, err := turnResultWire(dec, id, now, ids.AgentInterruptID{})
 		if err != nil {
 			return err
 		}

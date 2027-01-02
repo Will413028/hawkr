@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"time"
 
-	"uuid"
-
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
@@ -43,7 +41,7 @@ func (p Purger) Purge(ctx context.Context) (int64, error) {
 		err := p.DB.InTx(ctx, func(ctx context.Context) error {
 			runs, events, last = 0, 0, after
 			q := store.New(p.DB.Conn(ctx))
-			rows, err := q.LockExpirableRuns(ctx, store.LockExpirableRunsParams{Cutoff: cutoff, AfterCompletedAt: after.completedAt, AfterID: after.id, Batch: purgeBatch})
+			rows, err := q.LockExpirableRuns(ctx, store.LockExpirableRunsParams{Cutoff: cutoff, AfterCompletedAt: after.completedAt, AfterID: after.id.UUID(), Batch: purgeBatch})
 			if err != nil || len(rows) == 0 {
 				return err
 			}
@@ -51,12 +49,12 @@ func (p Purger) Purge(ctx context.Context) (int64, error) {
 			if err != nil {
 				return err
 			}
-			var due []uuid.UUID
+			var due []ids.AgentRunID
 			for _, r := range free {
 				due = append(due, r.ID)
 			}
 			if len(due) > 0 {
-				if events, err = q.ExpireEventsOfRuns(ctx, due); err != nil {
+				if events, err = q.ExpireEventsOfRuns(ctx, ids.UUIDs(due)); err != nil {
 					return err
 				}
 			}
@@ -73,7 +71,7 @@ func (p Purger) Purge(ctx context.Context) (int64, error) {
 
 type expiredRun struct {
 	completedAt time.Time
-	id          uuid.UUID
+	id          ids.AgentRunID
 }
 
 func drainExpired(ctx context.Context, step func(context.Context) (runs, events int64, err error)) (int64, error) {

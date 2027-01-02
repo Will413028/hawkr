@@ -20,10 +20,10 @@ import (
 
 type Module interface {
 	ListSellerPublications(ctx context.Context, storeID ids.StoreID, pageSize int32, pageToken string) (procurement.SellerPublicationPage, error)
-	GetSellerPublication(ctx context.Context, storeID ids.StoreID, publicationID uuid.UUID) (procurement.SellerPublicationDetail, error)
+	GetSellerPublication(ctx context.Context, storeID ids.StoreID, publicationID ids.RfqPublicationID) (procurement.SellerPublicationDetail, error)
 	SubmitSellerResponse(ctx context.Context, in procurement.SubmitSellerResponseInput) (procurement.SellerResponseVersion, error)
-	WithdrawSellerResponse(ctx context.Context, storeID ids.StoreID, publicationID, sellerResponseID uuid.UUID, expectedVersion, reasonCode string) (procurement.SellerResponseClosure, error)
-	DeclineRfqPublication(ctx context.Context, storeID ids.StoreID, publicationID uuid.UUID, reasonCode string) (procurement.SellerResponseClosure, error)
+	WithdrawSellerResponse(ctx context.Context, storeID ids.StoreID, publicationID ids.RfqPublicationID, sellerResponseID ids.SellerResponseID, expectedVersion, reasonCode string) (procurement.SellerResponseClosure, error)
+	DeclineRfqPublication(ctx context.Context, storeID ids.StoreID, publicationID ids.RfqPublicationID, reasonCode string) (procurement.SellerResponseClosure, error)
 }
 
 type App struct {
@@ -125,7 +125,7 @@ func (h *App) ListSellerPublications(ctx context.Context, req *connect.Request[p
 }
 
 func (h *App) GetSellerPublication(ctx context.Context, req *connect.Request[pb.GetSellerPublicationRequest]) (*connect.Response[pb.GetSellerPublicationResponse], error) {
-	publicationID, err := rpc.ParseUUID("publication_id", req.Msg.GetPublicationId())
+	publicationID, err := rpc.ParseEntityUUID[ids.RfqPublicationID]("publication_id", req.Msg.GetPublicationId())
 	if err != nil {
 		return nil, err
 	}
@@ -147,7 +147,7 @@ func (h *App) GetSellerPublication(ctx context.Context, req *connect.Request[pb.
 
 func (h *App) SubmitSellerResponse(ctx context.Context, req *connect.Request[pb.SubmitSellerResponseRequest]) (*connect.Response[pb.SubmitSellerResponseResponse], error) {
 	msg := req.Msg
-	publicationID, err := rpc.ParseUUID("publication_id", msg.GetPublicationId())
+	publicationID, err := rpc.ParseEntityUUID[ids.RfqPublicationID]("publication_id", msg.GetPublicationId())
 	if err != nil {
 		return nil, err
 	}
@@ -183,11 +183,11 @@ func (h *App) SubmitSellerResponse(ctx context.Context, req *connect.Request[pb.
 
 func (h *App) WithdrawSellerResponse(ctx context.Context, req *connect.Request[pb.WithdrawSellerResponseRequest]) (*connect.Response[pb.WithdrawSellerResponseResponse], error) {
 	msg := req.Msg
-	publicationID, err := rpc.ParseUUID("publication_id", msg.GetPublicationId())
+	publicationID, err := rpc.ParseEntityUUID[ids.RfqPublicationID]("publication_id", msg.GetPublicationId())
 	if err != nil {
 		return nil, err
 	}
-	responseID, err := rpc.ParseUUID("seller_response_id", msg.GetSellerResponseId())
+	responseID, err := rpc.ParseEntityUUID[ids.SellerResponseID]("seller_response_id", msg.GetSellerResponseId())
 	if err != nil {
 		return nil, err
 	}
@@ -208,7 +208,7 @@ func (h *App) WithdrawSellerResponse(ctx context.Context, req *connect.Request[p
 
 func (h *App) DeclineRfqPublication(ctx context.Context, req *connect.Request[pb.DeclineRfqPublicationRequest]) (*connect.Response[pb.DeclineRfqPublicationResponse], error) {
 	msg := req.Msg
-	publicationID, err := rpc.ParseUUID("publication_id", msg.GetPublicationId())
+	publicationID, err := rpc.ParseEntityUUID[ids.RfqPublicationID]("publication_id", msg.GetPublicationId())
 	if err != nil {
 		return nil, err
 	}

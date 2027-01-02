@@ -5,7 +5,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
@@ -38,7 +37,7 @@ type SellerFacingInput struct {
 	Item               string
 	ItemLabel          string
 	Spec               string
-	ReferenceImageIDs  []uuid.UUID
+	ReferenceImageIDs  []ids.ReferenceImageID
 	Quantity           *int32
 	Unit               *string
 	DeliveryArea       DeliveryArea
@@ -81,19 +80,19 @@ func SellerFacing(in SellerFacingInput) (string, error) {
 }
 
 type sellerV3 struct {
-	SchemaVersion      string         `json:"schemaVersion"`
-	Item               string         `json:"item"`
-	ItemLabel          string         `json:"itemLabel"`
-	Spec               string         `json:"spec"`
-	ReferenceImageIDs  []uuid.UUID    `json:"referenceImageIds,omitempty"`
-	Quantity           *int32         `json:"quantity"`
-	Unit               *string        `json:"unit"`
-	DeliveryArea       deliveryAreaV3 `json:"deliveryArea"`
-	DeliveryDate       *string        `json:"deliveryDate"`
-	ResponseDeadline   *string        `json:"responseDeadline"`
-	BuyerNote          string         `json:"buyerNote"`
-	ExactMatchRequired bool           `json:"exactMatchRequired"`
-	Range              sellerRangeV3  `json:"buyerRequestedRange"`
+	SchemaVersion      string                 `json:"schemaVersion"`
+	Item               string                 `json:"item"`
+	ItemLabel          string                 `json:"itemLabel"`
+	Spec               string                 `json:"spec"`
+	ReferenceImageIDs  []ids.ReferenceImageID `json:"referenceImageIds,omitempty"`
+	Quantity           *int32                 `json:"quantity"`
+	Unit               *string                `json:"unit"`
+	DeliveryArea       deliveryAreaV3         `json:"deliveryArea"`
+	DeliveryDate       *string                `json:"deliveryDate"`
+	ResponseDeadline   *string                `json:"responseDeadline"`
+	BuyerNote          string                 `json:"buyerNote"`
+	ExactMatchRequired bool                   `json:"exactMatchRequired"`
+	Range              sellerRangeV3          `json:"buyerRequestedRange"`
 }
 
 type sellerRangeV3 struct {

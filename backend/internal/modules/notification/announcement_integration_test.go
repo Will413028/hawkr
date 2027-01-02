@@ -225,15 +225,15 @@ func (f *announceFixture) scan(t *testing.T, sql string, args ...any) int {
 	return n
 }
 
-func (f *announceFixture) inboxRows(t *testing.T, announcement uuid.UUID) int {
+func (f *announceFixture) inboxRows(t *testing.T, announcement ids.AnnouncementID) int {
 	return f.scan(t, `SELECT count(*) FROM notification.inbox_items WHERE announcement_id = $1`, announcement)
 }
 
-func (f *announceFixture) inboxRowFor(t *testing.T, announcement uuid.UUID, account ids.AccountID) int {
+func (f *announceFixture) inboxRowFor(t *testing.T, announcement ids.AnnouncementID, account ids.AccountID) int {
 	return f.scan(t, `SELECT count(*) FROM notification.inbox_items WHERE announcement_id = $1 AND account_id = $2`, announcement, account)
 }
 
-func (f *announceFixture) pushRows(t *testing.T, announcement uuid.UUID) int {
+func (f *announceFixture) pushRows(t *testing.T, announcement ids.AnnouncementID) int {
 	return f.scan(t, `SELECT count(*) FROM notification.deliveries WHERE intent_id = $1 AND channel = 'PUSH' AND status = 'PENDING'`, announcement)
 }
 
@@ -444,20 +444,20 @@ func TestCreateValidatesAudiencesTitleAndBody(t *testing.T) {
 
 func TestListAnnouncementsPagesNewestFirst(t *testing.T) {
 	f := setupAnnounce(t, 0)
-	var ids []uuid.UUID
+	var created []ids.AnnouncementID
 	for i := range 3 {
 		a := f.create(t, announce.CreateInput{Audiences: []string{"STORE"}, Title: string(rune('A' + i)), Body: "b"})
-		ids = append(ids, a.ID)
+		created = append(created, a.ID)
 	}
 	p1, err := f.svc.List(context.Background(), nil, 2)
 	if err != nil || len(p1.Announcements) != 2 || p1.Next == nil {
 		t.Fatalf("第一頁 = %+v, %v", p1, err)
 	}
-	if p1.Announcements[0].ID != ids[2] || p1.Announcements[1].ID != ids[1] {
-		t.Errorf("要新到舊：%v", []uuid.UUID{p1.Announcements[0].ID, p1.Announcements[1].ID})
+	if p1.Announcements[0].ID != created[2] || p1.Announcements[1].ID != created[1] {
+		t.Errorf("要新到舊：%v", []ids.AnnouncementID{p1.Announcements[0].ID, p1.Announcements[1].ID})
 	}
 	p2, err := f.svc.List(context.Background(), p1.Next, 2)
-	if err != nil || len(p2.Announcements) != 1 || p2.Next != nil || p2.Announcements[0].ID != ids[0] {
+	if err != nil || len(p2.Announcements) != 1 || p2.Next != nil || p2.Announcements[0].ID != created[0] {
 		t.Fatalf("第二頁 = %+v, %v", p2, err)
 	}
 	if _, err := f.svc.List(context.Background(), nil, -1); apperr.KindOf(err) != apperr.KindInvalidInput {
@@ -639,14 +639,14 @@ func TestAnnouncementFanOutSignalsTheRecipientsStream(t *testing.T) {
 	a := f.create(t, announce.CreateInput{Audiences: []string{"BUYER"}})
 	f.drain(t)
 	ev := next()
-	var rowID uuid.UUID
+	var rowID ids.InboxItemID
 	if err := f.db.Pool().QueryRow(context.Background(), `SELECT id FROM notification.inbox_items WHERE announcement_id = $1 AND account_id = $2`, a.ID, acct).Scan(&rowID); err != nil {
 		t.Fatal(err)
 	}
 	if ev.Inbox == nil || ev.Inbox.UnreadCount != 1 || ev.Inbox.LatestItemID == nil || *ev.Inbox.LatestItemID != rowID {
 		t.Fatalf("訂閱者應收到未讀 1 與公告列 %s：%+v", rowID, ev)
 	}
-	if !slices.Equal(ev.Inbox.NewItemIDs, []uuid.UUID{rowID}) {
+	if !slices.Equal(ev.Inbox.NewItemIDs, []ids.InboxItemID{rowID}) {
 		t.Fatalf("公告扇出的訊號應帶這個收件人的新列 ID %s：%+v", rowID, ev.Inbox)
 	}
 }

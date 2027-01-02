@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"slices"
-	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -23,7 +22,7 @@ type ProspectModule interface {
 	Prospects(context.Context, model.ProspectListInput) (model.ProspectPage, error)
 	CreateProspect(context.Context, model.CreateProspectInput) (model.Prospect, error)
 	PreviewProspect(context.Context, model.ProspectPreviewInput) ([]model.ProspectMatch, error)
-	Prospect(ctx context.Context, id uuid.UUID) (model.Prospect, error)
+	Prospect(ctx context.Context, id ids.ProspectID) (model.Prospect, error)
 	UpdateProspect(context.Context, model.UpdateProspectInput) (model.Prospect, error)
 	ArchiveProspect(context.Context, model.ArchiveProspectInput) (model.Prospect, error)
 	RestoreProspect(context.Context, model.RestoreProspectInput) (model.Prospect, error)
@@ -114,11 +113,11 @@ func toContacts(in []*adminpb.ProspectContact) []model.ContactPoint {
 	return out
 }
 
-func confirmedDistinct(raw []string, path string) ([]uuid.UUID, error) {
-	var out []uuid.UUID
+func confirmedDistinct(raw []string, path string) ([]ids.ProspectID, error) {
+	var out []ids.ProspectID
 	for i, s := range raw {
 		element := fmt.Sprintf("%s[%d]", path, i)
-		id, err := rpc.ParseUUID(element, s)
+		id, err := rpc.ParseEntityUUID[ids.ProspectID](element, s)
 		if err != nil {
 			return nil, rpc.WithFieldPaths(apperr.DeveloperOnly(apperr.KindInvalidInput, element+" must be a valid ID").On(element), rpc.FieldPaths{path + "[]": path + "[]"})
 		}
@@ -152,7 +151,7 @@ func (h *Prospects) ListProspects(ctx context.Context, req *connect.Request[admi
 	if err != nil {
 		return nil, err
 	}
-	if after != nil && (after.ProspectID == uuid.Nil() || after.UpdatedAt.IsZero()) {
+	if after != nil && (after.ProspectID.IsZero() || after.UpdatedAt.IsZero()) {
 		return nil, rpc.DeveloperError(connect.CodeInvalidArgument, "page_token is not valid")
 	}
 	in.After = after
@@ -232,7 +231,7 @@ func (h *Prospects) PreviewProspect(ctx context.Context, req *connect.Request[ad
 }
 
 func (h *Prospects) GetProspect(ctx context.Context, req *connect.Request[adminpb.GetProspectRequest]) (*connect.Response[adminpb.GetProspectResponse], error) {
-	id, err := rpc.ParseUUID("id", req.Msg.GetId())
+	id, err := rpc.ParseEntityUUID[ids.ProspectID]("id", req.Msg.GetId())
 	if err != nil {
 		return nil, err
 	}
@@ -256,7 +255,7 @@ func (h *Prospects) UpdateProspect(ctx context.Context, req *connect.Request[adm
 	if msg == nil {
 		return nil, rpc.DeveloperFieldError("prospect", "prospect is required")
 	}
-	id, err := rpc.ParseUUID("prospect.id", msg.GetId())
+	id, err := rpc.ParseEntityUUID[ids.ProspectID]("prospect.id", msg.GetId())
 	if err != nil {
 		return nil, err
 	}
@@ -342,7 +341,7 @@ func (h *Prospects) ArchiveProspect(ctx context.Context, req *connect.Request[ad
 	if err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseUUID("id", req.Msg.GetId())
+	id, err := rpc.ParseEntityUUID[ids.ProspectID]("id", req.Msg.GetId())
 	if err != nil {
 		return nil, err
 	}
@@ -366,7 +365,7 @@ func (h *Prospects) RestoreProspect(ctx context.Context, req *connect.Request[ad
 	if err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseUUID("id", req.Msg.GetId())
+	id, err := rpc.ParseEntityUUID[ids.ProspectID]("id", req.Msg.GetId())
 	if err != nil {
 		return nil, err
 	}
@@ -391,11 +390,11 @@ func (h *Prospects) MergeProspects(ctx context.Context, req *connect.Request[adm
 		return nil, err
 	}
 	msg := req.Msg
-	winnerID, err := rpc.ParseUUID("winner_id", msg.GetWinnerId())
+	winnerID, err := rpc.ParseEntityUUID[ids.ProspectID]("winner_id", msg.GetWinnerId())
 	if err != nil {
 		return nil, err
 	}
-	loserID, err := rpc.ParseUUID("loser_id", msg.GetLoserId())
+	loserID, err := rpc.ParseEntityUUID[ids.ProspectID]("loser_id", msg.GetLoserId())
 	if err != nil {
 		return nil, err
 	}
@@ -425,7 +424,7 @@ func (h *Prospects) ConvertProspect(ctx context.Context, req *connect.Request[ad
 	if err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseUUID("id", req.Msg.GetId())
+	id, err := rpc.ParseEntityUUID[ids.ProspectID]("id", req.Msg.GetId())
 	if err != nil {
 		return nil, err
 	}
@@ -454,7 +453,7 @@ func (h *Prospects) ListProspectDuplicates(ctx context.Context, req *connect.Req
 	if err != nil {
 		return nil, err
 	}
-	if after != nil && (after.LeftID == uuid.Nil() || after.RightID == uuid.Nil() || after.LeftCreatedAt.IsZero() || after.RightCreatedAt.IsZero()) {
+	if after != nil && (after.LeftID.IsZero() || after.RightID.IsZero() || after.LeftCreatedAt.IsZero() || after.RightCreatedAt.IsZero()) {
 		return nil, rpc.DeveloperError(connect.CodeInvalidArgument, "page_token is not valid")
 	}
 	page, err := h.m.DuplicateProspects(ctx, req.Msg.GetPageSize(), after)
@@ -485,7 +484,7 @@ func (h *Prospects) ListProspectTaxIDMatches(ctx context.Context, req *connect.R
 	if err != nil {
 		return nil, err
 	}
-	if after != nil && (after.ProspectID == uuid.Nil() || after.StoreID.IsZero() || after.CreatedAt.IsZero()) {
+	if after != nil && (after.ProspectID.IsZero() || after.StoreID.IsZero() || after.CreatedAt.IsZero()) {
 		return nil, rpc.DeveloperError(connect.CodeInvalidArgument, "page_token is not valid")
 	}
 	page, err := h.m.ProspectTaxIDMatches(ctx, req.Msg.GetPageSize(), after)
@@ -514,11 +513,11 @@ func (h *Prospects) MarkProspectsDistinct(ctx context.Context, req *connect.Requ
 	if err != nil {
 		return nil, err
 	}
-	first, err := rpc.ParseUUID("first_prospect_id", req.Msg.GetFirstProspectId())
+	first, err := rpc.ParseEntityUUID[ids.ProspectID]("first_prospect_id", req.Msg.GetFirstProspectId())
 	if err != nil {
 		return nil, err
 	}
-	second, err := rpc.ParseUUID("second_prospect_id", req.Msg.GetSecondProspectId())
+	second, err := rpc.ParseEntityUUID[ids.ProspectID]("second_prospect_id", req.Msg.GetSecondProspectId())
 	if err != nil {
 		return nil, err
 	}

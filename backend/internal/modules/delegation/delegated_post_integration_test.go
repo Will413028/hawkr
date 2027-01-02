@@ -121,7 +121,7 @@ func wantFailureReason(t *testing.T, what string, got *string, want string) {
 
 type written struct {
 	Post       social.Post
-	AuditLogID uuid.UUID
+	AuditLogID ids.AdminAuditLogID
 	PublishAt  *time.Time
 }
 
@@ -266,7 +266,7 @@ func TestEveryDelegatedPostWriteLeavesOneSucceededAuditRow(t *testing.T) {
 		var (
 			result, origin, capability, resourceType, resourceID, requestID string
 			after                                                           *int64
-			id                                                              uuid.UUID
+			id                                                              ids.AdminAuditLogID
 		)
 		if err := f.db.Pool().QueryRow(ctx, `SELECT id, result, origin, capability, resource_type, resource_id, request_id,
 			resource_version_after FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND action = $2`, sid, w.action).
@@ -519,7 +519,7 @@ func TestScheduleWritesPostScheduleAuditAndThePublishInheritsItsReason(t *testin
 		t.Fatalf("排程 = %s %s %+v", kind, ref, s.Post.PendingSchedule)
 	}
 	f.publishDue(t, sched)
-	var auditID uuid.UUID
+	var auditID ids.AdminAuditLogID
 	if err := f.db.Pool().QueryRow(ctx, `SELECT id FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND request_id = $2`,
 		o.session.Session.ID, "schedule:"+sched.ID.String()).Scan(&auditID); err != nil {
 		t.Fatal(err)

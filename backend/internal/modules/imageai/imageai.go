@@ -5,7 +5,6 @@ import (
 	"embed"
 	"io/fs"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/imageai/internal/admin"
 	"github.com/Will413028/hawkr/backend/internal/modules/imageai/internal/limit"
@@ -177,15 +176,15 @@ func (m *Module) UpdateStyle(ctx context.Context, in UpdateStyleInput) (AdminSty
 	return m.admin.UpdateStyle(ctx, in)
 }
 
-func (m *Module) SetDefaultStyle(ctx context.Context, actor Actor, id uuid.UUID, version int64) (AdminStyle, error) {
+func (m *Module) SetDefaultStyle(ctx context.Context, actor Actor, id ids.ImageStyleID, version int64) (AdminStyle, error) {
 	return m.admin.SetDefault(ctx, actor, id, version)
 }
 
-func (m *Module) ReadStyleForAdmin(ctx context.Context, id uuid.UUID) (AdminStyle, error) {
+func (m *Module) ReadStyleForAdmin(ctx context.Context, id ids.ImageStyleID) (AdminStyle, error) {
 	return m.admin.Style(ctx, id)
 }
 
-func (m *Module) DeleteStyle(ctx context.Context, actor Actor, id uuid.UUID, version int64) error {
+func (m *Module) DeleteStyle(ctx context.Context, actor Actor, id ids.ImageStyleID, version int64) error {
 	return m.admin.DeleteStyle(ctx, actor, id, version)
 }
 

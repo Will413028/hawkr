@@ -8,10 +8,11 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-func (f *fixture) entries(response uuid.UUID) []int32 {
+func (f *fixture) entries(response ids.SellerResponseID) []int32 {
 	f.t.Helper()
 	rows, err := f.d.Pool().Query(f.t.Context(), `SELECT seller_response_version FROM procurement.buyer_shortlist_entries WHERE seller_response_id = $1`, response)
 	if err != nil {
@@ -70,7 +71,7 @@ func TestPutShortlistChecksOwnershipOfTheResponseAndTheVersion(t *testing.T) {
 	wantKind(t, err, apperr.KindNotFound)
 	_, err = f.service().PutShortlist(t.Context(), f.buyer, g.request, theirs, 1)
 	wantKind(t, err, apperr.KindNotFound)
-	_, err = f.service().PutShortlist(t.Context(), f.buyer, f.request, uuid.NewV7(), 1)
+	_, err = f.service().PutShortlist(t.Context(), f.buyer, f.request, ids.New[ids.SellerResponseID](uuid.NewV7), 1)
 	wantKind(t, err, apperr.KindNotFound)
 	for _, v := range []int32{0, -1} {
 		_, err = f.service().PutShortlist(t.Context(), f.buyer, f.request, r, v)
@@ -119,7 +120,7 @@ func TestDeleteShortlistOnlyTouchesTheBuyersOwnRequest(t *testing.T) {
 	if len(f.entries(theirs)) != 1 {
 		t.Fatal("別人的需求不能動")
 	}
-	_, err = f.service().DeleteShortlist(t.Context(), f.buyer, f.request, uuid.NewV7(), 1)
+	_, err = f.service().DeleteShortlist(t.Context(), f.buyer, f.request, ids.New[ids.SellerResponseID](uuid.NewV7), 1)
 	must(t, err)
 	_, err = f.service().DeleteShortlist(t.Context(), f.buyer, f.request, theirs, 0)
 	wantInvalid(t, err, "seller_response_version")

@@ -6,6 +6,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func (m *Module) RecordScheduledPublish(ctx context.Context, in model.ScheduledPublishAuditInput) error {
@@ -17,7 +18,7 @@ func (m *Module) RecordScheduledPublish(ctx context.Context, in model.ScheduledP
 	postID := in.PostID.String()
 	key := model.ScheduledPublishRequestID(in.ScheduleID)
 	err = q.InsertScheduledPublishAuditLog(ctx, store.InsertScheduledPublishAuditLogParams{
-		ID:                    m.d.NewID(),
+		ID:                    ids.New[ids.AdminAuditLogID](m.d.NewID),
 		SessionID:             s.ID,
 		ActorAdminID:          s.Actor.AdminID,
 		ActorDisplayName:      s.Actor.DisplayName,

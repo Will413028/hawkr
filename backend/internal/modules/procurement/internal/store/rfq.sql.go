@@ -40,7 +40,7 @@ RETURNING id, version, buyer_id, request_id, request_revision_id, currency, rang
 
 type ClaimApprovalForExecuteParams struct {
 	Now     time.Time
-	ID      uuid.UUID
+	ID      ids.PublicationApprovalID
 	Version int32
 	BuyerID *ids.BuyerID
 }
@@ -121,8 +121,8 @@ SELECT id, version, buyer_id, request_id, request_revision_id, currency, range_l
 `
 
 type GetApprovalParams struct {
-	ID        uuid.UUID
-	RequestID uuid.UUID
+	ID        ids.PublicationApprovalID
+	RequestID ids.ProcurementRequestID
 	BuyerID   *ids.BuyerID
 }
 
@@ -194,7 +194,7 @@ SELECT id, version, buyer_id, request_id, request_revision_id, currency, range_l
 `
 
 type GetApprovalForBuyerParams struct {
-	ID      uuid.UUID
+	ID      ids.PublicationApprovalID
 	BuyerID *ids.BuyerID
 }
 
@@ -232,7 +232,7 @@ ORDER BY created_at DESC, id DESC LIMIT 1
 `
 
 type GetLatestPendingApprovalByRequestParams struct {
-	RequestID uuid.UUID
+	RequestID ids.ProcurementRequestID
 	BuyerID   *ids.BuyerID
 	Now       time.Time
 }
@@ -276,16 +276,16 @@ LIMIT 1
 `
 
 type GetLatestPublicationByRequestParams struct {
-	RequestID uuid.UUID
+	RequestID ids.ProcurementRequestID
 	BuyerID   *ids.BuyerID
 }
 
 type GetLatestPublicationByRequestRow struct {
-	ID             uuid.UUID
+	ID             ids.RfqPublicationID
 	Version        int32
 	PublishedAt    time.Time
 	SchemaVersion  string
-	ApprovalID     uuid.UUID
+	ApprovalID     ids.PublicationApprovalID
 	RecipientCount int32
 	QueuedCount    int32
 }
@@ -310,7 +310,7 @@ SELECT id, buyer_id, request_id, publication_id, seller_response_id, seller_resp
 `
 
 type GetLiveAcceptanceParams struct {
-	RequestID uuid.UUID
+	RequestID ids.ProcurementRequestID
 	BuyerID   *ids.BuyerID
 }
 
@@ -349,7 +349,7 @@ SELECT id, version, buyer_id, request_id, request_revision_id, approval_id, appr
 `
 
 type GetPublicationParams struct {
-	ID      uuid.UUID
+	ID      ids.RfqPublicationID
 	BuyerID *ids.BuyerID
 }
 
@@ -409,7 +409,7 @@ SELECT id, publication_id, request_id, store_id, latest_version, withdrawn_versi
 `
 
 type GetSellerResponseParams struct {
-	PublicationID uuid.UUID
+	PublicationID ids.RfqPublicationID
 	StoreID       ids.StoreID
 }
 
@@ -449,9 +449,9 @@ ON CONFLICT DO NOTHING
 type InsertAcceptanceParams struct {
 	ID                        ids.QuoteAcceptanceID
 	BuyerID                   *ids.BuyerID
-	RequestID                 uuid.UUID
-	PublicationID             uuid.UUID
-	SellerResponseID          uuid.UUID
+	RequestID                 ids.ProcurementRequestID
+	PublicationID             ids.RfqPublicationID
+	SellerResponseID          ids.SellerResponseID
 	SellerResponseVersion     int32
 	SellerResponsePayloadHash string
 	SellerFacingHash          string
@@ -505,15 +505,15 @@ ON CONFLICT (buyer_id, client_request_id) DO NOTHING
 `
 
 type InsertApprovalParams struct {
-	ID                 uuid.UUID
+	ID                 ids.PublicationApprovalID
 	BuyerID            *ids.BuyerID
-	RequestID          uuid.UUID
-	RequestRevisionID  uuid.UUID
+	RequestID          ids.ProcurementRequestID
+	RequestRevisionID  ids.RequestRevisionID
 	Currency           string
 	RangeLowerAmount   int64
 	RangeUpperAmount   int64
 	BuyerNote          string
-	CandidateSetID     uuid.UUID
+	CandidateSetID     ids.CandidateSetID
 	ResponseDeadline   time.Time
 	ExactMatchRequired bool
 	SchemaVersion      string
@@ -552,7 +552,7 @@ VALUES ($1, $2, $3)
 `
 
 type InsertApprovalRecipientParams struct {
-	ApprovalID uuid.UUID
+	ApprovalID ids.PublicationApprovalID
 	Position   int32
 	StoreID    ids.StoreID
 }
@@ -568,8 +568,8 @@ VALUES ($1, $2, $3, $4, $5, $5)
 `
 
 type InsertInviteParams struct {
-	ID            uuid.UUID
-	PublicationID uuid.UUID
+	ID            ids.PublicationInviteID
+	PublicationID ids.RfqPublicationID
 	Position      int32
 	StoreID       ids.StoreID
 	Now           time.Time
@@ -594,11 +594,11 @@ ON CONFLICT DO NOTHING
 `
 
 type InsertPublicationParams struct {
-	ID                uuid.UUID
+	ID                ids.RfqPublicationID
 	BuyerID           *ids.BuyerID
-	RequestID         uuid.UUID
-	RequestRevisionID uuid.UUID
-	ApprovalID        uuid.UUID
+	RequestID         ids.ProcurementRequestID
+	RequestRevisionID ids.RequestRevisionID
+	ApprovalID        ids.PublicationApprovalID
 	ApprovalVersion   int32
 	SchemaVersion     string
 	ClientRequestID   uuid.UUID
@@ -629,9 +629,9 @@ VALUES ($1, $2, $3, $4, $5, $5)
 `
 
 type InsertSellerResponseParams struct {
-	ID            uuid.UUID
-	PublicationID uuid.UUID
-	RequestID     uuid.UUID
+	ID            ids.SellerResponseID
+	PublicationID ids.RfqPublicationID
+	RequestID     ids.ProcurementRequestID
 	StoreID       ids.StoreID
 	Now           time.Time
 }
@@ -655,7 +655,7 @@ ORDER BY r.position
 `
 
 type ListApprovalRecipientsParams struct {
-	ApprovalID uuid.UUID
+	ApprovalID ids.PublicationApprovalID
 	BuyerID    *ids.BuyerID
 }
 
@@ -687,7 +687,7 @@ ORDER BY i.position
 `
 
 type ListInvitesParams struct {
-	PublicationID uuid.UUID
+	PublicationID ids.RfqPublicationID
 	BuyerID       *ids.BuyerID
 }
 
@@ -726,7 +726,7 @@ WHERE id = $2 AND version = $3 AND state = 'EXECUTING'
 
 type MarkApprovalSucceededParams struct {
 	Now     time.Time
-	ID      uuid.UUID
+	ID      ids.PublicationApprovalID
 	Version int32
 }
 

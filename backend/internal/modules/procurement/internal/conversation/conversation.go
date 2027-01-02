@@ -11,8 +11,6 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"uuid"
-
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
@@ -41,11 +39,11 @@ type Service struct {
 }
 
 type token struct {
-	UpdatedAt int64     `json:"u"`
-	ID        uuid.UUID `json:"i"`
+	UpdatedAt int64                         `json:"u"`
+	ID        ids.ProcurementConversationID `json:"i"`
 }
 
-func encodeToken(t time.Time, id uuid.UUID) string {
+func encodeToken(t time.Time, id ids.ProcurementConversationID) string {
 	b, _ := json.Marshal(token{UpdatedAt: t.UnixMicro(), ID: id})
 	return base64.RawURLEncoding.EncodeToString(b)
 }
@@ -56,7 +54,7 @@ func decodeToken(raw string) (token, bool) {
 		return token{}, false
 	}
 	var t token
-	if err := json.Unmarshal(b, &t); err != nil || t.ID == (uuid.UUID{}) {
+	if err := json.Unmarshal(b, &t); err != nil || t.ID.IsZero() {
 		return token{}, false
 	}
 	if t.UpdatedAt < minTokenMicro {
@@ -87,7 +85,7 @@ func (s Service) List(ctx context.Context, buyerID ids.BuyerID, pageSize int32, 
 			return model.ConversationPage{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "page_token is not a valid page token").On("page_token")
 		}
 		rows, err = q.ListConversationsAfter(ctx, store.ListConversationsAfterParams{
-			BuyerID: buyerID, AfterUpdatedAt: time.UnixMicro(t.UpdatedAt).UTC(), AfterID: t.ID, PageSize: pageSize + 1,
+			BuyerID: buyerID, AfterUpdatedAt: time.UnixMicro(t.UpdatedAt).UTC(), AfterID: t.ID.UUID(), PageSize: pageSize + 1,
 		})
 	}
 	if err != nil {
@@ -120,7 +118,7 @@ func ValidTitle(l uitext.Locale, raw string) (string, error) {
 
 func isLineBreakOrControl(r rune) bool { return unicode.IsControl(r) || r == '\u2028' || r == '\u2029' }
 
-func (s Service) Rename(ctx context.Context, buyerID ids.BuyerID, id uuid.UUID, title string) error {
+func (s Service) Rename(ctx context.Context, buyerID ids.BuyerID, id ids.ProcurementConversationID, title string) error {
 	t, err := ValidTitle(uitext.LocaleFrom(ctx), title)
 	if err != nil {
 		return err
@@ -135,7 +133,7 @@ func (s Service) Rename(ctx context.Context, buyerID ids.BuyerID, id uuid.UUID, 
 	return nil
 }
 
-func (s Service) Delete(ctx context.Context, buyerID ids.BuyerID, id uuid.UUID) error {
+func (s Service) Delete(ctx context.Context, buyerID ids.BuyerID, id ids.ProcurementConversationID) error {
 	return s.DB.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.DB.Conn(ctx))
 		if err := q.LockBuyerSubmits(ctx, buyerID.UUID()); err != nil {
