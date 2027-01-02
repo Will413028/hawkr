@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/evidence"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
@@ -25,14 +26,14 @@ var clock = time.Date(2026, 12, 15, 0, 0, 0, 0, time.UTC)
 
 type fakeMedia struct {
 	mu    sync.Mutex
-	calls [][]uuid.UUID
+	calls [][]ids.AssetID
 	err   error
 }
 
-func (m *fakeMedia) MarkDeleted(_ context.Context, ids []uuid.UUID) error {
+func (m *fakeMedia) MarkDeleted(_ context.Context, assetIDs []ids.AssetID) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.calls = append(m.calls, slices.Clone(ids))
+	m.calls = append(m.calls, slices.Clone(assetIDs))
 	return m.err
 }
 
@@ -57,14 +58,13 @@ func newWorld(t *testing.T) *world {
 		DB: d, Registry: reg, Owner: preservation.OwnerSocial, Media: media,
 		Gate:   retention.NewGate(reg, partyfixture.DB(d)),
 		Policy: retention.Policy[evidence.Row]{Job: "test.cleanup_evidence_snapshots", Buyers: evidence.BuyersOf, Stores: evidence.StoresOf}, Now: func() time.Time { return clock },
-		SecureIDs: func(raw []byte) ([]uuid.UUID, error) {
+		SecureIDs: func(raw []byte) ([]ids.AssetID, error) {
 			if len(raw) == 0 {
 				return nil, nil
 			}
-			var out []uuid.UUID
+			var out []ids.AssetID
 			for off := 0; off+16 <= len(raw); off += 16 {
-				var id uuid.UUID
-				copy(id[:], raw[off:off+16])
+				id := ids.From[ids.AssetID](uuid.UUID(raw[off : off+16]))
 				out = append(out, id)
 			}
 			return out, nil
@@ -77,12 +77,13 @@ func newWorld(t *testing.T) *world {
 	return w
 }
 
-func (w *world) insert(content ...uuid.UUID) uuid.UUID {
+func (w *world) insert(content ...ids.AssetID) uuid.UUID {
 	w.t.Helper()
 	id := uuid.NewV7()
 	var raw []byte
 	for _, c := range content {
-		raw = append(raw, c[:]...)
+		u := c.UUID()
+		raw = append(raw, u[:]...)
 	}
 	if raw == nil {
 		raw = []byte{}
@@ -148,7 +149,7 @@ func (w *world) claim(ctx context.Context, _ time.Time, after uuid.UUID, limit i
 func TestSweepKeepsHeldSnapshotsAndDeletesTheRest(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
-	held := w.insert(uuid.NewV7())
+	held := w.insert(ids.New[ids.AssetID](uuid.NewV7))
 	w.hold(held, preservation.HolderMatchReview, nil)
 	expired := w.insert()
 	past := clock.Add(-time.Hour)
@@ -265,11 +266,11 @@ func TestSweepRollbackKeepsSnapshotsAndHoldRows(t *testing.T) {
 func TestSweepMarksSecureCopiesDeletedOnceWithoutDuplicatesOrNil(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
-	a, b := uuid.NewV7(), uuid.NewV7()
-	heldCopy := uuid.NewV7()
+	a, b := ids.New[ids.AssetID](uuid.NewV7), ids.New[ids.AssetID](uuid.NewV7)
+	heldCopy := ids.New[ids.AssetID](uuid.NewV7)
 	held := w.insert(heldCopy)
 	w.hold(held, preservation.HolderReportCase, nil)
-	w.insert(a, b, a, uuid.Nil())
+	w.insert(a, b, a, ids.AssetID{})
 	w.insert(a)
 
 	if _, err := w.ret.Sweep(context.Background(), w.claim); err != nil {
@@ -279,9 +280,9 @@ func TestSweepMarksSecureCopiesDeletedOnceWithoutDuplicatesOrNil(t *testing.T) {
 		t.Fatalf("MarkDeleted calls = %d, want 1", len(w.media.calls))
 	}
 	got := slices.Clone(w.media.calls[0])
-	slices.SortFunc(got, func(x, y uuid.UUID) int { return x.Compare(y) })
-	want := []uuid.UUID{a, b}
-	slices.SortFunc(want, func(x, y uuid.UUID) int { return x.Compare(y) })
+	slices.SortFunc(got, ids.AssetID.Compare)
+	want := []ids.AssetID{a, b}
+	slices.SortFunc(want, ids.AssetID.Compare)
 	if !slices.Equal(got, want) {
 		t.Fatalf("MarkDeleted ids = %v, want %v (no duplicates, no nil, nothing from held rows)", got, want)
 	}
@@ -303,7 +304,7 @@ func TestSweepRollsTheBatchBackWhenMarkDeletedFails(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
 	w.media.err = errors.New("media down")
-	w.insert(uuid.NewV7())
+	w.insert(ids.New[ids.AssetID](uuid.NewV7))
 	w.insert()
 	if _, err := w.ret.Sweep(context.Background(), w.claim); err == nil {
 		t.Fatal("sweep swallowed the MarkDeleted failure")
@@ -317,7 +318,7 @@ func TestSweepWithoutMediaFailsWhenCopiesExist(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
 	w.ret.Media = nil
-	w.insert(uuid.NewV7())
+	w.insert(ids.New[ids.AssetID](uuid.NewV7))
 	if _, err := w.ret.Sweep(context.Background(), w.claim); err == nil {
 		t.Fatal("sweep deleted snapshots whose secure copies it cannot release")
 	}

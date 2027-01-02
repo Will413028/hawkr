@@ -124,7 +124,7 @@ type CatalogProductImage struct {
 	ProductID uuid.UUID
 	Kind      string
 	Position  int32
-	AssetID   uuid.UUID
+	AssetID   ids.AssetID
 	ObjectKey string
 	Alt       string
 }

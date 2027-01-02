@@ -5,7 +5,6 @@ import (
 	"math"
 	"slices"
 	"time"
-	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -54,7 +53,7 @@ func (h *Admin) ListSameImageSamples(ctx context.Context, req *connect.Request[a
 			StoreId: sample.StoreID.String(), StoreName: sample.StoreName,
 			SourceMeasureNeedsReview: sample.SourceNeedsManualReview,
 		}
-		if sample.SecureAssetID != uuid.Nil() {
+		if !sample.SecureAssetID.IsZero() {
 			item.Image = evidencepb.Image(sample.Snapshot.SnapshotID, sample.OriginalAssetID, sample.SecureAssetID, "", true)
 		}
 		out.Samples = append(out.Samples, item)
@@ -138,9 +137,9 @@ func (h *Admin) markCaseSnapshots(ctx context.Context, d moderation.CaseDetail, 
 	return nil
 }
 
-func markCleared(images []*adminpb.EvidenceImage, cleared map[uuid.UUID]time.Time) {
+func markCleared(images []*adminpb.EvidenceImage, cleared map[ids.AssetID]time.Time) {
 	for _, image := range images {
-		id, err := uuid.Parse(image.GetOriginalAssetId())
+		id, err := ids.Parse[ids.AssetID](image.GetOriginalAssetId())
 		if at, ok := cleared[id]; err == nil && ok {
 			image.PreviousClearanceTime = timestamppb.New(at)
 		}

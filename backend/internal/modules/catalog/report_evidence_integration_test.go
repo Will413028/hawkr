@@ -76,7 +76,7 @@ func TestReportEvidenceStaysAsCapturedAfterTheSellerEditsTheProduct(t *testing.T
 		t.Fatalf("snapshot content = %+v", got.Content)
 	}
 	image := got.Content.Gallery[0]
-	if image.OriginalAssetID != original || image.SecureAssetID == original || image.SecureAssetID == uuid.Nil() || f.media.IsDeleted(image.SecureAssetID) {
+	if image.OriginalAssetID != original || image.SecureAssetID == original || image.SecureAssetID.IsZero() || f.media.IsDeleted(image.SecureAssetID) {
 		t.Fatalf("the snapshot must keep its own secure copy of the image: %+v (original %s)", image, original)
 	}
 	if n := f.count(`SELECT count(*) FROM preservation.holds WHERE owner_module = 'catalog' AND subject_id = $1 AND holder_kind = 'REPORT_CASE' AND holder_id = $2`, frozen.ID.String(), caseID); n != 1 {
@@ -176,7 +176,7 @@ func TestReportEvidenceCoversAProductTheSellerDeleted(t *testing.T) {
 	withoutCopies := func(c EvidenceSnapshotContent) EvidenceSnapshotContent {
 		c.Gallery = slices.Clone(c.Gallery)
 		for i := range c.Gallery {
-			c.Gallery[i].SecureAssetID = uuid.Nil()
+			c.Gallery[i].SecureAssetID = ids.AssetID{}
 		}
 		return c
 	}

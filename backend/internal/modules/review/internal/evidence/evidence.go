@@ -27,8 +27,8 @@ import (
 const storeAuthor = "STORE"
 
 type Media interface {
-	CopyToSecure(context.Context, media.Uploader, uuid.UUID) (uuid.UUID, error)
-	MarkDeleted(context.Context, []uuid.UUID) error
+	CopyToSecure(context.Context, media.Uploader, ids.AssetID) (ids.AssetID, error)
+	MarkDeleted(context.Context, []ids.AssetID) error
 }
 
 var _ Media = (*media.Module)(nil)
@@ -72,8 +72,8 @@ type Content struct {
 }
 
 type Image struct {
-	OriginalAssetID uuid.UUID `json:"original_asset_id"`
-	SecureAssetID   uuid.UUID `json:"secure_asset_id"`
+	OriginalAssetID ids.AssetID `json:"original_asset_id"`
+	SecureAssetID   ids.AssetID `json:"secure_asset_id"`
 }
 
 type Excerpt struct {
@@ -263,7 +263,7 @@ func (s *Service) freezeReview(ctx context.Context, in FreezeInput, ref Ref) (Sn
 	if r.ReplyContent != nil {
 		content.ReplyBody = *r.ReplyContent
 	}
-	originalIDs := append([]uuid.UUID(nil), r.AssetIds...)
+	originalIDs := append([]ids.AssetID(nil), ids.FromSlice[ids.AssetID](r.AssetIds)...)
 	contentHash, err := hashContent(ref.Kind, content, r.StoreID, "BUYER", r.BuyerID.UUID(), originalIDs)
 	if err != nil {
 		return Snapshot{}, false, err
@@ -275,7 +275,7 @@ func (s *Service) freezeReview(ctx context.Context, in FreezeInput, ref Ref) (Sn
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return Snapshot{}, false, err
 	}
-	copyIDs := make([]uuid.UUID, 0, len(r.AssetIds))
+	copyIDs := make([]ids.AssetID, 0, len(r.AssetIds))
 	for _, originalID := range originalIDs {
 		if s.media == nil {
 			return Snapshot{}, false, errors.New("review: evidence media is unavailable")
@@ -315,14 +315,14 @@ func (s *Service) freezeReview(ctx context.Context, in FreezeInput, ref Ref) (Sn
 	return Snapshot{ID: rowID, Kind: ref.Kind, ContentID: ref.ID, StoreID: r.StoreID, AuthorKind: "BUYER", AuthorID: r.BuyerID.UUID(), CapturedAt: in.CapturedAt.UTC(), Content: content}, true, nil
 }
 
-func hashContent(kind contentkind.Kind, content Content, storeID ids.StoreID, authorKind string, authorID uuid.UUID, imageIDs []uuid.UUID) ([32]byte, error) {
+func hashContent(kind contentkind.Kind, content Content, storeID ids.StoreID, authorKind string, authorID uuid.UUID, imageIDs []ids.AssetID) ([32]byte, error) {
 	encoded, err := json.Marshal(struct {
 		Kind       contentkind.Kind `json:"kind"`
 		Content    Content          `json:"content"`
 		StoreID    ids.StoreID      `json:"store_id"`
 		AuthorKind string           `json:"author_kind"`
 		AuthorID   uuid.UUID        `json:"author_id"`
-		ImageIDs   []uuid.UUID      `json:"image_ids"`
+		ImageIDs   []ids.AssetID    `json:"image_ids"`
 	}{Kind: kind, Content: content, StoreID: storeID, AuthorKind: authorKind, AuthorID: authorID, ImageIDs: imageIDs})
 	if err != nil {
 		return [32]byte{}, err
@@ -409,17 +409,17 @@ func (s *Service) PurgeUnheldOfAuthor(ctx context.Context, buyerID ids.BuyerID) 
 	})
 }
 
-func (s Snapshot) SecureImageIDs() []uuid.UUID { return s.Content.secureImageIDs() }
+func (s Snapshot) SecureImageIDs() []ids.AssetID { return s.Content.secureImageIDs() }
 
-func (c Content) secureImageIDs() []uuid.UUID {
-	idList := make([]uuid.UUID, len(c.Images))
+func (c Content) secureImageIDs() []ids.AssetID {
+	idList := make([]ids.AssetID, len(c.Images))
 	for i, image := range c.Images {
 		idList[i] = image.SecureAssetID
 	}
 	return pevidence.ImageIDs(idList...)
 }
 
-func secureImageIDs(raw []byte) ([]uuid.UUID, error) {
+func secureImageIDs(raw []byte) ([]ids.AssetID, error) {
 	var content Content
 	if err := json.Unmarshal(raw, &content); err != nil {
 		return nil, fmt.Errorf("review: decode evidence copies: %w", err)

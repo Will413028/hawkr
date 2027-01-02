@@ -44,7 +44,7 @@ type OrderingAfterSaleEvidence struct {
 	ID                  uuid.UUID
 	ReturnRequestID     *uuid.UUID
 	NotReceivedReportID *uuid.UUID
-	AssetID             uuid.UUID
+	AssetID             ids.AssetID
 	Role                string
 }
 

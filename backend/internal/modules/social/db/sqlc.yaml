@@ -97,6 +97,11 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "BuyerID"
+          - column: "social.posts.image_asset_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AssetID"
+              pointer: true
           - column: "social.posts.store_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"

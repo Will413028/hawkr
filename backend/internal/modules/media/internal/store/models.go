@@ -13,7 +13,7 @@ import (
 )
 
 type MediaAsset struct {
-	ID          uuid.UUID
+	ID          ids.AssetID
 	Visibility  string
 	ObjectKey   string
 	ContentType string
@@ -29,15 +29,15 @@ type MediaAsset struct {
 }
 
 type MediaAssetCopyRequest struct {
-	AssetID       uuid.UUID
-	SourceAssetID uuid.UUID
+	AssetID       ids.AssetID
+	SourceAssetID ids.AssetID
 	RequestedAt   time.Time
 	CompletedAt   *time.Time
 	FailedAt      *time.Time
 }
 
 type MediaAssetDeletionRequest struct {
-	AssetID     uuid.UUID
+	AssetID     ids.AssetID
 	RequestedAt time.Time
 	AppliedAt   *time.Time
 }
@@ -48,7 +48,7 @@ type MediaOrphanObject struct {
 }
 
 type MediaSecureChunk struct {
-	AssetID   uuid.UUID
+	AssetID   ids.AssetID
 	Idx       int32
 	ObjectKey string
 }
@@ -67,8 +67,8 @@ type MediaStagedUpload struct {
 	RejectReason        *string
 	TmpKey              *string
 	FinalKey            *string
-	AssetID             *uuid.UUID
-	PlannedAssetID      *uuid.UUID
+	AssetID             *ids.AssetID
+	PlannedAssetID      *ids.AssetID
 	ChunkCount          *int32
 	NextIndex           *int32
 	KekID               *string
@@ -81,7 +81,7 @@ type MediaStagedUpload struct {
 type MediaUploadClaim struct {
 	UploadID   uuid.UUID
 	Kind       string
-	AssetID    *uuid.UUID
+	AssetID    *ids.AssetID
 	ClaimedXid pgtype.Uint64
 	CreatedAt  time.Time
 }

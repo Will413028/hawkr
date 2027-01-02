@@ -116,7 +116,7 @@ func (s *Service) BeginSecureUpload(ctx context.Context, uploader model.Uploader
 		return SecureBeginResult{}, err
 	}
 	now := s.d.Now()
-	uploadID, assetID, token := s.d.NewID(), s.d.NewID(), newToken()
+	uploadID, assetID, token := s.d.NewID(), ids.New[ids.AssetID](s.d.NewID), newToken()
 	kekID, wrapped, err := s.d.Keyring.Wrap(assetID, dek)
 	if err != nil {
 		return SecureBeginResult{}, err
@@ -127,7 +127,7 @@ func (s *Service) BeginSecureUpload(ctx context.Context, uploader model.Uploader
 		return s.q(ctx).InsertSecureUpload(ctx, store.InsertSecureUploadParams{
 			ID: uploadID, TokenHash: hashToken(token), UploaderAccountID: uploaderAccount(uploader), UploaderAdminID: uploaderAdmin(uploader),
 			DelegatedStoreID: ids.UUIDPtr(delegatedStore(uploader)),
-			DeclaredSize:     size, PlannedAssetID: assetID, ChunkCount: i32(count), KekID: kekID, WrappedDek: wrapped,
+			DeclaredSize:     size, PlannedAssetID: assetID.UUID(), ChunkCount: i32(count), KekID: kekID, WrappedDek: wrapped,
 			ExpiresAt: expiresAt, Now: now,
 		})
 	})

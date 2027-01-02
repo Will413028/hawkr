@@ -165,13 +165,13 @@ func Invalid(field, reason string) *InvalidInputError {
 
 type Media interface {
 	Confirm(ctx context.Context, uploader media.Uploader, token string, want media.Visibility) (media.ConfirmedAsset, error)
-	MarkDeleted(ctx context.Context, assetIDs []uuid.UUID) error
-	CopyToSecure(context.Context, media.Uploader, uuid.UUID) (uuid.UUID, error)
+	MarkDeleted(ctx context.Context, assetIDs []ids.AssetID) error
+	CopyToSecure(context.Context, media.Uploader, ids.AssetID) (ids.AssetID, error)
 }
 
 type Image struct {
 	Token     string
-	AssetID   uuid.UUID
+	AssetID   ids.AssetID
 	ObjectKey string
 	Alt       string
 }

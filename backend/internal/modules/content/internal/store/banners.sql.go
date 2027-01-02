@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -17,8 +18,8 @@ SELECT preview_image_asset_id, popup_image_asset_id FROM content.banners WHERE i
 `
 
 type BannerAssetsRow struct {
-	PreviewImageAssetID uuid.UUID
-	PopupImageAssetID   uuid.UUID
+	PreviewImageAssetID ids.AssetID
+	PopupImageAssetID   ids.AssetID
 }
 
 func (q *Queries) BannerAssets(ctx context.Context, id uuid.UUID) (BannerAssetsRow, error) {
@@ -108,8 +109,8 @@ type InsertBannerParams struct {
 	IsActive            bool
 	StartDate           *time.Time
 	EndDate             *time.Time
-	PreviewImageAssetID uuid.UUID
-	PopupImageAssetID   uuid.UUID
+	PreviewImageAssetID ids.AssetID
+	PopupImageAssetID   ids.AssetID
 }
 
 func (q *Queries) InsertBanner(ctx context.Context, arg InsertBannerParams) (ContentBanner, error) {
@@ -282,8 +283,8 @@ SELECT preview_image_asset_id, popup_image_asset_id FROM content.banners WHERE i
 `
 
 type LockBannerAssetsRow struct {
-	PreviewImageAssetID uuid.UUID
-	PopupImageAssetID   uuid.UUID
+	PreviewImageAssetID ids.AssetID
+	PopupImageAssetID   ids.AssetID
 }
 
 func (q *Queries) LockBannerAssets(ctx context.Context, id uuid.UUID) (LockBannerAssetsRow, error) {
@@ -299,8 +300,8 @@ SET title             = $2,
     button_text       = $3,
     preview_image_key = $4,
     popup_image_key   = $5,
-    preview_image_asset_id = COALESCE($13, preview_image_asset_id),
-    popup_image_asset_id   = COALESCE($14, popup_image_asset_id),
+    preview_image_asset_id = COALESCE($13::uuid, preview_image_asset_id),
+    popup_image_asset_id   = COALESCE($14::uuid, popup_image_asset_id),
     canvas_json       = $6,
     action_type       = $7,
     action_target     = $8,

@@ -10,6 +10,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/description"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/hashtag"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 )
 
@@ -23,7 +24,7 @@ type prepared struct {
 	tags       []hashtag.Tag
 	lowStock   *int32
 	profileID  *uuid.UUID
-	confirmed  map[uuid.UUID]bool
+	confirmed  map[ids.AssetID]bool
 }
 
 func prepare(in model.ProductInput) (prepared, error) {
@@ -102,7 +103,7 @@ func normalizeGallery(in []model.Image) ([]model.Image, error) {
 }
 
 func checkImageRefsUnique(gallery []model.Image, desc []model.Block) error {
-	tokens, assets := map[string]bool{}, map[uuid.UUID]bool{}
+	tokens, assets := map[string]bool{}, map[ids.AssetID]bool{}
 	check := func(field string, img model.Image) error {
 		if img.Token != "" {
 			if tokens[img.Token] {

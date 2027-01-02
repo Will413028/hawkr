@@ -58,9 +58,9 @@ func (f *fixture) send(t *testing.T, in SubmitInput) SubmitResult {
 	return mustV[SubmitResult](t)(f.module.SubmitReport(context.Background(), in))
 }
 
-func (f *fixture) attachments(t *testing.T, accountID ids.AccountID, n int) ([]string, []uuid.UUID) {
+func (f *fixture) attachments(t *testing.T, accountID ids.AccountID, n int) ([]string, []ids.AssetID) {
 	t.Helper()
-	tokens, assets := make([]string, n), make([]uuid.UUID, n)
+	tokens, assets := make([]string, n), make([]ids.AssetID, n)
 	for i := range n {
 		data := sellerfixture.EvidencePDF(fmt.Sprintf("附件%d-%s", i, uuid.New()))
 		put, err := f.media.PutSecure(context.Background(), sellerfixture.Uploader{AccountID: accountID}, bytes.NewReader(data), int64(len(data)))
@@ -77,7 +77,7 @@ func (f *fixture) accountOfBuyer(t *testing.T, buyerID ids.BuyerID) ids.AccountI
 	return id
 }
 
-func (f *fixture) deletionsRequested(t *testing.T, assets []uuid.UUID) int {
+func (f *fixture) deletionsRequested(t *testing.T, assets []ids.AssetID) int {
 	t.Helper()
 	return f.count(t, "SELECT count(*) FROM media.asset_deletion_requests WHERE asset_id = ANY($1)", assets)
 }
@@ -217,9 +217,9 @@ func TestReportAttachmentsAreFivePerSubmissionAndTwentyPerReport(t *testing.T) {
 	s := f.shop(t)
 	reporter, _ := f.newBuyer(t)
 	account := f.accountOfBuyer(t, reporter)
-	send := func(n int) (SubmitResult, []uuid.UUID, error) {
+	send := func(n int) (SubmitResult, []ids.AssetID, error) {
 		in := storeReport(reporter, storeTarget(s.storeID), policy.Fraud)
-		var assets []uuid.UUID
+		var assets []ids.AssetID
 		in.EvidenceTokens, assets = f.attachments(t, account, n)
 		r, err := f.module.SubmitReport(ctx, in)
 		return r, assets, err
@@ -296,7 +296,7 @@ func TestReportAttachmentsAreClearedOnlyByTheRetentionPeriod(t *testing.T) {
 	s := f.shop(t)
 	reporter, account := f.newBuyer(t)
 	in := storeReport(reporter, storeTarget(s.storeID), policy.Fraud)
-	var assets []uuid.UUID
+	var assets []ids.AssetID
 	in.EvidenceTokens, assets = f.attachments(t, account, 2)
 	r := f.send(t, in)
 	must(t, mustV[FileContent](t)(f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: idfixture.Admin(9), Kind: EvidenceReport, RefID: r.Report.ID, Position: 0})).Body.Close())

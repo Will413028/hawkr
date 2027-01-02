@@ -33,8 +33,8 @@ var (
 
 type Media interface {
 	Confirm(ctx context.Context, uploader media.Uploader, token string, want media.Visibility) (media.ConfirmedAsset, error)
-	MarkDeleted(ctx context.Context, assetIDs []uuid.UUID) error
-	ReadSecure(ctx context.Context, assetID uuid.UUID) (io.ReadCloser, string, error)
+	MarkDeleted(ctx context.Context, assetIDs []ids.AssetID) error
+	ReadSecure(ctx context.Context, assetID ids.AssetID) (io.ReadCloser, string, error)
 }
 
 type Stores interface {

@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -65,7 +66,7 @@ WHERE asset_id = $2 AND completed_at IS NULL AND failed_at IS NULL
 
 type CompleteCopyRequestParams struct {
 	Now     *time.Time
-	AssetID uuid.UUID
+	AssetID ids.AssetID
 }
 
 func (q *Queries) CompleteCopyRequest(ctx context.Context, arg CompleteCopyRequestParams) (int64, error) {
@@ -80,7 +81,7 @@ const deleteRequestOfAsset = `-- name: DeleteRequestOfAsset :execrows
 DELETE FROM media.asset_deletion_requests WHERE asset_id = $1
 `
 
-func (q *Queries) DeleteRequestOfAsset(ctx context.Context, assetID uuid.UUID) (int64, error) {
+func (q *Queries) DeleteRequestOfAsset(ctx context.Context, assetID ids.AssetID) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteRequestOfAsset, assetID)
 	if err != nil {
 		return 0, err
@@ -95,7 +96,7 @@ WHERE asset_id = $2 AND completed_at IS NULL AND failed_at IS NULL
 
 type FailCopyRequestParams struct {
 	Now     *time.Time
-	AssetID uuid.UUID
+	AssetID ids.AssetID
 }
 
 func (q *Queries) FailCopyRequest(ctx context.Context, arg FailCopyRequestParams) (int64, error) {
@@ -114,7 +115,7 @@ FROM media.assets AS a WHERE a.id = $1
 `
 
 type GetAssetViewRow struct {
-	ID              uuid.UUID
+	ID              ids.AssetID
 	Visibility      string
 	ObjectKey       string
 	ContentType     string
@@ -131,7 +132,7 @@ type GetAssetViewRow struct {
 	DeleteRequested bool
 }
 
-func (q *Queries) GetAssetView(ctx context.Context, id uuid.UUID) (GetAssetViewRow, error) {
+func (q *Queries) GetAssetView(ctx context.Context, id ids.AssetID) (GetAssetViewRow, error) {
 	row := q.db.QueryRow(ctx, getAssetView, id)
 	var i GetAssetViewRow
 	err := row.Scan(
@@ -158,7 +159,7 @@ const getCopyRequest = `-- name: GetCopyRequest :one
 SELECT asset_id, source_asset_id, requested_at, completed_at, failed_at FROM media.asset_copy_requests WHERE asset_id = $1
 `
 
-func (q *Queries) GetCopyRequest(ctx context.Context, assetID uuid.UUID) (MediaAssetCopyRequest, error) {
+func (q *Queries) GetCopyRequest(ctx context.Context, assetID ids.AssetID) (MediaAssetCopyRequest, error) {
 	row := q.db.QueryRow(ctx, getCopyRequest, assetID)
 	var i MediaAssetCopyRequest
 	err := row.Scan(
@@ -184,13 +185,13 @@ WHERE a.id = ANY($1::uuid[])
 `
 
 type ImageFingerprintsRow struct {
-	ID         uuid.UUID
+	ID         ids.AssetID
 	PdqHash    []byte
 	PdqQuality *int16
 }
 
-func (q *Queries) ImageFingerprints(ctx context.Context, ids []uuid.UUID) ([]ImageFingerprintsRow, error) {
-	rows, err := q.db.Query(ctx, imageFingerprints, ids)
+func (q *Queries) ImageFingerprints(ctx context.Context, argIds []uuid.UUID) ([]ImageFingerprintsRow, error) {
+	rows, err := q.db.Query(ctx, imageFingerprints, argIds)
 	if err != nil {
 		return nil, err
 	}
@@ -217,7 +218,7 @@ VALUES (
 `
 
 type InsertAssetParams struct {
-	ID          uuid.UUID
+	ID          ids.AssetID
 	Visibility  string
 	ObjectKey   string
 	ContentType string
@@ -253,7 +254,7 @@ VALUES (
 `
 
 type InsertCopyAssetParams struct {
-	ID          uuid.UUID
+	ID          ids.AssetID
 	ObjectKey   string
 	ContentType string
 	SizeBytes   int64
@@ -283,8 +284,8 @@ VALUES ($1, $2, $3)
 `
 
 type InsertCopyRequestParams struct {
-	AssetID       uuid.UUID
-	SourceAssetID uuid.UUID
+	AssetID       ids.AssetID
+	SourceAssetID ids.AssetID
 	Now           time.Time
 }
 
@@ -316,15 +317,15 @@ const listAssetIDs = `-- name: ListAssetIDs :many
 SELECT id FROM media.assets ORDER BY id
 `
 
-func (q *Queries) ListAssetIDs(ctx context.Context) ([]uuid.UUID, error) {
+func (q *Queries) ListAssetIDs(ctx context.Context) ([]ids.AssetID, error) {
 	rows, err := q.db.Query(ctx, listAssetIDs)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.AssetID{}
 	for rows.Next() {
-		var id uuid.UUID
+		var id ids.AssetID
 		if err := rows.Scan(&id); err != nil {
 			return nil, err
 		}
@@ -343,14 +344,14 @@ FROM media.assets AS a WHERE a.id = ANY($1::uuid[]) ORDER BY a.id
 `
 
 type ListAssetStatesRow struct {
-	ID         uuid.UUID
+	ID         ids.AssetID
 	State      string
 	Visibility string
 	Confirmed  bool
 }
 
-func (q *Queries) ListAssetStates(ctx context.Context, ids []uuid.UUID) ([]ListAssetStatesRow, error) {
-	rows, err := q.db.Query(ctx, listAssetStates, ids)
+func (q *Queries) ListAssetStates(ctx context.Context, argIds []uuid.UUID) ([]ListAssetStatesRow, error) {
+	rows, err := q.db.Query(ctx, listAssetStates, argIds)
 	if err != nil {
 		return nil, err
 	}
@@ -383,12 +384,12 @@ LIMIT $3
 
 type ListAssetsToRewrapParams struct {
 	PrimaryKekID *string
-	AfterID      uuid.UUID
+	AfterID      ids.AssetID
 	MaxRows      int32
 }
 
 type ListAssetsToRewrapRow struct {
-	ID         uuid.UUID
+	ID         ids.AssetID
 	KekID      *string
 	WrappedDek []byte
 }
@@ -421,12 +422,12 @@ LIMIT $2
 `
 
 type ListDeletingAssetsParams struct {
-	AfterID uuid.UUID
+	AfterID ids.AssetID
 	MaxRows int32
 }
 
 type ListDeletingAssetsRow struct {
-	ID         uuid.UUID
+	ID         ids.AssetID
 	ObjectKey  string
 	Visibility string
 }
@@ -505,7 +506,7 @@ type ListPendingDeletionRequestsParams struct {
 }
 
 type ListPendingDeletionRequestsRow struct {
-	AssetID     uuid.UUID
+	AssetID     ids.AssetID
 	RequestedAt time.Time
 }
 
@@ -547,7 +548,7 @@ WHERE id = $2 AND state = 'DELETING'
 
 type MarkAssetDeletedParams struct {
 	Now time.Time
-	ID  uuid.UUID
+	ID  ids.AssetID
 }
 
 func (q *Queries) MarkAssetDeleted(ctx context.Context, arg MarkAssetDeletedParams) (int64, error) {
@@ -572,15 +573,15 @@ type RequestDeletionsParams struct {
 	Ids []uuid.UUID
 }
 
-func (q *Queries) RequestDeletions(ctx context.Context, arg RequestDeletionsParams) ([]uuid.UUID, error) {
+func (q *Queries) RequestDeletions(ctx context.Context, arg RequestDeletionsParams) ([]ids.AssetID, error) {
 	rows, err := q.db.Query(ctx, requestDeletions, arg.Now, arg.Ids)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.AssetID{}
 	for rows.Next() {
-		var asset_id uuid.UUID
+		var asset_id ids.AssetID
 		if err := rows.Scan(&asset_id); err != nil {
 			return nil, err
 		}
@@ -613,7 +614,7 @@ type RewrapAssetParams struct {
 	NewKekID      *string
 	NewWrappedDek []byte
 	Now           time.Time
-	ID            uuid.UUID
+	ID            ids.AssetID
 	OldKekID      *string
 }
 

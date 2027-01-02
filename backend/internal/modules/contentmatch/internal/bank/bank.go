@@ -45,7 +45,7 @@ func (s *Service) Register(ctx context.Context, in model.Registration) error {
 	if _, ok := db.TxFrom(ctx); !ok {
 		return errors.New("contentmatch: registration requires the caller's transaction")
 	}
-	if in.ID == uuid.Nil() || in.MeasureID == uuid.Nil() || in.RootMeasureID == uuid.Nil() || in.ContentID == uuid.Nil() || in.SnapshotID == uuid.Nil() || in.AssetID == uuid.Nil() || in.OwnerAccountID.IsZero() || !model.ValidContentKind(in.ContentKind) || in.Quality < pdq.MinUsableQuality || in.Quality > 100 || in.CreatedAt.IsZero() {
+	if in.ID == uuid.Nil() || in.MeasureID == uuid.Nil() || in.RootMeasureID == uuid.Nil() || in.ContentID == uuid.Nil() || in.SnapshotID == uuid.Nil() || in.AssetID.IsZero() || in.OwnerAccountID.IsZero() || !model.ValidContentKind(in.ContentKind) || in.Quality < pdq.MinUsableQuality || in.Quality > 100 || in.CreatedAt.IsZero() {
 		return errors.New("contentmatch: invalid bank registration")
 	}
 	applicableKinds := slices.Clone(in.ApplicableKinds)
@@ -162,7 +162,7 @@ func (s *Service) RecordMatchEvent(ctx context.Context, in model.MatchEventInput
 	if err := requireWrite(ctx); err != nil {
 		return model.MatchEvent{}, err
 	}
-	if !model.ValidContentKind(in.ContentKind) || in.ContentID == uuid.Nil() || in.Identity == "" || in.OwnerAccountID.IsZero() || in.Entry.ID == uuid.Nil() || in.Entry.MeasureID == uuid.Nil() || in.Entry.RootMeasureID == uuid.Nil() || in.Entry.ContentID == uuid.Nil() || !model.ValidContentKind(in.Entry.ContentKind) || in.PDQDistance < 0 || in.PDQDistance > 256 || math.IsNaN(in.TitleJaccard) || in.TitleJaccard < 0 || in.TitleJaccard > 1 || in.ContentAssetID == uuid.Nil() || in.CreatedAt.IsZero() {
+	if !model.ValidContentKind(in.ContentKind) || in.ContentID == uuid.Nil() || in.Identity == "" || in.OwnerAccountID.IsZero() || in.Entry.ID == uuid.Nil() || in.Entry.MeasureID == uuid.Nil() || in.Entry.RootMeasureID == uuid.Nil() || in.Entry.ContentID == uuid.Nil() || !model.ValidContentKind(in.Entry.ContentKind) || in.PDQDistance < 0 || in.PDQDistance > 256 || math.IsNaN(in.TitleJaccard) || in.TitleJaccard < 0 || in.TitleJaccard > 1 || in.ContentAssetID.IsZero() || in.CreatedAt.IsZero() {
 		return model.MatchEvent{}, errors.New("contentmatch: invalid match event")
 	}
 	event := model.MatchEvent{

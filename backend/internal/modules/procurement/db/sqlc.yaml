@@ -69,6 +69,10 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "BuyerID"
+          - column: "procurement.request_reference_images.asset_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AssetID"
           - column: "procurement.requests.buyer_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"

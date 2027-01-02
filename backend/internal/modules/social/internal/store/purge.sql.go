@@ -526,7 +526,7 @@ type LockStorePostBatchParams struct {
 
 type LockStorePostBatchRow struct {
 	ID           uuid.UUID
-	ImageAssetID *uuid.UUID
+	ImageAssetID *ids.AssetID
 }
 
 func (q *Queries) LockStorePostBatch(ctx context.Context, arg LockStorePostBatchParams) ([]LockStorePostBatchRow, error) {

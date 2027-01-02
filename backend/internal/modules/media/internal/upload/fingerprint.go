@@ -3,10 +3,10 @@ package upload
 import (
 	"context"
 	"errors"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/pdq"
 )
 
@@ -15,15 +15,15 @@ type ImageFingerprint struct {
 	Quality int16
 }
 
-func (s *Service) ImageFingerprints(ctx context.Context, q db.DBTX, assetIDs []uuid.UUID) (map[uuid.UUID]ImageFingerprint, error) {
+func (s *Service) ImageFingerprints(ctx context.Context, q db.DBTX, assetIDs []ids.AssetID) (map[ids.AssetID]ImageFingerprint, error) {
 	if q == nil {
 		return nil, errors.New("media: query interface is required")
 	}
-	rows, err := store.New(q).ImageFingerprints(ctx, assetIDs)
+	rows, err := store.New(q).ImageFingerprints(ctx, ids.UUIDs(assetIDs))
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[uuid.UUID]ImageFingerprint, len(rows))
+	out := make(map[ids.AssetID]ImageFingerprint, len(rows))
 	for _, row := range rows {
 		if len(row.PdqHash) != len(pdq.Hash{}) || row.PdqQuality == nil {
 			continue

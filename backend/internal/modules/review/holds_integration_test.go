@@ -11,6 +11,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func (f *fixture) holdSubject(t *testing.T, subject preservation.Subject) (release func()) {
@@ -34,7 +35,7 @@ func (f *fixture) holdSubject(t *testing.T, subject preservation.Subject) (relea
 	}
 }
 
-func (f *fixture) assetStateOf(t *testing.T, id uuid.UUID) string {
+func (f *fixture) assetStateOf(t *testing.T, id ids.AssetID) string {
 	t.Helper()
 	st, err := media.AssetStateOf(context.Background(), f.db, id)
 	if err != nil {
@@ -61,7 +62,7 @@ func TestHidingAClosedAuthorWithdrawsImagesAndKeepsTheReview(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	var kept uuid.UUID
+	var kept ids.AssetID
 	if err := f.db.Conn(ctx).QueryRow(ctx, "SELECT asset_id FROM review.review_images WHERE review_id = $1", r.ID).Scan(&kept); err != nil {
 		t.Fatal(err)
 	}

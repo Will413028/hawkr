@@ -10,6 +10,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/imageai/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func createInput() model.CreateStyleInput {
@@ -220,7 +221,7 @@ func TestUpdateStyleReplacingTheThumbnailMarksTheOldAssetDeleted(t *testing.T) {
 	if got.ThumbnailKey != "public/new.jpg" || *h.q.styles[s.ID].ThumbnailAssetID != assetOf("new") {
 		t.Fatalf("縮圖沒換：%+v", got)
 	}
-	if !slices.Equal(h.media.confirmed, []string{"new"}) || !slices.Equal(h.media.deleted, []uuid.UUID{assetOf("old")}) {
+	if !slices.Equal(h.media.confirmed, []string{"new"}) || !slices.Equal(h.media.deleted, []ids.AssetID{assetOf("old")}) {
 		t.Fatalf("confirmed=%v deleted=%v", h.media.confirmed, h.media.deleted)
 	}
 }
@@ -402,7 +403,7 @@ func TestDeleteStyleMarksTheThumbnailDeletedAndAudits(t *testing.T) {
 	if _, ok := h.q.styles[s.ID]; ok {
 		t.Fatal("風格沒被刪")
 	}
-	if !slices.Equal(h.media.deleted, []uuid.UUID{assetOf("a")}) {
+	if !slices.Equal(h.media.deleted, []ids.AssetID{assetOf("a")}) {
 		t.Fatalf("deleted = %v，預期 [a]", h.media.deleted)
 	}
 	if len(h.audit.entries) != 1 || h.audit.entries[0].TargetID != s.ID.String() {

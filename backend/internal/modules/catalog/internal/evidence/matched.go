@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func (s *Service) FreezeMatched(ctx context.Context, productID uuid.UUID, identity string) (contentkind.EvidenceSnapshotRef, bool, error) {
@@ -80,7 +81,7 @@ func (s *Service) frozenIdentity(ctx context.Context, ref contentkind.EvidenceSn
 	if err := json.Unmarshal(row.Content, &frozen); err != nil {
 		return "", false, fmt.Errorf("catalog: decode evidence snapshot: %w", err)
 	}
-	assets := make([]uuid.UUID, 0, len(frozen.Gallery)+len(frozen.Description))
+	assets := make([]ids.AssetID, 0, len(frozen.Gallery)+len(frozen.Description))
 	for _, image := range frozen.Gallery {
 		assets = append(assets, image.OriginalAssetID)
 	}

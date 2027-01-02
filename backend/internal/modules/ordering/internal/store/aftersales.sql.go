@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -126,8 +127,8 @@ DELETE FROM ordering.after_sale_evidence
 WHERE id = ANY ($1::uuid[])
 `
 
-func (q *Queries) DeleteAfterSaleEvidence(ctx context.Context, ids []uuid.UUID) error {
-	_, err := q.db.Exec(ctx, deleteAfterSaleEvidence, ids)
+func (q *Queries) DeleteAfterSaleEvidence(ctx context.Context, argIds []uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteAfterSaleEvidence, argIds)
 	return err
 }
 
@@ -228,7 +229,7 @@ type InsertAfterSaleEvidenceParams struct {
 	ID                  uuid.UUID
 	ReturnRequestID     *uuid.UUID
 	NotReceivedReportID *uuid.UUID
-	AssetID             uuid.UUID
+	AssetID             ids.AssetID
 	Role                string
 }
 
@@ -453,7 +454,7 @@ ORDER BY e.id ASC
 
 type ListOrderAfterSaleAssetsRow struct {
 	ID      uuid.UUID
-	AssetID uuid.UUID
+	AssetID ids.AssetID
 }
 
 func (q *Queries) ListOrderAfterSaleAssets(ctx context.Context, orderID uuid.UUID) ([]ListOrderAfterSaleAssetsRow, error) {

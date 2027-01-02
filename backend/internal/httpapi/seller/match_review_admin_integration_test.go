@@ -8,6 +8,7 @@ import (
 	"uuid"
 
 	modsharedpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	adminmoderationconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1/moderationv1connect"
 
@@ -41,7 +42,7 @@ func TestAdminMatchReviewGetResolvePermissionsAndAudit(t *testing.T) {
 	hash[0] = 0x73
 	registration := contentmatch.Registration{
 		SnapshotID: uuid.NewV7(),
-		AssetID:    uuid.NewV7(),
+		AssetID:    ids.New[ids.AssetID](uuid.NewV7),
 		ID:         candidateID, MeasureID: rootID, RootMeasureID: rootID, ApplicableKinds: []contentkind.Kind{contentkind.Post},
 		ContentKind: contentkind.Post, ContentID: sourceContent.post, OwnerAccountID: source.AccountID,
 		Fingerprint: hash, Quality: 92, Title: "示範貼文", CreatedAt: f.now(),
@@ -67,7 +68,7 @@ VALUES ($1, $1, 'POST', $2, $3, 'STORE', $3, now(), '{}', sha256('{}'), now())`,
 				ContentID: registration.ContentID, OwnerAccountID: registration.OwnerAccountID,
 				Fingerprint: hash, Quality: registration.Quality, Title: registration.Title,
 			},
-			PDQDistance: 18, TitleJaccard: 0.5, EvidenceRef: &evidence, ContentAssetID: uuid.NewV7(),
+			PDQDistance: 18, TitleJaccard: 0.5, EvidenceRef: &evidence, ContentAssetID: ids.New[ids.AssetID](uuid.NewV7),
 		})
 		return err
 	}); err != nil {

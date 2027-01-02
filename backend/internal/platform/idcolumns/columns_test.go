@@ -152,8 +152,11 @@ func TestSqlcOverridesMatchTheTable(t *testing.T) {
 func TestOverrideReplacesOnlyColumnEntries(t *testing.T) {
 	t.Parallel()
 	config := []byte("    gen:\n      go:\n        overrides:\n          - column: \"a.t.old\"\n            go_type: string\n          - db_type: \"uuid\"\n            go_type: x\n        out: o\n")
-	found := []idcolumns.Column{{Name: "a.t.id", NotNull: true}, {Name: "a.t.refs", Array: true}, {Name: "a.t.other", NotNull: true}}
-	columns := map[string]string{"a.t.id": "SkuID", "a.t.refs": "SkuID", "a.t.other": "StoreID"}
+	found := []idcolumns.Column{
+		{Name: "a.t.id", NotNull: true}, {Name: "a.t.kept", Array: true, NotNull: true}, {Name: "a.t.maybe"},
+		{Name: "a.t.refs", Array: true}, {Name: "a.t.other", NotNull: true},
+	}
+	columns := map[string]string{"a.t.id": "SkuID", "a.t.kept": "SkuID", "a.t.maybe": "SkuID", "a.t.refs": "SkuID", "a.t.other": "StoreID"}
 	got, err := idcolumns.Override(config, found, columns, nil, []string{"SkuID"}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -161,7 +164,9 @@ func TestOverrideReplacesOnlyColumnEntries(t *testing.T) {
 	const imported = "              import: \"github.com/Will413028/hawkr/backend/internal/platform/ids\"\n              type: \"SkuID\"\n"
 	want := "    gen:\n      go:\n        overrides:\n" +
 		"          - column: \"a.t.id\"\n            go_type:\n" + imported +
-		"          - column: \"a.t.refs\"\n            go_type:\n" + imported + "              pointer: true\n              slice: true\n" +
+		"          - column: \"a.t.kept\"\n            go_type:\n" + imported + "              slice: true\n" +
+		"          - column: \"a.t.maybe\"\n            go_type:\n" + imported + "              pointer: true\n" +
+		"          - column: \"a.t.refs\"\n            go_type:\n" + imported + "              slice: true\n" +
 		"          - db_type: \"uuid\"\n            go_type: x\n        out: o\n"
 	if string(got) != want {
 		t.Fatalf("got:\n%s\nwant:\n%s", got, want)

@@ -11,6 +11,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/secure"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func newDEK(t *testing.T) []byte {
@@ -22,7 +23,7 @@ func newDEK(t *testing.T) []byte {
 	return dek
 }
 
-var single = secure.Chunk{Asset: uuid.UUID{1}, Index: 0, Count: 1}
+var single = secure.Chunk{Asset: ids.From[ids.AssetID](uuid.UUID{1}), Index: 0, Count: 1}
 
 func seal(t *testing.T, dek, plain []byte) []byte {
 	t.Helper()
@@ -218,7 +219,7 @@ func TestKeyring_WrapRoundTripAndPrimary(t *testing.T) {
 	if k.PrimaryID() != "k2" {
 		t.Fatalf("primary=%s", k.PrimaryID())
 	}
-	id := uuid.New()
+	id := ids.New[ids.AssetID](uuid.New)
 	dek := newDEK(t)
 	kid, wrapped, err := k.Wrap(id, dek)
 	if err != nil || kid != "k2" {
@@ -232,7 +233,7 @@ func TestKeyring_WrapRoundTripAndPrimary(t *testing.T) {
 
 func TestKeyring_UnwrapFailures(t *testing.T) {
 	k := testKeyring(t, kekText("k1"))
-	id := uuid.New()
+	id := ids.New[ids.AssetID](uuid.New)
 	kid, wrapped, err := k.Wrap(id, newDEK(t))
 	if err != nil {
 		t.Fatal(err)
@@ -240,7 +241,7 @@ func TestKeyring_UnwrapFailures(t *testing.T) {
 	if _, err := k.Unwrap(id, "unknown", wrapped); err == nil {
 		t.Error("未知的 kek_id 應失敗")
 	}
-	if _, err := k.Unwrap(uuid.New(), kid, wrapped); err == nil {
+	if _, err := k.Unwrap(ids.New[ids.AssetID](uuid.New), kid, wrapped); err == nil {
 		t.Error("wrapped DEK 換到別的資產 ID 應失敗")
 	}
 	bad := bytes.Clone(wrapped)
@@ -256,14 +257,14 @@ func TestKeyring_UnwrapFailures(t *testing.T) {
 func TestKeyring_UnwrapWithAnotherKeyOfSameID(t *testing.T) {
 	a := testKeyring(t, kekText("k1"))
 	b := testKeyring(t, kekText("k1"))
-	id := uuid.New()
+	id := ids.New[ids.AssetID](uuid.New)
 	kid, wrapped, _ := a.Wrap(id, newDEK(t))
 	if _, err := b.Unwrap(id, kid, wrapped); err == nil {
 		t.Fatal("不同金鑰解得開")
 	}
 }
 
-func threeChunks(t *testing.T, dek []byte, asset uuid.UUID) (plain, ct [3][]byte) {
+func threeChunks(t *testing.T, dek []byte, asset ids.AssetID) (plain, ct [3][]byte) {
 	t.Helper()
 	for i := range 3 {
 		plain[i] = randBytes(secure.SegmentSize + 10*i + 1)
@@ -273,7 +274,7 @@ func threeChunks(t *testing.T, dek []byte, asset uuid.UUID) (plain, ct [3][]byte
 }
 
 func TestChunks_RoundTripEachBoundToItsPosition(t *testing.T) {
-	dek, asset := newDEK(t), uuid.New()
+	dek, asset := newDEK(t), ids.New[ids.AssetID](uuid.New)
 	plain, ct := threeChunks(t, dek, asset)
 	for i := range 3 {
 		got, err := openChunk(dek, ct[i], secure.Chunk{Asset: asset, Index: uint32(i), Count: 3})
@@ -284,7 +285,7 @@ func TestChunks_RoundTripEachBoundToItsPosition(t *testing.T) {
 }
 
 func TestChunks_SwappedChunksFailToDecrypt(t *testing.T) {
-	dek, asset := newDEK(t), uuid.New()
+	dek, asset := newDEK(t), ids.New[ids.AssetID](uuid.New)
 	_, ct := threeChunks(t, dek, asset)
 	at := func(i int) secure.Chunk { return secure.Chunk{Asset: asset, Index: uint32(i), Count: 3} }
 	if got, err := openChunk(dek, ct[1], at(0)); err == nil || len(got) != 0 {
@@ -296,7 +297,7 @@ func TestChunks_SwappedChunksFailToDecrypt(t *testing.T) {
 }
 
 func TestChunks_DroppingTheLastChunkChangesTheCountAndFails(t *testing.T) {
-	dek, asset := newDEK(t), uuid.New()
+	dek, asset := newDEK(t), ids.New[ids.AssetID](uuid.New)
 	_, ct := threeChunks(t, dek, asset)
 	for i := range 2 {
 		if got, err := openChunk(dek, ct[i], secure.Chunk{Asset: asset, Index: uint32(i), Count: 2}); err == nil || len(got) != 0 {
@@ -310,7 +311,7 @@ func TestChunks_DroppingTheLastChunkChangesTheCountAndFails(t *testing.T) {
 
 func TestChunks_AnotherAssetsChunkFailsToDecrypt(t *testing.T) {
 	dek := newDEK(t)
-	a, b := uuid.New(), uuid.New()
+	a, b := ids.New[ids.AssetID](uuid.New), ids.New[ids.AssetID](uuid.New)
 	ctA := sealChunk(t, dek, randBytes(100), secure.Chunk{Asset: a, Index: 0, Count: 1})
 	if got, err := openChunk(dek, ctA, secure.Chunk{Asset: b, Index: 0, Count: 1}); err == nil || len(got) != 0 {
 		t.Fatalf("別的資產的上傳段應失敗：err=%v", err)

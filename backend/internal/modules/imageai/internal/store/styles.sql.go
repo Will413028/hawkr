@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -95,7 +96,7 @@ type InsertStyleParams struct {
 	Prompt           string
 	Category         string
 	ThumbnailKey     string
-	ThumbnailAssetID *uuid.UUID
+	ThumbnailAssetID *ids.AssetID
 	DisplayOrder     int32
 	Enabled          bool
 	Now              time.Time
@@ -285,9 +286,9 @@ const lockStyleThumbnailAsset = `-- name: LockStyleThumbnailAsset :one
 SELECT thumbnail_asset_id FROM imageai.styles WHERE id = $1 FOR UPDATE
 `
 
-func (q *Queries) LockStyleThumbnailAsset(ctx context.Context, id uuid.UUID) (*uuid.UUID, error) {
+func (q *Queries) LockStyleThumbnailAsset(ctx context.Context, id uuid.UUID) (*ids.AssetID, error) {
 	row := q.db.QueryRow(ctx, lockStyleThumbnailAsset, id)
-	var thumbnail_asset_id *uuid.UUID
+	var thumbnail_asset_id *ids.AssetID
 	err := row.Scan(&thumbnail_asset_id)
 	return thumbnail_asset_id, err
 }
@@ -337,7 +338,7 @@ type UpdateStyleParams struct {
 	Label            string
 	Prompt           string
 	ThumbnailKey     string
-	ThumbnailAssetID *uuid.UUID
+	ThumbnailAssetID *ids.AssetID
 	DisplayOrder     int32
 	Enabled          bool
 	Now              time.Time

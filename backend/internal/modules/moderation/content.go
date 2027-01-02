@@ -188,26 +188,26 @@ type snapshotImages struct {
 	seller  *seller.Module
 }
 
-func (o snapshotImages) SnapshotImageIDs(ctx context.Context, ownerKind string, snapshotID uuid.UUID) ([]uuid.UUID, error) {
-	ids := []uuid.UUID{snapshotID}
+func (o snapshotImages) SnapshotImageIDs(ctx context.Context, ownerKind string, snapshotID uuid.UUID) ([]ids.AssetID, error) {
+	snapshotIDs := []uuid.UUID{snapshotID}
 	switch contentkind.EvidenceOwnerKind(ownerKind) {
 	case contentkind.EvidenceOwnerSocial:
-		return imagesOfFirst(o.social.EvidenceSnapshotsByIDs(ctx, ids))
+		return imagesOfFirst(o.social.EvidenceSnapshotsByIDs(ctx, snapshotIDs))
 	case contentkind.EvidenceOwnerReview:
-		return imagesOfFirst(o.review.EvidenceSnapshotsByIDs(ctx, ids))
+		return imagesOfFirst(o.review.EvidenceSnapshotsByIDs(ctx, snapshotIDs))
 	case contentkind.EvidenceOwnerIM:
-		return imagesOfFirst(o.im.EvidenceSnapshotsByIDs(ctx, ids))
+		return imagesOfFirst(o.im.EvidenceSnapshotsByIDs(ctx, snapshotIDs))
 	case contentkind.EvidenceOwnerCatalog:
-		return imagesOfFirst(o.catalog.EvidenceSnapshotsByIDs(ctx, ids))
+		return imagesOfFirst(o.catalog.EvidenceSnapshotsByIDs(ctx, snapshotIDs))
 	case "BUYER":
-		return imagesOfFirst(o.buyer.EvidenceSnapshotsByIDs(ctx, ids))
+		return imagesOfFirst(o.buyer.EvidenceSnapshotsByIDs(ctx, snapshotIDs))
 	case "SELLER":
-		return imagesOfFirst(o.seller.EvidenceSnapshotsByIDs(ctx, ids))
+		return imagesOfFirst(o.seller.EvidenceSnapshotsByIDs(ctx, snapshotIDs))
 	}
 	return nil, fmt.Errorf("moderation: unknown evidence owner kind %q", ownerKind)
 }
 
-func imagesOfFirst[T interface{ SecureImageIDs() []uuid.UUID }](snapshots []T, err error) ([]uuid.UUID, error) {
+func imagesOfFirst[T interface{ SecureImageIDs() []ids.AssetID }](snapshots []T, err error) ([]ids.AssetID, error) {
 	if err != nil || len(snapshots) == 0 {
 		return nil, err
 	}

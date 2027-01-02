@@ -114,7 +114,7 @@ func (f *dispositionFixture) repost(root moderation.Measure, rootKind contentkin
 	id, contentID := uuid.NewV7(), uuid.NewV7()
 	registration := contentmatch.Registration{
 		SnapshotID: uuid.NewV7(),
-		AssetID:    uuid.NewV7(),
+		AssetID:    ids.New[ids.AssetID](uuid.NewV7),
 		ID:         id, MeasureID: root.ID, RootMeasureID: root.ID, ApplicableKinds: []contentkind.Kind{contentkind.Post},
 		ContentKind: rootKind, ContentID: contentID, OwnerAccountID: root.AccountID, Fingerprint: hash, Quality: 91, Title: "相同商品標題", CreatedAt: f.now,
 	}
@@ -146,7 +146,7 @@ func (f *dispositionFixture) repost(root moderation.Measure, rootKind contentkin
 		var err error
 		result, err = moderationOf(f.m).AssessRepostInTx(ctx, moderation.AssessRepostInput{
 			Identity: "identity",
-			StoreID:  storeID, Content: ref, EvidenceRef: &contentkind.EvidenceSnapshotRef{OwnerKind: contentkind.EvidenceOwnerSocial, SnapshotID: frozen[0].ID}, PDQDistance: distance, TitleJaccard: jaccard, ContentAssetID: uuid.NewV7(),
+			StoreID:  storeID, Content: ref, EvidenceRef: &contentkind.EvidenceSnapshotRef{OwnerKind: contentkind.EvidenceOwnerSocial, SnapshotID: frozen[0].ID}, PDQDistance: distance, TitleJaccard: jaccard, ContentAssetID: ids.New[ids.AssetID](uuid.NewV7),
 			Candidate: contentmatch.Candidate{
 				ID: id, MeasureID: root.ID, RootMeasureID: root.ID, ContentKind: rootKind, ContentID: contentID,
 				OwnerAccountID: root.AccountID, Fingerprint: hash, Quality: 91, Title: "相同商品標題",

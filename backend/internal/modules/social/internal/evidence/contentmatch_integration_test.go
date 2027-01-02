@@ -41,12 +41,12 @@ func (m *socialContentMatcher) RegisterViolating(_ context.Context, in contentma
 func TestPostImagesAreHandedOverWithTheirSnapshot(t *testing.T) {
 	t.Parallel()
 	database := pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "social", Dir: os.DirFS("../../db/migrations")}))
-	assetID := uuid.NewV7()
+	assetID := ids.New[ids.AssetID](uuid.NewV7)
 	rootMeasureID, derivedMeasureID, postID, snapshotID := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	at := time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)
 	quality := int16(80)
 	hash := pdq.Hash{1}
-	content, err := json.Marshal(Content{Body: "貼文", PostID: postID, Images: []Image{{OriginalAssetID: assetID, SecureAssetID: uuid.NewV7(), PDQHash: hash[:], PDQQuality: &quality}}})
+	content, err := json.Marshal(Content{Body: "貼文", PostID: postID, Images: []Image{{OriginalAssetID: assetID, SecureAssetID: ids.New[ids.AssetID](uuid.NewV7), PDQHash: hash[:], PDQQuality: &quality}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +68,7 @@ func TestPostImagesAreHandedOverWithTheirSnapshot(t *testing.T) {
 		}); err != nil {
 			return err
 		}
-		in.Choice = &contentaction.ImageChoice{AssetIDs: []uuid.UUID{assetID}}
+		in.Choice = &contentaction.ImageChoice{AssetIDs: []ids.AssetID{assetID}}
 		_, err := service.RegisterViolatingImages(ctx, in)
 		return err
 	}); err != nil {

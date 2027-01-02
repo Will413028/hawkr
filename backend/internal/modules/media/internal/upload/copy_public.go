@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
@@ -13,9 +12,10 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/storage"
 	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
-func (s *Service) CopyPublic(ctx context.Context, uploader model.Uploader, sourceID uuid.UUID) (PublicPutResult, error) {
+func (s *Service) CopyPublic(ctx context.Context, uploader model.Uploader, sourceID ids.AssetID) (PublicPutResult, error) {
 	if err := model.RequireNoTx(ctx); err != nil {
 		return PublicPutResult{}, err
 	}

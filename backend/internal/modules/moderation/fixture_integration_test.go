@@ -64,7 +64,7 @@ type fixture struct {
 	matcher     *contentmatch.Module
 	payments    *payment.Module
 	paymentFake *paymenttest.Fake
-	chatAsset   uuid.UUID
+	chatAsset   ids.AssetID
 	objects     *sellerfixture.MemoryStore
 	bus         *events.Bus
 	mu          sync.Mutex
@@ -267,7 +267,7 @@ func (f *fixture) stageAs(t *testing.T, accountID ids.AccountID) string {
 	return res.Token
 }
 
-func (f *fixture) assetState(t *testing.T, id uuid.UUID) string {
+func (f *fixture) assetState(t *testing.T, id ids.AssetID) string {
 	t.Helper()
 	st, err := sellerfixture.AssetStateOf(context.Background(), f.db, id)
 	if err != nil {

@@ -608,15 +608,15 @@ func merge(p model.Profile, in model.UpdateProfileInput) model.Profile {
 
 type image struct {
 	field   string
-	assetOf func(store.SellerStore) *uuid.UUID
+	assetOf func(store.SellerStore) *ids.AssetID
 	write   func(ctx context.Context, q *store.Queries, storeID ids.StoreID, version int64, asset media.ConfirmedAsset, now time.Time) (store.SellerStore, error)
 }
 
 var (
-	logo = image{field: model.StoreFieldLogo, assetOf: func(r store.SellerStore) *uuid.UUID { return r.LogoAssetID }, write: func(ctx context.Context, q *store.Queries, storeID ids.StoreID, version int64, asset media.ConfirmedAsset, now time.Time) (store.SellerStore, error) {
+	logo = image{field: model.StoreFieldLogo, assetOf: func(r store.SellerStore) *ids.AssetID { return r.LogoAssetID }, write: func(ctx context.Context, q *store.Queries, storeID ids.StoreID, version int64, asset media.ConfirmedAsset, now time.Time) (store.SellerStore, error) {
 		return q.UpdateLogo(ctx, store.UpdateLogoParams{StoreID: storeID, ExpectedVersion: version, LogoKey: &asset.ObjectKey, LogoAssetID: &asset.ID, Now: now})
 	}}
-	cover = image{field: model.StoreFieldCover, assetOf: func(r store.SellerStore) *uuid.UUID { return r.CoverAssetID }, write: func(ctx context.Context, q *store.Queries, storeID ids.StoreID, version int64, asset media.ConfirmedAsset, now time.Time) (store.SellerStore, error) {
+	cover = image{field: model.StoreFieldCover, assetOf: func(r store.SellerStore) *ids.AssetID { return r.CoverAssetID }, write: func(ctx context.Context, q *store.Queries, storeID ids.StoreID, version int64, asset media.ConfirmedAsset, now time.Time) (store.SellerStore, error) {
 		return q.UpdateCover(ctx, store.UpdateCoverParams{StoreID: storeID, ExpectedVersion: version, CoverKey: &asset.ObjectKey, CoverAssetID: &asset.ID, Now: now})
 	}}
 )

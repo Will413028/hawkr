@@ -85,7 +85,7 @@ type ReviewReview struct {
 type ReviewReviewImage struct {
 	ReviewID        uuid.UUID
 	Position        int16
-	AssetID         uuid.UUID
+	AssetID         ids.AssetID
 	ObjectKey       string
 	PublicWithdrawn bool
 }

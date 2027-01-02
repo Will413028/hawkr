@@ -403,7 +403,7 @@ func (service *Service) UpdateProfile(ctx context.Context, input model.UpdatePro
 			if err != nil {
 				return err
 			}
-			if retired := media.RetiredAssets(media.AssetIDs(current.AvatarAssetID), []uuid.UUID{asset.ID}); len(retired) > 0 {
+			if retired := media.RetiredAssets(media.AssetIDs(current.AvatarAssetID), []ids.AssetID{asset.ID}); len(retired) > 0 {
 				if err := service.deps.Media.MarkDeleted(ctx, retired); err != nil {
 					return err
 				}

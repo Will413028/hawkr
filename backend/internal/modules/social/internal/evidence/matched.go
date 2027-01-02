@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func (s *Service) FreezeMatched(ctx context.Context, postID uuid.UUID, identity string) (contentkind.EvidenceSnapshotRef, bool, error) {
@@ -31,7 +32,7 @@ func (s *Service) FreezeMatched(ctx context.Context, postID uuid.UUID, identity 
 	if model.PostStatus(p.Status) == model.StatusDraft || p.ImageAssetID == nil || postIdentity(p) != identity {
 		return none, false, nil
 	}
-	prints, err := s.fingerprints.ImageFingerprints(ctx, s.db.Conn(ctx), []uuid.UUID{*p.ImageAssetID})
+	prints, err := s.fingerprints.ImageFingerprints(ctx, s.db.Conn(ctx), []ids.AssetID{*p.ImageAssetID})
 	if err != nil {
 		return none, false, err
 	}
@@ -86,7 +87,7 @@ func (s *Service) frozenIdentity(ctx context.Context, postID uuid.UUID, ref cont
 	if err := json.Unmarshal(rows[0].Content, &frozen); err != nil {
 		return "", false, fmt.Errorf("social: decode evidence snapshot: %w", err)
 	}
-	images := make([]uuid.UUID, 0, len(frozen.Images))
+	images := make([]ids.AssetID, 0, len(frozen.Images))
 	for _, image := range frozen.Images {
 		images = append(images, image.OriginalAssetID)
 	}

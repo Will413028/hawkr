@@ -151,8 +151,8 @@ func (s *Service) retireStore(ctx context.Context, storeID ids.StoreID) (bool, e
 		if err := s.d.Jobs.Enqueue(ctx, revalidate.Args{Tags: revalidate.StoreTags(row.StoreID, row.StoreCode)}, nil); err != nil {
 			return err
 		}
-		var released []uuid.UUID
-		for _, asset := range []*uuid.UUID{row.LogoAssetID, row.CoverAssetID} {
+		var released []ids.AssetID
+		for _, asset := range []*ids.AssetID{row.LogoAssetID, row.CoverAssetID} {
 			if asset != nil {
 				released = append(released, *asset)
 			}
@@ -244,7 +244,7 @@ func (s *Service) purgeBatch(ctx context.Context, after *ids.StoreID) (int, int,
 		if err != nil {
 			return err
 		}
-		retired := make([]uuid.UUID, 0, len(deleted))
+		retired := make([]ids.AssetID, 0, len(deleted))
 		for _, d := range deleted {
 			retired = append(retired, d.AssetID)
 		}

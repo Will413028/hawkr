@@ -283,7 +283,7 @@ type DisabledEntriesOfContentRow struct {
 	OwnerAccountID ids.AccountID
 	PdqHash        []byte
 	SnapshotID     uuid.UUID
-	AssetID        uuid.UUID
+	AssetID        ids.AssetID
 }
 
 func (q *Queries) DisabledEntriesOfContent(ctx context.Context, arg DisabledEntriesOfContentParams) ([]DisabledEntriesOfContentRow, error) {
@@ -380,7 +380,7 @@ type EnabledEntriesOfAccountsRow struct {
 	OwnerAccountID ids.AccountID
 	PdqHash        []byte
 	SnapshotID     uuid.UUID
-	AssetID        uuid.UUID
+	AssetID        ids.AssetID
 }
 
 func (q *Queries) EnabledEntriesOfAccounts(ctx context.Context, accountIds []uuid.UUID) ([]EnabledEntriesOfAccountsRow, error) {
@@ -446,7 +446,7 @@ type EntriesDisabledByCorrectionRow struct {
 	OwnerAccountID ids.AccountID
 	PdqHash        []byte
 	SnapshotID     uuid.UUID
-	AssetID        uuid.UUID
+	AssetID        ids.AssetID
 }
 
 func (q *Queries) EntriesDisabledByCorrection(ctx context.Context, correctionID uuid.UUID) ([]EntriesDisabledByCorrectionRow, error) {
@@ -564,7 +564,7 @@ type RegisterBankEntryParams struct {
 	EndsAt           *time.Time
 	CreatedAt        time.Time
 	SnapshotID       uuid.UUID
-	AssetID          uuid.UUID
+	AssetID          ids.AssetID
 }
 
 func (q *Queries) RegisterBankEntry(ctx context.Context, arg RegisterBankEntryParams) error {

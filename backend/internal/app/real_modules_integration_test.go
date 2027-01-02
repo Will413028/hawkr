@@ -9,7 +9,6 @@ import (
 	"image/png"
 	"log/slog"
 	"testing"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/assembly"
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -75,7 +74,7 @@ func stagedImage(t *testing.T, med *media.Module, accountID ids.AccountID) strin
 	return staged.Token
 }
 
-func setFingerprint(t *testing.T, d *db.DB, assetID uuid.UUID, hash pdq.Hash, quality int16) {
+func setFingerprint(t *testing.T, d *db.DB, assetID ids.AssetID, hash pdq.Hash, quality int16) {
 	t.Helper()
 	tag, err := d.Pool().Exec(context.Background(), `UPDATE media.assets SET pdq_hash = $2, pdq_quality = $3 WHERE id = $1`, assetID, hash[:], quality)
 	if err != nil || tag.RowsAffected() != 1 {

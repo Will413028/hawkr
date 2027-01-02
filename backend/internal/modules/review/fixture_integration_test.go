@@ -323,13 +323,13 @@ func setup(t *testing.T) *fixture {
 	return f
 }
 
-func (f *fixture) stage(t *testing.T, b buyer.Profile, n int) ([]string, []uuid.UUID) {
+func (f *fixture) stage(t *testing.T, b buyer.Profile, n int) ([]string, []ids.AssetID) {
 	t.Helper()
 	var body bytes.Buffer
 	if err := png.Encode(&body, goimage.NewNRGBA(goimage.Rect(0, 0, 4, 4))); err != nil {
 		t.Fatal(err)
 	}
-	tokens, assets := make([]string, n), make([]uuid.UUID, n)
+	tokens, assets := make([]string, n), make([]ids.AssetID, n)
 	for i := range n {
 		put, err := f.media.PutPublic(context.Background(), media.Uploader{AccountID: b.AccountID}, bytes.NewReader(body.Bytes()))
 		if err != nil {
@@ -344,7 +344,7 @@ func (f *fixture) stage(t *testing.T, b buyer.Profile, n int) ([]string, []uuid.
 	return tokens, assets
 }
 
-func (f *fixture) assetState(t *testing.T, id uuid.UUID) string {
+func (f *fixture) assetState(t *testing.T, id ids.AssetID) string {
 	t.Helper()
 	st, err := media.AssetStateOf(context.Background(), f.db, id)
 	if err != nil {

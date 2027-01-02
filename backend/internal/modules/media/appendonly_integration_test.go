@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/lockorder"
 )
 
@@ -101,10 +102,10 @@ func TestOwnerTransactionIssuesOnlyAppendsAndReads(t *testing.T) {
 			if _, err = m.Confirm(ctx, owner, a.Token, media.VisibilityPublic); err != nil {
 				return err
 			}
-			if err := m.MarkDeleted(ctx, []uuid.UUID{asset.ID, asset.ID, uuid.New()}); err != nil {
+			if err := m.MarkDeleted(ctx, []ids.AssetID{asset.ID, asset.ID, ids.New[ids.AssetID](uuid.New)}); err != nil {
 				return err
 			}
-			if err := m.MarkDeleted(ctx, []uuid.UUID{asset.ID}); err != nil {
+			if err := m.MarkDeleted(ctx, []ids.AssetID{asset.ID}); err != nil {
 				return err
 			}
 			return m.MarkDeleted(ctx, nil)
@@ -123,7 +124,7 @@ func TestOwnerTransactionIssuesOnlyAppendsAndReads(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			if err := m.MarkDeleted(ctx, []uuid.UUID{asset.ID}); err != nil {
+			if err := m.MarkDeleted(ctx, []ids.AssetID{asset.ID}); err != nil {
 				return err
 			}
 			_, reentry = m.Confirm(ctx, owner, b.Token, media.VisibilityPublic)
@@ -177,7 +178,7 @@ func TestOwnerTransactionIssuesOnlyAppendsAndReads(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			ids := []uuid.UUID{assets[0].ID, assets[1].ID}
+			ids := []ids.AssetID{assets[0].ID, assets[1].ID}
 			_, err = m.ImageFingerprints(ctx, d.Conn(ctx), ids)
 			return err
 		})
@@ -199,7 +200,7 @@ func TestConfirmThenMarkDeletedSameTxDeletionWins(t *testing.T) {
 		if asset, err = f.m.Confirm(ctx, owner, res.Token, media.VisibilityPublic); err != nil {
 			return err
 		}
-		if err := f.m.MarkDeleted(ctx, []uuid.UUID{asset.ID}); err != nil {
+		if err := f.m.MarkDeleted(ctx, []ids.AssetID{asset.ID}); err != nil {
 			return err
 		}
 		_, reentry = f.m.Confirm(ctx, owner, res.Token, media.VisibilityPublic)
@@ -228,7 +229,7 @@ func TestConfirmThenMarkDeletedSameTxDeletionWins(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err := f.m.MarkDeleted(ctx, []uuid.UUID{a.ID}); err != nil {
+		if err := f.m.MarkDeleted(ctx, []ids.AssetID{a.ID}); err != nil {
 			return err
 		}
 		return errRollback

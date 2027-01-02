@@ -48,12 +48,12 @@ func (moduleName) EvidenceModule() string { return "catalog" }
 type EvidenceImageUnavailableError = pevidence.ImageUnavailableError[moduleName]
 
 type Media interface {
-	CopyToSecure(context.Context, media.Uploader, uuid.UUID) (uuid.UUID, error)
-	MarkDeleted(context.Context, []uuid.UUID) error
+	CopyToSecure(context.Context, media.Uploader, ids.AssetID) (ids.AssetID, error)
+	MarkDeleted(context.Context, []ids.AssetID) error
 }
 
 type FingerprintReader interface {
-	ImageFingerprints(context.Context, db.DBTX, []uuid.UUID) (map[uuid.UUID]media.ImageFingerprint, error)
+	ImageFingerprints(context.Context, db.DBTX, []ids.AssetID) (map[ids.AssetID]media.ImageFingerprint, error)
 }
 
 type ContentMatcher interface {
@@ -95,11 +95,11 @@ type SnapshotContent struct {
 }
 
 type SnapshotImage struct {
-	OriginalAssetID uuid.UUID `json:"original_asset_id"`
-	SecureAssetID   uuid.UUID `json:"secure_asset_id"`
-	Alt             string    `json:"alt"`
-	PDQHash         []byte    `json:"pdq_hash,omitempty"`
-	PDQQuality      *int16    `json:"pdq_quality,omitempty"`
+	OriginalAssetID ids.AssetID `json:"original_asset_id"`
+	SecureAssetID   ids.AssetID `json:"secure_asset_id"`
+	Alt             string      `json:"alt"`
+	PDQHash         []byte      `json:"pdq_hash,omitempty"`
+	PDQQuality      *int16      `json:"pdq_quality,omitempty"`
 }
 
 type SnapshotBlock struct {
@@ -225,7 +225,7 @@ func (s *Service) freezeCurrent(ctx context.Context, p model.Product, holder pre
 		return uuid.Nil(), err
 	}
 	rowID := s.newID()
-	copies := make(map[uuid.UUID]uuid.UUID)
+	copies := make(map[ids.AssetID]ids.AssetID)
 	for _, originalID := range model.ImageAssetIDs(p) {
 		secureID, err := s.media.CopyToSecure(ctx, media.Uploader{AccountID: accountID}, originalID)
 		if err != nil {
@@ -254,17 +254,17 @@ func (s *Service) freezeCurrent(ctx context.Context, p model.Product, holder pre
 	return rowID, s.holds.Place(ctx, rowID, holder)
 }
 
-func (s *Service) printsOf(ctx context.Context, p model.Product) (map[uuid.UUID]media.ImageFingerprint, error) {
+func (s *Service) printsOf(ctx context.Context, p model.Product) (map[ids.AssetID]media.ImageFingerprint, error) {
 	assetIDs := model.ImageAssetIDs(p)
 	if len(assetIDs) == 0 || s.fingerprints == nil {
 		return nil, nil
 	}
-	slices.SortFunc(assetIDs, func(a, b uuid.UUID) int { return a.Compare(b) })
+	slices.SortFunc(assetIDs, ids.AssetID.Compare)
 	return s.fingerprints.ImageFingerprints(ctx, s.db.Conn(ctx), assetIDs)
 }
 
 func contentHash(p model.Product) ([sha256.Size]byte, error) {
-	identity := make(map[uuid.UUID]uuid.UUID)
+	identity := make(map[ids.AssetID]ids.AssetID)
 	for _, id := range model.ImageAssetIDs(p) {
 		identity[id] = id
 	}
@@ -371,11 +371,11 @@ func (s *Service) OnMatchReviewOpened(ctx context.Context, event contentaction.R
 	return s.holds.Place(ctx, row.ID, preservation.Holder{Kind: preservation.HolderMatchReview, ID: event.ReviewID})
 }
 
-func (s *Service) freezeScreened(ctx context.Context, p model.Product, prints map[uuid.UUID]media.ImageFingerprint, accountID ids.AccountID) (contentkind.EvidenceSnapshotRef, error) {
+func (s *Service) freezeScreened(ctx context.Context, p model.Product, prints map[ids.AssetID]media.ImageFingerprint, accountID ids.AccountID) (contentkind.EvidenceSnapshotRef, error) {
 	if _, ok := db.TxFrom(ctx); !ok {
 		return contentkind.EvidenceSnapshotRef{}, errors.New("catalog: screened evidence must be frozen in a transaction")
 	}
-	copies := make(map[uuid.UUID]uuid.UUID)
+	copies := make(map[ids.AssetID]ids.AssetID)
 	for _, originalID := range model.ImageAssetIDs(p) {
 		secureID, err := s.media.CopyToSecure(ctx, media.Uploader{AccountID: accountID}, originalID)
 		if err != nil {
@@ -545,7 +545,7 @@ func (s *Service) Cleanup(ctx context.Context) (int64, error) {
 	})
 }
 
-func contentOf(p model.Product, copies map[uuid.UUID]uuid.UUID, prints map[uuid.UUID]media.ImageFingerprint) SnapshotContent {
+func contentOf(p model.Product, copies map[ids.AssetID]ids.AssetID, prints map[ids.AssetID]media.ImageFingerprint) SnapshotContent {
 	image := func(source *model.Image) *SnapshotImage {
 		if source == nil {
 			return nil
@@ -602,7 +602,7 @@ func (c SnapshotContent) Images() []SnapshotImage {
 			images = append(images, *block.Image)
 		}
 	}
-	seen := make(map[uuid.UUID]bool, len(images))
+	seen := make(map[ids.AssetID]bool, len(images))
 	return slices.DeleteFunc(images, func(i SnapshotImage) bool {
 		duplicate := seen[i.OriginalAssetID]
 		seen[i.OriginalAssetID] = true
@@ -610,10 +610,10 @@ func (c SnapshotContent) Images() []SnapshotImage {
 	})
 }
 
-func (s Snapshot) SecureImageIDs() []uuid.UUID { return s.Content.secureImageIDs() }
+func (s Snapshot) SecureImageIDs() []ids.AssetID { return s.Content.secureImageIDs() }
 
-func (c SnapshotContent) secureImageIDs() []uuid.UUID {
-	ids := make([]uuid.UUID, 0, len(c.Gallery)+len(c.Description))
+func (c SnapshotContent) secureImageIDs() []ids.AssetID {
+	ids := make([]ids.AssetID, 0, len(c.Gallery)+len(c.Description))
 	for _, image := range c.Gallery {
 		ids = append(ids, image.SecureAssetID)
 	}
@@ -625,7 +625,7 @@ func (c SnapshotContent) secureImageIDs() []uuid.UUID {
 	return pevidence.ImageIDs(ids...)
 }
 
-func secureImageIDs(raw []byte) ([]uuid.UUID, error) {
+func secureImageIDs(raw []byte) ([]ids.AssetID, error) {
 	var content SnapshotContent
 	if err := json.Unmarshal(raw, &content); err != nil {
 		return nil, fmt.Errorf("catalog: decode evidence copies: %w", err)

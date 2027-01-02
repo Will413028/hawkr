@@ -163,7 +163,7 @@ VALUES ($1, $2, $3, $4)
 type InsertReviewImageParams struct {
 	ReviewID  uuid.UUID
 	Position  int16
-	AssetID   uuid.UUID
+	AssetID   ids.AssetID
 	ObjectKey string
 }
 

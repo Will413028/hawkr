@@ -3,24 +3,24 @@ package media
 import (
 	"context"
 	"fmt"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type Vault interface {
-	CopyToSecure(ctx context.Context, uploader Uploader, sourceID uuid.UUID) (uuid.UUID, error)
-	MarkDeleted(ctx context.Context, ids []uuid.UUID) error
+	CopyToSecure(ctx context.Context, uploader Uploader, sourceID ids.AssetID) (ids.AssetID, error)
+	MarkDeleted(ctx context.Context, assetIDs []ids.AssetID) error
 }
 
 type Published struct {
-	AssetID uuid.UUID
+	AssetID ids.AssetID
 	Missing func(context.Context) error
-	Repoint func(ctx context.Context, kept uuid.UUID) error
+	Repoint func(ctx context.Context, kept ids.AssetID) error
 }
 
 func Withdraw(ctx context.Context, vault Vault, uploader Uploader, items []Published) error {
-	var published []uuid.UUID
+	var published []ids.AssetID
 	for _, item := range items {
 		kept, err := vault.CopyToSecure(ctx, uploader, item.AssetID)
 		if apperr.KindOf(err) == apperr.KindNotFound {

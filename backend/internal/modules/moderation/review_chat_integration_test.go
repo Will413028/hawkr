@@ -53,23 +53,23 @@ func (f *fixture) buyerProfile(t *testing.T) buyer.Profile {
 	return p
 }
 
-func (f *fixture) seedChat(t *testing.T, buyerID ids.BuyerID, storeID ids.StoreID, n, imageSeq int) (conv uuid.UUID, ids map[int64]uuid.UUID) {
+func (f *fixture) seedChat(t *testing.T, buyerID ids.BuyerID, storeID ids.StoreID, n, imageSeq int) (conv uuid.UUID, idList map[int64]uuid.UUID) {
 	t.Helper()
 	conv = uuid.NewV7()
 	base := f.clock()
 	f.exec(t, `INSERT INTO im.conversations (id, buyer_id, store_id, last_seq, last_message_at, created_at) VALUES ($1, $2, $3, $4, $5, $5)`,
 		conv, buyerID, storeID, n, base.Add(time.Duration(n)*time.Second))
-	ids = map[int64]uuid.UUID{}
+	idList = map[int64]uuid.UUID{}
 	for seq := int64(1); seq <= int64(n); seq++ {
 		id := uuid.NewV7()
-		ids[seq] = id
+		idList[seq] = id
 		kind := "BUYER"
 		if seq%2 == 0 {
 			kind = "STORE"
 		}
 		at := base.Add(time.Duration(seq) * time.Second)
 		if seq == int64(imageSeq) {
-			var assetID uuid.UUID
+			var assetID ids.AssetID
 			if err := f.db.InTx(context.Background(), func(ctx context.Context) error {
 				a, err := f.media.Confirm(ctx, stagedUploader, f.stage(t), sellerfixture.VisibilityPublic)
 				assetID = a.ID
@@ -85,7 +85,7 @@ func (f *fixture) seedChat(t *testing.T, buyerID ids.BuyerID, storeID ids.StoreI
 		f.exec(t, `INSERT INTO im.messages (id, conversation_id, seq, sender_kind, message_type, content, created_at, request_id) VALUES ($1, $2, $3, $4, 'TEXT', $5, $6, gen_random_uuid())`,
 			id, conv, seq, kind, fmt.Sprintf("m%d", seq), at)
 	}
-	return conv, ids
+	return conv, idList
 }
 
 func (f *fixture) openStoreChatCase(t *testing.T, messageID uuid.UUID, reporterStoreID ids.StoreID) Case {
@@ -98,8 +98,8 @@ func TestConcurrentChatReportsShareOneSnapshotAndMediaCopy(t *testing.T) {
 	f := setup(t)
 	storeID, _ := f.exposableStore(t)
 	buyerID, _ := f.newBuyer(t)
-	_, ids := f.seedChat(t, buyerID, storeID, 3, 2)
-	input := SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: buyerID, Target: Target{Kind: TargetChatMessage, ContentID: ids[2]}, Category: policy.Harassment}
+	_, idList := f.seedChat(t, buyerID, storeID, 3, 2)
+	input := SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: buyerID, Target: Target{Kind: TargetChatMessage, ContentID: idList[2]}, Category: policy.Harassment}
 	start := make(chan struct{})
 	type result struct {
 		report SubmitResult
@@ -121,7 +121,7 @@ func TestConcurrentChatReportsShareOneSnapshotAndMediaCopy(t *testing.T) {
 	if first.report.Report.ID != second.report.Report.ID || first.report.Report.EvidenceSnapshotID != second.report.Report.EvidenceSnapshotID {
 		t.Fatalf("同一檢舉人的並行重送應重用案件與 owner snapshot：first=%+v second=%+v", first.report.Report, second.report.Report)
 	}
-	if n := f.count(t, `SELECT count(*) FROM im.evidence_snapshots WHERE content_kind = 'CHAT_MESSAGE' AND content_id = $1`, ids[2]); n != 1 {
+	if n := f.count(t, `SELECT count(*) FROM im.evidence_snapshots WHERE content_kind = 'CHAT_MESSAGE' AND content_id = $1`, idList[2]); n != 1 {
 		t.Fatalf("並行同版本檢舉只存一份 owner snapshot：%d", n)
 	}
 	if n := f.count(t, `SELECT count(*) FROM media.asset_copy_requests WHERE source_asset_id = $1`, f.chatAsset); n != 1 {
@@ -263,12 +263,12 @@ func TestChatReportFreezesContextWindow(t *testing.T) {
 	ctx := context.Background()
 	storeID, _ := f.exposableStore(t)
 	reporter, _ := f.newBuyer(t)
-	conv, ids := f.seedChat(t, reporter, storeID, 14, 9)
-	f.takenDown(t, contentkind.ChatMessage, ids[3], reporter)
+	conv, idList := f.seedChat(t, reporter, storeID, 14, 9)
+	f.takenDown(t, contentkind.ChatMessage, idList[3], reporter)
 
-	res := f.submit(t, reporter, Target{Kind: TargetChatMessage, ContentID: ids[6]}, policy.Harassment)
+	res := f.submit(t, reporter, Target{Kind: TargetChatMessage, ContentID: idList[6]}, policy.Harassment)
 	rows := mustV[[]im.EvidenceSnapshot](t)(f.im.EvidenceSnapshotsByIDs(ctx, []uuid.UUID{res.Report.EvidenceSnapshotID}))
-	if len(rows) != 1 || rows[0].ContentID != ids[6] {
+	if len(rows) != 1 || rows[0].ContentID != idList[6] {
 		t.Fatalf("聊天案件的 owner 快照：%+v", rows)
 	}
 	snap := rows[0]
@@ -319,12 +319,12 @@ func TestChatTakedownAndRevokeThroughIM(t *testing.T) {
 	ctx := context.Background()
 	storeID, _ := f.exposableStore(t)
 	b, _ := f.newBuyer(t)
-	conv, ids := f.seedChat(t, b, storeID, 7, 0)
+	conv, idList := f.seedChat(t, b, storeID, 7, 0)
 	party := im.Party{Kind: im.PartyBuyer, BuyerID: b}
-	c := f.openStoreChatCase(t, ids[7], storeID)
+	c := f.openStoreChatCase(t, idList[7], storeID)
 
 	mustV[CaseDetail](t)(f.decide(t, c, ActionBuyerTakedown, policy.Spam))
-	if n := f.count(t, imTakedownRows, ids[7]); n != 1 {
+	if n := f.count(t, imTakedownRows, idList[7]); n != 1 {
 		t.Fatalf("im 的下架紀錄 = %d", n)
 	}
 	if hidden, text := f.hidden(t, party, conv, 7); !hidden || text != nil {
@@ -347,7 +347,7 @@ func TestChatTakedownAndRevokeThroughIM(t *testing.T) {
 	if convs.Items[0].Preview.Hidden || convs.Items[0].Preview.Text == nil || *convs.Items[0].Preview.Text != "m7" {
 		t.Fatalf("還原後預覽回到內容：%+v", convs.Items[0].Preview)
 	}
-	if n := f.count(t, imTakedownRows, ids[7]); n != 0 {
+	if n := f.count(t, imTakedownRows, idList[7]); n != 0 {
 		t.Fatalf("解除後不留下架列：%d", n)
 	}
 	if n := f.count(t, "SELECT count(*) FROM moderation.violations WHERE case_id = $1 AND status = 'REVOKED'", c.ID); n != 1 {
@@ -437,15 +437,15 @@ func TestTakedownWorksWhileTheAuthorIsDeactivated(t *testing.T) {
 	storeID, _ := f.exposableStore(t)
 
 	closed, _ := f.newBuyer(t)
-	_, ids := f.seedChat(t, closed, storeID, 3, 0)
-	c := f.openStoreChatCase(t, ids[3], storeID)
+	_, idList := f.seedChat(t, closed, storeID, 3, 0)
+	c := f.openStoreChatCase(t, idList[3], storeID)
 	f.exec(t, "UPDATE buyer.buyers SET status = 'CLOSED', deleted_at = now() WHERE buyer_id = $1", closed)
 	mustV[CaseDetail](t)(f.decide(t, c, ActionBuyerTakedown, policy.Spam))
-	if n := f.count(t, imTakedownRows, ids[3]); n != 1 {
+	if n := f.count(t, imTakedownRows, idList[3]); n != 1 {
 		t.Fatalf("已關閉的買家寄的訊息仍要被隱藏：%d", n)
 	}
 	mustV[CaseDetail](t)(f.reverse(c.ID))
-	if n := f.count(t, imTakedownRows, ids[3]); n != 0 {
+	if n := f.count(t, imTakedownRows, idList[3]); n != 0 {
 		t.Fatalf("已關閉的買家寄的訊息仍要能還原：%d", n)
 	}
 
@@ -468,8 +468,8 @@ func TestChatAndReviewWarnUseTheFrozenAuthor(t *testing.T) {
 	storeID, _ := f.exposableStore(t)
 	reporter, _ := f.newBuyer(t)
 	b, _ := f.newBuyer(t)
-	_, ids := f.seedChat(t, reporter, storeID, 6, 0)
-	storeCase := f.submit(t, reporter, Target{Kind: TargetChatMessage, ContentID: ids[2]}, policy.Harassment).Case
+	_, idList := f.seedChat(t, reporter, storeID, 6, 0)
+	storeCase := f.submit(t, reporter, Target{Kind: TargetChatMessage, ContentID: idList[2]}, policy.Harassment).Case
 	if _, err := f.decide(t, storeCase, ActionWarn, policy.Harassment); kindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("店家寫的訊息不能警告買家：%v", err)
 	}
@@ -488,8 +488,8 @@ func TestBuyerTakedownRacesWithEraseAndSendWithoutDeadlock(t *testing.T) {
 	const rounds = 8
 	for i := range rounds {
 		b, _ := f.newBuyer(t)
-		_, ids := f.seedChat(t, b, storeID, 3, 0)
-		c := f.openStoreChatCase(t, ids[3], storeID)
+		_, idList := f.seedChat(t, b, storeID, 3, 0)
+		c := f.openStoreChatCase(t, idList[3], storeID)
 		errs := make([]error, 3)
 		var wg sync.WaitGroup
 		ops := []func() error{
@@ -520,7 +520,7 @@ func TestBuyerTakedownRacesWithEraseAndSendWithoutDeadlock(t *testing.T) {
 				t.Errorf("第 %d 輪的 Send 回了內部錯誤：%v", i, err)
 			}
 		}
-		if n := f.count(t, imTakedownRows, ids[3]); n != 1 {
+		if n := f.count(t, imTakedownRows, idList[3]); n != 1 {
 			t.Errorf("第 %d 輪：HIDE 成功後訊息要有一筆未還原的隱藏：%d", i, n)
 		}
 	}
@@ -554,9 +554,9 @@ func TestTakedownOfAlreadyHiddenContentIsRefused(t *testing.T) {
 	f := setup(t)
 	storeID, _ := f.exposableStore(t)
 	b, _ := f.newBuyer(t)
-	conv, ids := f.seedChat(t, b, storeID, 7, 0)
+	conv, idList := f.seedChat(t, b, storeID, 7, 0)
 	party := im.Party{Kind: im.PartyBuyer, BuyerID: b}
-	a := f.openStoreChatCase(t, ids[7], storeID)
+	a := f.openStoreChatCase(t, idList[7], storeID)
 	mustV[CaseDetail](t)(f.decide(t, a, ActionBuyerTakedown, policy.Spam))
 	bc := f.cloneCase(t, a)
 	if _, err := f.decide(t, bc, ActionBuyerTakedown, policy.Spam); kindOf(err) != apperr.KindFailedPrecondition || sentenceOf(err) != text.DecideAlreadyHidden() {

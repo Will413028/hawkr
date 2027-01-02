@@ -78,7 +78,7 @@ func (f *visibilityFixture) resources(bus *events.Bus) assembly.Resources {
 	return r
 }
 
-func (f *visibilityFixture) confirmedImage(accountID ids.AccountID) uuid.UUID {
+func (f *visibilityFixture) confirmedImage(accountID ids.AccountID) ids.AssetID {
 	f.t.Helper()
 	token := stagedImage(f.t, f.media, accountID)
 	var asset media.ConfirmedAsset
@@ -99,7 +99,7 @@ func (f *visibilityFixture) processCopies(want int) {
 	}
 }
 
-func (f *visibilityFixture) assetState(assetID uuid.UUID) media.AssetState {
+func (f *visibilityFixture) assetState(assetID ids.AssetID) media.AssetState {
 	f.t.Helper()
 	state, err := media.AssetStateOf(context.Background(), f.d, assetID)
 	if err != nil {
@@ -108,7 +108,7 @@ func (f *visibilityFixture) assetState(assetID uuid.UUID) media.AssetState {
 	return state
 }
 
-func (f *visibilityFixture) deleted(assetID uuid.UUID) bool {
+func (f *visibilityFixture) deleted(assetID ids.AssetID) bool {
 	f.t.Helper()
 	state := f.assetState(assetID)
 	return state == media.AssetDeleting || state == media.AssetDeleted
@@ -878,7 +878,7 @@ func TestSnapshotEqualsContentAtCreationAndSurvivesEdits(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if snapshot.ContentVersion != p.Version || !snapshot.CapturedAt.Equal(f.now) || snapshot.Content.Title != p.Title || snapshot.Content.CategoryID != p.CategoryID || len(snapshot.Content.Skus) != 1 || snapshot.Content.Skus[0].Price != p.Skus[0].Price || len(snapshot.Content.Gallery) != 1 || snapshot.Content.Gallery[0].OriginalAssetID != p.Gallery[0].AssetID || snapshot.Content.Gallery[0].SecureAssetID == uuid.Nil() {
+	if snapshot.ContentVersion != p.Version || !snapshot.CapturedAt.Equal(f.now) || snapshot.Content.Title != p.Title || snapshot.Content.CategoryID != p.CategoryID || len(snapshot.Content.Skus) != 1 || snapshot.Content.Skus[0].Price != p.Skus[0].Price || len(snapshot.Content.Gallery) != 1 || snapshot.Content.Gallery[0].OriginalAssetID != p.Gallery[0].AssetID || snapshot.Content.Gallery[0].SecureAssetID.IsZero() {
 		t.Fatalf("快照不等於措施建立當下的商品內容：snapshot=%+v product=%+v", snapshot, p)
 	}
 	in := catalog.ProductInput{
@@ -1034,7 +1034,7 @@ func TestSecureCopyDeletedOnlyBySnapshotPurge(t *testing.T) {
 	measure := f.takedown(storeID, p.ID)
 	snapshotID := evidenceSnapshotID(t, measure)
 	var source media.ConfirmedAsset
-	var copyID uuid.UUID
+	var copyID ids.AssetID
 	f.processCopies(1)
 	var pngData bytes.Buffer
 	if err := png.Encode(&pngData, image.NewRGBA(image.Rect(0, 0, 2, 2))); err != nil {
@@ -1105,7 +1105,7 @@ func TestSecureCopyDeletedOnlyBySnapshotPurge(t *testing.T) {
 	}
 }
 
-func mediaPhysicalState(t *testing.T, f *visibilityFixture, id uuid.UUID) string {
+func mediaPhysicalState(t *testing.T, f *visibilityFixture, id ids.AssetID) string {
 	t.Helper()
 	var state string
 	if err := f.d.Pool().QueryRow(t.Context(), `SELECT state FROM media.assets WHERE id = $1`, id).Scan(&state); err != nil {

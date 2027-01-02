@@ -8,6 +8,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func TestRequireNamesTheSlotWithoutAnyImage(t *testing.T) {
@@ -22,27 +23,27 @@ func TestRequireNamesTheSlotWithoutAnyImage(t *testing.T) {
 }
 
 func TestRetiredAssetsAcrossAllSlotsOfTheRef(t *testing.T) {
-	a, b, c := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
-	old := []uuid.UUID{a, a}
+	a, b, c := ids.New[ids.AssetID](uuid.NewV7), ids.New[ids.AssetID](uuid.NewV7), ids.New[ids.AssetID](uuid.NewV7)
+	old := []ids.AssetID{a, a}
 	replacedOne := Resolved{Key: "k", AssetID: &b}
 	kept := Resolved{Key: "k2"}
 	if got := media.RetiredAssets(old, After(old, replacedOne, kept)); len(got) != 0 {
 		t.Fatalf("資產仍被別的位置指著，不該退場：%v", got)
 	}
-	if got := media.RetiredAssets(old, After(old, replacedOne, Resolved{Key: "k3", AssetID: &c})); !slices.Equal(got, []uuid.UUID{a}) {
+	if got := media.RetiredAssets(old, After(old, replacedOne, Resolved{Key: "k3", AssetID: &c})); !slices.Equal(got, []ids.AssetID{a}) {
 		t.Fatalf("兩個位置都換掉：%v", got)
 	}
-	two := []uuid.UUID{a, b}
+	two := []ids.AssetID{a, b}
 	if got := media.RetiredAssets(two, After(two, kept, Resolved{Key: "k4", AssetID: &b})); len(got) != 0 {
 		t.Fatalf("沿用與同一個資產：%v", got)
 	}
-	if got := media.RetiredAssets(old, nil); !slices.Equal(got, []uuid.UUID{a}) {
+	if got := media.RetiredAssets(old, nil); !slices.Equal(got, []ids.AssetID{a}) {
 		t.Fatalf("刪除：%v", got)
 	}
 }
 
 func TestHasNewIsTrueOnlyWhenSomeSlotWasConfirmed(t *testing.T) {
-	id := uuid.NewV7()
+	id := ids.New[ids.AssetID](uuid.NewV7)
 	if HasNew(Resolved{Key: "a"}, Resolved{Key: "b"}) {
 		t.Fatal("全部沿用時不該有新資產")
 	}

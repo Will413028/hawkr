@@ -88,7 +88,7 @@ type Status struct {
 }
 
 type ConfirmedAsset struct {
-	ID uuid.UUID
+	ID ids.AssetID
 
 	ObjectKey   string
 	Visibility  model.Visibility
@@ -376,7 +376,7 @@ func notConfirmable(ctx context.Context, row store.MediaStagedUpload, now time.T
 	return apperr.ForUser(apperr.KindFailedPrecondition, text.MediaUploadNotReady(loc(ctx)))
 }
 
-func (s *Service) assetOf(ctx context.Context, assetID uuid.UUID, requireActive bool) (ConfirmedAsset, error) {
+func (s *Service) assetOf(ctx context.Context, assetID ids.AssetID, requireActive bool) (ConfirmedAsset, error) {
 	a, err := s.q(ctx).GetAssetView(ctx, assetID)
 	if err != nil {
 		return ConfirmedAsset{}, fmt.Errorf("media：讀取資產：%w", err)
@@ -391,11 +391,11 @@ func deriveState(a store.GetAssetViewRow) model.AssetState {
 	return model.DeriveAssetState(model.AssetState(a.State), a.Confirmed, a.DeleteRequested)
 }
 
-func (s *Service) AssetState(ctx context.Context, assetID uuid.UUID) (model.AssetState, error) {
+func (s *Service) AssetState(ctx context.Context, assetID ids.AssetID) (model.AssetState, error) {
 	return AssetStateOf(ctx, s.d.DB, assetID)
 }
 
-func AssetStateOf(ctx context.Context, d *db.DB, assetID uuid.UUID) (model.AssetState, error) {
+func AssetStateOf(ctx context.Context, d *db.DB, assetID ids.AssetID) (model.AssetState, error) {
 	a, err := store.New(d.Conn(ctx)).GetAssetView(ctx, assetID)
 	if err != nil {
 		return "", err

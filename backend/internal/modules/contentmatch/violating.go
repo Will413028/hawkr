@@ -11,7 +11,7 @@ import (
 )
 
 type ViolatingImage struct {
-	AssetID     uuid.UUID
+	AssetID     ids.AssetID
 	Fingerprint pdq.Hash
 	Quality     int16
 	Detectable  bool
@@ -26,7 +26,7 @@ type ViolatingImages struct {
 }
 
 func (m *Module) RegisterViolating(ctx context.Context, in ViolatingImages) (int, error) {
-	ids := make([]uuid.UUID, len(in.Images))
+	ids := make([]ids.AssetID, len(in.Images))
 	for i, image := range in.Images {
 		ids[i] = image.AssetID
 	}

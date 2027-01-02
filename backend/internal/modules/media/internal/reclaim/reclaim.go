@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/storage"
 	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
 )
@@ -67,17 +68,17 @@ func (ApplyDeletionsArgs) InsertOpts() river.InsertOpts {
 	return o
 }
 
-func (s *Service) MarkDeleted(ctx context.Context, assetIDs []uuid.UUID) error {
+func (s *Service) MarkDeleted(ctx context.Context, assetIDs []ids.AssetID) error {
 	if err := model.RequireTx(ctx); err != nil {
 		return err
 	}
-	ids := slices.Clone(assetIDs)
-	slices.SortFunc(ids, func(a, b uuid.UUID) int { return slices.Compare(a[:], b[:]) })
-	ids = slices.Compact(ids)
-	if len(ids) == 0 {
+	matched := slices.Clone(assetIDs)
+	slices.SortFunc(matched, ids.AssetID.Compare)
+	matched = slices.Compact(matched)
+	if len(matched) == 0 {
 		return nil
 	}
-	if _, err := s.q(ctx).RequestDeletions(ctx, store.RequestDeletionsParams{Ids: ids, Now: s.d.Now()}); err != nil {
+	if _, err := s.q(ctx).RequestDeletions(ctx, store.RequestDeletionsParams{Ids: ids.UUIDs(matched), Now: s.d.Now()}); err != nil {
 		return fmt.Errorf("media：請求資產刪除：%w", err)
 	}
 	return nil
@@ -105,7 +106,7 @@ func (s *Service) ApplyDeletions(ctx context.Context) (int, error) {
 			break
 		}
 		last := rows[len(rows)-1]
-		after.AfterRequestedAt, after.AfterID = last.RequestedAt, last.AssetID
+		after.AfterRequestedAt, after.AfterID = last.RequestedAt, last.AssetID.UUID()
 	}
 	for {
 		var n int64
@@ -124,12 +125,12 @@ func (s *Service) ApplyDeletions(ctx context.Context) (int, error) {
 	return total, nil
 }
 
-func (s *Service) applyRequest(ctx context.Context, assetID uuid.UUID) (int, error) {
+func (s *Service) applyRequest(ctx context.Context, assetID ids.AssetID) (int, error) {
 	applied := 0
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
 		now := s.d.Now()
-		n, err := q.ApplyDeletionRequest(ctx, store.ApplyDeletionRequestParams{AssetID: assetID, Now: now})
+		n, err := q.ApplyDeletionRequest(ctx, store.ApplyDeletionRequestParams{AssetID: assetID.UUID(), Now: now})
 		applied = int(n)
 		return err
 	})
@@ -205,7 +206,7 @@ func (s *Service) reclaimUpload(ctx context.Context, id uuid.UUID, now, uploaded
 			return fmt.Errorf("media：暫存 %s 轉 DELETING：%w", id, err)
 		}
 		if row.AssetID != nil {
-			if _, err := q.ClaimAssetsOfUploads(ctx, store.ClaimAssetsOfUploadsParams{Ids: []uuid.UUID{*row.AssetID}, Now: now}); err != nil {
+			if _, err := q.ClaimAssetsOfUploads(ctx, store.ClaimAssetsOfUploadsParams{Ids: ids.UUIDs([]ids.AssetID{*row.AssetID}), Now: now}); err != nil {
 				return fmt.Errorf("media：標記暫存的資產：%w", err)
 			}
 		}
@@ -252,9 +253,9 @@ func (s *Service) DeleteAssets(ctx context.Context) (int, error) {
 		}
 		after = rows[len(rows)-1].ID
 	}
-	after = uuid.UUID{}
+	assetAfter := ids.AssetID{}
 	for {
-		rows, err := s.q(ctx).ListDeletingAssets(ctx, store.ListDeletingAssetsParams{AfterID: after, MaxRows: batchSize})
+		rows, err := s.q(ctx).ListDeletingAssets(ctx, store.ListDeletingAssetsParams{AfterID: assetAfter, MaxRows: batchSize})
 		if err != nil {
 			return total, errors.Join(append(errs, fmt.Errorf("media：列出刪除中的資產：%w", err))...)
 		}
@@ -271,7 +272,7 @@ func (s *Service) DeleteAssets(ctx context.Context) (int, error) {
 		if len(rows) < batchSize {
 			break
 		}
-		after = rows[len(rows)-1].ID
+		assetAfter = rows[len(rows)-1].ID
 	}
 	if err := s.deleteOrphanObjects(ctx); err != nil {
 		errs = append(errs, err)
@@ -310,7 +311,7 @@ func (s *Service) deleteOrphanObjects(ctx context.Context) error {
 	}
 }
 
-func (s *Service) deleteSecureObjects(ctx context.Context, assetID uuid.UUID) error {
+func (s *Service) deleteSecureObjects(ctx context.Context, assetID ids.AssetID) error {
 	chunks, err := s.q(ctx).ListSecureChunks(ctx, assetID)
 	if err != nil {
 		return fmt.Errorf("media：列出資產 %s 的段：%w", assetID, err)
@@ -375,10 +376,10 @@ func (s *Service) deleteAsset(ctx context.Context, r store.ListDeletingAssetsRow
 	}
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
-		if _, err := q.SettleDeletedAssetUploads(ctx, store.SettleDeletedAssetUploadsParams{AssetID: r.ID, Now: s.d.Now()}); err != nil {
+		if _, err := q.SettleDeletedAssetUploads(ctx, store.SettleDeletedAssetUploadsParams{AssetID: r.ID.UUID(), Now: s.d.Now()}); err != nil {
 			return fmt.Errorf("media：轉換資產 %s 的暫存列：%w", r.ID, err)
 		}
-		if _, err := q.RetireClaimOfAsset(ctx, r.ID); err != nil {
+		if _, err := q.RetireClaimOfAsset(ctx, r.ID.UUID()); err != nil {
 			return fmt.Errorf("media：回收資產 %s 的認領：%w", r.ID, err)
 		}
 		if _, err := q.DeleteRequestOfAsset(ctx, r.ID); err != nil {

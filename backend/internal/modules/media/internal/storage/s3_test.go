@@ -12,6 +12,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type fakeS3 struct {
@@ -129,11 +131,11 @@ func TestS3PutSetsPublicCacheControlOnlyOnPublicObjects(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	})
 	for key, want := range map[string]string{
-		NewKey(PrefixPublic):                   "public, max-age=3600",
-		NewKey(PrefixTmp):                      "",
-		NewKey(PrefixSecure):                   "",
-		NewSecureChunkKey(uuid.New(), 0):       "",
-		"publicity/looks-like-the-prefix-only": "",
+		NewKey(PrefixPublic): "public, max-age=3600",
+		NewKey(PrefixTmp):    "",
+		NewKey(PrefixSecure): "",
+		NewSecureChunkKey(ids.New[ids.AssetID](uuid.New), 0): "",
+		"publicity/looks-like-the-prefix-only":               "",
 	} {
 		got = "unset"
 		if err := s.Put(context.Background(), PutInput{Key: key, Body: bytes.NewReader([]byte("x")), Size: 1}); err != nil {

@@ -436,7 +436,7 @@ WHERE id = $1
 type ReadPostForEvidenceRow struct {
 	StoreID      ids.StoreID
 	Body         string
-	ImageAssetID *uuid.UUID
+	ImageAssetID *ids.AssetID
 	AuthoredAt   time.Time
 	ExistsNow    bool
 }

@@ -47,8 +47,8 @@ type SameImageSample struct {
 	StoreID         ids.StoreID
 	StoreName       string
 	Snapshot        contentkind.EvidenceSnapshotRef
-	OriginalAssetID uuid.UUID
-	SecureAssetID   uuid.UUID
+	OriginalAssetID ids.AssetID
+	SecureAssetID   ids.AssetID
 
 	SourceNeedsManualReview bool
 }

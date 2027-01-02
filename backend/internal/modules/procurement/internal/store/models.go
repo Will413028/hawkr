@@ -166,7 +166,7 @@ type ProcurementRequest struct {
 type ProcurementRequestReferenceImage struct {
 	ID              uuid.UUID
 	RequestID       uuid.UUID
-	AssetID         uuid.UUID
+	AssetID         ids.AssetID
 	ObjectKey       string
 	UploadDigest    []byte
 	CreatedAt       time.Time

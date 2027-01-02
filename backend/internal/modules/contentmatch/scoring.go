@@ -25,14 +25,14 @@ const (
 )
 
 type ImageFingerprint struct {
-	AssetID uuid.UUID
+	AssetID ids.AssetID
 	Hash    pdq.Hash
 	Quality int16
 }
 
 type MatchHit struct {
 	Candidate      Candidate
-	ContentAssetID uuid.UUID
+	ContentAssetID ids.AssetID
 	PDQDistance    int16
 	TitleJaccard   float64
 	Confidence     MatchConfidence
@@ -88,7 +88,7 @@ func withinReview(candidates []Candidate, fingerprints []ImageFingerprint) []Mat
 		if candidate.Quality < pdq.MinUsableQuality {
 			continue
 		}
-		distance, asset := maxReviewableDistance+1, uuid.Nil()
+		distance, asset := maxReviewableDistance+1, ids.AssetID{}
 		for _, fingerprint := range usable {
 			if d := pdq.Hamming(fingerprint.Hash, candidate.Fingerprint); d < distance {
 				distance, asset = d, fingerprint.AssetID

@@ -111,7 +111,7 @@ WHERE e.id = $1
 `
 
 type GetAfterSaleEvidenceOwnerRow struct {
-	AssetID uuid.UUID
+	AssetID ids.AssetID
 	OrderID uuid.UUID
 	BuyerID ids.BuyerID
 	StoreID ids.StoreID
@@ -786,7 +786,7 @@ ORDER BY e.id ASC
 type ListOrderAfterSaleEvidenceRow struct {
 	AfterSaleID uuid.UUID
 	ID          uuid.UUID
-	AssetID     uuid.UUID
+	AssetID     ids.AssetID
 	Role        string
 }
 

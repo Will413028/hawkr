@@ -213,7 +213,7 @@ type typedEvidence struct {
 	contentType string
 }
 
-func (e typedEvidence) ReadEvidence(context.Context, uuid.UUID) (io.ReadCloser, string, error) {
+func (e typedEvidence) ReadEvidence(context.Context, ids.AssetID) (io.ReadCloser, string, error) {
 	return io.NopCloser(strings.NewReader("file")), e.contentType, nil
 }
 
@@ -244,11 +244,11 @@ func TestEvidenceFilesOtherThanImagesAreDownloadedInsteadOfOpened(t *testing.T) 
 
 type fakeEvidence struct{}
 
-func (fakeEvidence) EvidenceAsset(context.Context, uuid.UUID) (uuid.UUID, ids.BuyerID, ids.StoreID, error) {
-	return uuid.NewV7(), idfixture.Buyer(50), idfixture.Store(700), nil
+func (fakeEvidence) EvidenceAsset(context.Context, uuid.UUID) (ids.AssetID, ids.BuyerID, ids.StoreID, error) {
+	return ids.New[ids.AssetID](uuid.NewV7), idfixture.Buyer(50), idfixture.Store(700), nil
 }
 
-func (fakeEvidence) ReadEvidence(context.Context, uuid.UUID) (io.ReadCloser, string, error) {
+func (fakeEvidence) ReadEvidence(context.Context, ids.AssetID) (io.ReadCloser, string, error) {
 	return io.NopCloser(strings.NewReader("photo")), "image/jpeg", nil
 }
 

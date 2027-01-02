@@ -44,7 +44,7 @@ func (f *fixture) registerMatchCandidate(t *testing.T, root, entry Measure, appl
 	hash[0] = 0x52
 	registration := contentmatch.Registration{
 		SnapshotID: uuid.NewV7(),
-		AssetID:    uuid.NewV7(),
+		AssetID:    ids.New[ids.AssetID](uuid.NewV7),
 		ID:         id, MeasureID: entry.ID, RootMeasureID: root.ID, ApplicableKinds: []contentkind.Kind{appliesTo},
 		ContentKind: contentkind.Product, ContentID: uuid.NewV7(), OwnerAccountID: root.AccountID,
 		Fingerprint: hash, Quality: 91, Title: "相同商品標題", CreatedAt: f.now,
@@ -61,8 +61,8 @@ func (f *fixture) registerMatchCandidate(t *testing.T, root, entry Measure, appl
 
 func (f *fixture) assessMatch(t *testing.T, input AssessRepostInput) (AssessRepostResult, error) {
 	t.Helper()
-	if input.ContentAssetID == uuid.Nil() {
-		input.ContentAssetID = uuid.NewV7()
+	if input.ContentAssetID.IsZero() {
+		input.ContentAssetID = ids.New[ids.AssetID](uuid.NewV7)
 	}
 	var result AssessRepostResult
 	err := f.db.InTx(context.Background(), func(ctx context.Context) error {
@@ -424,7 +424,7 @@ func TestMatchReviewLocaleCalendarAndReleaseAuditNote(t *testing.T) {
 	var high AssessRepostResult
 	must(t, f.db.InTx(ctx, func(tx context.Context) error {
 		var err error
-		high, err = f.module.AssessRepostInTx(tx, AssessRepostInput{Identity: "identity", StoreID: store.StoreID, Content: highContent, Candidate: candidate, PDQDistance: 17, ContentAssetID: uuid.NewV7()})
+		high, err = f.module.AssessRepostInTx(tx, AssessRepostInput{Identity: "identity", StoreID: store.StoreID, Content: highContent, Candidate: candidate, PDQDistance: 17, ContentAssetID: ids.New[ids.AssetID](uuid.NewV7)})
 		return err
 	}))
 	if high.Measure == nil || high.Measure.Statement != "系統偵測到此內容與先前遭下架的內容高度相似，已自動下架。如有異議可提出申覆。" {

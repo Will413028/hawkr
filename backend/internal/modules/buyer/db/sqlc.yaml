@@ -31,6 +31,11 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AccountID"
+          - column: "buyer.buyers.avatar_asset_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AssetID"
+              pointer: true
           - column: "buyer.buyers.buyer_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"

@@ -312,7 +312,7 @@ func (s *Service) CorrectionStats(ctx context.Context, from, to time.Time) (sanc
 	}, nil
 }
 
-func (s *Service) ClearedSnapshotImages(ctx context.Context, snapshot contentkind.EvidenceSnapshotRef, content contentkind.ContentRef, storeID ids.StoreID) (map[uuid.UUID]time.Time, error) {
+func (s *Service) ClearedSnapshotImages(ctx context.Context, snapshot contentkind.EvidenceSnapshotRef, content contentkind.ContentRef, storeID ids.StoreID) (map[ids.AssetID]time.Time, error) {
 	prints, err := s.d.Content.SnapshotPrints(ctx, snapshot, content, storeID)
 	if apperr.KindOf(err) == apperr.KindNotFound {
 		return nil, nil
@@ -323,7 +323,7 @@ func (s *Service) ClearedSnapshotImages(ctx context.Context, snapshot contentkin
 	return s.PriorClearanceTimes(ctx, storeID, prints)
 }
 
-func (s *Service) PriorClearanceTimes(ctx context.Context, storeID ids.StoreID, prints []contentaction.ImagePrint) (map[uuid.UUID]time.Time, error) {
+func (s *Service) PriorClearanceTimes(ctx context.Context, storeID ids.StoreID, prints []contentaction.ImagePrint) (map[ids.AssetID]time.Time, error) {
 	if len(prints) == 0 {
 		return nil, nil
 	}
@@ -335,7 +335,7 @@ func (s *Service) PriorClearanceTimes(ctx context.Context, storeID ids.StoreID, 
 	if err != nil {
 		return nil, err
 	}
-	out := map[uuid.UUID]time.Time{}
+	out := map[ids.AssetID]time.Time{}
 	for _, print := range prints {
 		if !print.Detectable {
 			continue

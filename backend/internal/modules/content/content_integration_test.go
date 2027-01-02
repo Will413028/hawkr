@@ -16,6 +16,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/content"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -33,9 +34,9 @@ func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
 type fakeMedia struct {
 	mu        sync.Mutex
-	ids       map[string]uuid.UUID
+	ids       map[string]ids.AssetID
 	confirmed []confirmCall
-	deleted   []uuid.UUID
+	deleted   []ids.AssetID
 }
 
 type confirmCall struct {
@@ -43,14 +44,14 @@ type confirmCall struct {
 	token    string
 }
 
-func (f *fakeMedia) id(token string) uuid.UUID {
+func (f *fakeMedia) id(token string) ids.AssetID {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.ids == nil {
-		f.ids = map[string]uuid.UUID{}
+		f.ids = map[string]ids.AssetID{}
 	}
 	if _, ok := f.ids[token]; !ok {
-		f.ids[token] = uuid.NewV7()
+		f.ids[token] = ids.New[ids.AssetID](uuid.NewV7)
 	}
 	return f.ids[token]
 }
@@ -68,7 +69,7 @@ func (f *fakeMedia) Confirm(_ context.Context, u media.Uploader, token string, _
 	return media.ConfirmedAsset{ID: f.id(token), ObjectKey: "public/7109/" + token + ".jpg", Visibility: media.VisibilityPublic}, nil
 }
 
-func (f *fakeMedia) MarkDeleted(_ context.Context, ids []uuid.UUID) error {
+func (f *fakeMedia) MarkDeleted(_ context.Context, ids []ids.AssetID) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.deleted = append(f.deleted, ids...)
@@ -192,7 +193,7 @@ func TestCreateBannerConfirmsBothImages(t *testing.T) {
 	if len(f.media.deleted) != 0 {
 		t.Fatalf("新增不得標記刪除：%v", f.media.deleted)
 	}
-	if got := assetIDs(t, f, b.ID); got != [2]uuid.UUID{f.media.id("p1"), f.media.id("q1")} {
+	if got := assetIDs(t, f, b.ID); got != [2]ids.AssetID{f.media.id("p1"), f.media.id("q1")} {
 		t.Fatalf("banner 的資產 = %v", got)
 	}
 	got, err := f.m.Banner(context.Background(), b.ID)
@@ -264,10 +265,10 @@ func TestUpdateBannerMarksExactlyTheReplacedImagesDeleted(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []uuid.UUID{f.media.id("p1")}; !slices.Equal(f.media.deleted, want) {
+	if want := []ids.AssetID{f.media.id("p1")}; !slices.Equal(f.media.deleted, want) {
 		t.Fatalf("只換預覽圖之後標記刪除 = %v，預期 %v", f.media.deleted, want)
 	}
-	if got := assetIDs(t, f, b.ID); got != [2]uuid.UUID{f.media.id("p2"), f.media.id("q1")} {
+	if got := assetIDs(t, f, b.ID); got != [2]ids.AssetID{f.media.id("p2"), f.media.id("q1")} {
 		t.Fatalf("只換預覽圖之後的資產 = %v", got)
 	}
 
@@ -277,7 +278,7 @@ func TestUpdateBannerMarksExactlyTheReplacedImagesDeleted(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []uuid.UUID{f.media.id("p2"), f.media.id("q1")}; !slices.Equal(f.media.deleted, want) {
+	if want := []ids.AssetID{f.media.id("p2"), f.media.id("q1")}; !slices.Equal(f.media.deleted, want) {
 		t.Fatalf("兩張都換之後標記刪除 = %v，預期 %v", f.media.deleted, want)
 	}
 	if got.PopupImageKey != "public/7109/q3.jpg" {
@@ -285,9 +286,9 @@ func TestUpdateBannerMarksExactlyTheReplacedImagesDeleted(t *testing.T) {
 	}
 }
 
-func assetIDs(t *testing.T, f *fixture, id uuid.UUID) [2]uuid.UUID {
+func assetIDs(t *testing.T, f *fixture, id uuid.UUID) [2]ids.AssetID {
 	t.Helper()
-	var out [2]uuid.UUID
+	var out [2]ids.AssetID
 	if err := f.db.Conn(context.Background()).QueryRow(context.Background(),
 		"SELECT preview_image_asset_id, popup_image_asset_id FROM content.banners WHERE id=$1", id).Scan(&out[0], &out[1]); err != nil {
 		t.Fatal(err)
@@ -431,7 +432,7 @@ func TestDeleteBannerMarksItsImagesDeleted(t *testing.T) {
 	if err := f.m.DeleteBanner(ctx, b.ID, 0); err != nil {
 		t.Fatal(err)
 	}
-	if want := []uuid.UUID{f.media.id("p1"), f.media.id("q1")}; !slices.Equal(f.media.deleted, want) {
+	if want := []ids.AssetID{f.media.id("p1"), f.media.id("q1")}; !slices.Equal(f.media.deleted, want) {
 		t.Fatalf("刪除之後標記刪除 = %v，預期 %v", f.media.deleted, want)
 	}
 	_, err = f.m.Banner(ctx, b.ID)

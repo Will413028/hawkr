@@ -3,16 +3,16 @@ package model
 import (
 	"context"
 	"strings"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 )
 
 type Media interface {
 	Confirm(ctx context.Context, uploader media.Uploader, token string, want media.Visibility) (media.ConfirmedAsset, error)
-	MarkDeleted(ctx context.Context, assetIDs []uuid.UUID) error
+	MarkDeleted(ctx context.Context, assetIDs []ids.AssetID) error
 }
 
 type ConfirmItem = media.ConfirmItem

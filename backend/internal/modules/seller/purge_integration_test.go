@@ -9,7 +9,6 @@ import (
 	"slices"
 	"testing"
 	"time"
-	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -100,7 +99,7 @@ func TestPurgeClearsEveryPersonalColumn(t *testing.T) {
 		store   Store
 		app     string
 		company bool
-		docs    []uuid.UUID
+		docs    []ids.AssetID
 	}
 	var stints []stint
 	for _, company := range []bool{false, true} {

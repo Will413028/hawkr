@@ -63,7 +63,7 @@ const (
 const MaxEvidence = 5
 
 type Evidence struct {
-	AssetID   uuid.UUID
+	AssetID   ids.AssetID
 	ObjectKey string
 
 	Position int
@@ -90,7 +90,7 @@ type ReadEvidenceInput struct {
 type ReadSnapshotImageInput struct {
 	AdminID    ids.AdminID
 	SnapshotID uuid.UUID
-	AssetID    uuid.UUID
+	AssetID    ids.AssetID
 }
 
 type Violation struct {

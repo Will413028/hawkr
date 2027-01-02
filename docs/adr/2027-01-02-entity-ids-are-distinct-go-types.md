@@ -19,7 +19,7 @@
 - **D2 範圍**：資料庫裡指向單一種實體的欄位，與收它的函式、struct、介面。不含：可能指向多種實體的欄位（檢舉對象、來源、`actor_id` 這類）、不是實體的 uuid（`claim_token`、`client_request_id`、`stream_id`）。這些維持 `uuid.UUID`，列在守門的例外名單並附理由。
 - **D3 產生點**：資料庫讀出的值由 sqlc 的逐欄 override 直接給型別；外部輸入在 `internal/httpapi/rpc` 解析時給型別；字串一律用 `ids.Parse`。模組保留注入的 `NewID func() uuid.UUID`（測試要固定 ID，一個模組用它產生多種實體），在產生點包成型別。go-jet 的條件用收具名型別的小函式，因為 `jet.UUID` 收任何 `fmt.Stringer`。
 - **D4 sqlc 推斷不到的地方**：sqlc 對有 `::uuid`、`::uuid[]` 轉型的參數與運算式結果不套用逐欄設定，生成碼仍是 `uuid.UUID`。查詢保持原樣，在模組的 store 邊界以具名欄位轉換，不改寫生成碼。逐欄設定不看查詢裡的值可否為 NULL。欄位 `NOT NULL` 而參數可為 NULL 的地方（`sqlc.narg(…)`、`COALESCE(sqlc.narg(…), 欄位)`），在 SQL 加明確轉型，維持指標。LEFT JOIN 帶出的 `NOT NULL` 欄位套用逐欄設定後一律是非指標，掃到 NULL 會出錯：`::uuid`（含兩層）、`NULLIF(欄位, NULL)::uuid`、`(SELECT 欄位)::uuid`、把 JOIN 右側包成子查詢都實測無效（`CASE` 生成 `interface{}`）。做法是拆成以 INNER JOIN 讀該表的第二支查詢，以「沒有那一列」表示缺值。
-- **D5 對照表與守門**：一份「資料表欄位 → 實體」對照表是唯一來源，各 `sqlc.yaml` 的 override 由它產生：每欄一筆，`pointer` 依 schema 是否 `NOT NULL`，陣列加 `slice`。測試讀資料庫目錄，每個 uuid 欄位都要在表內或例外名單。`internal/arch` 依參數、回傳值與欄位的名稱判斷種類（`storeID`、`targetStoreIDs` 是 `StoreID`）：已換完的種類不得再宣告成 `uuid.UUID`；從 `uuid.UUID` 轉入只准在 store 邊界、`internal/httpapi/rpc`、`ids` 與產生點。可能是買家或店的值由帶種類的型別提供 `Buyer() (ids.BuyerID, bool)` 這類方法，先檢查種類再轉；呼叫點不自己轉。兩者在第一步就裝。
+- **D5 對照表與守門**：一份「資料表欄位 → 實體」對照表是唯一來源，各 `sqlc.yaml` 的 override 由它產生：每欄一筆，單值欄的 `pointer` 依 schema 是否 `NOT NULL`；陣列欄不論能否為 NULL 都只加 `slice`，NULL 掃成 nil slice。測試讀資料庫目錄，每個 uuid 欄位都要在表內或例外名單。`internal/arch` 依參數、回傳值與欄位的名稱判斷種類（`storeID`、`targetStoreIDs` 是 `StoreID`）：已換完的種類不得再宣告成 `uuid.UUID`；從 `uuid.UUID` 轉入只准在 store 邊界、`internal/httpapi/rpc`、`ids` 與產生點。可能是買家或店的值由帶種類的型別提供 `Buyer() (ids.BuyerID, bool)` 這類方法，先檢查種類再轉；呼叫點不自己轉。兩者在第一步就裝。
 
 ## 沒有採用
 

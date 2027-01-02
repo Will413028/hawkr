@@ -2116,7 +2116,7 @@ VALUES ($1, $2, $3, $4)
 type InsertRequestEvidenceParams struct {
 	RequestID uuid.UUID
 	Position  int32
-	AssetID   uuid.UUID
+	AssetID   ids.AssetID
 	ObjectKey string
 }
 
@@ -2568,7 +2568,7 @@ type MeasureContentImagesParams struct {
 type MeasureContentImagesRow struct {
 	EvidenceOwnerKind  *string
 	EvidenceSnapshotID *uuid.UUID
-	ViolatingAssetIds  []uuid.UUID
+	ViolatingAssetIds  []ids.AssetID
 }
 
 func (q *Queries) MeasureContentImages(ctx context.Context, arg MeasureContentImagesParams) (MeasureContentImagesRow, error) {

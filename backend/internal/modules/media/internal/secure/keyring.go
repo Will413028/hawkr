@@ -8,7 +8,8 @@ import (
 	"io"
 	"log/slog"
 	"strings"
-	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 const maxKEKIDLen = 255
@@ -45,15 +46,16 @@ func (k *Keyring) PrimaryID() string { return k.ids[0] }
 
 func (k *Keyring) IDs() []string { return append([]string(nil), k.ids...) }
 
-func wrapAAD(assetID uuid.UUID, kekID string) []byte {
-	return append(assetID[:], kekID...)
+func wrapAAD(assetID ids.AssetID, kekID string) []byte {
+	u := assetID.UUID()
+	return append(u[:], kekID...)
 }
 
-func (k *Keyring) Wrap(assetID uuid.UUID, dek []byte) (string, []byte, error) {
+func (k *Keyring) Wrap(assetID ids.AssetID, dek []byte) (string, []byte, error) {
 	return k.WrapWith(k.PrimaryID(), assetID, dek)
 }
 
-func (k *Keyring) WrapWith(kekID string, assetID uuid.UUID, dek []byte) (string, []byte, error) {
+func (k *Keyring) WrapWith(kekID string, assetID ids.AssetID, dek []byte) (string, []byte, error) {
 	key, ok := k.keys[kekID]
 	if !ok {
 		return "", nil, fmt.Errorf("secure：找不到 KEK %s", kekID)
@@ -69,7 +71,7 @@ func (k *Keyring) WrapWith(kekID string, assetID uuid.UUID, dek []byte) (string,
 	return kekID, aead.Seal(nonce, nonce, dek, wrapAAD(assetID, kekID)), nil
 }
 
-func (k *Keyring) Unwrap(assetID uuid.UUID, kekID string, wrapped []byte) ([]byte, error) {
+func (k *Keyring) Unwrap(assetID ids.AssetID, kekID string, wrapped []byte) ([]byte, error) {
 	key, ok := k.keys[kekID]
 	if !ok {
 		return nil, fmt.Errorf("secure：找不到 KEK %s", kekID)

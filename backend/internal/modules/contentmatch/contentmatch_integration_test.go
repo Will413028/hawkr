@@ -103,7 +103,7 @@ func (f *fixture) registerWith(t *testing.T, measureID, rootMeasureID uuid.UUID,
 	err := f.database.InTx(t.Context(), func(ctx context.Context) error {
 		return f.module.Register(ctx, contentmatch.Registration{
 			SnapshotID: uuid.NewV7(),
-			AssetID:    uuid.NewV7(),
+			AssetID:    ids.New[ids.AssetID](uuid.NewV7),
 			ID:         id, MeasureID: measureID, RootMeasureID: rootMeasureID, ApplicableKinds: applicableKinds, ContentKind: entryKind, ContentID: contentID,
 			OwnerAccountID: owner, LinkedAccountIDs: linked, Fingerprint: hash, Quality: 88,
 			Title: "商品標題", EndsAt: endsAt, CreatedAt: f.now,
@@ -460,7 +460,7 @@ func TestMatchEventRetainedAfterEntryMeasureRevocation(t *testing.T) {
 	}
 	input := contentmatch.MatchEventInput{
 		ContentKind: contentkind.Post, ContentID: uuid.NewV7(), Identity: "identity", OwnerAccountID: idfixture.Account(504),
-		Entry: candidates[0], PDQDistance: 16, TitleJaccard: 0.75, CreatedAt: f.now, ContentAssetID: uuid.NewV7(),
+		Entry: candidates[0], PDQDistance: 16, TitleJaccard: 0.75, CreatedAt: f.now, ContentAssetID: ids.New[ids.AssetID](uuid.NewV7),
 	}
 	var event contentmatch.MatchEvent
 	if err := f.database.InTx(t.Context(), func(ctx context.Context) error {
@@ -516,7 +516,7 @@ func TestReleaseExcludesOnlyThatContentIdentityAndTheSamplesPresentAtRelease(t *
 	if err := f.database.InTx(ctx, func(ctx context.Context) error {
 		event, err := f.module.RecordMatchEvent(ctx, contentmatch.MatchEventInput{
 			ContentKind: contentkind.Product, ContentID: contentID, Identity: content.Identity, OwnerAccountID: idfixture.Account(701),
-			Entry: hit.Candidate, PDQDistance: hit.PDQDistance, TitleJaccard: hit.TitleJaccard, CreatedAt: f.now, ContentAssetID: uuid.NewV7(),
+			Entry: hit.Candidate, PDQDistance: hit.PDQDistance, TitleJaccard: hit.TitleJaccard, CreatedAt: f.now, ContentAssetID: ids.New[ids.AssetID](uuid.NewV7),
 		})
 		if err != nil {
 			return err
@@ -589,7 +589,7 @@ func TestReleaseDoesNotCoverASampleThatCommitsAfterIt(t *testing.T) {
 	registration := func(id uuid.UUID) contentmatch.Registration {
 		return contentmatch.Registration{
 			ID: id, MeasureID: uuid.NewV7(), RootMeasureID: uuid.NewV7(), ApplicableKinds: []contentkind.Kind{contentkind.Product},
-			ContentKind: contentkind.Product, ContentID: uuid.NewV7(), SnapshotID: uuid.NewV7(), AssetID: uuid.NewV7(),
+			ContentKind: contentkind.Product, ContentID: uuid.NewV7(), SnapshotID: uuid.NewV7(), AssetID: ids.New[ids.AssetID](uuid.NewV7),
 			OwnerAccountID: idfixture.Account(801), Fingerprint: hash, Quality: 88, Title: "商品標題", CreatedAt: f.now,
 		}
 	}
@@ -606,7 +606,7 @@ func TestReleaseDoesNotCoverASampleThatCommitsAfterIt(t *testing.T) {
 	<-inserted
 	content := contentmatch.Content{
 		Kind: contentkind.Product, ID: uuid.NewV7(), Identity: "identity", AccountID: idfixture.Account(801), Title: "商品標題",
-		Fingerprints: []contentmatch.ImageFingerprint{{AssetID: uuid.NewV7(), Hash: hash, Quality: 88}},
+		Fingerprints: []contentmatch.ImageFingerprint{{AssetID: ids.New[ids.AssetID](uuid.NewV7), Hash: hash, Quality: 88}},
 	}
 	release := func() error {
 		if err := f.database.InTx(ctx, func(ctx context.Context) error { return f.module.Register(ctx, registration(late)) }); err != nil {
@@ -619,7 +619,7 @@ func TestReleaseDoesNotCoverASampleThatCommitsAfterIt(t *testing.T) {
 		return f.database.InTx(ctx, func(ctx context.Context) error {
 			event, err := f.module.RecordMatchEvent(ctx, contentmatch.MatchEventInput{
 				ContentKind: content.Kind, ContentID: content.ID, Identity: content.Identity, OwnerAccountID: content.AccountID,
-				Entry: hit.Candidate, PDQDistance: hit.PDQDistance, TitleJaccard: hit.TitleJaccard, CreatedAt: f.now, ContentAssetID: uuid.NewV7(),
+				Entry: hit.Candidate, PDQDistance: hit.PDQDistance, TitleJaccard: hit.TitleJaccard, CreatedAt: f.now, ContentAssetID: ids.New[ids.AssetID](uuid.NewV7),
 			})
 			if err != nil {
 				return err
@@ -649,7 +649,7 @@ func TestAligningContentSamplesKeepsTheChosenRowsAndReportsAWiderScope(t *testin
 	registration := func(id uuid.UUID, hash pdq.Hash) contentmatch.Registration {
 		return contentmatch.Registration{
 			ID: id, MeasureID: measureID, RootMeasureID: measureID, ContentKind: contentkind.Product, ContentID: contentID,
-			SnapshotID: uuid.NewV7(), AssetID: uuid.NewV7(), OwnerAccountID: idfixture.Account(901), Fingerprint: hash, Quality: 80, Title: "商品", CreatedAt: f.now,
+			SnapshotID: uuid.NewV7(), AssetID: ids.New[ids.AssetID](uuid.NewV7), OwnerAccountID: idfixture.Account(901), Fingerprint: hash, Quality: 80, Title: "商品", CreatedAt: f.now,
 		}
 	}
 	align := func(keep []pdq.Hash, kinds []contentkind.Kind) contentmatch.SampleAlignment {
@@ -708,7 +708,7 @@ func TestWritesRequireTheCallersTransaction(t *testing.T) {
 		"Register": func() error {
 			return f.module.Register(ctx, contentmatch.Registration{
 				SnapshotID: uuid.NewV7(),
-				AssetID:    uuid.NewV7(),
+				AssetID:    ids.New[ids.AssetID](uuid.NewV7),
 				ID:         uuid.NewV7(), MeasureID: uuid.NewV7(), RootMeasureID: uuid.NewV7(), ContentKind: contentkind.Product, ContentID: uuid.NewV7(),
 				OwnerAccountID: idfixture.Account(601), Fingerprint: hash, Quality: 88, Title: "商品標題", CreatedAt: f.now,
 			})
@@ -761,7 +761,7 @@ func TestAReleaseRecordLeavesOutDisabledSamples(t *testing.T) {
 		i := slices.IndexFunc(candidates, func(c contentmatch.Candidate) bool { return c.ID == enabled })
 		event, err := f.module.RecordMatchEvent(ctx, contentmatch.MatchEventInput{
 			ContentKind: contentkind.Product, ContentID: contentID, Identity: "identity", OwnerAccountID: idfixture.Account(101),
-			Entry: candidates[i], PDQDistance: 1, CreatedAt: f.now, ContentAssetID: uuid.NewV7(),
+			Entry: candidates[i], PDQDistance: 1, CreatedAt: f.now, ContentAssetID: ids.New[ids.AssetID](uuid.NewV7),
 		})
 		if err != nil {
 			return err
@@ -785,13 +785,13 @@ func TestViolatingImagesRegisterOnlyTheChosenDetectableOnesAndKeepExistingSample
 	t.Parallel()
 	f := setup(t)
 	ctx := t.Context()
-	chosen, skipped, blurry := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	chosen, skipped, blurry := ids.New[ids.AssetID](uuid.NewV7), ids.New[ids.AssetID](uuid.NewV7), ids.New[ids.AssetID](uuid.NewV7)
 	root := uuid.NewV7()
 	in := contentmatch.ViolatingImages{
 		SampleRegistration: contentaction.SampleRegistration{
 			MeasureID: uuid.NewV7(), DerivedFromMeasureID: &root, StoreID: idfixture.Store(1), AccountID: idfixture.Account(911), PrimaryCategory: policy.IPInfringement, OccurredAt: f.now,
 			Content: contentkind.ContentRef{Kind: contentkind.Product, ID: uuid.NewV7()},
-			Choice:  &contentaction.ImageChoice{AssetIDs: []uuid.UUID{chosen, blurry}},
+			Choice:  &contentaction.ImageChoice{AssetIDs: []ids.AssetID{chosen, blurry}},
 		},
 		Title: "商品", SnapshotID: uuid.NewV7(),
 		Images: []contentmatch.ViolatingImage{
@@ -810,30 +810,30 @@ func TestViolatingImagesRegisterOnlyTheChosenDetectableOnesAndKeepExistingSample
 	if n, err := register(); err != nil || n != 1 {
 		t.Fatalf("registered = %d, err = %v; want only the chosen detectable image", n, err)
 	}
-	in.Choice = &contentaction.ImageChoice{AssetIDs: []uuid.UUID{skipped}}
+	in.Choice = &contentaction.ImageChoice{AssetIDs: []ids.AssetID{skipped}}
 	if n, err := register(); err != nil || n != 1 {
 		t.Fatalf("registered = %d, err = %v", n, err)
 	}
 	if n := f.count(t, "SELECT count(*) FROM contentmatch.bank_entries"); n != 2 {
 		t.Fatalf("samples = %d; a registration that is not a reconfirmation must not touch existing samples", n)
 	}
-	in.Choice = &contentaction.ImageChoice{AssetIDs: []uuid.UUID{chosen, blurry}}
+	in.Choice = &contentaction.ImageChoice{AssetIDs: []ids.AssetID{chosen, blurry}}
 	in.Reconfirmed = true
 	if n, err := register(); err != nil || n != 0 {
 		t.Fatalf("registered = %d, err = %v; want the kept sample left alone", n, err)
 	}
-	var assets []uuid.UUID
+	var assets []ids.AssetID
 	rows, err := f.database.Conn(ctx).Query(ctx, "SELECT asset_id FROM contentmatch.bank_entries")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if assets, err = pgx.CollectRows(rows, pgx.RowTo[uuid.UUID]); err != nil || !slices.Equal(assets, []uuid.UUID{chosen}) {
+	if assets, err = pgx.CollectRows(rows, pgx.RowTo[ids.AssetID]); err != nil || !slices.Equal(assets, []ids.AssetID{chosen}) {
 		t.Fatalf("assets = %v, err = %v", assets, err)
 	}
 	if n := f.count(t, "SELECT count(*) FROM contentmatch.bank_entries WHERE root_measure_id = $1", root); n != 1 {
 		t.Fatalf("samples of the root measure = %d, want 1", n)
 	}
-	in.Choice = &contentaction.ImageChoice{AssetIDs: []uuid.UUID{uuid.NewV7()}}
+	in.Choice = &contentaction.ImageChoice{AssetIDs: []ids.AssetID{ids.New[ids.AssetID](uuid.NewV7)}}
 	if _, err := register(); !errors.Is(err, contentaction.ErrImageNotInContent) {
 		t.Fatalf("an image of other content: %v", err)
 	}

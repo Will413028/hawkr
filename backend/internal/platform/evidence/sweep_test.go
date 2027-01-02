@@ -114,7 +114,7 @@ func TestSweepKeepsSnapshotsHeldThemselvesOrThroughAParty(t *testing.T) {
 			return out, nil
 		}),
 		Policy:    retention.Policy[evidence.Row]{Job: "test.cleanup_evidence_snapshots", Buyers: evidence.BuyersOf},
-		SecureIDs: func([]byte) ([]uuid.UUID, error) { return nil, nil },
+		SecureIDs: func([]byte) ([]ids.AssetID, error) { return nil, nil },
 		Delete: func(_ context.Context, id uuid.UUID) error {
 			deleted = append(deleted, id)
 			return nil

@@ -30,7 +30,7 @@ type Store struct {
 	Address                                  postaladdr.Address
 	ContactName, ContactMobile, SupportEmail string
 	LogoKey                                  string
-	LogoAssetID                              uuid.UUID
+	LogoAssetID                              ids.AssetID
 	KYC                                      model.KYCDraftInput
 }
 
@@ -373,9 +373,9 @@ func (s *Service) retireDocuments(ctx context.Context, conn db.DBTX, idList []id
 	if err != nil {
 		return fmt.Errorf("seller：讀種子店家的證件：%w", err)
 	}
-	var assets []uuid.UUID
+	var assets []ids.AssetID
 	for rows.Next() {
-		var asset uuid.UUID
+		var asset ids.AssetID
 		if err := rows.Scan(&asset); err != nil {
 			rows.Close()
 			return err
@@ -440,7 +440,7 @@ func validate(stores []Store) error {
 			return fmt.Errorf("seller：種子店家 %s 的地址不合法：%w", st.StoreID, err)
 		}
 		st.Address = address
-		if st.Name == "" || st.Address.Locality == "" || st.LogoKey == "" || st.LogoAssetID == uuid.Nil() {
+		if st.Name == "" || st.Address.Locality == "" || st.LogoKey == "" || st.LogoAssetID.IsZero() {
 			return fmt.Errorf("seller：種子店家 %s 缺少店名、鄉鎮市區或 logo（可曝光的條件）", st.StoreID)
 		}
 	}

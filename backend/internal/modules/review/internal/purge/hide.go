@@ -94,10 +94,10 @@ func (s *Service) withdrawImages(ctx context.Context, q *store.Queries, accountI
 			published = append(published, media.Published{
 				AssetID: image.AssetID,
 				Missing: func(ctx context.Context) error {
-					return q.MarkReviewImageWithdrawn(ctx, store.MarkReviewImageWithdrawnParams{ReviewID: id, AssetID: image.AssetID})
+					return q.MarkReviewImageWithdrawn(ctx, store.MarkReviewImageWithdrawnParams{ReviewID: id, AssetID: image.AssetID.UUID()})
 				},
-				Repoint: func(ctx context.Context, kept uuid.UUID) error {
-					return q.RepointReviewImage(ctx, store.RepointReviewImageParams{ReviewID: id, AssetID: image.AssetID, KeptAssetID: kept})
+				Repoint: func(ctx context.Context, kept ids.AssetID) error {
+					return q.RepointReviewImage(ctx, store.RepointReviewImageParams{ReviewID: id, AssetID: image.AssetID.UUID(), KeptAssetID: kept.UUID()})
 				},
 			})
 		}

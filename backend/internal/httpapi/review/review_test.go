@@ -289,7 +289,7 @@ func newEnv(t *testing.T, store *seller.Store) *env {
 func sampleReview(id byte) review.Review {
 	return review.Review{
 		ID: uuid.UUID{id}, OrderNo: "ORD-1", OrderItemID: orderItem501, BuyerID: idfixture.Buyer(80), StoreID: idfixture.Store(11), ProductID: pidU(31), Rating: 4, Content: "好吃",
-		Images:  []review.Image{{AssetID: uuid.UUID{0xa1}, ObjectKey: "reviews/a1.jpg"}, {AssetID: uuid.UUID{0xa2}, ObjectKey: "reviews/a2.jpg"}},
+		Images:  []review.Image{{AssetID: ids.From[ids.AssetID](uuid.UUID{0xa1}), ObjectKey: "reviews/a1.jpg"}, {AssetID: ids.From[ids.AssetID](uuid.UUID{0xa2}), ObjectKey: "reviews/a2.jpg"}},
 		SkuName: "大份", Price: 250, Currency: "USD", CreatedAt: at,
 		Reply: &review.Reply{Content: "謝謝", RepliedAt: at.Add(time.Hour)},
 	}

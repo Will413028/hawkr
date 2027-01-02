@@ -16,8 +16,8 @@ import (
 
 type Media interface {
 	Confirm(ctx context.Context, uploader media.Uploader, token string, want media.Visibility) (media.ConfirmedAsset, error)
-	MarkDeleted(ctx context.Context, assetIDs []uuid.UUID) error
-	CopyToSecure(ctx context.Context, uploader media.Uploader, sourceID uuid.UUID) (uuid.UUID, error)
+	MarkDeleted(ctx context.Context, assetIDs []ids.AssetID) error
+	CopyToSecure(ctx context.Context, uploader media.Uploader, sourceID ids.AssetID) (ids.AssetID, error)
 }
 
 func Of(ids []uuid.UUID) []model.ReferenceImage {
@@ -101,7 +101,7 @@ func DeleteOfBuyer(ctx context.Context, q *store.Queries, m Media, buyerID ids.B
 	return int64(len(assets)), markDeleted(ctx, m, assets)
 }
 
-func markDeleted(ctx context.Context, m Media, assets []uuid.UUID) error {
+func markDeleted(ctx context.Context, m Media, assets []ids.AssetID) error {
 	if len(assets) == 0 {
 		return nil
 	}

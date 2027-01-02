@@ -487,7 +487,7 @@ func (s *Service) PurgeStore(ctx context.Context, storeID ids.StoreID) error {
 			if _, err := s.d.Cancel.FromLockedPosts(ctx, postIDs, model.CancelDeleted, now, schedule.CallerBumps); err != nil {
 				return err
 			}
-			var assets []uuid.UUID
+			var assets []ids.AssetID
 			for _, p := range posts {
 				if p.ImageAssetID != nil {
 					assets = append(assets, *p.ImageAssetID)

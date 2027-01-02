@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -33,7 +34,7 @@ type Deps struct {
 }
 
 type SnapshotImages interface {
-	SnapshotImageIDs(ctx context.Context, ownerKind string, snapshotID uuid.UUID) ([]uuid.UUID, error)
+	SnapshotImageIDs(ctx context.Context, ownerKind string, snapshotID uuid.UUID) ([]ids.AssetID, error)
 }
 
 type OrderEvidence interface {

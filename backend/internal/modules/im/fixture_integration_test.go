@@ -325,7 +325,7 @@ func setup(t *testing.T) *fixture {
 	return f
 }
 
-func (f *fixture) stage(t *testing.T, accountID ids.AccountID) (string, uuid.UUID) {
+func (f *fixture) stage(t *testing.T, accountID ids.AccountID) (string, ids.AssetID) {
 	t.Helper()
 	var body bytes.Buffer
 	if err := png.Encode(&body, goimage.NewNRGBA(goimage.Rect(0, 0, 4, 4))); err != nil {
@@ -335,7 +335,7 @@ func (f *fixture) stage(t *testing.T, accountID ids.AccountID) (string, uuid.UUI
 	if err != nil {
 		t.Fatal(err)
 	}
-	var id uuid.UUID
+	var id ids.AssetID
 	if err := f.db.Conn(context.Background()).QueryRow(context.Background(),
 		"SELECT asset_id FROM media.staged_uploads WHERE token_hash = sha256($1::bytea)", put.Token).Scan(&id); err != nil {
 		t.Fatal(err)
@@ -343,7 +343,7 @@ func (f *fixture) stage(t *testing.T, accountID ids.AccountID) (string, uuid.UUI
 	return put.Token, id
 }
 
-func (f *fixture) assetState(t *testing.T, id uuid.UUID) string {
+func (f *fixture) assetState(t *testing.T, id ids.AssetID) string {
 	t.Helper()
 	st, err := media.AssetStateOf(context.Background(), f.db, id)
 	if err != nil {

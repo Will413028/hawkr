@@ -139,7 +139,7 @@ func (s *Service) purgeReviews(ctx context.Context, batch []authoredReview) erro
 	if _, err := q.DeleteReviewsByID(ctx, idList); err != nil {
 		return fmt.Errorf("review：刪除評價：%w", err)
 	}
-	var assets []uuid.UUID
+	var assets []ids.AssetID
 	for _, id := range idList {
 		for _, im := range images[id] {
 			assets = append(assets, im.AssetID)

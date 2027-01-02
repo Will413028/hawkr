@@ -4,7 +4,6 @@ import (
 	"context"
 	"net/url"
 	"strings"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/prospect/internal/model"
@@ -16,7 +15,7 @@ import (
 
 type imageKind struct {
 	field   string
-	assetOf func(store.ProspectProspect) *uuid.UUID
+	assetOf func(store.ProspectProspect) *ids.AssetID
 	upload  func(model.UpdateProspectInput) *model.ProspectImageUpload
 	set     func(*store.UpdateProspectParams, imageUpload)
 }
@@ -24,18 +23,18 @@ type imageKind struct {
 var (
 	logoKind = imageKind{
 		field:   "Logo",
-		assetOf: func(p store.ProspectProspect) *uuid.UUID { return p.LogoAssetID },
+		assetOf: func(p store.ProspectProspect) *ids.AssetID { return p.LogoAssetID },
 		upload:  func(in model.UpdateProspectInput) *model.ProspectImageUpload { return in.Logo },
 		set: func(p *store.UpdateProspectParams, u imageUpload) {
-			p.SetLogo, p.LogoKey, p.LogoAssetID, p.LogoSourceUrl = true, &u.asset.ObjectKey, &u.asset.ID, u.sourceURL
+			p.SetLogo, p.LogoKey, p.LogoAssetID, p.LogoSourceUrl = true, &u.asset.ObjectKey, ids.UUIDPtr(&u.asset.ID), u.sourceURL
 		},
 	}
 	coverKind = imageKind{
 		field:   "Cover",
-		assetOf: func(p store.ProspectProspect) *uuid.UUID { return p.CoverAssetID },
+		assetOf: func(p store.ProspectProspect) *ids.AssetID { return p.CoverAssetID },
 		upload:  func(in model.UpdateProspectInput) *model.ProspectImageUpload { return in.Cover },
 		set: func(p *store.UpdateProspectParams, u imageUpload) {
-			p.SetCover, p.CoverKey, p.CoverAssetID, p.CoverSourceUrl = true, &u.asset.ObjectKey, &u.asset.ID, u.sourceURL
+			p.SetCover, p.CoverKey, p.CoverAssetID, p.CoverSourceUrl = true, &u.asset.ObjectKey, ids.UUIDPtr(&u.asset.ID), u.sourceURL
 		},
 	}
 )

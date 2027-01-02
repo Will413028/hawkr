@@ -9,6 +9,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/storage"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type countingGetStore struct {
@@ -26,7 +27,7 @@ func TestChunkedReader_CloseAtASegmentBoundaryStopsLaterReads(t *testing.T) {
 	if err := st.Put(t.Context(), storage.PutInput{Key: "k1", Body: bytes.NewReader([]byte("x")), Size: 1, ContentType: "application/octet-stream"}); err != nil {
 		t.Fatal(err)
 	}
-	r := &chunkedReader{ctx: t.Context(), store: st, asset: uuid.New(), keys: []string{"k0", "k1"}, next: 1}
+	r := &chunkedReader{ctx: t.Context(), store: st, asset: ids.New[ids.AssetID](uuid.New), keys: []string{"k0", "k1"}, next: 1}
 	if err := r.Close(); err != nil {
 		t.Fatalf("Close：%v", err)
 	}

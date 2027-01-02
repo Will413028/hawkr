@@ -54,7 +54,7 @@ type BatchDisplayRow struct {
 	BuyerID       ids.BuyerID
 	DisplayName   *string
 	Avatar        *string
-	AvatarAssetID *uuid.UUID
+	AvatarAssetID *ids.AssetID
 	Deleted       bool
 }
 
@@ -739,7 +739,7 @@ RETURNING buyer_id, account_id, status, version, display_name, phone, gender, av
 
 type UpdateAvatarParams struct {
 	Avatar        *string
-	AvatarAssetID *uuid.UUID
+	AvatarAssetID *ids.AssetID
 	UpdatedAt     time.Time
 	BuyerID       ids.BuyerID
 	Version       int64

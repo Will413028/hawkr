@@ -3,7 +3,6 @@ package images
 import (
 	"context"
 	"slices"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/content/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
@@ -36,7 +35,7 @@ type Slot struct {
 type Resolved struct {
 	Field   string
 	Key     string
-	AssetID *uuid.UUID
+	AssetID *ids.AssetID
 }
 
 func Require(ctx context.Context, slots ...Slot) error {
@@ -72,8 +71,8 @@ func HasNew(rs ...Resolved) bool {
 	return slices.ContainsFunc(rs, func(r Resolved) bool { return r.AssetID != nil })
 }
 
-func After(old []uuid.UUID, rs ...Resolved) []uuid.UUID {
-	out := make([]uuid.UUID, len(rs))
+func After(old []ids.AssetID, rs ...Resolved) []ids.AssetID {
+	out := make([]ids.AssetID, len(rs))
 	for i, r := range rs {
 		out[i] = old[i]
 		if r.AssetID != nil {

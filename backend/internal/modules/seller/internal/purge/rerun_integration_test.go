@@ -6,7 +6,6 @@ import (
 	"context"
 	"testing"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
@@ -38,7 +37,7 @@ func (noJobs) Enqueue(context.Context, river.JobArgs, *river.InsertOpts) error {
 
 type keptAssets struct{ model.Media }
 
-func (keptAssets) MarkDeleted(context.Context, []uuid.UUID) error { return nil }
+func (keptAssets) MarkDeleted(context.Context, []ids.AssetID) error { return nil }
 
 type noOwners struct{}
 

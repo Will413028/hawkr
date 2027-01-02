@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -64,7 +65,7 @@ func (s *Service) ReadEvidence(ctx context.Context, in sanction.ReadEvidenceInpu
 	return content, err
 }
 
-func (s *Service) readSecure(ctx context.Context, assetID uuid.UUID) (sanction.FileContent, error) {
+func (s *Service) readSecure(ctx context.Context, assetID ids.AssetID) (sanction.FileContent, error) {
 	body, contentType, err := s.d.Media.ReadSecure(ctx, assetID)
 	if err != nil {
 		if errors.Is(err, media.ErrNotSecure) || apperr.KindOf(err) != apperr.KindNotFound {

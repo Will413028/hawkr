@@ -110,7 +110,7 @@ func (s *Service) Sweep(ctx context.Context) (int, error) {
 
 type locked struct {
 	id      uuid.UUID
-	asset   *uuid.UUID
+	asset   *ids.AssetID
 	buyerID ids.BuyerID
 	storeID ids.StoreID
 }
@@ -232,16 +232,16 @@ func (s *Service) eraseMessages(ctx context.Context, party model.PartyRef, free,
 	if len(free) == 0 {
 		return nil
 	}
-	ids := make([]uuid.UUID, len(free))
-	var assets []uuid.UUID
+	idList := make([]uuid.UUID, len(free))
+	var assets []ids.AssetID
 	for i, m := range free {
-		ids[i] = m.id
+		idList[i] = m.id
 		if m.asset != nil {
 			assets = append(assets, *m.asset)
 		}
 	}
 	now := s.d.Now().UTC()
-	if _, err := q.EraseMessages(ctx, store.EraseMessagesParams{Ids: ids, Now: &now}); err != nil {
+	if _, err := q.EraseMessages(ctx, store.EraseMessagesParams{Ids: idList, Now: &now}); err != nil {
 		return fmt.Errorf("im：抹除訊息：%w", err)
 	}
 	return s.d.Media.MarkDeleted(ctx, assets)

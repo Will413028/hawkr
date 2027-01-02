@@ -8,6 +8,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -29,7 +30,7 @@ func (s *confirmStub) Confirm(_ context.Context, _ media.Uploader, token string,
 	if v != want {
 		return media.ConfirmedAsset{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "must be a public image")
 	}
-	return media.ConfirmedAsset{ID: uuid.New(), ObjectKey: "public/" + token, Visibility: v}, nil
+	return media.ConfirmedAsset{ID: ids.New[ids.AssetID](uuid.New), ObjectKey: "public/" + token, Visibility: v}, nil
 }
 
 func violationFields(err error) []string {

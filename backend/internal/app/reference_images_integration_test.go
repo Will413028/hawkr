@@ -23,7 +23,7 @@ import (
 
 type stagedAsset struct {
 	token     string
-	id        uuid.UUID
+	id        ids.AssetID
 	objectKey string
 }
 

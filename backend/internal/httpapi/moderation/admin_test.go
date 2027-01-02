@@ -541,14 +541,14 @@ func TestGetCaseReadsTheReferencedOwnerSnapshot(t *testing.T) {
 	}{
 		"社群": {
 			owner:   moderation.CaseSnapshot{OwnerKind: "SOCIAL", SnapshotID: id},
-			readers: EvidenceOwners{Social: socialEvidenceFake{id: {ID: id, Kind: "COMMENT", AuthorKind: "STORE", AuthorID: idfixture.Store(7).UUID(), StoreID: idfixture.Store(7), Content: social.EvidenceContent{Body: "本文", AuthoredAt: at, Images: []social.EvidenceImage{{SecureAssetID: uuid.NewV7()}}}}}},
+			readers: EvidenceOwners{Social: socialEvidenceFake{id: {ID: id, Kind: "COMMENT", AuthorKind: "STORE", AuthorID: idfixture.Store(7).UUID(), StoreID: idfixture.Store(7), Content: social.EvidenceContent{Body: "本文", AuthoredAt: at, Images: []social.EvidenceImage{{SecureAssetID: ids.New[ids.AssetID](uuid.NewV7)}}}}}},
 			check: func(s *adminpb.ReportedContentSnapshot) bool {
 				return s.GetSocial().GetAuthorId() == idfixture.Store(7).String() && s.GetSocial().GetBody() == "本文" && len(s.GetSocial().GetImages()) == 1
 			},
 		},
 		"買家": {
 			owner:   moderation.CaseSnapshot{OwnerKind: "BUYER", SnapshotID: id},
-			readers: EvidenceOwners{Buyer: buyerEvidenceFake{id: {ID: id, Content: buyer.EvidenceContent{DisplayName: "小明", Avatar: &buyer.EvidenceAvatar{SecureAssetID: uuid.NewV7()}}}}},
+			readers: EvidenceOwners{Buyer: buyerEvidenceFake{id: {ID: id, Content: buyer.EvidenceContent{DisplayName: "小明", Avatar: &buyer.EvidenceAvatar{SecureAssetID: ids.New[ids.AssetID](uuid.NewV7)}}}}},
 			check: func(s *adminpb.ReportedContentSnapshot) bool {
 				return s.GetBuyer().GetDisplayName() == "小明" && s.GetBuyer().GetAvatar().GetViewUri() != ""
 			},

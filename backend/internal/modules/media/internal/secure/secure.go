@@ -9,7 +9,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 const (
@@ -61,7 +62,7 @@ func segmentNonce(prefix []byte, seq uint32, last bool) []byte {
 }
 
 type Chunk struct {
-	Asset uuid.UUID
+	Asset ids.AssetID
 	Index uint32
 	Count uint32
 }
@@ -71,7 +72,8 @@ func (c Chunk) valid() bool { return c.Count > 0 && c.Index < c.Count }
 func (c Chunk) aad(header []byte) []byte {
 	out := make([]byte, 0, len(header)+16+8)
 	out = append(out, header...)
-	out = append(out, c.Asset[:]...)
+	asset := c.Asset.UUID()
+	out = append(out, asset[:]...)
 	out = binary.BigEndian.AppendUint32(out, c.Index)
 	out = binary.BigEndian.AppendUint32(out, c.Count)
 	return out

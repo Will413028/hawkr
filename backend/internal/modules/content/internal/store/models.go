@@ -7,6 +7,7 @@ package store
 import (
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -28,8 +29,8 @@ type ContentBanner struct {
 	ButtonText          string
 	PreviewImageKey     string
 	PopupImageKey       string
-	PreviewImageAssetID uuid.UUID
-	PopupImageAssetID   uuid.UUID
+	PreviewImageAssetID ids.AssetID
+	PopupImageAssetID   ids.AssetID
 	CanvasJson          string
 	// 點擊行為（設計書 25）：POPUP、URL、PRODUCT、POST；沒有預設值
 	ActionType string

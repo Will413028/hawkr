@@ -8,6 +8,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func reason(t *testing.T, err error) (string, string) {
@@ -61,7 +62,7 @@ func TestNormalizeRejects(t *testing.T) {
 		}, "Description", model.ReasonTooLong},
 		{"total across list items", []model.Block{{Kind: model.BlockList, Items: list}, {Kind: model.BlockList, Items: list}}, "Description", model.ReasonTooLong},
 		{"image without ref", []model.Block{{Kind: model.BlockImage, Image: &model.Image{}}}, "Description[0].Image", model.ReasonInvalid},
-		{"image with both", []model.Block{{Kind: model.BlockImage, Image: &model.Image{Token: "t", AssetID: uuid.NewV7()}}}, "Description[0].Image", model.ReasonInvalid},
+		{"image with both", []model.Block{{Kind: model.BlockImage, Image: &model.Image{Token: "t", AssetID: ids.New[ids.AssetID](uuid.NewV7)}}}, "Description[0].Image", model.ReasonInvalid},
 		{"empty list", []model.Block{{Kind: model.BlockList}}, "Description[0].Items", model.ReasonRequired},
 		{"too many items", []model.Block{{Kind: model.BlockList, Items: make([]string, model.MaxBulletListItems+1)}}, "Description[0].Items", model.ReasonTooMany},
 		{"ragged table", []model.Block{{Kind: model.BlockTable, Rows: [][]string{{"a", "b"}, {"c"}}}}, "Description[0].Rows[1]", model.ReasonInvalid},
@@ -95,7 +96,7 @@ func TestNormalizeRejects(t *testing.T) {
 }
 
 func TestEncodeDecodeRoundTrip(t *testing.T) {
-	asset := uuid.NewV7()
+	asset := ids.New[ids.AssetID](uuid.NewV7)
 	blocks := []model.Block{
 		{Kind: model.BlockParagraph, Text: "p"},
 		{Kind: model.BlockImage, Image: &model.Image{AssetID: asset}},
@@ -106,7 +107,7 @@ func TestEncodeDecodeRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := Decode(raw, map[uuid.UUID]model.Image{asset: {AssetID: asset, ObjectKey: "k", Alt: "alt"}})
+	got, err := Decode(raw, map[ids.AssetID]model.Image{asset: {AssetID: asset, ObjectKey: "k", Alt: "alt"}})
 	if err != nil {
 		t.Fatal(err)
 	}

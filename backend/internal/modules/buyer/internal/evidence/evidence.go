@@ -25,8 +25,8 @@ import (
 )
 
 type Media interface {
-	CopyToSecure(context.Context, media.Uploader, uuid.UUID) (uuid.UUID, error)
-	MarkDeleted(context.Context, []uuid.UUID) error
+	CopyToSecure(context.Context, media.Uploader, ids.AssetID) (ids.AssetID, error)
+	MarkDeleted(context.Context, []ids.AssetID) error
 }
 
 var _ Media = (*media.Module)(nil)
@@ -51,12 +51,12 @@ type Target struct {
 	accountID     ids.AccountID
 	capturedAt    time.Time
 	displayName   *string
-	avatarAssetID *uuid.UUID
+	avatarAssetID *ids.AssetID
 }
 
 type Avatar struct {
-	OriginalAssetID uuid.UUID `json:"original_asset_id"`
-	SecureAssetID   uuid.UUID `json:"secure_asset_id"`
+	OriginalAssetID ids.AssetID `json:"original_asset_id"`
+	SecureAssetID   ids.AssetID `json:"secure_asset_id"`
 }
 
 type Content struct {
@@ -126,8 +126,8 @@ func (s *Service) FreezeReport(ctx context.Context, current Target, caseID uuid.
 		content.DisplayName = *current.displayName
 	}
 	contentHashInput, err := json.Marshal(struct {
-		DisplayName   string     `json:"display_name"`
-		AvatarAssetID *uuid.UUID `json:"avatar_asset_id"`
+		DisplayName   string       `json:"display_name"`
+		AvatarAssetID *ids.AssetID `json:"avatar_asset_id"`
 	}{DisplayName: content.DisplayName, AvatarAssetID: current.avatarAssetID})
 	if err != nil {
 		return Snapshot{}, err
@@ -144,7 +144,7 @@ func (s *Service) FreezeReport(ctx context.Context, current Target, caseID uuid.
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return Snapshot{}, err
 	}
-	var secureID uuid.UUID
+	var secureID ids.AssetID
 	if current.avatarAssetID != nil {
 		if s.media == nil {
 			return Snapshot{}, errors.New("buyer: evidence media is unavailable")
@@ -172,7 +172,7 @@ func (s *Service) FreezeReport(ctx context.Context, current Target, caseID uuid.
 	}
 	if inserted == 0 {
 		if content.Avatar != nil {
-			if err := s.media.MarkDeleted(ctx, []uuid.UUID{secureID}); err != nil {
+			if err := s.media.MarkDeleted(ctx, []ids.AssetID{secureID}); err != nil {
 				return Snapshot{}, err
 			}
 		}
@@ -250,16 +250,16 @@ func rowsOf[T any](rows []T, conv func(T) pevidence.Row) []pevidence.Row {
 	return out
 }
 
-func (s Snapshot) SecureImageIDs() []uuid.UUID { return s.Content.secureImageIDs() }
+func (s Snapshot) SecureImageIDs() []ids.AssetID { return s.Content.secureImageIDs() }
 
-func (c Content) secureImageIDs() []uuid.UUID {
+func (c Content) secureImageIDs() []ids.AssetID {
 	if c.Avatar == nil {
 		return pevidence.ImageIDs()
 	}
 	return pevidence.ImageIDs(c.Avatar.SecureAssetID)
 }
 
-func secureAvatarIDs(raw []byte) ([]uuid.UUID, error) {
+func secureAvatarIDs(raw []byte) ([]ids.AssetID, error) {
 	var content Content
 	if err := json.Unmarshal(raw, &content); err != nil {
 		return nil, err

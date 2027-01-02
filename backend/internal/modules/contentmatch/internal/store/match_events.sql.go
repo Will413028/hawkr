@@ -88,7 +88,7 @@ type InsertMatchEventParams struct {
 	EntryContentID   uuid.UUID
 	PdqDistance      int16
 	TitleJaccard     float64
-	ContentAssetID   uuid.UUID
+	ContentAssetID   ids.AssetID
 	EntryPdqHash     []byte
 }
 

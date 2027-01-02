@@ -21,6 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/pdq"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
@@ -442,7 +443,7 @@ func TestReconfirmingADisabledImageEnablesItsSample(t *testing.T) {
 
 func (w *repostWorld) cleared(hash pdq.Hash) bool {
 	w.tt.Helper()
-	asset := uuid.NewV7()
+	asset := ids.New[ids.AssetID](uuid.NewV7)
 	times, err := w.module.PriorClearanceTimes(context.Background(), w.storeID, []contentaction.ImagePrint{{AssetID: asset, Fingerprint: hash, Detectable: true}})
 	must(w.tt, err)
 	_, ok := times[asset]
@@ -708,7 +709,7 @@ func TestAClearedSnapshotNeitherHidesASampleNorLiftsConfirmedContent(t *testing.
 	w.exec(t, "DELETE FROM social.evidence_snapshots WHERE content_id IN ($1, $2)", w.source.ID, only.ID)
 	reviewID, _, _ := w.openReview(trigger.ID)
 	samples := mustV[[]SameImageSample](t)(w.module.SameImageSamples(ctx, SameImageSubject{ReviewID: reviewID}))
-	if len(samples) != 2 || samples[0].SecureAssetID != uuid.Nil() || samples[1].SecureAssetID != uuid.Nil() {
+	if len(samples) != 2 || !samples[0].SecureAssetID.IsZero() || !samples[1].SecureAssetID.IsZero() {
 		t.Fatalf("快照清掉的樣本仍要列出、沒有圖片：%+v", samples)
 	}
 	must(t, w.release(trigger.ID, w.wrongSample(trigger.ID)))

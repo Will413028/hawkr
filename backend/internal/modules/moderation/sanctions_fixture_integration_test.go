@@ -292,12 +292,12 @@ func (f *fixture) enqueueSkipped(t *testing.T, kind string, args []byte) bool {
 	return !inserted
 }
 
-func (f *fixture) stagePublic(t *testing.T, uploader media.Uploader) (string, uuid.UUID) {
+func (f *fixture) stagePublic(t *testing.T, uploader media.Uploader) (string, ids.AssetID) {
 	t.Helper()
 	return f.probe.StagePublic(t, f.db, uploader)
 }
 
-func (f *fixture) stageSecure(t *testing.T, uploader media.Uploader, data []byte) (string, uuid.UUID) {
+func (f *fixture) stageSecure(t *testing.T, uploader media.Uploader, data []byte) (string, ids.AssetID) {
 	t.Helper()
 	return f.probe.StageSecure(t, f.db, uploader, data)
 }
@@ -313,16 +313,16 @@ func (f *fixture) evidence(t *testing.T, uploader media.Uploader, names ...strin
 	return tokens
 }
 
-func (f *fixture) wantAsset(t *testing.T, assetID uuid.UUID, want string) {
+func (f *fixture) wantAsset(t *testing.T, assetID ids.AssetID, want string) {
 	t.Helper()
 	if got := f.assetState(t, assetID); got != want {
 		t.Fatalf("資產 %s state=%s，預期 %s", assetID, got, want)
 	}
 }
 
-func (f *fixture) markAssetDeleted(t *testing.T, ctx context.Context, id uuid.UUID) {
+func (f *fixture) markAssetDeleted(t *testing.T, ctx context.Context, id ids.AssetID) {
 	t.Helper()
-	must(t, f.db.InTx(ctx, func(ctx context.Context) error { return f.probe.MarkDeleted(ctx, []uuid.UUID{id}) }))
+	must(t, f.db.InTx(ctx, func(ctx context.Context) error { return f.probe.MarkDeleted(ctx, []ids.AssetID{id}) }))
 }
 
 func (f *fixture) activeEvidenceAssets(t *testing.T, inquiryID uuid.UUID) int {

@@ -18,6 +18,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -319,7 +320,7 @@ func TestCopyPublic_ProducesAnIndependentConfirmableAssetAndLeavesTheSourceUntou
 	if !f.store.has(dup.ObjectKey) || !f.store.has(src.ObjectKey) {
 		t.Fatal("來源與複本的物件都要在儲存裡")
 	}
-	if err := f.d.InTx(t.Context(), func(ctx context.Context) error { return f.m.MarkDeleted(ctx, []uuid.UUID{src.ID}) }); err != nil {
+	if err := f.d.InTx(t.Context(), func(ctx context.Context) error { return f.m.MarkDeleted(ctx, []ids.AssetID{src.ID}) }); err != nil {
 		t.Fatal(err)
 	}
 	if st := assetState(t, f, dup.ID); st != "ACTIVE" {
@@ -344,10 +345,10 @@ func TestCopyPublic_RefusesSourcesThatAreNotActivePublicAssets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.m.CopyPublic(t.Context(), owner, uuid.NewV7()); apperr.KindOf(err) != apperr.KindNotFound {
+	if _, err := f.m.CopyPublic(t.Context(), owner, ids.New[ids.AssetID](uuid.NewV7)); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("不存在的來源：%v", err)
 	}
-	if err := f.d.InTx(t.Context(), func(ctx context.Context) error { return f.m.MarkDeleted(ctx, []uuid.UUID{src.ID}) }); err != nil {
+	if err := f.d.InTx(t.Context(), func(ctx context.Context) error { return f.m.MarkDeleted(ctx, []ids.AssetID{src.ID}) }); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.m.CopyPublic(t.Context(), owner, src.ID); apperr.KindOf(err) != apperr.KindNotFound {
@@ -357,7 +358,7 @@ func TestCopyPublic_RefusesSourcesThatAreNotActivePublicAssets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var stagedAsset uuid.UUID
+	var stagedAsset ids.AssetID
 	if err := f.d.Pool().QueryRow(t.Context(), `SELECT asset_id FROM media.staged_uploads WHERE token_hash = sha256($1::bytea)`, []byte(staged.Token)).Scan(&stagedAsset); err != nil {
 		t.Fatal(err)
 	}

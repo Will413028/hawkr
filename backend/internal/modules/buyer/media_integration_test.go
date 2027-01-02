@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"testing"
-	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
@@ -25,15 +24,15 @@ func setAvatar(t *testing.T, f *fixture, p Profile, token string) (Profile, erro
 	})
 }
 
-func avatarAssetOf(t *testing.T, f *fixture, buyerID ids.BuyerID) *uuid.UUID {
+func avatarAssetOf(t *testing.T, f *fixture, buyerID ids.BuyerID) *ids.AssetID {
 	t.Helper()
-	var id *uuid.UUID
+	var id *ids.AssetID
 	must(t, f.database.Conn(context.Background()).QueryRow(context.Background(),
 		"SELECT avatar_asset_id FROM buyer.buyers WHERE buyer_id=$1", buyerID).Scan(&id))
 	return id
 }
 
-func uploadState(t *testing.T, f *fixture, assetID uuid.UUID) string {
+func uploadState(t *testing.T, f *fixture, assetID ids.AssetID) string {
 	t.Helper()
 	var state string
 	must(t, f.database.Conn(context.Background()).QueryRow(context.Background(),

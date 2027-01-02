@@ -575,7 +575,7 @@ func (s *Service) confirmImages(ctx context.Context, uploader media.Uploader, p 
 	if err != nil {
 		return err
 	}
-	p.confirmed = make(map[uuid.UUID]bool, len(assets))
+	p.confirmed = make(map[ids.AssetID]bool, len(assets))
 	for i, sl := range confirming {
 		sl.ref.AssetID, sl.ref.ObjectKey, sl.ref.Token = assets[i].ID, assets[i].ObjectKey, ""
 		p.confirmed[assets[i].ID] = true
@@ -585,8 +585,8 @@ func (s *Service) confirmImages(ctx context.Context, uploader media.Uploader, p 
 
 func (s *Service) writeImages(ctx context.Context, q *store.Queries, id uuid.UUID, existing []store.CatalogProductImage, p *prepared) error {
 	slots := imageSlots(p)
-	byAsset := make(map[uuid.UUID]store.CatalogProductImage, len(existing))
-	var before []uuid.UUID
+	byAsset := make(map[ids.AssetID]store.CatalogProductImage, len(existing))
+	var before []ids.AssetID
 	for _, e := range existing {
 		byAsset[e.AssetID] = e
 		before = append(before, e.AssetID)
@@ -605,7 +605,7 @@ func (s *Service) writeImages(ctx context.Context, q *store.Queries, id uuid.UUI
 	if err := q.DeleteProductImages(ctx, id); err != nil {
 		return err
 	}
-	var after []uuid.UUID
+	var after []ids.AssetID
 	pos := map[string]int32{}
 	for _, sl := range slots {
 		if slices.Contains(after, sl.ref.AssetID) {
@@ -625,8 +625,8 @@ func (s *Service) writeImages(ctx context.Context, q *store.Queries, id uuid.UUI
 	return nil
 }
 
-func assetsOf(images []store.CatalogProductImage) []uuid.UUID {
-	out := make([]uuid.UUID, 0, len(images))
+func assetsOf(images []store.CatalogProductImage) []ids.AssetID {
+	out := make([]ids.AssetID, 0, len(images))
 	for _, image := range images {
 		out = append(out, image.AssetID)
 	}

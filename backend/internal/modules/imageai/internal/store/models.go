@@ -29,7 +29,7 @@ type ImageaiStyle struct {
 	Prompt           string
 	Category         string
 	ThumbnailKey     string
-	ThumbnailAssetID *uuid.UUID
+	ThumbnailAssetID *ids.AssetID
 	DisplayOrder     int32
 	IsDefault        bool
 	Enabled          bool

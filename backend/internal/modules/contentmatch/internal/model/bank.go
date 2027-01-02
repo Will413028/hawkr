@@ -27,7 +27,7 @@ type Registration struct {
 	EndsAt           *time.Time
 	CreatedAt        time.Time
 	SnapshotID       uuid.UUID
-	AssetID          uuid.UUID
+	AssetID          ids.AssetID
 }
 
 type Candidate struct {
@@ -51,7 +51,7 @@ type MatchEventInput struct {
 	Entry          Candidate
 	PDQDistance    int16
 	TitleJaccard   float64
-	ContentAssetID uuid.UUID
+	ContentAssetID ids.AssetID
 	CreatedAt      time.Time
 }
 
@@ -69,7 +69,7 @@ type MatchEvent struct {
 	EntryContentID   uuid.UUID
 	PDQDistance      int16
 	TitleJaccard     float64
-	ContentAssetID   uuid.UUID
+	ContentAssetID   ids.AssetID
 	EntryFingerprint pdq.Hash
 }
 
@@ -81,7 +81,7 @@ type Sample struct {
 	OwnerAccountID ids.AccountID
 	Fingerprint    pdq.Hash
 	SnapshotID     uuid.UUID
-	AssetID        uuid.UUID
+	AssetID        ids.AssetID
 }
 
 type SameImageSamples struct {

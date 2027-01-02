@@ -137,7 +137,7 @@ func TestEvidenceReadFailuresAreDistinguished(t *testing.T) {
 	if err := read(); err != nil {
 		t.Fatalf("正常讀取：%v", err)
 	}
-	var evidenceAsset uuid.UUID
+	var evidenceAsset ids.AssetID
 	must(t, f.db.Conn(ctx).QueryRow(ctx, "SELECT asset_id FROM moderation.measure_request_evidence WHERE request_id = $1", request).Scan(&evidenceAsset))
 	f.markAssetDeleted(t, ctx, evidenceAsset)
 	if err := read(); !errors.Is(err, ErrFileMissing) {

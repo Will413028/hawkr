@@ -26,15 +26,15 @@ type DeleteBuyerReferenceImagesParams struct {
 	RequestIds []uuid.UUID
 }
 
-func (q *Queries) DeleteBuyerReferenceImages(ctx context.Context, arg DeleteBuyerReferenceImagesParams) ([]uuid.UUID, error) {
+func (q *Queries) DeleteBuyerReferenceImages(ctx context.Context, arg DeleteBuyerReferenceImagesParams) ([]ids.AssetID, error) {
 	rows, err := q.db.Query(ctx, deleteBuyerReferenceImages, arg.Now, arg.BuyerID, arg.RequestIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.AssetID{}
 	for rows.Next() {
-		var asset_id uuid.UUID
+		var asset_id ids.AssetID
 		if err := rows.Scan(&asset_id); err != nil {
 			return nil, err
 		}
@@ -58,15 +58,15 @@ type DeleteRequestReferenceImagesParams struct {
 	RequestID uuid.UUID
 }
 
-func (q *Queries) DeleteRequestReferenceImages(ctx context.Context, arg DeleteRequestReferenceImagesParams) ([]uuid.UUID, error) {
+func (q *Queries) DeleteRequestReferenceImages(ctx context.Context, arg DeleteRequestReferenceImagesParams) ([]ids.AssetID, error) {
 	rows, err := q.db.Query(ctx, deleteRequestReferenceImages, arg.Now, arg.RequestID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.AssetID{}
 	for rows.Next() {
-		var asset_id uuid.UUID
+		var asset_id ids.AssetID
 		if err := rows.Scan(&asset_id); err != nil {
 			return nil, err
 		}
@@ -86,7 +86,7 @@ VALUES ($1, $2, $3, $4, $5, $6)
 type InsertReferenceImageParams struct {
 	ID           uuid.UUID
 	RequestID    uuid.UUID
-	AssetID      uuid.UUID
+	AssetID      ids.AssetID
 	ObjectKey    string
 	UploadDigest []byte
 	Now          time.Time
@@ -220,7 +220,7 @@ FOR UPDATE OF i
 
 type LockBuyerPublicReferenceImagesRow struct {
 	ID      uuid.UUID
-	AssetID uuid.UUID
+	AssetID ids.AssetID
 }
 
 func (q *Queries) LockBuyerPublicReferenceImages(ctx context.Context, buyerID *ids.BuyerID) ([]LockBuyerPublicReferenceImagesRow, error) {
@@ -257,7 +257,7 @@ UPDATE procurement.request_reference_images SET asset_id = $1, public_withdrawn 
 `
 
 type RepointReferenceImageParams struct {
-	KeptAssetID uuid.UUID
+	KeptAssetID ids.AssetID
 	ID          uuid.UUID
 }
 

@@ -41,7 +41,7 @@ var DependencyTypeExceptions = []DependencyException{
 	{Input: "media.ConfirmFields(m)", Type: modulesPath + "media.Confirmer", Reason: "不留住傳入值的匯出輔助函式"},
 	{Input: "media.Withdraw(vault)", Type: modulesPath + "media.Vault", Reason: "不留住傳入值的匯出輔助函式"},
 	{Input: "media.Published.Missing", Type: "func(context.Context) error", Reason: "`Withdraw` 的逐項回呼，用完不留住"},
-	{Input: "media.Published.Repoint", Type: "func(ctx context.Context, kept uuid.UUID) error", Reason: "`Withdraw` 的逐項回呼，用完不留住"},
+	{Input: "media.Published.Repoint", Type: "func(ctx context.Context, kept github.com/Will413028/hawkr/backend/internal/platform/ids.AssetID) error", Reason: "`Withdraw` 的逐項回呼，用完不留住"},
 	{Input: "fcm.Config.TokenSource", Type: "golang.org/x/oauth2.TokenSource", Reason: "只供 fcm 自己的測試注入，正式組裝不設"},
 }
 

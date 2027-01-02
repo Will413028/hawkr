@@ -333,7 +333,7 @@ VALUES ($1, $2, $3, $4)
 type InsertCaseInquiryEvidenceParams struct {
 	InquiryID uuid.UUID
 	Position  int32
-	AssetID   uuid.UUID
+	AssetID   ids.AssetID
 	ObjectKey string
 }
 

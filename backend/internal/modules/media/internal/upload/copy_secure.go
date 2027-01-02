@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"time"
-	"uuid"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
@@ -24,56 +23,56 @@ import (
 
 const CopyInterval = 30 * time.Second
 
-func (s *Service) CopyToSecure(ctx context.Context, uploader model.Uploader, sourceID uuid.UUID) (uuid.UUID, error) {
+func (s *Service) CopyToSecure(ctx context.Context, uploader model.Uploader, sourceID ids.AssetID) (ids.AssetID, error) {
 	if err := model.RequireTx(ctx); err != nil {
-		return uuid.UUID{}, err
+		return ids.AssetID{}, err
 	}
 	if s.d.Keyring == nil {
-		return uuid.UUID{}, model.ErrNoKeyring
+		return ids.AssetID{}, model.ErrNoKeyring
 	}
 	if err := checkUploader(ctx, uploader); err != nil {
-		return uuid.UUID{}, err
+		return ids.AssetID{}, err
 	}
 	q := s.q(ctx)
 	src, err := q.GetAssetView(ctx, sourceID)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return uuid.UUID{}, fmt.Errorf("media：讀取來源資產：%w", err)
+		return ids.AssetID{}, fmt.Errorf("media：讀取來源資產：%w", err)
 	}
 	if err != nil || deriveState(src) != model.AssetActive || model.Visibility(src.Visibility) != model.VisibilityPublic {
-		return uuid.UUID{}, apperr.ForUser(apperr.KindNotFound, text.MediaAssetNotFound(loc(ctx)))
+		return ids.AssetID{}, apperr.ForUser(apperr.KindNotFound, text.MediaAssetNotFound(loc(ctx)))
 	}
 	if src.SizeBytes < 1 || src.SizeBytes > model.MaxPublicUploadSize {
-		return uuid.UUID{}, fmt.Errorf("media：來源資產 %s 的大小 %d 不在可複製的範圍", sourceID, src.SizeBytes)
+		return ids.AssetID{}, fmt.Errorf("media：來源資產 %s 的大小 %d 不在可複製的範圍", sourceID, src.SizeBytes)
 	}
 	dek, err := secure.NewDEK()
 	if err != nil {
-		return uuid.UUID{}, err
+		return ids.AssetID{}, err
 	}
 	now := s.d.Now()
-	copyID, uploadID := s.d.NewID(), s.d.NewID()
+	copyID, uploadID := ids.New[ids.AssetID](s.d.NewID), s.d.NewID()
 	kekID, wrapped, err := s.d.Keyring.Wrap(copyID, dek)
 	if err != nil {
-		return uuid.UUID{}, err
+		return ids.AssetID{}, err
 	}
 	count := secureChunkCount(src.SizeBytes)
 	prefix := storage.SecurePrefix(copyID)
 	if err := q.InsertCopyAsset(ctx, store.InsertCopyAssetParams{
 		ID: copyID, ObjectKey: prefix, ContentType: src.ContentType, SizeBytes: src.SizeBytes, KekID: kekID, WrappedDek: wrapped, ChunkCount: i32(count), Now: now,
 	}); err != nil {
-		return uuid.UUID{}, fmt.Errorf("media：建立副本資產：%w", err)
+		return ids.AssetID{}, fmt.Errorf("media：建立副本資產：%w", err)
 	}
 	if err := q.InsertCopyUpload(ctx, store.InsertCopyUploadParams{
 		ID: uploadID, TokenHash: hashToken(newToken()), UploaderAccountID: uploaderAccount(uploader), UploaderAdminID: uploaderAdmin(uploader), DelegatedStoreID: ids.UUIDPtr(delegatedStore(uploader)),
-		DeclaredSize: src.SizeBytes, DeclaredContentType: src.ContentType, FinalKey: &prefix, AssetID: copyID, ChunkCount: i32(count), KekID: kekID, WrappedDek: wrapped,
+		DeclaredSize: src.SizeBytes, DeclaredContentType: src.ContentType, FinalKey: &prefix, AssetID: copyID.UUID(), ChunkCount: i32(count), KekID: kekID, WrappedDek: wrapped,
 		ExpiresAt: now.Add(model.UploadTTL), Now: now,
 	}); err != nil {
-		return uuid.UUID{}, fmt.Errorf("media：建立副本的暫存列：%w", err)
+		return ids.AssetID{}, fmt.Errorf("media：建立副本的暫存列：%w", err)
 	}
 	if err := q.InsertConfirmedClaim(ctx, store.InsertConfirmedClaimParams{UploadID: uploadID, AssetID: &copyID, Now: now}); err != nil {
-		return uuid.UUID{}, fmt.Errorf("media：認領副本：%w", err)
+		return ids.AssetID{}, fmt.Errorf("media：認領副本：%w", err)
 	}
 	if err := q.InsertCopyRequest(ctx, store.InsertCopyRequestParams{AssetID: copyID, SourceAssetID: sourceID, Now: now}); err != nil {
-		return uuid.UUID{}, fmt.Errorf("media：寫入複製請求：%w", err)
+		return ids.AssetID{}, fmt.Errorf("media：寫入複製請求：%w", err)
 	}
 	return copyID, nil
 }
@@ -104,12 +103,12 @@ func (s *Service) ProcessCopies(ctx context.Context) (int, error) {
 			break
 		}
 		last := rows[len(rows)-1]
-		after.AfterRequestedAt, after.AfterID = last.RequestedAt, last.AssetID
+		after.AfterRequestedAt, after.AfterID = last.RequestedAt, last.AssetID.UUID()
 	}
 	return total, errors.Join(errs...)
 }
 
-func (s *Service) CopyStatus(ctx context.Context, copyID uuid.UUID) (model.CopyStatus, error) {
+func (s *Service) CopyStatus(ctx context.Context, copyID ids.AssetID) (model.CopyStatus, error) {
 	r, err := s.q(ctx).GetCopyRequest(ctx, copyID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", model.ErrAssetNotFound
@@ -182,7 +181,7 @@ func (s *Service) copyOne(ctx context.Context, r store.MediaAssetCopyRequest) er
 			return fmt.Errorf("media：設定複製 transaction 的鎖逾時：%w", err)
 		}
 		q := s.q(ctx)
-		state, err := q.LockAssetStateShared(ctx, r.AssetID)
+		state, err := q.LockAssetStateShared(ctx, r.AssetID.UUID())
 		if err != nil {
 			return fmt.Errorf("media：鎖定副本 %s 的狀態：%w", r.AssetID, err)
 		}
@@ -222,7 +221,7 @@ func (s *Service) copyOne(ctx context.Context, r store.MediaAssetCopyRequest) er
 	return err
 }
 
-func (s *Service) putCopyChunk(ctx context.Context, assetID uuid.UUID, dek, data []byte, index, count int) (string, error) {
+func (s *Service) putCopyChunk(ctx context.Context, assetID ids.AssetID, dek, data []byte, index, count int) (string, error) {
 	start := int64(index) * model.SecureChunkSize
 	end := min(start+model.SecureChunkSize, int64(len(data)))
 	var cipherText bytes.Buffer
@@ -275,7 +274,7 @@ func (s *Service) failCopy(ctx context.Context, r store.MediaAssetCopyRequest, r
 		if _, err := q.FailCopyRequest(ctx, store.FailCopyRequestParams{AssetID: r.AssetID, Now: &failedAt}); err != nil {
 			return fmt.Errorf("media：標記複製失敗：%w", err)
 		}
-		if _, err := q.RequestDeletions(ctx, store.RequestDeletionsParams{Ids: []uuid.UUID{r.AssetID}, Now: failedAt}); err != nil {
+		if _, err := q.RequestDeletions(ctx, store.RequestDeletionsParams{Ids: ids.UUIDs([]ids.AssetID{r.AssetID}), Now: failedAt}); err != nil {
 			return fmt.Errorf("media：請求刪除放棄的副本資產：%w", err)
 		}
 		return nil

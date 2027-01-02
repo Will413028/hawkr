@@ -85,7 +85,7 @@ func uploadSecureVia(t *testing.T, m *media.Module, who media.Uploader, data []b
 	return media.SecureUploadResult{Token: b.Token, ContentType: last.ContentType, SizeBytes: last.SizeBytes, ExpiresAt: last.ExpiresAt}
 }
 
-func secureRow(t *testing.T, f *fixture, token string) (uploadID, assetID uuid.UUID) {
+func secureRow(t *testing.T, f *fixture, token string) (uploadID uuid.UUID, assetID ids.AssetID) {
 	t.Helper()
 	h := sha256.Sum256([]byte(token))
 	if err := f.d.Pool().QueryRow(t.Context(), `SELECT id, asset_id FROM media.staged_uploads WHERE token_hash = $1`, h[:]).Scan(&uploadID, &assetID); err != nil {
@@ -94,7 +94,7 @@ func secureRow(t *testing.T, f *fixture, token string) (uploadID, assetID uuid.U
 	return uploadID, assetID
 }
 
-func objectKeyOf(t *testing.T, f *fixture, assetID uuid.UUID) string {
+func objectKeyOf(t *testing.T, f *fixture, assetID ids.AssetID) string {
 	t.Helper()
 	var k string
 	if err := f.d.Pool().QueryRow(t.Context(), `SELECT object_key FROM media.assets WHERE id = $1`, assetID).Scan(&k); err != nil {
@@ -103,7 +103,7 @@ func objectKeyOf(t *testing.T, f *fixture, assetID uuid.UUID) string {
 	return k
 }
 
-func chunkKeys(t *testing.T, f *fixture, assetID uuid.UUID) []string {
+func chunkKeys(t *testing.T, f *fixture, assetID ids.AssetID) []string {
 	t.Helper()
 	rows, err := f.d.Pool().Query(t.Context(), `SELECT object_key FROM media.secure_chunks WHERE asset_id = $1 ORDER BY idx`, assetID)
 	if err != nil {
@@ -516,7 +516,8 @@ func TestGC_ReclaimsExpiredUploadingSessionChunksAndOrphans(t *testing.T) {
 	if _, err := putChunk(f, owner, b.Token, 0, data[:b.ChunkSize]); err != nil {
 		t.Fatal(err)
 	}
-	var uploadID, assetID uuid.UUID
+	var uploadID uuid.UUID
+	var assetID ids.AssetID
 	h := sha256.Sum256([]byte(b.Token))
 	if err := f.d.Pool().QueryRow(t.Context(), `SELECT id, planned_asset_id FROM media.staged_uploads WHERE token_hash = $1`, h[:]).Scan(&uploadID, &assetID); err != nil {
 		t.Fatal(err)
@@ -657,7 +658,7 @@ func TestAdvanceSecureUpload_SkippedIndexAdvancesNothing(t *testing.T) {
 	}
 }
 
-func stagedIDs(t *testing.T, f *fixture, token string) (uploadID, assetID uuid.UUID) {
+func stagedIDs(t *testing.T, f *fixture, token string) (uploadID uuid.UUID, assetID ids.AssetID) {
 	t.Helper()
 	h := sha256.Sum256([]byte(token))
 	if err := f.d.Pool().QueryRow(t.Context(), `SELECT id, planned_asset_id FROM media.staged_uploads WHERE token_hash = $1`, h[:]).Scan(&uploadID, &assetID); err != nil {
@@ -733,7 +734,7 @@ func TestSecureUpload_RefusesWhenKeyringMissing(t *testing.T) {
 	if _, err := m.PutSecure(ctx, owner, bytes.NewReader(pdfOf(10)), int64(len(pdfOf(10)))); !errors.Is(err, media.ErrNoKeyring) {
 		t.Fatalf("PutSecure err = %v", err)
 	}
-	if _, _, err := m.ReadSecure(ctx, uuid.New()); !errors.Is(err, media.ErrNoKeyring) {
+	if _, _, err := m.ReadSecure(ctx, ids.New[ids.AssetID](uuid.New)); !errors.Is(err, media.ErrNoKeyring) {
 		t.Fatalf("ReadSecure err = %v", err)
 	}
 	if _, err := m.ReadStagedSecure(ctx, owner, "x"); !errors.Is(err, media.ErrNoKeyring) {
@@ -774,9 +775,9 @@ func TestSecureUpload_PutFailureLeavesSessionResumable(t *testing.T) {
 	}
 }
 
-func insertCraftedSecure(t *testing.T, f *fixture, state string) (uploadID, assetID uuid.UUID) {
+func insertCraftedSecure(t *testing.T, f *fixture, state string) (uploadID uuid.UUID, assetID ids.AssetID) {
 	t.Helper()
-	uploadID, assetID = uuid.New(), uuid.New()
+	uploadID, assetID = uuid.New(), ids.New[ids.AssetID](uuid.New)
 	now := f.clock.Now()
 	if _, err := f.d.Pool().Exec(t.Context(), `INSERT INTO media.staged_uploads (id, token_hash, uploader_account_id, visibility, declared_size, declared_content_type, state, final_key,
 			planned_asset_id, chunk_count, next_index, kek_id, wrapped_dek, expires_at, created_at, updated_at)
@@ -824,7 +825,7 @@ func TestReadSecure_NotReadableWhileStagedAndNotFoundForUnknown(t *testing.T) {
 	_, assetID := secureRow(t, f, res.Token)
 	_, _, err := f.m.ReadSecure(t.Context(), assetID)
 	wantKind(t, err, apperr.KindNotFound)
-	_, _, err = f.m.ReadSecure(t.Context(), uuid.New())
+	_, _, err = f.m.ReadSecure(t.Context(), ids.New[ids.AssetID](uuid.New))
 	wantKind(t, err, apperr.KindNotFound)
 }
 
@@ -854,7 +855,7 @@ func TestReadSecure_RejectsPublicAsset(t *testing.T) {
 func TestReadSecure_RefusesTransaction(t *testing.T) {
 	f := setup(t)
 	err := f.d.InTx(t.Context(), func(ctx context.Context) error {
-		_, _, err := f.m.ReadSecure(ctx, uuid.New())
+		_, _, err := f.m.ReadSecure(ctx, ids.New[ids.AssetID](uuid.New))
 		return err
 	})
 	if !errors.Is(err, media.ErrInTransaction) {
@@ -862,7 +863,7 @@ func TestReadSecure_RefusesTransaction(t *testing.T) {
 	}
 }
 
-func replaceObject(t *testing.T, f *fixture, assetID uuid.UUID, mutate func([]byte) []byte) {
+func replaceObject(t *testing.T, f *fixture, assetID ids.AssetID, mutate func([]byte) []byte) {
 	t.Helper()
 	replaceChunkObject(t, f, chunkKeys(t, f, assetID)[0], mutate)
 }
@@ -880,7 +881,7 @@ func replaceChunkObject(t *testing.T, f *fixture, key string, mutate func([]byte
 	}
 }
 
-func readFails(t *testing.T, f *fixture, assetID uuid.UUID) (delivered int) {
+func readFails(t *testing.T, f *fixture, assetID ids.AssetID) (delivered int) {
 	t.Helper()
 	rc, _, err := f.m.ReadSecure(t.Context(), assetID)
 	if err != nil {

@@ -12,13 +12,14 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type stubMedia struct {
 	tokens   map[string]media.Visibility
 	failures map[string]error
-	files    map[uuid.UUID][]byte
+	files    map[ids.AssetID][]byte
 	readErr  error
 	confirms []string
 }
@@ -35,16 +36,16 @@ func (s *stubMedia) Confirm(_ context.Context, _ media.Uploader, token string, w
 	if vis != want {
 		return media.ConfirmedAsset{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "visibility mismatch")
 	}
-	return media.ConfirmedAsset{ID: uuid.NewV7(), ObjectKey: "k/" + token, Visibility: vis}, nil
+	return media.ConfirmedAsset{ID: ids.New[ids.AssetID](uuid.NewV7), ObjectKey: "k/" + token, Visibility: vis}, nil
 }
 
-func (*stubMedia) MarkDeleted(context.Context, []uuid.UUID) error { return nil }
+func (*stubMedia) MarkDeleted(context.Context, []ids.AssetID) error { return nil }
 
-func (*stubMedia) CopyToSecure(context.Context, media.Uploader, uuid.UUID) (uuid.UUID, error) {
-	return uuid.NewV7(), nil
+func (*stubMedia) CopyToSecure(context.Context, media.Uploader, ids.AssetID) (ids.AssetID, error) {
+	return ids.New[ids.AssetID](uuid.NewV7), nil
 }
 
-func (s *stubMedia) ReadSecure(_ context.Context, id uuid.UUID) (io.ReadCloser, string, error) {
+func (s *stubMedia) ReadSecure(_ context.Context, id ids.AssetID) (io.ReadCloser, string, error) {
 	if s.readErr != nil {
 		return nil, "", s.readErr
 	}
@@ -98,9 +99,9 @@ func TestConfirmAllReportsEveryRejectedItemAndStopsOnOtherErrors(t *testing.T) {
 }
 
 func TestReadSecureReturnsTheRecordedTypeAndClassifiesFailures(t *testing.T) {
-	id := uuid.NewV7()
+	id := ids.New[ids.AssetID](uuid.NewV7)
 	pdf := []byte("%PDF-1.4 x")
-	m := &stubMedia{files: map[uuid.UUID][]byte{id: pdf}}
+	m := &stubMedia{files: map[ids.AssetID][]byte{id: pdf}}
 	got, err := ReadSecure(context.Background(), m, id)
 	if err != nil {
 		t.Fatal(err)
@@ -110,7 +111,7 @@ func TestReadSecureReturnsTheRecordedTypeAndClassifiesFailures(t *testing.T) {
 	if rerr != nil || !bytes.Equal(data, pdf) || got.ContentType != "application/pdf" {
 		t.Fatalf("data=%q type=%s err=%v", data, got.ContentType, rerr)
 	}
-	if _, err := ReadSecure(context.Background(), m, uuid.NewV7()); !errors.Is(err, ErrFileMissing) {
+	if _, err := ReadSecure(context.Background(), m, ids.New[ids.AssetID](uuid.NewV7)); !errors.Is(err, ErrFileMissing) {
 		t.Fatalf("media 說沒有：%v", err)
 	}
 	m.readErr = media.ErrNotSecure

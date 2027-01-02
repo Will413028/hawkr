@@ -85,7 +85,7 @@ func Override(config []byte, found []Column, columns, views map[string]string, c
 			entryIndented+"  import: \""+idsImport+"\"",
 			entryIndented+"  type: \""+entity[c.Name]+"\"",
 		)
-		if !c.NotNull {
+		if !c.NotNull && !c.Array {
 			generated = append(generated, entryIndented+"  pointer: true")
 		}
 		if c.Array {

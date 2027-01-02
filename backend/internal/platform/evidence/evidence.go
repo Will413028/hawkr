@@ -25,10 +25,10 @@ type Row struct {
 	Stores  []ids.StoreID
 }
 
-func ImageIDs(ids ...uuid.UUID) []uuid.UUID {
-	out := make([]uuid.UUID, 0, len(ids))
-	for _, id := range ids {
-		if id != uuid.Nil() && !slices.Contains(out, id) {
+func ImageIDs(assetIDs ...ids.AssetID) []ids.AssetID {
+	out := make([]ids.AssetID, 0, len(assetIDs))
+	for _, id := range assetIDs {
+		if !id.IsZero() && !slices.Contains(out, id) {
 			out = append(out, id)
 		}
 	}
@@ -38,7 +38,7 @@ func ImageIDs(ids ...uuid.UUID) []uuid.UUID {
 type Claim func(ctx context.Context, now time.Time, after uuid.UUID, limit int32) ([]Row, error)
 
 type Media interface {
-	MarkDeleted(context.Context, []uuid.UUID) error
+	MarkDeleted(context.Context, []ids.AssetID) error
 }
 
 type Registrar[O ~string, H any] interface {
@@ -80,7 +80,7 @@ type Retention[O ~string] struct {
 	Owner     O
 	Media     Media
 	Now       func() time.Time
-	SecureIDs func([]byte) ([]uuid.UUID, error)
+	SecureIDs func([]byte) ([]ids.AssetID, error)
 	Delete    func(context.Context, uuid.UUID) error
 	Gate      retention.Gate
 	Policy    retention.Policy[Row]
@@ -136,11 +136,11 @@ func (r Retention[O]) batch(ctx context.Context, claim Claim, after *uuid.UUID) 
 		return 0, 0, nil
 	}
 	*after = rows[len(rows)-1].ID
-	ids := make([]uuid.UUID, len(rows))
+	idList := make([]uuid.UUID, len(rows))
 	for i, row := range rows {
-		ids[i] = row.ID
+		idList[i] = row.ID
 	}
-	unheld, err := r.Registry.UnheldForClearing(ctx, r.Owner, ids, now)
+	unheld, err := r.Registry.UnheldForClearing(ctx, r.Owner, idList, now)
 	if err != nil {
 		return 0, 0, err
 	}
@@ -159,14 +159,14 @@ func (r Retention[O]) batch(ctx context.Context, claim Claim, after *uuid.UUID) 
 		return 0, 0, err
 	}
 	eligible := make([]Row, 0, len(unheld))
-	var copies []uuid.UUID
+	var copies []ids.AssetID
 	for _, row := range releasable {
 		secure, err := r.SecureIDs(row.Content)
 		if err != nil {
 			return 0, 0, err
 		}
 		for _, id := range secure {
-			if id != uuid.Nil() && !slices.Contains(copies, id) {
+			if !id.IsZero() && !slices.Contains(copies, id) {
 				copies = append(copies, id)
 			}
 		}

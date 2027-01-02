@@ -67,10 +67,23 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AdminID"
+          - column: "seller.kyc_document_accesses.asset_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AssetID"
+          - column: "seller.kyc_documents.asset_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AssetID"
           - column: "seller.kyc_registration_checks.requested_by_admin_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AdminID"
+              pointer: true
+          - column: "seller.kyc_review_issues.document_asset_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AssetID"
               pointer: true
           - column: "seller.kyc_reviews.reviewer_admin_id"
             go_type:
@@ -117,6 +130,16 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AccountID"
+          - column: "seller.stores.cover_asset_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AssetID"
+              pointer: true
+          - column: "seller.stores.logo_asset_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AssetID"
+              pointer: true
           - column: "seller.stores.store_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"

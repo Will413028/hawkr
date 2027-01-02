@@ -30,12 +30,12 @@ import (
 )
 
 type Media interface {
-	CopyToSecure(context.Context, media.Uploader, uuid.UUID) (uuid.UUID, error)
-	MarkDeleted(context.Context, []uuid.UUID) error
+	CopyToSecure(context.Context, media.Uploader, ids.AssetID) (ids.AssetID, error)
+	MarkDeleted(context.Context, []ids.AssetID) error
 }
 
 type FingerprintReader interface {
-	ImageFingerprints(context.Context, db.DBTX, []uuid.UUID) (map[uuid.UUID]media.ImageFingerprint, error)
+	ImageFingerprints(context.Context, db.DBTX, []ids.AssetID) (map[ids.AssetID]media.ImageFingerprint, error)
 }
 
 type ContentMatcher interface {
@@ -75,10 +75,10 @@ type Target struct {
 }
 
 type Image struct {
-	OriginalAssetID uuid.UUID `json:"original_asset_id"`
-	SecureAssetID   uuid.UUID `json:"secure_asset_id"`
-	PDQHash         []byte    `json:"pdq_hash,omitempty"`
-	PDQQuality      *int16    `json:"pdq_quality,omitempty"`
+	OriginalAssetID ids.AssetID `json:"original_asset_id"`
+	SecureAssetID   ids.AssetID `json:"secure_asset_id"`
+	PDQHash         []byte      `json:"pdq_hash,omitempty"`
+	PDQQuality      *int16      `json:"pdq_quality,omitempty"`
 }
 
 type Content struct {
@@ -299,23 +299,23 @@ func (s *Service) freezeLocked(ctx context.Context, in FreezeInput, ref Ref) (Sn
 		return missingEvidence(in)
 	}
 	content := Content{Body: current.Body, AuthoredAt: current.AuthoredAt.UTC(), PostID: current.PostID, ThreadID: current.ThreadID, Images: []Image{}}
-	originalIDs := make([]uuid.UUID, 0, len(current.MediaRefs))
+	originalIDs := make([]ids.AssetID, 0, len(current.MediaRefs))
 	for _, raw := range current.MediaRefs {
-		originalID, err := uuid.Parse(raw)
+		originalID, err := ids.Parse[ids.AssetID](raw)
 		if err != nil {
 			return Snapshot{}, false, fmt.Errorf("social: evidence media reference %q: %w", raw, err)
 		}
 		originalIDs = append(originalIDs, originalID)
 	}
 	contentHashInput, err := json.Marshal(struct {
-		Body       string      `json:"body"`
-		AuthoredAt time.Time   `json:"authored_at"`
-		PostID     uuid.UUID   `json:"post_id"`
-		ThreadID   uuid.UUID   `json:"thread_id"`
-		StoreID    ids.StoreID `json:"store_id"`
-		AuthorKind string      `json:"author_kind"`
-		AuthorID   uuid.UUID   `json:"author_id"`
-		ImageIDs   []uuid.UUID `json:"image_ids"`
+		Body       string        `json:"body"`
+		AuthoredAt time.Time     `json:"authored_at"`
+		PostID     uuid.UUID     `json:"post_id"`
+		ThreadID   uuid.UUID     `json:"thread_id"`
+		StoreID    ids.StoreID   `json:"store_id"`
+		AuthorKind string        `json:"author_kind"`
+		AuthorID   uuid.UUID     `json:"author_id"`
+		ImageIDs   []ids.AssetID `json:"image_ids"`
 	}{Body: content.Body, AuthoredAt: content.AuthoredAt, PostID: content.PostID, ThreadID: content.ThreadID, StoreID: current.StoreID, AuthorKind: string(current.Author.Kind), AuthorID: current.Author.ID, ImageIDs: originalIDs})
 	if err != nil {
 		return Snapshot{}, false, err
@@ -333,7 +333,7 @@ func (s *Service) freezeLocked(ctx context.Context, in FreezeInput, ref Ref) (Sn
 		return Snapshot{}, false, err
 	}
 	rowID := s.newID()
-	copyIDs := make([]uuid.UUID, 0, len(current.MediaRefs))
+	copyIDs := make([]ids.AssetID, 0, len(current.MediaRefs))
 	for _, originalID := range originalIDs {
 		secureID, err := s.media.CopyToSecure(ctx, media.Uploader{AccountID: in.AccountID}, originalID)
 		if err != nil {
@@ -459,17 +459,17 @@ func (s *Service) PurgeUnheldOfAuthor(ctx context.Context, kind model.ActorKind,
 	})
 }
 
-func (s Snapshot) SecureImageIDs() []uuid.UUID { return s.Content.secureImageIDs() }
+func (s Snapshot) SecureImageIDs() []ids.AssetID { return s.Content.secureImageIDs() }
 
-func (c Content) secureImageIDs() []uuid.UUID {
-	idList := make([]uuid.UUID, len(c.Images))
+func (c Content) secureImageIDs() []ids.AssetID {
+	idList := make([]ids.AssetID, len(c.Images))
 	for i, image := range c.Images {
 		idList[i] = image.SecureAssetID
 	}
 	return pevidence.ImageIDs(idList...)
 }
 
-func secureImageIDs(raw []byte) ([]uuid.UUID, error) {
+func secureImageIDs(raw []byte) ([]ids.AssetID, error) {
 	var content Content
 	if err := json.Unmarshal(raw, &content); err != nil {
 		return nil, fmt.Errorf("social: decode evidence copies: %w", err)
@@ -574,11 +574,11 @@ func (s *Service) printImages(ctx context.Context, images []Image) error {
 	if len(images) == 0 || s.fingerprints == nil {
 		return nil
 	}
-	idList := make([]uuid.UUID, len(images))
+	idList := make([]ids.AssetID, len(images))
 	for i, image := range images {
 		idList[i] = image.OriginalAssetID
 	}
-	slices.SortFunc(idList, func(a, b uuid.UUID) int { return a.Compare(b) })
+	slices.SortFunc(idList, ids.AssetID.Compare)
 	stored, err := s.fingerprints.ImageFingerprints(ctx, s.db.Conn(ctx), slices.Compact(idList))
 	if err != nil {
 		return err
@@ -592,7 +592,7 @@ func (s *Service) printImages(ctx context.Context, images []Image) error {
 	return nil
 }
 
-func (s *Service) freezeScreened(ctx context.Context, p store.SocialPost, prints map[uuid.UUID]media.ImageFingerprint, accountID ids.AccountID) (contentkind.EvidenceSnapshotRef, error) {
+func (s *Service) freezeScreened(ctx context.Context, p store.SocialPost, prints map[ids.AssetID]media.ImageFingerprint, accountID ids.AccountID) (contentkind.EvidenceSnapshotRef, error) {
 	if _, ok := db.TxFrom(ctx); !ok {
 		return contentkind.EvidenceSnapshotRef{}, errors.New("social: screened evidence must be frozen in a transaction")
 	}

@@ -27,8 +27,8 @@ import (
 )
 
 type Media interface {
-	CopyToSecure(context.Context, media.Uploader, uuid.UUID) (uuid.UUID, error)
-	MarkDeleted(context.Context, []uuid.UUID) error
+	CopyToSecure(context.Context, media.Uploader, ids.AssetID) (ids.AssetID, error)
+	MarkDeleted(context.Context, []ids.AssetID) error
 }
 
 var _ Media = (*media.Module)(nil)
@@ -54,8 +54,8 @@ type Target struct {
 }
 
 type Image struct {
-	OriginalAssetID uuid.UUID `json:"original_asset_id"`
-	SecureAssetID   uuid.UUID `json:"secure_asset_id"`
+	OriginalAssetID ids.AssetID `json:"original_asset_id"`
+	SecureAssetID   ids.AssetID `json:"secure_asset_id"`
 }
 
 type Content struct {
@@ -209,23 +209,23 @@ func (s *Service) freezeReported(ctx context.Context, in FreezeInput, reported m
 		SentAt     time.Time
 		Hidden     bool
 		Erased     bool
-		ImageIDs   []uuid.UUID
+		ImageIDs   []ids.AssetID
 	}
 	contextHashes := make([]contextHash, len(reported.Context))
-	var targetImageID *uuid.UUID
+	var targetImageID *ids.AssetID
 	if reported.Message.AssetID != "" {
-		id, err := uuid.Parse(reported.Message.AssetID)
+		id, err := ids.Parse[ids.AssetID](reported.Message.AssetID)
 		if err != nil {
 			return Snapshot{}, fmt.Errorf("im: evidence media reference %q: %w", reported.Message.AssetID, err)
 		}
 		targetImageID = &id
 	}
 	for i, message := range reported.Context {
-		entry := contextHash{Seq: message.Seq, SenderKind: string(message.SenderKind), SenderID: message.SenderID, Type: string(message.Type), SentAt: message.CreatedAt.UTC(), Hidden: message.Hidden, Erased: message.Erased, ImageIDs: []uuid.UUID{}}
+		entry := contextHash{Seq: message.Seq, SenderKind: string(message.SenderKind), SenderID: message.SenderID, Type: string(message.Type), SentAt: message.CreatedAt.UTC(), Hidden: message.Hidden, Erased: message.Erased, ImageIDs: []ids.AssetID{}}
 		if !message.Hidden && !message.Erased {
 			entry.Body = message.Text
 			if message.AssetID != "" {
-				id, err := uuid.Parse(message.AssetID)
+				id, err := ids.Parse[ids.AssetID](message.AssetID)
 				if err != nil {
 					return Snapshot{}, fmt.Errorf("im: evidence media reference %q: %w", message.AssetID, err)
 				}
@@ -240,16 +240,16 @@ func (s *Service) freezeReported(ctx context.Context, in FreezeInput, reported m
 	}
 	hashBytes, err := json.Marshal(struct {
 		Content    Content       `json:"content"`
-		ImageIDs   []uuid.UUID   `json:"image_ids"`
+		ImageIDs   []ids.AssetID `json:"image_ids"`
 		Context    []contextHash `json:"context"`
 		StoreID    ids.StoreID   `json:"store_id"`
 		AuthorKind string        `json:"author_kind"`
 		AuthorID   uuid.UUID     `json:"author_id"`
-	}{Content: content, ImageIDs: func() []uuid.UUID {
+	}{Content: content, ImageIDs: func() []ids.AssetID {
 		if targetImageID == nil {
-			return []uuid.UUID{}
+			return []ids.AssetID{}
 		}
-		return []uuid.UUID{*targetImageID}
+		return []ids.AssetID{*targetImageID}
 	}(), Context: contextHashes, StoreID: reported.StoreID, AuthorKind: authorKind, AuthorID: authorID})
 	if err != nil {
 		return Snapshot{}, err
@@ -266,10 +266,10 @@ func (s *Service) freezeReported(ctx context.Context, in FreezeInput, reported m
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return Snapshot{}, err
 	}
-	copyIDs := make([]uuid.UUID, 0, len(reported.Context)+1)
-	secureByOriginal := map[uuid.UUID]uuid.UUID{}
+	copyIDs := make([]ids.AssetID, 0, len(reported.Context)+1)
+	secureByOriginal := map[ids.AssetID]ids.AssetID{}
 	copyImage := func(contentID uuid.UUID, raw string) (Image, error) {
-		originalID, err := uuid.Parse(raw)
+		originalID, err := ids.Parse[ids.AssetID](raw)
 		if err != nil {
 			return Image{}, fmt.Errorf("im: evidence media reference %q: %w", raw, err)
 		}
@@ -368,7 +368,7 @@ func (s *Service) freezeOne(ctx context.Context, in FreezeInput, ref Ref) (Snaps
 		body = *m.Content
 	}
 	content := Content{Body: body, AuthoredAt: m.CreatedAt.UTC(), ConversationID: m.ConversationID, Seq: m.Seq, Images: []Image{}}
-	var originalIDs []uuid.UUID
+	var originalIDs []ids.AssetID
 	if m.ImageAssetID != nil {
 		originalIDs = append(originalIDs, *m.ImageAssetID)
 	}
@@ -377,11 +377,11 @@ func (s *Service) freezeOne(ctx context.Context, in FreezeInput, ref Ref) (Snaps
 		authorID = m.BuyerID.UUID()
 	}
 	hashBytes, err := json.Marshal(struct {
-		Content    Content     `json:"content"`
-		ImageIDs   []uuid.UUID `json:"image_ids"`
-		StoreID    ids.StoreID `json:"store_id"`
-		AuthorKind string      `json:"author_kind"`
-		AuthorID   uuid.UUID   `json:"author_id"`
+		Content    Content       `json:"content"`
+		ImageIDs   []ids.AssetID `json:"image_ids"`
+		StoreID    ids.StoreID   `json:"store_id"`
+		AuthorKind string        `json:"author_kind"`
+		AuthorID   uuid.UUID     `json:"author_id"`
 	}{Content: content, ImageIDs: originalIDs, StoreID: m.StoreID, AuthorKind: m.SenderKind, AuthorID: authorID})
 	if err != nil {
 		return Snapshot{}, false, err
@@ -396,7 +396,7 @@ func (s *Service) freezeOne(ctx context.Context, in FreezeInput, ref Ref) (Snaps
 		return Snapshot{}, false, err
 	}
 	rowID := s.newID()
-	copyIDs := make([]uuid.UUID, 0, 1)
+	copyIDs := make([]ids.AssetID, 0, 1)
 	if m.ImageAssetID != nil {
 		secureID, err := s.media.CopyToSecure(ctx, media.Uploader{AccountID: in.AccountID}, *m.ImageAssetID)
 		if err != nil {
@@ -515,12 +515,12 @@ func (s *Service) PurgeUnheldOfAuthor(ctx context.Context, kind model.PartyKind,
 	})
 }
 
-func (s Snapshot) SecureImageIDs() []uuid.UUID { return s.Content.secureImageIDs() }
+func (s Snapshot) SecureImageIDs() []ids.AssetID { return s.Content.secureImageIDs() }
 
-func (c Content) secureImageIDs() []uuid.UUID {
+func (c Content) secureImageIDs() []ids.AssetID {
 	messages := append([]Context{{Seq: c.Seq, Images: c.Images}}, c.Context...)
 	slices.SortStableFunc(messages, func(a, b Context) int { return cmp.Compare(a.Seq, b.Seq) })
-	var idList []uuid.UUID
+	var idList []ids.AssetID
 	for _, message := range messages {
 		for _, image := range message.Images {
 			idList = append(idList, image.SecureAssetID)
@@ -529,7 +529,7 @@ func (c Content) secureImageIDs() []uuid.UUID {
 	return pevidence.ImageIDs(idList...)
 }
 
-func secureImageIDs(raw []byte) ([]uuid.UUID, error) {
+func secureImageIDs(raw []byte) ([]ids.AssetID, error) {
 	var content Content
 	if err := json.Unmarshal(raw, &content); err != nil {
 		return nil, fmt.Errorf("im: decode evidence copies: %w", err)

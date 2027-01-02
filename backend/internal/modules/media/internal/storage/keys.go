@@ -5,7 +5,8 @@ import (
 	"encoding/hex"
 	"strconv"
 	"strings"
-	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type Prefix string
@@ -37,10 +38,10 @@ func NewKey(p Prefix) string {
 	return string(p) + "/" + string(h[0:8]) + "-" + string(h[8:12]) + "-" + string(h[12:16]) + "-" + string(h[16:20]) + "-" + string(h[20:32])
 }
 
-func SecurePrefix(assetID uuid.UUID) string {
+func SecurePrefix(assetID ids.AssetID) string {
 	return string(PrefixSecure) + "/" + assetID.String() + "/"
 }
 
-func NewSecureChunkKey(assetID uuid.UUID, index int) string {
+func NewSecureChunkKey(assetID ids.AssetID, index int) string {
 	return SecurePrefix(assetID) + strconv.Itoa(index) + "/" + strings.TrimPrefix(NewKey(PrefixSecure), string(PrefixSecure)+"/")
 }

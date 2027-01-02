@@ -990,7 +990,7 @@ type InsertSubmissionEvidenceParams struct {
 	ReportID      uuid.UUID
 	SubmissionSeq int16
 	Position      int16
-	AssetID       *uuid.UUID
+	AssetID       *ids.AssetID
 	ObjectKey     *string
 }
 
@@ -2098,7 +2098,7 @@ type SubmissionEvidenceAtParams struct {
 }
 
 type SubmissionEvidenceAtRow struct {
-	AssetID   *uuid.UUID
+	AssetID   *ids.AssetID
 	ObjectKey *string
 }
 

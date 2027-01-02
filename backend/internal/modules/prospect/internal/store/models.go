@@ -31,10 +31,10 @@ type ProspectProspect struct {
 	PriorityLetter   *string
 	PriorityStars    int32
 	LogoKey          *string
-	LogoAssetID      *uuid.UUID
+	LogoAssetID      *ids.AssetID
 	LogoSourceUrl    *string
 	CoverKey         *string
-	CoverAssetID     *uuid.UUID
+	CoverAssetID     *ids.AssetID
 	CoverSourceUrl   *string
 	CreatedByAdminID *ids.AdminID
 	UpdatedByAdminID *ids.AdminID

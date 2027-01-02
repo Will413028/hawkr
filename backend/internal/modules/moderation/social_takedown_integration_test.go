@@ -378,9 +378,9 @@ func TestContentTakedownWithAnUnavailableImagePersistsNoMeasure(t *testing.T) {
 	f := setup(t)
 	storeID, _ := f.exposableStore(t)
 	p := f.post(t, storeID, "含圖片的貼文")
-	var assetID uuid.UUID
+	var assetID ids.AssetID
 	must(t, f.db.Conn(ctx).QueryRow(ctx, "SELECT image_asset_id FROM social.posts WHERE id = $1", p.ID).Scan(&assetID))
-	must(t, f.db.InTx(ctx, func(ctx context.Context) error { return f.media.MarkDeleted(ctx, []uuid.UUID{assetID}) }))
+	must(t, f.db.InTx(ctx, func(ctx context.Context) error { return f.media.MarkDeleted(ctx, []ids.AssetID{assetID}) }))
 	mustV[int](t)(f.media.ApplyDeletions(ctx))
 	mustV[int](t)(f.media.DeleteAssets(ctx))
 	_, err := f.module.CreateMeasure(ctx, f.contentTakedownInput(storeID, contentkind.ContentRef{Kind: contentkind.Post, ID: p.ID}))

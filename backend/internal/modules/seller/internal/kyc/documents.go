@@ -10,6 +10,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	sellertext "github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -85,7 +86,7 @@ func (s *Service) confirmUploads(ctx context.Context, in model.KYCDraftInput) ([
 	return out, nil
 }
 
-func (s *Service) mergeDocuments(ctx context.Context, q *store.Queries, row store.SellerKycApplication, in model.KYCDraftInput, ups []uploaded) (docs []store.SellerKycDocument, retired []uuid.UUID, err error) {
+func (s *Service) mergeDocuments(ctx context.Context, q *store.Queries, row store.SellerKycApplication, in model.KYCDraftInput, ups []uploaded) (docs []store.SellerKycDocument, retired []ids.AssetID, err error) {
 	current, err := q.KYCDocuments(ctx, row.ApplicationID)
 	if err != nil {
 		return nil, nil, err
@@ -109,7 +110,7 @@ func (s *Service) mergeDocuments(ctx context.Context, q *store.Queries, row stor
 				next = append(next, store.SellerKycDocument{ApplicationID: row.ApplicationID, Position: int32(i), AssetID: asset.ID, ObjectKey: asset.ObjectKey}) //nolint:gosec // 0 到 MaxCompanyDocuments
 				continue
 			}
-			refID, perr := uuid.Parse(ref.AssetID)
+			refID, perr := ids.Parse[ids.AssetID](ref.AssetID)
 			if perr != nil {
 				return nil, nil, apperr.ForUser(apperr.KindInvalidInput, sellertext.KycDocumentNotCurrent(uitext.LocaleFrom(ctx))).On(documentField(i))
 			}
@@ -122,7 +123,7 @@ func (s *Service) mergeDocuments(ctx context.Context, q *store.Queries, row stor
 			next = append(next, d)
 		}
 	}
-	owner := map[uuid.UUID]bool{}
+	owner := map[ids.AssetID]bool{}
 	for _, d := range next {
 		if owner[d.AssetID] {
 			return nil, nil, apperr.ForUser(apperr.KindInvalidInput, sellertext.KycDocumentDuplicate(uitext.LocaleFrom(ctx))).On(documentField(int(d.Position)))
@@ -136,7 +137,7 @@ func (s *Service) mergeDocuments(ctx context.Context, q *store.Queries, row stor
 	if err := q.DeleteKYCDocuments(ctx, row.ApplicationID); err != nil {
 		return nil, nil, err
 	}
-	kept := make(map[uuid.UUID]bool, len(next))
+	kept := make(map[ids.AssetID]bool, len(next))
 	for _, d := range next {
 		kept[d.AssetID] = true
 		if err := q.InsertKYCDocument(ctx, store.InsertKYCDocumentParams(d)); err != nil {
@@ -159,15 +160,15 @@ func retireApplicationDocuments(ctx context.Context, q *store.Queries, m model.M
 	return markDeleted(ctx, m, assetIDs(docs))
 }
 
-func assetIDs(docs []store.SellerKycDocument) []uuid.UUID {
-	out := make([]uuid.UUID, len(docs))
+func assetIDs(docs []store.SellerKycDocument) []ids.AssetID {
+	out := make([]ids.AssetID, len(docs))
 	for i, d := range docs {
 		out[i] = d.AssetID
 	}
 	return out
 }
 
-func markDeleted(ctx context.Context, m model.Media, assets []uuid.UUID) error {
+func markDeleted(ctx context.Context, m model.Media, assets []ids.AssetID) error {
 	if len(assets) == 0 {
 		return nil
 	}

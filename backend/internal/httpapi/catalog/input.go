@@ -77,7 +77,7 @@ func toImageInput(in *pb.ImageInput, path string) (catalog.Image, error) {
 	case *pb.ImageInput_StagedToken:
 		img.Token = src.StagedToken
 	case *pb.ImageInput_AssetId:
-		id, err := rpc.ParseUUID(path, src.AssetId)
+		id, err := rpc.ParseEntityUUID[ids.AssetID](path, src.AssetId)
 		if err != nil {
 			return img, err
 		}

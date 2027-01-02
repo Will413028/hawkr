@@ -23,7 +23,7 @@ func fullProduct(status catalog.ProductStatus) catalog.Product {
 	first := time.Date(2026, 11, 1, 8, 0, 0, 0, time.UTC)
 	cmp := int64(150)
 	low, profile := int32(7), uuid.UUID{42}
-	asset := uuid.UUID{9}
+	asset := ids.From[ids.AssetID](uuid.UUID{9})
 	return catalog.Product{
 		ID: uuid.UUID{1}, StoreID: idfixture.Store(9002), CategoryID: uuid.UUID{2}, Title: "山藥", Status: status, FirstPublishedAt: &first,
 		MinPrice: 100, MaxPrice: 120, Currency: "TWD", SalesCount: 31, FavoriteCount: 17, RatingAverage: 4.5, ReviewCount: 6,
@@ -33,7 +33,7 @@ func fullProduct(status catalog.ProductStatus) catalog.Product {
 			{Kind: catalog.BlockList, Items: []string{"甲", "乙"}},
 			{Kind: catalog.BlockTable, Rows: [][]string{{"a", "b"}, {"c", "d"}}},
 		},
-		Gallery:           []catalog.Image{{AssetID: uuid.UUID{8}, ObjectKey: "img/g", Alt: "主圖"}},
+		Gallery:           []catalog.Image{{AssetID: ids.From[ids.AssetID](uuid.UUID{8}), ObjectKey: "img/g", Alt: "主圖"}},
 		Axes:              []catalog.Axis{{Name: "顏色", Values: []string{"紅", "藍"}}},
 		Skus:              []catalog.Sku{{ID: ids.From[ids.SkuID](uuid.UUID{3}), Option1: "紅", Option2: "S", Price: 100, CompareAtPrice: &cmp, Currency: "TWD", StockQty: 4}, {ID: ids.From[ids.SkuID](uuid.UUID{4}), Option1: "藍", Price: 120, Currency: "TWD", StockQty: 0}},
 		Hashtags:          []catalog.Hashtag{{Name: "tea", Display: "Tea"}},
@@ -276,7 +276,7 @@ func TestToInputCarriesEveryField(t *testing.T) {
 	t.Parallel()
 	low, cmp := int32(7), int64(150)
 	profileID := uuid.UUID{6: 0x70, 8: 0x80, 15: 42}.String()
-	asset := uuid.UUID{9}
+	asset := ids.From[ids.AssetID](uuid.UUID{9})
 	in, err := toInput(context.Background(), &pb.ProductInput{
 		Title: "山藥", CategoryId: uuid.UUID{2}.String(), HashtagInputs: []string{"#tea"}, LowStockThreshold: &low, ShippingProfileId: &profileID,
 		Gallery: []*pb.ImageInput{{Source: &pb.ImageInput_StagedToken{StagedToken: "tok"}, Alt: "a"}, {Source: &pb.ImageInput_AssetId{AssetId: asset.String()}}, {}},

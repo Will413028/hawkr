@@ -185,7 +185,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 		hash[0] = 0x52
 		registration := contentmatch.Registration{
 			ID: id, MeasureID: entry.ID, RootMeasureID: matchRoot.Measure.ID, ApplicableKinds: []contentkind.Kind{contentkind.Post},
-			ContentKind: contentkind.Post, ContentID: uuid.NewV7(), OwnerAccountID: sellerAccount, SnapshotID: uuid.NewV7(), AssetID: uuid.NewV7(), Fingerprint: hash, Quality: 91, Title: title, CreatedAt: now,
+			ContentKind: contentkind.Post, ContentID: uuid.NewV7(), OwnerAccountID: sellerAccount, SnapshotID: uuid.NewV7(), AssetID: ids.New[ids.AssetID](uuid.NewV7), Fingerprint: hash, Quality: 91, Title: title, CreatedAt: now,
 		}
 		if err := d.InTx(ctx, func(tx context.Context) error { return contentMatch.Register(tx, registration) }); err != nil {
 			t.Fatal(err)
@@ -201,7 +201,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 		if err != nil {
 			t.Fatal(err)
 		}
-		var asset uuid.UUID
+		var asset ids.AssetID
 		if err := d.Pool().QueryRow(ctx, `SELECT image_asset_id FROM social.posts WHERE id = $1`, p.ID).Scan(&asset); err != nil {
 			t.Fatal(err)
 		}
@@ -261,7 +261,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	if err := d.InTx(ctx, func(tx context.Context) error {
 		return contentMatch.Register(tx, contentmatch.Registration{
 			SnapshotID: uuid.NewV7(),
-			AssetID:    uuid.NewV7(),
+			AssetID:    ids.New[ids.AssetID](uuid.NewV7),
 			ID:         uuid.NewV7(), MeasureID: matchRoot.Measure.ID, RootMeasureID: matchRoot.Measure.ID, ApplicableKinds: []contentkind.Kind{contentkind.Product},
 			ContentKind: contentkind.Product, ContentID: uuid.NewV7(), OwnerAccountID: sellerAccount, Fingerprint: productHash, Quality: 91, Title: "鎖順序來源商品", CreatedAt: now,
 		})

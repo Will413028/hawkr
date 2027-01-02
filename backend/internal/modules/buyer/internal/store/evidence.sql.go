@@ -22,7 +22,7 @@ FOR NO KEY UPDATE
 
 type BuyerForEvidenceRow struct {
 	DisplayName   *string
-	AvatarAssetID *uuid.UUID
+	AvatarAssetID *ids.AssetID
 }
 
 func (q *Queries) BuyerForEvidence(ctx context.Context, buyerID ids.BuyerID) (BuyerForEvidenceRow, error) {

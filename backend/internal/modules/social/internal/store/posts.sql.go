@@ -158,7 +158,7 @@ type InsertPostParams struct {
 	StoreID      ids.StoreID
 	Body         string
 	ImageKey     *string
-	ImageAssetID *uuid.UUID
+	ImageAssetID *ids.AssetID
 	ProductID    *uuid.UUID
 	Status       string
 	PublishedAt  *time.Time
@@ -515,7 +515,7 @@ type UpdatePostParams struct {
 	Body            string
 	ClearImage      bool
 	NewImageKey     *string
-	NewImageAssetID *uuid.UUID
+	NewImageAssetID *ids.AssetID
 	ProductID       *uuid.UUID
 	Now             time.Time
 	ID              uuid.UUID

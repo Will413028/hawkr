@@ -47,14 +47,14 @@ func TestReportFreezesOwnerSnapshotAndCaseHoldsReference(t *testing.T) {
 	if n := f.count(t, `SELECT count(*) FROM preservation.holds WHERE owner_module = 'social' AND subject_id = ($1::uuid)::text AND holder_kind = 'REPORT_CASE' AND holder_id = $2 AND until IS NULL`, snapshotID, r.Case.ID); n != 1 {
 		t.Fatalf("owner transaction 應為案件 snapshot 放置 indefinite hold：%d", n)
 	}
-	var source, secure uuid.UUID
+	var source, secure ids.AssetID
 	if err := f.db.Conn(context.Background()).QueryRow(context.Background(), `
 		SELECT (image->>'original_asset_id')::uuid, (image->>'secure_asset_id')::uuid
 		FROM social.evidence_snapshots e CROSS JOIN LATERAL jsonb_array_elements(e.content->'images') image
 		WHERE e.id = $1`, snapshotID).Scan(&source, &secure); err != nil {
 		t.Fatal(err)
 	}
-	if source == secure || secure == uuid.Nil() || f.assetState(t, secure) != "ACTIVE" {
+	if source == secure || secure.IsZero() || f.assetState(t, secure) != "ACTIVE" {
 		t.Fatalf("快照圖片應指向 secure 副本：source=%s secure=%s", source, secure)
 	}
 }
@@ -393,7 +393,7 @@ func TestBuyerReportSnapshotSurvivesPIIClear(t *testing.T) {
 	profile := mustV[buyer.Profile](t)(f.buyer.Profile(ctx, accountID))
 	token := f.stageAs(t, accountID)
 	mustV[buyer.Profile](t)(f.buyer.UpdateProfile(ctx, buyer.UpdateProfileInput{BuyerID: target, ExpectedVersion: profile.Version, AvatarStagedToken: &token}))
-	var originalAvatar uuid.UUID
+	var originalAvatar ids.AssetID
 	if err := f.db.Conn(ctx).QueryRow(ctx, "SELECT avatar_asset_id FROM buyer.buyers WHERE buyer_id = $1", target).Scan(&originalAvatar); err != nil {
 		t.Fatal(err)
 	}

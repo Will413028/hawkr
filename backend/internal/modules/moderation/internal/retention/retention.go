@@ -87,14 +87,14 @@ func (s *Service) lockPurgeRows(ctx context.Context, closedBy time.Time, after u
 	if err != nil || len(candidates) == 0 {
 		return nil, err
 	}
-	ids, caseIDs := make([]uuid.UUID, len(candidates)), make([]uuid.UUID, len(candidates))
+	idList, caseIDs := make([]uuid.UUID, len(candidates)), make([]uuid.UUID, len(candidates))
 	for i, c := range candidates {
-		ids[i], caseIDs[i] = c.ID, c.CaseID
+		idList[i], caseIDs[i] = c.ID, c.CaseID
 	}
 	if _, err := q.LockCasesByID(ctx, caseIDs); err != nil {
 		return nil, err
 	}
-	locked, err := q.LockPurgeReports(ctx, ids)
+	locked, err := q.LockPurgeReports(ctx, idList)
 	if err != nil {
 		return nil, err
 	}
@@ -118,32 +118,32 @@ func (s *Service) purgeClearable(ctx context.Context, free, held []purgeRow) (in
 		return 0, err
 	}
 	now := s.d.Now().UTC()
-	var ids []uuid.UUID
+	var idList []uuid.UUID
 	for i, r := range slices.Concat(free, held) {
 		clock := clocks[r.caseID]
 		clock.LegalHold = i >= len(free)
 		if retain.ClearableBy(clock, now) {
-			ids = append(ids, r.id)
+			idList = append(idList, r.id)
 		}
 	}
-	if len(ids) == 0 {
+	if len(idList) == 0 {
 		return 0, nil
 	}
 	q := store.New(s.d.DB.Conn(ctx))
-	if _, err := q.ClearDescriptionsByID(ctx, store.ClearDescriptionsByIDParams{Now: now, Ids: ids}); err != nil {
+	if _, err := q.ClearDescriptionsByID(ctx, store.ClearDescriptionsByIDParams{Now: now, Ids: idList}); err != nil {
 		return 0, err
 	}
-	assets, err := q.ClearEvidenceByID(ctx, store.ClearEvidenceByIDParams{Now: now, Ids: ids})
+	assets, err := q.ClearEvidenceByID(ctx, store.ClearEvidenceByIDParams{Now: now, Ids: idList})
 	if err != nil {
 		return 0, err
 	}
-	if err := s.d.Media.MarkDeleted(ctx, assets); err != nil {
+	if err := s.d.Media.MarkDeleted(ctx, ids.FromSlice[ids.AssetID](assets)); err != nil {
 		return 0, err
 	}
-	if _, err := q.DeleteReportRequestsByReport(ctx, ids); err != nil {
+	if _, err := q.DeleteReportRequestsByReport(ctx, idList); err != nil {
 		return 0, err
 	}
-	return int64(len(ids)), nil
+	return int64(len(idList)), nil
 }
 
 type EraseReporterArgs struct {
@@ -194,15 +194,15 @@ func (s *Service) clearReporter(ctx context.Context, buyerID ids.BuyerID, accoun
 	if err != nil || !releasable {
 		return err
 	}
-	ids, err := s.d.Buyer.BuyerIDsByAccount(ctx, accountID)
+	idList, err := s.d.Buyer.BuyerIDsByAccount(ctx, accountID)
 	if err != nil {
 		return err
 	}
-	if !slices.Contains(ids, buyerID) {
-		ids = append(ids, buyerID)
+	if !slices.Contains(idList, buyerID) {
+		idList = append(idList, buyerID)
 	}
 	q := store.New(s.d.DB.Conn(ctx))
-	for _, id := range ids {
+	for _, id := range idList {
 		if _, err := q.DeleteReporterDailyCount(ctx, &id); err != nil {
 			return fmt.Errorf("moderation：刪除檢舉人 %s 的每日計數：%w", id, err)
 		}
@@ -222,11 +222,11 @@ func (s *Service) SweepReporters(ctx context.Context) (int, error) {
 	var after ids.BuyerID
 	var failures []error
 	for {
-		ids, err := store.New(s.d.DB.Conn(ctx)).ListErasableBuyersWithReporterData(ctx, store.ListErasableBuyersWithReporterDataParams{AfterID: after.UUID(), MaxRows: reporterSweepBatch})
+		idList, err := store.New(s.d.DB.Conn(ctx)).ListErasableBuyersWithReporterData(ctx, store.ListErasableBuyersWithReporterDataParams{AfterID: after.UUID(), MaxRows: reporterSweepBatch})
 		if err != nil {
 			return total, errors.Join(append(failures, fmt.Errorf("moderation：列出待清除的檢舉人：%w", err))...)
 		}
-		for _, id := range ids {
+		for _, id := range idList {
 			after = id
 			if err := s.enqueueReporter(ctx, id); err != nil {
 				failures = append(failures, fmt.Errorf("moderation：補排檢舉人 %s：%w", id, err))
@@ -234,7 +234,7 @@ func (s *Service) SweepReporters(ctx context.Context) (int, error) {
 			}
 			total++
 		}
-		if len(ids) < int(reporterSweepBatch) {
+		if len(idList) < int(reporterSweepBatch) {
 			return total, errors.Join(failures...)
 		}
 	}

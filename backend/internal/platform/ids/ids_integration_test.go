@@ -50,3 +50,31 @@ func TestPgxRoundTrips(t *testing.T) {
 		t.Fatal("NULL 掃進非指標要回錯誤")
 	}
 }
+
+func TestPgxKeepsNullAndEmptyArraysApart(t *testing.T) {
+	ctx := context.Background()
+	d := pg.NewDB(t)
+	var missing []ids.SkuID
+	if err := d.Pool().QueryRow(ctx, `SELECT NULL::uuid[]`).Scan(&missing); err != nil || missing != nil {
+		t.Fatalf("NULL = %#v, %v", missing, err)
+	}
+	empty := []ids.SkuID{}
+	var read []ids.SkuID
+	if err := d.Pool().QueryRow(ctx, `SELECT '{}'::uuid[]`).Scan(&read); err != nil || read == nil || len(read) != 0 {
+		t.Fatalf("空陣列 = %#v, %v", read, err)
+	}
+	for name, c := range map[string]struct {
+		arg  any
+		null bool
+	}{
+		"nil":         {[]ids.SkuID(nil), true},
+		"empty":       {empty, false},
+		"UUIDs nil":   {ids.UUIDs([]ids.SkuID(nil)), true},
+		"UUIDs empty": {ids.UUIDs(empty), false},
+	} {
+		var null bool
+		if err := d.Pool().QueryRow(ctx, `SELECT $1::uuid[] IS NULL`, c.arg).Scan(&null); err != nil || null != c.null {
+			t.Fatalf("%s 寫成 NULL = %t, %v", name, null, err)
+		}
+	}
+}

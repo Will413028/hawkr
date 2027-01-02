@@ -140,7 +140,7 @@ RETURNING application_id, asset_id
 
 type PurgeKYCDocumentsRow struct {
 	ApplicationID uuid.UUID
-	AssetID       uuid.UUID
+	AssetID       ids.AssetID
 }
 
 func (q *Queries) PurgeKYCDocuments(ctx context.Context, applicationIds []uuid.UUID) ([]PurgeKYCDocumentsRow, error) {
@@ -239,8 +239,8 @@ type RetireDueStoresRow struct {
 	StoreID      ids.StoreID
 	StoreCode    int64
 	AccountID    ids.AccountID
-	LogoAssetID  *uuid.UUID
-	CoverAssetID *uuid.UUID
+	LogoAssetID  *ids.AssetID
+	CoverAssetID *ids.AssetID
 }
 
 func (q *Queries) RetireDueStores(ctx context.Context, arg RetireDueStoresParams) ([]RetireDueStoresRow, error) {

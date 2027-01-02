@@ -25,7 +25,7 @@ import (
 )
 
 type fingerprintReader interface {
-	ImageFingerprints(context.Context, db.DBTX, []uuid.UUID) (map[uuid.UUID]media.ImageFingerprint, error)
+	ImageFingerprints(context.Context, db.DBTX, []ids.AssetID) (map[ids.AssetID]media.ImageFingerprint, error)
 }
 
 type contentMatcher interface {

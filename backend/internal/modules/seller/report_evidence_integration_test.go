@@ -87,7 +87,7 @@ func TestStoreReportEvidenceKeepsOnlyThePublicProfile(t *testing.T) {
 	}
 	for name, pair := range map[string]struct {
 		image    *EvidenceImage
-		original *uuid.UUID
+		original *ids.AssetID
 	}{"logo": {c.Logo, assets.logo}, "cover": {c.Cover, assets.cover}} {
 		if pair.image == nil || pair.original == nil || pair.image.OriginalAssetID != *pair.original || pair.image.SecureAssetID == *pair.original {
 			t.Fatalf("%s 快照圖片 = %+v，原圖 %v", name, pair.image, pair.original)

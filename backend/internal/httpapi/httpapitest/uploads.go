@@ -17,11 +17,12 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type Upload struct {
 	Token     string
-	AssetID   uuid.UUID
+	AssetID   ids.AssetID
 	ObjectKey string
 }
 
@@ -118,7 +119,7 @@ func (u *Uploads) stage(t TB, by media.Uploader, name string, put func(context.C
 	return staged
 }
 
-func (u *Uploads) Staged(t TB, token string) uuid.UUID {
+func (u *Uploads) Staged(t TB, token string) ids.AssetID {
 	t.Helper()
 	u.mu.Lock()
 	defer u.mu.Unlock()
@@ -128,5 +129,5 @@ func (u *Uploads) Staged(t TB, token string) uuid.UUID {
 		}
 	}
 	t.Fatalf("沒有暫存過這個權杖")
-	return uuid.Nil()
+	return ids.AssetID{}
 }

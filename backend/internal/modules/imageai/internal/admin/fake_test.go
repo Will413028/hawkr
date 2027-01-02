@@ -194,13 +194,13 @@ func (a *fakeAudit) Record(ctx context.Context, e adminaudit.Entry) error {
 	return nil
 }
 
-func assetOf(name string) uuid.UUID {
+func assetOf(name string) ids.AssetID {
 	return mediatest.AssetFor(name)
 }
 
 type fakeMedia struct {
 	confirmed []string
-	deleted   []uuid.UUID
+	deleted   []ids.AssetID
 	failToken string
 }
 
@@ -218,11 +218,11 @@ func (f *fakeMedia) Confirm(ctx context.Context, _ media.Uploader, token string,
 	return media.ConfirmedAsset{ID: assetOf(token), ObjectKey: "public/" + token + ".jpg", Visibility: media.VisibilityPublic}, nil
 }
 
-func (f *fakeMedia) MarkDeleted(ctx context.Context, ids []uuid.UUID) error {
+func (f *fakeMedia) MarkDeleted(ctx context.Context, assetIDs []ids.AssetID) error {
 	if ctx.Value(txKey{}) == nil {
 		panic("MarkDeleted 必須在 transaction 內呼叫")
 	}
-	f.deleted = append(f.deleted, ids...)
+	f.deleted = append(f.deleted, assetIDs...)
 	return nil
 }
 
@@ -282,7 +282,7 @@ func (h *harness) seed(name, category string, isDefault bool, asset string) stor
 	h.ids++
 	id := uuid.MustParse("10000000-0000-7000-8000-" + strings.Repeat("0", 11) + string(rune('0'+h.ids)))
 	key := ""
-	var assetID *uuid.UUID
+	var assetID *ids.AssetID
 	if asset != "" {
 		key = "public/" + asset + ".jpg"
 		id := assetOf(asset)

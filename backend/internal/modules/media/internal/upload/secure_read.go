@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 const rewrapBatch = 100
@@ -62,7 +63,7 @@ type chunkedReader struct {
 	ctx   context.Context
 	store storage.Store
 	dek   []byte
-	asset uuid.UUID
+	asset ids.AssetID
 	keys  []string
 	next  int
 	cur   *secure.Reader
@@ -130,7 +131,7 @@ func (r *chunkedReader) Close() error {
 
 var errClosed = errors.New("media：機敏讀取已關閉")
 
-func (s *Service) ReadSecure(ctx context.Context, assetID uuid.UUID) (io.ReadCloser, string, error) {
+func (s *Service) ReadSecure(ctx context.Context, assetID ids.AssetID) (io.ReadCloser, string, error) {
 	if err := model.RequireNoTx(ctx); err != nil {
 		return nil, "", err
 	}
@@ -242,7 +243,7 @@ func (s *Service) rewrapUploads(ctx context.Context, primary string) (int, error
 func (s *Service) rewrapAssets(ctx context.Context, primary string) (int, error) {
 	var errs []error
 	total := 0
-	after := uuid.UUID{}
+	after := ids.AssetID{}
 	for {
 		rows, err := s.q(ctx).ListAssetsToRewrap(ctx, store.ListAssetsToRewrapParams{PrimaryKekID: &primary, AfterID: after, MaxRows: rewrapBatch})
 		if err != nil {

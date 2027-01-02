@@ -6,13 +6,14 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/pdq"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestFakeImageFingerprintsCopiesSourceFingerprint(t *testing.T) {
 	fake := mediatest.NewFake()
-	source := uuid.New()
+	source := ids.New[ids.AssetID](uuid.New)
 	var hash pdq.Hash
 	hash[0] = 37
 	want := media.ImageFingerprint{Hash: hash, Quality: 82}
@@ -21,7 +22,7 @@ func TestFakeImageFingerprintsCopiesSourceFingerprint(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := fake.ImageFingerprints(t.Context(), nil, []uuid.UUID{mediatest.AssetFor(copyResult.Token)})
+	got, err := fake.ImageFingerprints(t.Context(), nil, []ids.AssetID{mediatest.AssetFor(copyResult.Token)})
 	if err != nil {
 		t.Fatal(err)
 	}

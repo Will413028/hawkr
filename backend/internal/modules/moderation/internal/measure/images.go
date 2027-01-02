@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
@@ -89,10 +90,10 @@ func (s *Service) registerImages(ctx context.Context, contents []sanction.Takedo
 	return registered, nil
 }
 
-func chosenAssets(choice *contentaction.ImageChoice) []uuid.UUID {
-	ids := append([]uuid.UUID{}, choice.AssetIDs...)
-	slices.SortFunc(ids, uuid.UUID.Compare)
-	return ids
+func chosenAssets(choice *contentaction.ImageChoice) []ids.AssetID {
+	assetIDs := append([]ids.AssetID{}, choice.AssetIDs...)
+	slices.SortFunc(assetIDs, ids.AssetID.Compare)
+	return assetIDs
 }
 
 func saveImageChoice(ctx context.Context, q *store.Queries, measureID uuid.UUID, ref contentkind.ContentRef, choice *contentaction.ImageChoice, chosenAt time.Time) error {
@@ -100,7 +101,7 @@ func saveImageChoice(ctx context.Context, q *store.Queries, measureID uuid.UUID,
 		return nil
 	}
 	rows, err := q.SetMeasureContentImages(ctx, store.SetMeasureContentImagesParams{
-		MeasureID: measureID, ContentKind: string(ref.Kind), ContentID: ref.ID, AssetIds: chosenAssets(choice), ChosenAt: chosenAt,
+		MeasureID: measureID, ContentKind: string(ref.Kind), ContentID: ref.ID, AssetIds: ids.UUIDs(chosenAssets(choice)), ChosenAt: chosenAt,
 	})
 	if err == nil && rows != 1 {
 		return errors.New("moderation: the measure has no such content to record its images on")

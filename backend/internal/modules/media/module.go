@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/upload"
 	"github.com/Will413028/hawkr/backend/internal/platform/config"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
 )
@@ -206,7 +207,7 @@ func (m *Module) PutPublic(ctx context.Context, uploader Uploader, body io.Reade
 	return m.upload.PutPublic(ctx, uploader, body)
 }
 
-func (m *Module) ReadSecure(ctx context.Context, assetID uuid.UUID) (io.ReadCloser, string, error) {
+func (m *Module) ReadSecure(ctx context.Context, assetID ids.AssetID) (io.ReadCloser, string, error) {
 	return m.upload.ReadSecure(ctx, assetID)
 }
 
@@ -228,23 +229,23 @@ func (m *Module) Confirm(ctx context.Context, uploader Uploader, token string, w
 	return m.upload.Confirm(ctx, uploader, token, want)
 }
 
-func (m *Module) MarkDeleted(ctx context.Context, assetIDs []uuid.UUID) error {
+func (m *Module) MarkDeleted(ctx context.Context, assetIDs []ids.AssetID) error {
 	return m.reclaim.MarkDeleted(ctx, assetIDs)
 }
 
-func (m *Module) CopyPublic(ctx context.Context, uploader Uploader, sourceID uuid.UUID) (PutPublicResult, error) {
+func (m *Module) CopyPublic(ctx context.Context, uploader Uploader, sourceID ids.AssetID) (PutPublicResult, error) {
 	return m.upload.CopyPublic(ctx, uploader, sourceID)
 }
 
-func (m *Module) ImageFingerprints(ctx context.Context, q db.DBTX, assetIDs []uuid.UUID) (map[uuid.UUID]ImageFingerprint, error) {
+func (m *Module) ImageFingerprints(ctx context.Context, q db.DBTX, assetIDs []ids.AssetID) (map[ids.AssetID]ImageFingerprint, error) {
 	return m.upload.ImageFingerprints(ctx, q, assetIDs)
 }
 
-func (m *Module) CopyToSecure(ctx context.Context, uploader Uploader, sourceID uuid.UUID) (uuid.UUID, error) {
+func (m *Module) CopyToSecure(ctx context.Context, uploader Uploader, sourceID ids.AssetID) (ids.AssetID, error) {
 	return m.upload.CopyToSecure(ctx, uploader, sourceID)
 }
 
-func (m *Module) CopyStatus(ctx context.Context, copyID uuid.UUID) (CopyStatus, error) {
+func (m *Module) CopyStatus(ctx context.Context, copyID ids.AssetID) (CopyStatus, error) {
 	return m.upload.CopyStatus(ctx, copyID)
 }
 
@@ -262,11 +263,11 @@ func (m *Module) ApplyDeletions(ctx context.Context) (int, error) {
 	return m.reclaim.ApplyDeletions(ctx)
 }
 
-func (m *Module) AssetState(ctx context.Context, assetID uuid.UUID) (AssetState, error) {
+func (m *Module) AssetState(ctx context.Context, assetID ids.AssetID) (AssetState, error) {
 	return m.upload.AssetState(ctx, assetID)
 }
 
-func AssetStateOf(ctx context.Context, d *db.DB, assetID uuid.UUID) (AssetState, error) {
+func AssetStateOf(ctx context.Context, d *db.DB, assetID ids.AssetID) (AssetState, error) {
 	return upload.AssetStateOf(ctx, d, assetID)
 }
 

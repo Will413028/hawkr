@@ -142,7 +142,7 @@ type ReturnRequest struct {
 
 type AfterSaleEvidence struct {
 	ID      uuid.UUID
-	AssetID uuid.UUID
+	AssetID ids.AssetID
 	Role    EvidenceRole
 }
 

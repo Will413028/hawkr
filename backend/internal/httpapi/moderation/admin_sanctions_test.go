@@ -50,11 +50,11 @@ func adminCtx(id ids.AdminID) context.Context {
 	return rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: id})
 }
 
-var secretAssets = [...]uuid.UUID{
-	uuid.MustParse("0192a000-0000-7000-8000-0000000000a1"),
-	uuid.MustParse("0192a000-0000-7000-8000-0000000000a2"),
-	uuid.MustParse("0192a000-0000-7000-8000-0000000000a3"),
-	uuid.MustParse("0192a000-0000-7000-8000-0000000000a4"),
+var secretAssets = [...]ids.AssetID{
+	ids.MustParse[ids.AssetID]("0192a000-0000-7000-8000-0000000000a1"),
+	ids.MustParse[ids.AssetID]("0192a000-0000-7000-8000-0000000000a2"),
+	ids.MustParse[ids.AssetID]("0192a000-0000-7000-8000-0000000000a3"),
+	ids.MustParse[ids.AssetID]("0192a000-0000-7000-8000-0000000000a4"),
 }
 
 func (*governanceModule) ReviewSampleCorrections(context.Context, uuid.UUID) ([]moderation.SampleCorrection, error) {

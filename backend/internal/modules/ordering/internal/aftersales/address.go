@@ -6,6 +6,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func storeReturnAddress(p seller.Profile) (model.ShippingRecipient, bool) {
@@ -35,14 +36,14 @@ func (s *Service) ReleaseOrderEvidence(ctx context.Context, orderID uuid.UUID) e
 		if err != nil || len(rows) == 0 {
 			return err
 		}
-		ids := make([]uuid.UUID, len(rows))
-		assets := make([]uuid.UUID, len(rows))
+		idList := make([]uuid.UUID, len(rows))
+		assets := make([]ids.AssetID, len(rows))
 		for i, r := range rows {
-			ids[i], assets[i] = r.ID, r.AssetID
+			idList[i], assets[i] = r.ID, r.AssetID
 		}
 		if err := s.d.Media.MarkDeleted(ctx, assets); err != nil {
 			return err
 		}
-		return q.DeleteAfterSaleEvidence(ctx, ids)
+		return q.DeleteAfterSaleEvidence(ctx, idList)
 	})
 }

@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -28,18 +29,18 @@ type Fake struct {
 	FailConfirm, FailMarkDeleted, FailReadSecure error
 
 	Staged       map[string]media.Visibility
-	Fingerprints map[uuid.UUID]media.ImageFingerprint
+	Fingerprints map[ids.AssetID]media.ImageFingerprint
 
-	confirmed map[uuid.UUID]media.ConfirmedAsset
-	deleted   map[uuid.UUID]bool
-	secure    map[uuid.UUID][]byte
+	confirmed map[ids.AssetID]media.ConfirmedAsset
+	deleted   map[ids.AssetID]bool
+	secure    map[ids.AssetID][]byte
 	calls     []string
 	copies    int
-	copied    map[uuid.UUID]bool
+	copied    map[ids.AssetID]bool
 }
 
 func NewFake() *Fake {
-	return &Fake{confirmed: map[uuid.UUID]media.ConfirmedAsset{}, deleted: map[uuid.UUID]bool{}, secure: map[uuid.UUID][]byte{}, copied: map[uuid.UUID]bool{}, Fingerprints: map[uuid.UUID]media.ImageFingerprint{}}
+	return &Fake{confirmed: map[ids.AssetID]media.ConfirmedAsset{}, deleted: map[ids.AssetID]bool{}, secure: map[ids.AssetID][]byte{}, copied: map[ids.AssetID]bool{}, Fingerprints: map[ids.AssetID]media.ImageFingerprint{}}
 }
 
 func (f *Fake) SetFailConfirm(err error) {
@@ -48,9 +49,9 @@ func (f *Fake) SetFailConfirm(err error) {
 	f.FailConfirm = err
 }
 
-func AssetFor(token string) uuid.UUID {
+func AssetFor(token string) ids.AssetID {
 	sum := sha256.Sum256([]byte(token))
-	return uuid.UUID(sum[:16])
+	return ids.New[ids.AssetID](func() uuid.UUID { return uuid.UUID(sum[:16]) })
 }
 
 func identified(u media.Uploader) bool {
@@ -97,7 +98,7 @@ func (f *Fake) Confirm(ctx context.Context, u media.Uploader, token string, want
 	return a, nil
 }
 
-func (f *Fake) CopyPublic(ctx context.Context, u media.Uploader, sourceID uuid.UUID) (media.PutPublicResult, error) {
+func (f *Fake) CopyPublic(ctx context.Context, u media.Uploader, sourceID ids.AssetID) (media.PutPublicResult, error) {
 	if _, ok := db.TxFrom(ctx); ok {
 		return media.PutPublicResult{}, media.ErrInTransaction
 	}
@@ -115,10 +116,10 @@ func (f *Fake) CopyPublic(ctx context.Context, u media.Uploader, sourceID uuid.U
 	return media.PutPublicResult{Token: token, ContentType: "image/jpeg", SizeBytes: 1}, nil
 }
 
-func (f *Fake) ImageFingerprints(_ context.Context, _ db.DBTX, assetIDs []uuid.UUID) (map[uuid.UUID]media.ImageFingerprint, error) {
+func (f *Fake) ImageFingerprints(_ context.Context, _ db.DBTX, assetIDs []ids.AssetID) (map[ids.AssetID]media.ImageFingerprint, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	out := make(map[uuid.UUID]media.ImageFingerprint, len(assetIDs))
+	out := make(map[ids.AssetID]media.ImageFingerprint, len(assetIDs))
 	for _, id := range assetIDs {
 		if fingerprint, ok := f.Fingerprints[id]; ok && !f.deleted[id] {
 			out[id] = fingerprint
@@ -127,7 +128,7 @@ func (f *Fake) ImageFingerprints(_ context.Context, _ db.DBTX, assetIDs []uuid.U
 	return out, nil
 }
 
-func (f *Fake) MarkDeleted(ctx context.Context, assetIDs []uuid.UUID) error {
+func (f *Fake) MarkDeleted(ctx context.Context, assetIDs []ids.AssetID) error {
 	if err := requireTx(ctx); err != nil {
 		return err
 	}
@@ -143,18 +144,18 @@ func (f *Fake) MarkDeleted(ctx context.Context, assetIDs []uuid.UUID) error {
 	return nil
 }
 
-func (f *Fake) CopyToSecure(ctx context.Context, u media.Uploader, sourceID uuid.UUID) (uuid.UUID, error) {
+func (f *Fake) CopyToSecure(ctx context.Context, u media.Uploader, sourceID ids.AssetID) (ids.AssetID, error) {
 	if err := requireTx(ctx); err != nil {
-		return uuid.UUID{}, err
+		return ids.AssetID{}, err
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.calls = append(f.calls, "copy-to-secure "+sourceID.String())
 	src, known := f.confirmed[sourceID]
 	if f.deleted[sourceID] || !identified(u) || (known && src.Visibility != media.VisibilityPublic) {
-		return uuid.UUID{}, apperr.DeveloperOnly(apperr.KindNotFound, "media asset not found")
+		return ids.AssetID{}, apperr.DeveloperOnly(apperr.KindNotFound, "media asset not found")
 	}
-	id := uuid.New()
+	id := ids.New[ids.AssetID](uuid.New)
 	f.confirmed[id] = media.ConfirmedAsset{ID: id, Visibility: media.VisibilitySecure, SizeBytes: 1}
 	f.copied[id] = true
 	if data, ok := f.secure[sourceID]; ok {
@@ -163,7 +164,7 @@ func (f *Fake) CopyToSecure(ctx context.Context, u media.Uploader, sourceID uuid
 	return id, nil
 }
 
-func (f *Fake) CopyStatus(ctx context.Context, copyID uuid.UUID) (media.CopyStatus, error) {
+func (f *Fake) CopyStatus(ctx context.Context, copyID ids.AssetID) (media.CopyStatus, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if !f.copied[copyID] {
@@ -175,7 +176,7 @@ func (f *Fake) CopyStatus(ctx context.Context, copyID uuid.UUID) (media.CopyStat
 	return media.CopyCompleted, nil
 }
 
-func (f *Fake) ReadSecure(ctx context.Context, assetID uuid.UUID) (io.ReadCloser, string, error) {
+func (f *Fake) ReadSecure(ctx context.Context, assetID ids.AssetID) (io.ReadCloser, string, error) {
 	if _, ok := db.TxFrom(ctx); ok {
 		return nil, "", media.ErrInTransaction
 	}
@@ -192,20 +193,20 @@ func (f *Fake) ReadSecure(ctx context.Context, assetID uuid.UUID) (io.ReadCloser
 	return io.NopCloser(bytes.NewReader(data)), http.DetectContentType(data), nil
 }
 
-func (f *Fake) PutSecure(assetID uuid.UUID, data []byte) {
+func (f *Fake) PutSecure(assetID ids.AssetID, data []byte) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.secure[assetID] = slices.Clone(data)
 }
 
-func (f *Fake) IsConfirmed(assetID uuid.UUID) bool {
+func (f *Fake) IsConfirmed(assetID ids.AssetID) bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	_, ok := f.confirmed[assetID]
 	return ok
 }
 
-func (f *Fake) IsDeleted(assetID uuid.UUID) bool {
+func (f *Fake) IsDeleted(assetID ids.AssetID) bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.deleted[assetID]

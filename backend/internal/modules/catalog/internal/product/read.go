@@ -54,10 +54,10 @@ type scope struct {
 }
 
 type imageJSON struct {
-	Kind      string    `json:"kind"`
-	AssetID   uuid.UUID `json:"asset_id"`
-	ObjectKey string    `json:"object_key"`
-	Alt       string    `json:"alt"`
+	Kind      string      `json:"kind"`
+	AssetID   ids.AssetID `json:"asset_id"`
+	ObjectKey string      `json:"object_key"`
+	Alt       string      `json:"alt"`
 }
 
 type axisJSON struct {
@@ -150,7 +150,7 @@ func (s *Service) loadScoped(ctx context.Context, q *store.Queries, id uuid.UUID
 	if err := json.Unmarshal(h.Images, &images); err != nil {
 		return model.Product{}, fmt.Errorf("catalog: decode product images: %w", err)
 	}
-	byAsset := make(map[uuid.UUID]model.Image, len(images))
+	byAsset := make(map[ids.AssetID]model.Image, len(images))
 	p.Gallery = []model.Image{}
 	for _, im := range images {
 		img := model.Image{AssetID: im.AssetID, ObjectKey: im.ObjectKey, Alt: im.Alt}

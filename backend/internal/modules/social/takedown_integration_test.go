@@ -218,7 +218,7 @@ func TestTakedownWithUnavailableImageReturnsEvidenceImageUnavailable(t *testing.
 	p := f.publishedPost(t, storeID, "含圖片的貼文", "organic")
 	assetID := f.postAsset(t, p.ID)
 	if err := f.db.InTx(ctx, func(ctx context.Context) error {
-		return f.media.MarkDeleted(ctx, []uuid.UUID{assetID})
+		return f.media.MarkDeleted(ctx, []ids.AssetID{assetID})
 	}); err != nil {
 		t.Fatal(err)
 	}

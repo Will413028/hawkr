@@ -53,9 +53,9 @@ type ClaimUploadParams struct {
 	ID  uuid.UUID
 }
 
-func (q *Queries) ClaimUpload(ctx context.Context, arg ClaimUploadParams) (*uuid.UUID, error) {
+func (q *Queries) ClaimUpload(ctx context.Context, arg ClaimUploadParams) (*ids.AssetID, error) {
 	row := q.db.QueryRow(ctx, claimUpload, arg.Now, arg.ID)
-	var asset_id *uuid.UUID
+	var asset_id *ids.AssetID
 	err := row.Scan(&asset_id)
 	return asset_id, err
 }
@@ -73,7 +73,7 @@ const deleteSecureChunks = `-- name: DeleteSecureChunks :exec
 DELETE FROM media.secure_chunks WHERE asset_id = $1
 `
 
-func (q *Queries) DeleteSecureChunks(ctx context.Context, assetID uuid.UUID) error {
+func (q *Queries) DeleteSecureChunks(ctx context.Context, assetID ids.AssetID) error {
 	_, err := q.db.Exec(ctx, deleteSecureChunks, assetID)
 	return err
 }
@@ -86,7 +86,7 @@ FROM media.upload_claims WHERE upload_id = $1
 type GetClaimRow struct {
 	UploadID uuid.UUID
 	Kind     string
-	AssetID  *uuid.UUID
+	AssetID  *ids.AssetID
 	Here     bool
 }
 
@@ -107,7 +107,7 @@ SELECT asset_id, idx, object_key FROM media.secure_chunks WHERE asset_id = $1 AN
 `
 
 type GetSecureChunkParams struct {
-	AssetID uuid.UUID
+	AssetID ids.AssetID
 	Idx     int32
 }
 
@@ -206,8 +206,8 @@ type GetUploadViewRow struct {
 	RejectReason        *string
 	TmpKey              *string
 	FinalKey            *string
-	AssetID             *uuid.UUID
-	PlannedAssetID      *uuid.UUID
+	AssetID             *ids.AssetID
+	PlannedAssetID      *ids.AssetID
 	ChunkCount          *int32
 	NextIndex           *int32
 	KekID               *string
@@ -256,7 +256,7 @@ VALUES ($1, 'CONFIRMED', $2, $3)
 
 type InsertConfirmedClaimParams struct {
 	UploadID uuid.UUID
-	AssetID  *uuid.UUID
+	AssetID  *ids.AssetID
 	Now      time.Time
 }
 
@@ -334,7 +334,7 @@ VALUES ($1, $2, $3)
 `
 
 type InsertSecureChunkParams struct {
-	AssetID   uuid.UUID
+	AssetID   ids.AssetID
 	Idx       int32
 	ObjectKey string
 }
@@ -457,8 +457,8 @@ type ListDeletingUploadsRow struct {
 	ID             uuid.UUID
 	TmpKey         *string
 	FinalKey       *string
-	AssetID        *uuid.UUID
-	PlannedAssetID *uuid.UUID
+	AssetID        *ids.AssetID
+	PlannedAssetID *ids.AssetID
 }
 
 func (q *Queries) ListDeletingUploads(ctx context.Context, arg ListDeletingUploadsParams) ([]ListDeletingUploadsRow, error) {
@@ -577,7 +577,7 @@ type ListSecureChunksRow struct {
 	ObjectKey string
 }
 
-func (q *Queries) ListSecureChunks(ctx context.Context, assetID uuid.UUID) ([]ListSecureChunksRow, error) {
+func (q *Queries) ListSecureChunks(ctx context.Context, assetID ids.AssetID) ([]ListSecureChunksRow, error) {
 	rows, err := q.db.Query(ctx, listSecureChunks, assetID)
 	if err != nil {
 		return nil, err
@@ -612,7 +612,7 @@ type ListUploadsToRewrapParams struct {
 
 type ListUploadsToRewrapRow struct {
 	ID             uuid.UUID
-	PlannedAssetID *uuid.UUID
+	PlannedAssetID *ids.AssetID
 	KekID          *string
 	WrappedDek     []byte
 }
@@ -655,8 +655,8 @@ type MarkReclaimedUploadDeletingParams struct {
 }
 
 type MarkReclaimedUploadDeletingRow struct {
-	AssetID        *uuid.UUID
-	PlannedAssetID *uuid.UUID
+	AssetID        *ids.AssetID
+	PlannedAssetID *ids.AssetID
 }
 
 func (q *Queries) MarkReclaimedUploadDeleting(ctx context.Context, arg MarkReclaimedUploadDeletingParams) (MarkReclaimedUploadDeletingRow, error) {
@@ -711,7 +711,7 @@ WHERE id = $3 AND state = 'UPLOADED' AND expires_at > $2
 `
 
 type MarkUploadReadyParams struct {
-	AssetID *uuid.UUID
+	AssetID *ids.AssetID
 	Now     time.Time
 	ID      uuid.UUID
 }

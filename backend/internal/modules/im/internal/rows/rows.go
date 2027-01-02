@@ -6,6 +6,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type MessageRow struct {
@@ -15,7 +16,7 @@ type MessageRow struct {
 	SenderKind     string
 	MessageType    string
 	Content        *string
-	ImageAssetID   *uuid.UUID
+	ImageAssetID   *ids.AssetID
 	ImageObjectKey *string
 	CreatedAt      time.Time
 	ErasedAt       *time.Time

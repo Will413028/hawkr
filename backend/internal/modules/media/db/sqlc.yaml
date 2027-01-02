@@ -11,10 +11,40 @@ sql:
         emit_empty_slices: true
         emit_pointers_for_null_types: true
         overrides:
+          - column: "media.asset_copy_requests.asset_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AssetID"
+          - column: "media.asset_copy_requests.source_asset_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AssetID"
+          - column: "media.asset_deletion_requests.asset_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AssetID"
+          - column: "media.assets.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AssetID"
+          - column: "media.secure_chunks.asset_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AssetID"
+          - column: "media.staged_uploads.asset_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AssetID"
+              pointer: true
           - column: "media.staged_uploads.delegated_store_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "StoreID"
+              pointer: true
+          - column: "media.staged_uploads.planned_asset_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AssetID"
               pointer: true
           - column: "media.staged_uploads.uploader_account_id"
             go_type:
@@ -25,6 +55,11 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AdminID"
+              pointer: true
+          - column: "media.upload_claims.asset_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AssetID"
               pointer: true
           - db_type: "uuid"
             go_type:

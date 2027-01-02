@@ -294,7 +294,7 @@ func uploadState(t *testing.T, f *fixture, id uuid.UUID) string {
 	return s
 }
 
-func uploadKeys(t *testing.T, f *fixture, id uuid.UUID) (tmp string, final *string, asset *uuid.UUID) {
+func uploadKeys(t *testing.T, f *fixture, id uuid.UUID) (tmp string, final *string, asset *ids.AssetID) {
 	t.Helper()
 	if err := f.d.Pool().QueryRow(t.Context(), `SELECT tmp_key, final_key, asset_id FROM media.staged_uploads WHERE id = $1`, id).Scan(&tmp, &final, &asset); err != nil {
 		t.Fatal(err)
@@ -302,7 +302,7 @@ func uploadKeys(t *testing.T, f *fixture, id uuid.UUID) (tmp string, final *stri
 	return tmp, final, asset
 }
 
-func assetState(t *testing.T, f *fixture, id uuid.UUID) string {
+func assetState(t *testing.T, f *fixture, id ids.AssetID) string {
 	t.Helper()
 	st, err := f.m.AssetState(t.Context(), id)
 	if err != nil {
@@ -311,7 +311,7 @@ func assetState(t *testing.T, f *fixture, id uuid.UUID) string {
 	return string(st)
 }
 
-func physicalAssetState(t *testing.T, f *fixture, id uuid.UUID) string {
+func physicalAssetState(t *testing.T, f *fixture, id ids.AssetID) string {
 	t.Helper()
 	var s string
 	if err := f.d.Pool().QueryRow(t.Context(), `SELECT state FROM media.assets WHERE id = $1`, id).Scan(&s); err != nil {
@@ -379,7 +379,7 @@ func wantKind(t *testing.T, err error, want apperr.Kind) {
 	}
 }
 
-func assetIDOf(t *testing.T, f *fixture, id uuid.UUID) uuid.UUID {
+func assetIDOf(t *testing.T, f *fixture, id uuid.UUID) ids.AssetID {
 	t.Helper()
 	_, _, a := uploadKeys(t, f, id)
 	if a == nil {
@@ -687,7 +687,7 @@ func TestConfirm_ReentryAfterMarkDeletedIsRejected(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err := f.m.MarkDeleted(ctx, []uuid.UUID{a.ID}); err != nil {
+		if err := f.m.MarkDeleted(ctx, []ids.AssetID{a.ID}); err != nil {
 			return err
 		}
 		_, reentryErr = f.m.Confirm(ctx, owner, res.Token, media.VisibilityPublic)
@@ -1204,7 +1204,7 @@ func assertNoOrphanDeleting(t *testing.T, f *fixture) {
 	}
 }
 
-func markDeletedInTx(f *fixture, ids ...uuid.UUID) error {
+func markDeletedInTx(f *fixture, ids ...ids.AssetID) error {
 	return f.d.InTx(f.t.Context(), func(ctx context.Context) error { return f.m.MarkDeleted(ctx, ids) })
 }
 
@@ -1213,7 +1213,7 @@ func TestMarkDeleted_RequestsOnlyConfirmedAssetsAndEnqueuesNothing(t *testing.T)
 	a, _ := confirmed(t, f)
 	staged := ready(t, f, owner)
 	stagedAsset := assetIDOf(t, f, staged.ID)
-	if err := markDeletedInTx(f, a.ID, a.ID, stagedAsset, uuid.New()); err != nil {
+	if err := markDeletedInTx(f, a.ID, a.ID, stagedAsset, ids.New[ids.AssetID](uuid.New)); err != nil {
 		t.Fatal(err)
 	}
 	if got := assetState(t, f, a.ID); got != "DELETING" || physicalAssetState(t, f, a.ID) != "STAGED" {
@@ -1239,7 +1239,7 @@ func TestMarkDeleted_RollsBackWithTheOwnersTransaction(t *testing.T) {
 	a, _ := confirmed(t, f)
 	errBusiness := errors.New("business row failed")
 	err := f.d.InTx(t.Context(), func(ctx context.Context) error {
-		if err := f.m.MarkDeleted(ctx, []uuid.UUID{a.ID}); err != nil {
+		if err := f.m.MarkDeleted(ctx, []ids.AssetID{a.ID}); err != nil {
 			return err
 		}
 		return errBusiness
@@ -1251,7 +1251,7 @@ func TestMarkDeleted_RollsBackWithTheOwnersTransaction(t *testing.T) {
 		t.Fatalf("回滾後資產 = %s，預期 ACTIVE", got)
 	}
 	assertDeletionRequests(t, f, 0)
-	if err := f.m.MarkDeleted(t.Context(), []uuid.UUID{a.ID}); !errors.Is(err, media.ErrNoTransaction) {
+	if err := f.m.MarkDeleted(t.Context(), []ids.AssetID{a.ID}); !errors.Is(err, media.ErrNoTransaction) {
 		t.Fatalf("沒有 transaction 的 MarkDeleted = %v，預期 ErrNoTransaction", err)
 	}
 }

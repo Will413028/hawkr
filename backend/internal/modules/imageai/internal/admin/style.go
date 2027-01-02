@@ -126,7 +126,7 @@ func (s *Service) UpdateStyle(ctx context.Context, in model.UpdateStyleInput) (m
 			return styleStale(ctx)
 		}
 		key := old.ThumbnailKey
-		var newAsset *uuid.UUID
+		var newAsset *ids.AssetID
 		if in.ThumbnailToken != "" {
 			thumb, err := confirmThumbnail(ctx, s.d.Media, in.Actor.AdminID, in.ThumbnailToken)
 			if err != nil {

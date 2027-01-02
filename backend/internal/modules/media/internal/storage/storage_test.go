@@ -14,6 +14,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/config"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 var uuidV4 = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
@@ -265,7 +266,7 @@ func TestFake(t *testing.T) {
 }
 
 func TestSecureChunkKeys(t *testing.T) {
-	asset := uuid.New()
+	asset := ids.New[ids.AssetID](uuid.New)
 	if got, want := SecurePrefix(asset), "secure/"+asset.String()+"/"; got != want {
 		t.Fatalf("SecurePrefix = %q，預期 %q", got, want)
 	}

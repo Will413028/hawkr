@@ -70,7 +70,7 @@ type markDeletedFailer struct {
 	fail *atomic.Bool
 }
 
-func (m *markDeletedFailer) MarkDeleted(ctx context.Context, ids []uuid.UUID) error {
+func (m *markDeletedFailer) MarkDeleted(ctx context.Context, ids []ids.AssetID) error {
 	if err := m.Module.MarkDeleted(ctx, ids); err != nil {
 		return err
 	}
@@ -135,17 +135,17 @@ func pngBytes(t *testing.T) []byte {
 	return body.Bytes()
 }
 
-func stageAvatar(t *testing.T, fixture *fixture, accountID ids.AccountID) (string, uuid.UUID) {
+func stageAvatar(t *testing.T, fixture *fixture, accountID ids.AccountID) (string, ids.AssetID) {
 	t.Helper()
 	put, err := fixture.media.PutPublic(context.Background(), media.Uploader{AccountID: accountID}, bytes.NewReader(pngBytes(t)))
 	must(t, err)
-	var assetID uuid.UUID
+	var assetID ids.AssetID
 	must(t, fixture.database.Conn(context.Background()).QueryRow(context.Background(),
 		"SELECT asset_id FROM media.staged_uploads WHERE token_hash = sha256($1::bytea)", put.Token).Scan(&assetID))
 	return put.Token, assetID
 }
 
-func assetState(t *testing.T, fixture *fixture, assetID uuid.UUID) string {
+func assetState(t *testing.T, fixture *fixture, assetID ids.AssetID) string {
 	t.Helper()
 	st, err := media.AssetStateOf(context.Background(), fixture.database, assetID)
 	must(t, err)

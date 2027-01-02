@@ -26,6 +26,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -52,7 +53,7 @@ func serveImage(m *imageModule, ctx context.Context, path string) *httptest.Resp
 }
 
 func TestEvidenceImageEndpointAuthorizesAdminsAndMapsErrors(t *testing.T) {
-	snapshot, asset := uuid.NewV7(), uuid.NewV7()
+	snapshot, asset := uuid.NewV7(), ids.New[ids.AssetID](uuid.NewV7)
 	path := "/api/files/admin/moderation/evidence_snapshots/" + snapshot.String() + "/images/" + asset.String()
 	customer := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: idfixture.Account(5)})
 	for name, c := range map[string]struct {
@@ -95,8 +96,8 @@ func TestEvidenceImageEndpointAuthorizesAdminsAndMapsErrors(t *testing.T) {
 
 func TestGetCaseGivesEveryReportedImageItsViewURI(t *testing.T) {
 	id := uuid.NewV7()
-	assets := []uuid.UUID{uuid.NewV7(), uuid.NewV7()}
-	uri := func(asset uuid.UUID) string {
+	assets := []ids.AssetID{ids.New[ids.AssetID](uuid.NewV7), ids.New[ids.AssetID](uuid.NewV7)}
+	uri := func(asset ids.AssetID) string {
 		return "/api/files/admin/moderation/evidence_snapshots/" + id.String() + "/images/" + asset.String()
 	}
 	for name, tc := range map[string]struct {

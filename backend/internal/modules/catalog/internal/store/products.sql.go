@@ -538,7 +538,7 @@ type InsertProductImageParams struct {
 	ProductID uuid.UUID
 	Kind      string
 	Position  int32
-	AssetID   uuid.UUID
+	AssetID   ids.AssetID
 	ObjectKey string
 	Alt       string
 }
@@ -701,15 +701,15 @@ const listImageAssetsOfProducts = `-- name: ListImageAssetsOfProducts :many
 SELECT DISTINCT asset_id FROM catalog.product_images WHERE product_id = ANY($1::uuid[]) ORDER BY asset_id
 `
 
-func (q *Queries) ListImageAssetsOfProducts(ctx context.Context, productIds []uuid.UUID) ([]uuid.UUID, error) {
+func (q *Queries) ListImageAssetsOfProducts(ctx context.Context, productIds []uuid.UUID) ([]ids.AssetID, error) {
 	rows, err := q.db.Query(ctx, listImageAssetsOfProducts, productIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.AssetID{}
 	for rows.Next() {
-		var asset_id uuid.UUID
+		var asset_id ids.AssetID
 		if err := rows.Scan(&asset_id); err != nil {
 			return nil, err
 		}

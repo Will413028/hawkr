@@ -26,8 +26,8 @@ const (
 var errEvidenceHidden = errors.New("httpapi/ordering: evidence is not visible to this account")
 
 type EvidenceModule interface {
-	EvidenceAsset(ctx context.Context, evidenceID uuid.UUID) (uuid.UUID, ids.BuyerID, ids.StoreID, error)
-	ReadEvidence(ctx context.Context, assetID uuid.UUID) (io.ReadCloser, string, error)
+	EvidenceAsset(ctx context.Context, evidenceID uuid.UUID) (ids.AssetID, ids.BuyerID, ids.StoreID, error)
+	ReadEvidence(ctx context.Context, assetID ids.AssetID) (io.ReadCloser, string, error)
 	StoreEvidenceHidden(ctx context.Context, evidenceID uuid.UUID) (bool, error)
 }
 
@@ -100,7 +100,7 @@ func (h *AdminEvidenceFiles) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.files.serve(w, r, assetID)
 }
 
-func (h *EvidenceFiles) serve(w http.ResponseWriter, r *http.Request, assetID uuid.UUID) {
+func (h *EvidenceFiles) serve(w http.ResponseWriter, r *http.Request, assetID ids.AssetID) {
 	body, contentType, err := h.m.ReadEvidence(r.Context(), assetID)
 	if err != nil {
 		h.fail(w, r, err)
@@ -114,31 +114,31 @@ func (h *EvidenceFiles) serve(w http.ResponseWriter, r *http.Request, assetID uu
 	filebody.Send(w, r, h.log, body)
 }
 
-func (h *EvidenceFiles) visibleAsset(ctx context.Context, evidenceID uuid.UUID) (uuid.UUID, error) {
+func (h *EvidenceFiles) visibleAsset(ctx context.Context, evidenceID uuid.UUID) (ids.AssetID, error) {
 	assetID, buyerID, storeID, err := h.m.EvidenceAsset(ctx, evidenceID)
 	if err != nil {
-		return uuid.UUID{}, err
+		return ids.AssetID{}, err
 	}
 	current, err := h.caller.Buyer(ctx)
 	if err != nil {
-		return uuid.UUID{}, err
+		return ids.AssetID{}, err
 	}
 	if current == buyerID {
 		return assetID, nil
 	}
 	st, ok, err := h.caller.OptionalStore(ctx)
 	if err != nil {
-		return uuid.UUID{}, err
+		return ids.AssetID{}, err
 	}
 	if !ok || st.StoreID != storeID {
-		return uuid.UUID{}, errEvidenceHidden
+		return ids.AssetID{}, errEvidenceHidden
 	}
 	hidden, err := h.m.StoreEvidenceHidden(ctx, evidenceID)
 	if err != nil {
-		return uuid.UUID{}, err
+		return ids.AssetID{}, err
 	}
 	if hidden {
-		return uuid.UUID{}, errEvidenceHidden
+		return ids.AssetID{}, errEvidenceHidden
 	}
 	return assetID, nil
 }

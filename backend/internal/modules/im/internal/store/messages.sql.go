@@ -56,7 +56,7 @@ type GetMessageForRelayRow struct {
 	SenderKind       string
 	MessageType      string
 	Content          *string
-	ImageAssetID     *uuid.UUID
+	ImageAssetID     *ids.AssetID
 	ImageObjectKey   *string
 	CreatedAt        time.Time
 	ErasedAt         *time.Time
@@ -104,7 +104,7 @@ type InsertMessageParams struct {
 	RequestID      uuid.UUID
 	MessageType    string
 	Content        *string
-	ImageAssetID   *uuid.UUID
+	ImageAssetID   *ids.AssetID
 	ImageObjectKey *string
 	Now            time.Time
 }
@@ -251,7 +251,7 @@ type ListMessagesAfterRow struct {
 	SenderKind     string
 	MessageType    string
 	Content        *string
-	ImageAssetID   *uuid.UUID
+	ImageAssetID   *ids.AssetID
 	ImageObjectKey *string
 	CreatedAt      time.Time
 	ErasedAt       *time.Time
@@ -320,7 +320,7 @@ type ListMessagesBeforeRow struct {
 	SenderKind     string
 	MessageType    string
 	Content        *string
-	ImageAssetID   *uuid.UUID
+	ImageAssetID   *ids.AssetID
 	ImageObjectKey *string
 	CreatedAt      time.Time
 	ErasedAt       *time.Time
@@ -378,7 +378,7 @@ type LockBuyerImageBatchParams struct {
 
 type LockBuyerImageBatchRow struct {
 	ID           uuid.UUID
-	ImageAssetID *uuid.UUID
+	ImageAssetID *ids.AssetID
 }
 
 func (q *Queries) LockBuyerImageBatch(ctx context.Context, arg LockBuyerImageBatchParams) ([]LockBuyerImageBatchRow, error) {
@@ -418,7 +418,7 @@ type LockBuyerMessageBatchParams struct {
 
 type LockBuyerMessageBatchRow struct {
 	ID           uuid.UUID
-	ImageAssetID *uuid.UUID
+	ImageAssetID *ids.AssetID
 	BuyerID      ids.BuyerID
 	StoreID      ids.StoreID
 }
@@ -486,7 +486,7 @@ type LockStoreMessageBatchParams struct {
 
 type LockStoreMessageBatchRow struct {
 	ID           uuid.UUID
-	ImageAssetID *uuid.UUID
+	ImageAssetID *ids.AssetID
 	BuyerID      ids.BuyerID
 	StoreID      ids.StoreID
 }
@@ -554,7 +554,7 @@ type MessageByRequestRow struct {
 	SenderKind     string
 	MessageType    string
 	Content        *string
-	ImageAssetID   *uuid.UUID
+	ImageAssetID   *ids.AssetID
 	ImageObjectKey *string
 	CreatedAt      time.Time
 	ErasedAt       *time.Time
@@ -633,7 +633,7 @@ type MessagesForReportRow struct {
 	SenderKind     string
 	MessageType    string
 	Content        *string
-	ImageAssetID   *uuid.UUID
+	ImageAssetID   *ids.AssetID
 	CreatedAt      time.Time
 	ErasedAt       *time.Time
 	BuyerID        ids.BuyerID

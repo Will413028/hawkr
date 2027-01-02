@@ -1480,7 +1480,7 @@ func TestKYCDocumentReadFailuresAreDistinguished(t *testing.T) {
 	if err := read(); err != nil {
 		t.Fatalf("正常讀取：%v", err)
 	}
-	docAsset, err := uuid.Parse(sub.Documents[0].AssetID)
+	docAsset, err := ids.Parse[ids.AssetID](sub.Documents[0].AssetID)
 	must(t, err)
 	f.markAssetDeleted(t, ctx, docAsset)
 	if err := read(); !errors.Is(err, ErrFileMissing) {

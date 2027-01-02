@@ -33,7 +33,7 @@ type BuyerBuyer struct {
 	Phone         *string
 	Gender        *string
 	Avatar        *string
-	AvatarAssetID *uuid.UUID
+	AvatarAssetID *ids.AssetID
 	BirthDate     pgtype.Date
 	City          *string
 	Job           *string

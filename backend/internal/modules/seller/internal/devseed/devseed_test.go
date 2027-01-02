@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
@@ -67,7 +66,7 @@ func TestDevSeedHasNoMeasureSQLOfItsOwn(t *testing.T) {
 }
 
 func TestCheckRefusesAStoreOwnerOutsideTheSeedAccounts(t *testing.T) {
-	st := Store{StoreID: idfixture.Store(1009), StoreCode: 9, AccountID: idfixture.Account(9), Name: "n", Address: postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050"}, LogoKey: "k", LogoAssetID: uuid.MustParse("0192a000-0000-7000-8000-00000000000a")}
+	st := Store{StoreID: idfixture.Store(1009), StoreCode: 9, AccountID: idfixture.Account(9), Name: "n", Address: postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050"}, LogoKey: "k", LogoAssetID: ids.MustParse[ids.AssetID]("0192a000-0000-7000-8000-00000000000a")}
 	err := check(context.Background(), nil, []Store{st}, []ids.AccountID{idfixture.Account(4), idfixture.Account(2001)}, time.Now(), Sanctions{})
 	if err == nil || !strings.Contains(err.Error(), "不在種子帳號清單內") {
 		t.Fatalf("擁有者不在種子帳號清單內時應該回錯誤，got %v", err)

@@ -80,7 +80,7 @@ type failingRetire struct {
 	err error
 }
 
-func (m failingRetire) MarkDeleted(context.Context, []uuid.UUID) error { return m.err }
+func (m failingRetire) MarkDeleted(context.Context, []ids.AssetID) error { return m.err }
 
 func must(t *testing.T, err error) {
 	t.Helper()
@@ -121,14 +121,14 @@ func (f *fixture) insertApplication(t *testing.T, storeID ids.StoreID, taxID, st
 	must(t, err)
 }
 
-func (f *fixture) assetIDOfToken(t *testing.T, token string) uuid.UUID {
+func (f *fixture) assetIDOfToken(t *testing.T, token string) ids.AssetID {
 	t.Helper()
-	var assetID uuid.UUID
+	var assetID ids.AssetID
 	must(t, f.db.Conn(context.Background()).QueryRow(context.Background(), "SELECT asset_id FROM media.staged_uploads WHERE token_hash = sha256($1::bytea)", token).Scan(&assetID))
 	return assetID
 }
 
-func (f *fixture) stagePublic(t *testing.T, uploader media.Uploader) (string, uuid.UUID) {
+func (f *fixture) stagePublic(t *testing.T, uploader media.Uploader) (string, ids.AssetID) {
 	t.Helper()
 	var body bytes.Buffer
 	must(t, png.Encode(&body, goimage.NewNRGBA(goimage.Rect(0, 0, 4, 4))))
@@ -137,7 +137,7 @@ func (f *fixture) stagePublic(t *testing.T, uploader media.Uploader) (string, uu
 	return put.Token, f.assetIDOfToken(t, put.Token)
 }
 
-func (f *fixture) stageSecure(t *testing.T, uploader media.Uploader, data []byte) (string, uuid.UUID) {
+func (f *fixture) stageSecure(t *testing.T, uploader media.Uploader, data []byte) (string, ids.AssetID) {
 	t.Helper()
 	put, err := f.media.PutSecure(context.Background(), uploader, bytes.NewReader(data), int64(len(data)))
 	must(t, err)
@@ -146,21 +146,21 @@ func (f *fixture) stageSecure(t *testing.T, uploader media.Uploader, data []byte
 
 func evidencePDF(name string) []byte { return []byte("%PDF-1.4 " + name) }
 
-func (f *fixture) assetState(t *testing.T, assetID uuid.UUID) string {
+func (f *fixture) assetState(t *testing.T, assetID ids.AssetID) string {
 	t.Helper()
 	st, err := media.AssetStateOf(context.Background(), f.db, assetID)
 	must(t, err)
 	return string(st)
 }
 
-func (f *fixture) wantAsset(t *testing.T, assetID uuid.UUID, want string) {
+func (f *fixture) wantAsset(t *testing.T, assetID ids.AssetID, want string) {
 	t.Helper()
 	if got := f.assetState(t, assetID); got != want {
 		t.Fatalf("資產 %s state=%s，預期 %s", assetID, got, want)
 	}
 }
 
-func (f *fixture) objectKey(t *testing.T, assetID uuid.UUID) string {
+func (f *fixture) objectKey(t *testing.T, assetID ids.AssetID) string {
 	t.Helper()
 	var key string
 	must(t, f.db.Conn(context.Background()).QueryRow(context.Background(), "SELECT object_key FROM media.assets WHERE id=$1", assetID).Scan(&key))
@@ -884,7 +884,7 @@ func TestMergeTaxIDAndPathCompression(t *testing.T) {
 	}
 }
 
-func (f *fixture) stageProspectImage(t *testing.T) (string, uuid.UUID) {
+func (f *fixture) stageProspectImage(t *testing.T) (string, ids.AssetID) {
 	t.Helper()
 	return f.stagePublic(t, media.Uploader{AdminID: prospectAdmin})
 }
@@ -1023,7 +1023,7 @@ func TestArchiveAndMergeMarkImagesDeleted(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	withImages := func(name string) (Prospect, []uuid.UUID, []string) {
+	withImages := func(name string) (Prospect, []ids.AssetID, []string) {
 		p := f.newProspect(t, name, nil)
 		logoToken, logo := f.stageProspectImage(t)
 		coverToken, cover := f.stageProspectImage(t)
@@ -1031,7 +1031,7 @@ func TestArchiveAndMergeMarkImagesDeleted(t *testing.T) {
 		must(t, err)
 		f.wantAsset(t, logo, "ACTIVE")
 		f.wantAsset(t, cover, "ACTIVE")
-		return p, []uuid.UUID{logo, cover}, []string{logoToken, coverToken}
+		return p, []ids.AssetID{logo, cover}, []string{logoToken, coverToken}
 	}
 	archivedSource, archivedAssets, archivedTokens := withImages("封存")
 	archived, err := f.module.ArchiveProspect(ctx, ArchiveProspectInput{ProspectID: archivedSource.ID, AdminID: prospectAdmin, ExpectedVersion: archivedSource.Version})

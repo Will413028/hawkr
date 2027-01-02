@@ -71,7 +71,7 @@ type ImMessage struct {
 	RequestID      uuid.UUID
 	MessageType    string
 	Content        *string
-	ImageAssetID   *uuid.UUID
+	ImageAssetID   *ids.AssetID
 	ImageObjectKey *string
 	ImageWithdrawn bool
 	CreatedAt      time.Time

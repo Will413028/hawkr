@@ -68,7 +68,7 @@ type UpdateProfileInput struct {
 type Display struct {
 	BuyerID             ids.BuyerID
 	DisplayName, Avatar *string
-	AvatarAssetID       *uuid.UUID
+	AvatarAssetID       *ids.AssetID
 	Deleted             bool
 }
 

@@ -9,7 +9,8 @@ import (
 	"image/jpeg"
 	"image/png"
 	"testing"
-	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func fingerprintPNG(t *testing.T) []byte {
@@ -52,7 +53,7 @@ func TestPutPublicStoresFingerprintAndCopyPublicPreservesIt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := f.m.ImageFingerprints(t.Context(), f.d.Conn(t.Context()), []uuid.UUID{source.ID})
+	got, err := f.m.ImageFingerprints(t.Context(), f.d.Conn(t.Context()), []ids.AssetID{source.ID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +69,7 @@ func TestPutPublicStoresFingerprintAndCopyPublicPreservesIt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err = f.m.ImageFingerprints(t.Context(), f.d.Conn(t.Context()), []uuid.UUID{copyAsset.ID})
+	got, err = f.m.ImageFingerprints(t.Context(), f.d.Conn(t.Context()), []ids.AssetID{copyAsset.ID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +87,7 @@ func TestPublicProcessStoresFingerprint(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := f.m.ImageFingerprints(t.Context(), f.d.Conn(t.Context()), []uuid.UUID{asset.ID})
+	got, err := f.m.ImageFingerprints(t.Context(), f.d.Conn(t.Context()), []ids.AssetID{asset.ID})
 	if err != nil {
 		t.Fatal(err)
 	}

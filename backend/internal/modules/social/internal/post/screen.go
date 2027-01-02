@@ -26,7 +26,7 @@ type Matcher interface {
 }
 
 type FingerprintReader interface {
-	ImageFingerprints(context.Context, db.DBTX, []uuid.UUID) (map[uuid.UUID]media.ImageFingerprint, error)
+	ImageFingerprints(context.Context, db.DBTX, []ids.AssetID) (map[ids.AssetID]media.ImageFingerprint, error)
 }
 
 func (s *Service) MatchContent(ctx context.Context, postID, onlyMeasureID uuid.UUID, excluded ...uuid.UUID) (contentmatch.ContentHit, error) {
@@ -51,7 +51,7 @@ func (s *Service) matchable(ctx context.Context, p store.SocialPost) (contentmat
 		return contentmatch.Content{}, nil
 	}
 	content := contentmatch.Content{Kind: contentkind.Post, ID: p.ID, Identity: model.ContentIdentity(p.Body, model.ImageIDs(p.ImageAssetID)...), Title: p.Body}
-	byAsset, err := s.d.Fingerprints.ImageFingerprints(ctx, s.d.DB.Conn(ctx), []uuid.UUID{*p.ImageAssetID})
+	byAsset, err := s.d.Fingerprints.ImageFingerprints(ctx, s.d.DB.Conn(ctx), []ids.AssetID{*p.ImageAssetID})
 	if err != nil {
 		return content, err
 	}
@@ -166,7 +166,7 @@ func (s *Service) CurrentImages(ctx context.Context, postID uuid.UUID) (contenta
 	if p.ImageAssetID == nil {
 		return out, true, nil
 	}
-	byAsset, err := s.d.Fingerprints.ImageFingerprints(ctx, s.d.DB.Conn(ctx), []uuid.UUID{*p.ImageAssetID})
+	byAsset, err := s.d.Fingerprints.ImageFingerprints(ctx, s.d.DB.Conn(ctx), []ids.AssetID{*p.ImageAssetID})
 	if err != nil {
 		return contentaction.CurrentContent{}, false, err
 	}

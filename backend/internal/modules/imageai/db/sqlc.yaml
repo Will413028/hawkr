@@ -15,6 +15,11 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "StoreID"
+          - column: "imageai.styles.thumbnail_asset_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AssetID"
+              pointer: true
           - column: "imageai.usage.store_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"

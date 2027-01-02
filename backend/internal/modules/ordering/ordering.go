@@ -584,7 +584,7 @@ func (m *Module) ClearedQuoteAcceptances(ctx context.Context, acceptanceIDs []uu
 	return m.purge.ClearedQuoteAcceptances(ctx, acceptanceIDs)
 }
 
-func (m *Module) ReadEvidence(ctx context.Context, assetID uuid.UUID) (io.ReadCloser, string, error) {
+func (m *Module) ReadEvidence(ctx context.Context, assetID ids.AssetID) (io.ReadCloser, string, error) {
 	return m.media.ReadSecure(ctx, assetID)
 }
 

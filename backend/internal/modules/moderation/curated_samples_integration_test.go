@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
@@ -33,9 +34,11 @@ func TestAdminTakedownOfAPostWithImagesNeedsAChoiceOfTheSeenVersion(t *testing.T
 		kind   apperr.Kind
 		field  string
 	}{
-		"沒有選擇":   {func(c *TakedownContent) { c.Images = nil }, apperr.KindInvalidInput, "Takedown.Contents[0].Images"},
-		"版本不符":   {func(c *TakedownContent) { c.SeenIdentity = "stale" }, apperr.KindVersionConflict, "Takedown.Contents[0].SeenIdentity"},
-		"別的內容的圖": {func(c *TakedownContent) { c.Images = &contentaction.ImageChoice{AssetIDs: []uuid.UUID{uuid.NewV7()}} }, apperr.KindInvalidInput, "Takedown.Contents[0].Images"},
+		"沒有選擇": {func(c *TakedownContent) { c.Images = nil }, apperr.KindInvalidInput, "Takedown.Contents[0].Images"},
+		"版本不符": {func(c *TakedownContent) { c.SeenIdentity = "stale" }, apperr.KindVersionConflict, "Takedown.Contents[0].SeenIdentity"},
+		"別的內容的圖": {func(c *TakedownContent) {
+			c.Images = &contentaction.ImageChoice{AssetIDs: []ids.AssetID{ids.New[ids.AssetID](uuid.NewV7)}}
+		}, apperr.KindInvalidInput, "Takedown.Contents[0].Images"},
 	} {
 		in := w.contentTakedownInput(w.storeID, ref)
 		test.change(&in.Takedown.Contents[0])

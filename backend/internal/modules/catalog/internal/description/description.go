@@ -4,9 +4,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"unicode/utf8"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 )
 
@@ -74,7 +74,7 @@ func Normalize(field string, blocks []model.Block) ([]model.Block, error) {
 }
 
 func NormalizeImage(field string, img model.Image) (model.Image, error) {
-	hasToken, hasAsset := img.Token != "", img.AssetID != uuid.Nil()
+	hasToken, hasAsset := img.Token != "", !img.AssetID.IsZero()
 	if hasToken == hasAsset {
 		return model.Image{}, model.Invalid(field, model.ReasonInvalid)
 	}
@@ -189,11 +189,11 @@ func joinSpace(parts []string) string {
 }
 
 type stored struct {
-	Type    string     `json:"type"`
-	Text    string     `json:"text,omitempty"`
-	AssetID *uuid.UUID `json:"asset_id,omitempty"`
-	Items   []string   `json:"items,omitempty"`
-	Rows    [][]string `json:"rows,omitempty"`
+	Type    string       `json:"type"`
+	Text    string       `json:"text,omitempty"`
+	AssetID *ids.AssetID `json:"asset_id,omitempty"`
+	Items   []string     `json:"items,omitempty"`
+	Rows    [][]string   `json:"rows,omitempty"`
 }
 
 func Encode(blocks []model.Block) ([]byte, error) {
@@ -204,7 +204,7 @@ func Encode(blocks []model.Block) ([]byte, error) {
 		case model.BlockParagraph:
 			s.Text = b.Text
 		case model.BlockImage:
-			if b.Image == nil || b.Image.AssetID == uuid.Nil() {
+			if b.Image == nil || b.Image.AssetID.IsZero() {
 				return nil, fmt.Errorf("catalog: description image block without asset")
 			}
 			id := b.Image.AssetID
@@ -221,7 +221,7 @@ func Encode(blocks []model.Block) ([]byte, error) {
 	return json.Marshal(out)
 }
 
-func Decode(raw []byte, images map[uuid.UUID]model.Image) ([]model.Block, error) {
+func Decode(raw []byte, images map[ids.AssetID]model.Image) ([]model.Block, error) {
 	var in []stored
 	if err := json.Unmarshal(raw, &in); err != nil {
 		return nil, fmt.Errorf("catalog: decode description: %w", err)

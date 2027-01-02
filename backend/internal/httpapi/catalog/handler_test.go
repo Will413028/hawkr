@@ -773,7 +773,7 @@ func TestAdminMethodsRequireAnAdmin(t *testing.T) {
 func TestAdminGetEvidenceSnapshotReturnsTypedSnapshot(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
-	snapshotID, productID, categoryID, originalID, secureID := uuid.UUID{1}, uuid.UUID{2}, uuid.UUID{3}, uuid.UUID{4}, uuid.UUID{5}
+	snapshotID, productID, categoryID, originalID, secureID := uuid.UUID{1}, uuid.UUID{2}, uuid.UUID{3}, ids.From[ids.AssetID](uuid.UUID{4}), ids.From[ids.AssetID](uuid.UUID{5})
 	compareAt := int64(250)
 	r.m.evidence = catalog.EvidenceSnapshot{
 		ID: snapshotID, ProductID: productID, StoreID: callerStore, CapturedAt: fixedNow, ContentVersion: 9,

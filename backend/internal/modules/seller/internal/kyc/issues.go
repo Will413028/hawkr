@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	sellertext "github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func issueField(i int, name string) string { return fmt.Sprintf("Issues[%d].%s", i, name) }
@@ -79,7 +80,7 @@ func insertIssues(ctx context.Context, q *store.Queries, reviewID uuid.UUID, iss
 			Field: issue.Field, Code: string(issue.Code), Message: issue.Message,
 		}
 		if issue.DocumentAssetID != "" {
-			id, err := uuid.Parse(issue.DocumentAssetID)
+			id, err := ids.Parse[ids.AssetID](issue.DocumentAssetID)
 			if err != nil {
 				return err
 			}
@@ -126,7 +127,7 @@ func outstandingIssues(reviews []store.SellerKycReview, rows []store.SellerKycRe
 	return out
 }
 
-func assetText(id *uuid.UUID) string {
+func assetText(id *ids.AssetID) string {
 	if id == nil {
 		return ""
 	}

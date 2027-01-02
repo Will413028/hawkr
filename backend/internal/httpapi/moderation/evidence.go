@@ -9,6 +9,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/adminfile"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
 )
 
@@ -89,7 +90,7 @@ func (h *AdminEvidenceImage) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	snapshotID, serr := uuid.Parse(r.PathValue("snapshot_id"))
-	assetID, aerr := uuid.Parse(r.PathValue("asset_id"))
+	assetID, aerr := ids.Parse[ids.AssetID](r.PathValue("asset_id"))
 	if serr != nil || aerr != nil {
 		http.Error(w, "not found", http.StatusNotFound)
 		return

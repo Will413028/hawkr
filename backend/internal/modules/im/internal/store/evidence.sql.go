@@ -364,7 +364,7 @@ type MessageForEvidenceRow struct {
 	SenderKind     string
 	MessageType    string
 	Content        *string
-	ImageAssetID   *uuid.UUID
+	ImageAssetID   *ids.AssetID
 	CreatedAt      time.Time
 	ErasedAt       *time.Time
 	ConversationID uuid.UUID

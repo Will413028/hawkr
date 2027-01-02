@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/pdq"
 )
 
@@ -113,7 +114,7 @@ func TestSaveTimeMatchingStaysWithinItsLatencyBudget(t *testing.T) {
 					measureID := uuid.NewV7()
 					if err := w.m.ContentMatch.Register(ctx, contentmatch.Registration{
 						SnapshotID: uuid.NewV7(),
-						AssetID:    uuid.NewV7(),
+						AssetID:    ids.New[ids.AssetID](uuid.NewV7),
 						ID:         uuid.NewV7(), MeasureID: measureID, RootMeasureID: measureID, ApplicableKinds: []contentkind.Kind{contentkind.Product, contentkind.Post},
 						ContentKind: contentkind.Post, ContentID: uuid.NewV7(), OwnerAccountID: sampled, Fingerprint: near(i), Quality: 91,
 						Title: text(contentkind.Post, i), CreatedAt: w.now,

@@ -27,7 +27,7 @@ type countedMedia struct {
 	beforeRead func()
 }
 
-func (m *countedMedia) ReadSecure(ctx context.Context, id uuid.UUID) (io.ReadCloser, string, error) {
+func (m *countedMedia) ReadSecure(ctx context.Context, id ids.AssetID) (io.ReadCloser, string, error) {
 	m.reads++
 	if m.beforeRead != nil {
 		m.beforeRead()
@@ -45,9 +45,9 @@ func (f *fixture) countImageReads() *countedMedia {
 	return counted
 }
 
-func (f *fixture) confirmedPublicImage(t *testing.T, accountID ids.AccountID) uuid.UUID {
+func (f *fixture) confirmedPublicImage(t *testing.T, accountID ids.AccountID) ids.AssetID {
 	t.Helper()
-	var id uuid.UUID
+	var id ids.AssetID
 	token := f.stageAs(t, accountID)
 	must(t, f.db.InTx(context.Background(), func(ctx context.Context) error {
 		asset, err := f.media.Confirm(ctx, sellerfixture.Uploader{AccountID: accountID}, token, sellerfixture.VisibilityPublic)
@@ -60,7 +60,7 @@ func (f *fixture) confirmedPublicImage(t *testing.T, accountID ids.AccountID) uu
 type imagedSnapshot struct {
 	owner  string
 	id     uuid.UUID
-	images []uuid.UUID
+	images []ids.AssetID
 }
 
 func (f *fixture) imagedSnapshotOf(t *testing.T, owner string, report SubmitResult) imagedSnapshot {
@@ -119,7 +119,7 @@ func (f *fixture) submitChat(t *testing.T, messageID uuid.UUID, reporterStoreID 
 	return mustV[SubmitResult](t)(f.module.SubmitReport(context.Background(), SubmitInput{RequestID: new(uuid.New()), ReporterStoreID: reporterStoreID, Target: Target{Kind: TargetChatMessage, ContentID: messageID}, Category: policy.Harassment}))
 }
 
-func (f *fixture) readImage(admin ids.AdminID, snapshot, asset uuid.UUID) ([]byte, error) {
+func (f *fixture) readImage(admin ids.AdminID, snapshot uuid.UUID, asset ids.AssetID) ([]byte, error) {
 	content, err := f.module.ReadSnapshotImage(context.Background(), ReadSnapshotImageInput{AdminID: admin, SnapshotID: snapshot, AssetID: asset})
 	if err != nil {
 		return nil, err
@@ -180,7 +180,10 @@ func TestSnapshotImageReadsOutsideTheSnapshotOrModerationAreRefusedWithoutARecor
 	must(t, err)
 	original := rows[0].Content.Images[0].OriginalAssetID
 	counted := f.countImageReads()
-	for name, in := range map[string]struct{ snapshot, asset uuid.UUID }{
+	for name, in := range map[string]struct {
+		snapshot uuid.UUID
+		asset    ids.AssetID
+	}{
 		"another snapshot's image":   {first.id, second.images[0]},
 		"original asset id":          {first.id, original},
 		"unknown snapshot":           {uuid.NewV7(), first.images[0]},

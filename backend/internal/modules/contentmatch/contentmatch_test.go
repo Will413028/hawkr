@@ -5,6 +5,7 @@ import (
 	"testing"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/pdq"
 )
 
@@ -95,7 +96,7 @@ func TestSamplesCoveredByAReleaseAreExcludedAndOtherOnesStillMatch(t *testing.T)
 	near[0] = 0x01
 	released := Candidate{ID: uuid.UUID{2}, Fingerprint: zero, Quality: 80, Title: "ab"}
 	uncovered := Candidate{ID: uuid.UUID{1}, Fingerprint: near, Quality: 80, Title: "ab"}
-	fingerprints := []ImageFingerprint{{AssetID: uuid.UUID{9}, Hash: zero, Quality: 80}}
+	fingerprints := []ImageFingerprint{{AssetID: ids.From[ids.AssetID](uuid.UUID{9}), Hash: zero, Quality: 80}}
 
 	hit, ok := bestMatch(decidedByTitle(withinReview(withoutReleased([]Candidate{released, uncovered}, []uuid.UUID{released.ID}), fingerprints)), "ab")
 	if !ok || hit.Candidate.ID != uncovered.ID || hit.Confidence != MatchConfidenceHigh {
@@ -110,8 +111,8 @@ func TestMatchHitNamesTheContentImageClosestToTheSample(t *testing.T) {
 	var zero, near, nearer pdq.Hash
 	near[0] = 0x07
 	nearer[0] = 0x01
-	hits := withinReview([]Candidate{{ID: uuid.UUID{1}, Fingerprint: zero, Quality: 80}}, []ImageFingerprint{{AssetID: uuid.UUID{8}, Hash: near, Quality: 80}, {AssetID: uuid.UUID{9}, Hash: nearer, Quality: 80}})
-	if len(hits) != 1 || hits[0].ContentAssetID != (uuid.UUID{9}) || hits[0].PDQDistance != 1 {
+	hits := withinReview([]Candidate{{ID: uuid.UUID{1}, Fingerprint: zero, Quality: 80}}, []ImageFingerprint{{AssetID: ids.From[ids.AssetID](uuid.UUID{8}), Hash: near, Quality: 80}, {AssetID: ids.From[ids.AssetID](uuid.UUID{9}), Hash: nearer, Quality: 80}})
+	if len(hits) != 1 || hits[0].ContentAssetID != ids.From[ids.AssetID](uuid.UUID{9}) || hits[0].PDQDistance != 1 {
 		t.Fatalf("hits = %+v; want the closest content image", hits)
 	}
 }

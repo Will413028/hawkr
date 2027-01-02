@@ -1034,7 +1034,7 @@ type AssessRepostInput struct {
 	PDQDistance    int16
 	TitleJaccard   float64
 	ReviewOnly     bool
-	ContentAssetID uuid.UUID
+	ContentAssetID ids.AssetID
 }
 
 type RepostScreenArgs struct {

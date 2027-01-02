@@ -31,17 +31,17 @@ func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
 type fakeMedia struct {
 	mu      sync.Mutex
-	deleted []uuid.UUID
+	deleted []ids.AssetID
 }
 
-func (f *fakeMedia) CopyToSecure(context.Context, media.Uploader, uuid.UUID) (uuid.UUID, error) {
-	return uuid.NewV7(), nil
+func (f *fakeMedia) CopyToSecure(context.Context, media.Uploader, ids.AssetID) (ids.AssetID, error) {
+	return ids.New[ids.AssetID](uuid.NewV7), nil
 }
 
-func (f *fakeMedia) MarkDeleted(_ context.Context, ids []uuid.UUID) error {
+func (f *fakeMedia) MarkDeleted(_ context.Context, assetIDs []ids.AssetID) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.deleted = append(f.deleted, ids...)
+	f.deleted = append(f.deleted, assetIDs...)
 	return nil
 }
 
@@ -72,7 +72,7 @@ func newWorld(t *testing.T) *world {
 	return &world{t: t, d: d, media: fake, service: evidence.New(d, preservation.New(preservation.Deps{DB: d, Now: func() time.Time { return now }}), fake, testParties(), func() time.Time { return now }, uuid.NewV7)}
 }
 
-func (w *world) insert(authorID uuid.UUID, secure ...uuid.UUID) uuid.UUID {
+func (w *world) insert(authorID uuid.UUID, secure ...ids.AssetID) uuid.UUID {
 	w.t.Helper()
 	id := uuid.NewV7()
 	images := ""
@@ -108,18 +108,17 @@ func (w *world) exists(id uuid.UUID) bool {
 	return n == 1
 }
 
-func sameSet(got, want []uuid.UUID) bool {
+func sameSet(got []ids.AssetID, want []ids.AssetID) bool {
 	got, want = slices.Clone(got), slices.Clone(want)
-	cmp := func(a, b uuid.UUID) int { return a.Compare(b) }
-	slices.SortFunc(got, cmp)
-	slices.SortFunc(want, cmp)
+	slices.SortFunc(got, ids.AssetID.Compare)
+	slices.SortFunc(want, ids.AssetID.Compare)
 	return slices.Equal(got, want)
 }
 
 func TestCleanupDeletesUnheldSnapshotsAndReleasesTheirCopies(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
-	keptCopy, goneA, goneB := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	keptCopy, goneA, goneB := ids.New[ids.AssetID](uuid.NewV7), ids.New[ids.AssetID](uuid.NewV7), ids.New[ids.AssetID](uuid.NewV7)
 	kept := w.insert(idfixture.Buyer(1).UUID(), keptCopy)
 	w.held(kept)
 	gone := w.insert(idfixture.Buyer(2).UUID(), goneA, goneB, goneA)
@@ -130,7 +129,7 @@ func TestCleanupDeletesUnheldSnapshotsAndReleasesTheirCopies(t *testing.T) {
 	if !w.exists(kept) || w.exists(gone) {
 		t.Fatalf("held=%v unheld=%v", w.exists(kept), w.exists(gone))
 	}
-	if !sameSet(w.media.deleted, []uuid.UUID{goneA, goneB}) {
+	if !sameSet(w.media.deleted, []ids.AssetID{goneA, goneB}) {
 		t.Fatalf("MarkDeleted ids = %v, want only %v and %v once", w.media.deleted, goneA, goneB)
 	}
 }
@@ -231,8 +230,8 @@ func TestFreezeReportRefusesATargetLockedInAnotherTransaction(t *testing.T) {
 func TestCleanupReleasesTheCopiesOfTheReportedMessageAndItsContext(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
-	before, reported, after := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
-	image := func(secure uuid.UUID) string {
+	before, reported, after := ids.New[ids.AssetID](uuid.NewV7), ids.New[ids.AssetID](uuid.NewV7), ids.New[ids.AssetID](uuid.NewV7)
+	image := func(secure ids.AssetID) string {
 		return `{"original_asset_id":"` + uuid.NewV7().String() + `","secure_asset_id":"` + secure.String() + `"}`
 	}
 	content := `{"body":"x","seq":2,"images":[` + image(reported) + `],"context":[{"seq":1,"images":[` + image(before) + `]},{"seq":3,"images":[` + image(after) + `]}]}`
@@ -244,7 +243,7 @@ func TestCleanupReleasesTheCopiesOfTheReportedMessageAndItsContext(t *testing.T)
 	if n, err := w.service.Cleanup(context.Background()); err != nil || n != 1 || w.exists(id) {
 		t.Fatalf("n=%d err=%v", n, err)
 	}
-	if !sameSet(w.media.deleted, []uuid.UUID{before, reported, after}) {
-		t.Fatalf("MarkDeleted ids = %v, want the copies of the message and of its context %v", w.media.deleted, []uuid.UUID{before, reported, after})
+	if !sameSet(w.media.deleted, []ids.AssetID{before, reported, after}) {
+		t.Fatalf("MarkDeleted ids = %v, want the copies of the message and of its context %v", w.media.deleted, []ids.AssetID{before, reported, after})
 	}
 }

@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type evidenceCalls struct{ snapshots int }
@@ -66,7 +67,7 @@ func (f catalogSourceFake) EvidenceSnapshotsByIDs(_ context.Context, ids []uuid.
 }
 
 func TestAProductTakedownShowsItsNameAndImagesAndIsClearedWithoutASnapshot(t *testing.T) {
-	snapshotID, productID, original, secure := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	snapshotID, productID, original, secure := uuid.NewV7(), uuid.NewV7(), ids.New[ids.AssetID](uuid.NewV7), ids.New[ids.AssetID](uuid.NewV7)
 	snapshot := catalog.EvidenceSnapshot{ID: snapshotID, ProductID: productID, Content: catalog.EvidenceSnapshotContent{
 		Title: "有機蜂蜜", Gallery: []catalog.EvidenceSnapshotImage{{OriginalAssetID: original, SecureAssetID: secure, Alt: "瓶身"}},
 	}}

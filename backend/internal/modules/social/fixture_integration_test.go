@@ -57,7 +57,7 @@ type autoMedia struct {
 	*media.Module
 	mu              sync.Mutex
 	tokens          map[string]string
-	afterSecureCopy func(uuid.UUID) error
+	afterSecureCopy func(ids.AssetID) error
 }
 
 func (m *autoMedia) Confirm(ctx context.Context, u media.Uploader, token string, want media.Visibility) (media.ConfirmedAsset, error) {
@@ -82,10 +82,10 @@ func (m *autoMedia) Confirm(ctx context.Context, u media.Uploader, token string,
 	return m.Module.Confirm(ctx, u, real, want)
 }
 
-func (m *autoMedia) CopyToSecure(ctx context.Context, uploader media.Uploader, source uuid.UUID) (uuid.UUID, error) {
+func (m *autoMedia) CopyToSecure(ctx context.Context, uploader media.Uploader, source ids.AssetID) (ids.AssetID, error) {
 	copyID, err := m.Module.CopyToSecure(ctx, uploader, source)
 	if err != nil {
-		return uuid.Nil(), err
+		return ids.AssetID{}, err
 	}
 	m.mu.Lock()
 	after := m.afterSecureCopy
@@ -93,13 +93,13 @@ func (m *autoMedia) CopyToSecure(ctx context.Context, uploader media.Uploader, s
 	m.mu.Unlock()
 	if after != nil {
 		if err := after(copyID); err != nil {
-			return uuid.Nil(), err
+			return ids.AssetID{}, err
 		}
 	}
 	return copyID, nil
 }
 
-func (f *fixture) assetState(t *testing.T, id uuid.UUID) string {
+func (f *fixture) assetState(t *testing.T, id ids.AssetID) string {
 	t.Helper()
 	st, err := media.AssetStateOf(context.Background(), f.db, id)
 	if err != nil {
@@ -108,9 +108,9 @@ func (f *fixture) assetState(t *testing.T, id uuid.UUID) string {
 	return string(st)
 }
 
-func (f *fixture) postAsset(t *testing.T, postID uuid.UUID) uuid.UUID {
+func (f *fixture) postAsset(t *testing.T, postID uuid.UUID) ids.AssetID {
 	t.Helper()
-	var id uuid.UUID
+	var id ids.AssetID
 	if err := f.db.Conn(context.Background()).QueryRow(context.Background(), "SELECT image_asset_id FROM social.posts WHERE id=$1", postID).Scan(&id); err != nil {
 		t.Fatal(err)
 	}

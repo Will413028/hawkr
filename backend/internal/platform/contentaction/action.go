@@ -80,10 +80,10 @@ func (e *ContentChangedError) Error() string {
 func (e *ContentChangedError) Unwrap() error { return ErrContentChanged }
 
 type ImageChoice struct {
-	AssetIDs []uuid.UUID
+	AssetIDs []ids.AssetID
 }
 
-func (c *ImageChoice) Select(available []uuid.UUID) (map[uuid.UUID]bool, error) {
+func (c *ImageChoice) Select(available []ids.AssetID) (map[ids.AssetID]bool, error) {
 	if len(available) == 0 {
 		if c != nil {
 			return nil, ErrImageChoiceNotAllowed
@@ -93,7 +93,7 @@ func (c *ImageChoice) Select(available []uuid.UUID) (map[uuid.UUID]bool, error) 
 	if c == nil {
 		return nil, ErrImageChoiceRequired
 	}
-	chosen := make(map[uuid.UUID]bool, len(c.AssetIDs))
+	chosen := make(map[ids.AssetID]bool, len(c.AssetIDs))
 	for _, id := range c.AssetIDs {
 		if !slices.Contains(available, id) {
 			return nil, ErrImageNotInContent
@@ -107,7 +107,7 @@ func (c *ImageChoice) Select(available []uuid.UUID) (map[uuid.UUID]bool, error) 
 }
 
 type ContentImage struct {
-	AssetID          uuid.UUID
+	AssetID          ids.AssetID
 	ObjectKey        string
 	Alt              string
 	RepostDetectable bool
@@ -115,8 +115,8 @@ type ContentImage struct {
 }
 
 type ImagePrint struct {
-	AssetID       uuid.UUID
-	SecureAssetID uuid.UUID
+	AssetID       ids.AssetID
+	SecureAssetID ids.AssetID
 	Fingerprint   pdq.Hash
 	Detectable    bool
 }

@@ -658,11 +658,11 @@ func TestMessagesNeverLeakObjectKeysAccountIDsOrTombstoneContent(t *testing.T) {
 	hidden := sampleMessage(1)
 	hidden.Hidden, hidden.Text = true, &txt
 	erased := sampleMessage(2)
-	erased.Erased, erased.Type, erased.Image = true, im.TypeImage, &im.Image{AssetID: uuid.UUID{0xa2}, ObjectKey: "chat/secret-erased.jpg"}
+	erased.Erased, erased.Type, erased.Image = true, im.TypeImage, &im.Image{AssetID: ids.From[ids.AssetID](uuid.UUID{0xa2}), ObjectKey: "chat/secret-erased.jpg"}
 	erased.Text = &txt
 	live := sampleMessage(3)
 	live.SenderKind, live.Type, live.Text = im.PartyStore, im.TypeImage, nil
-	live.Image = &im.Image{AssetID: uuid.UUID{0xa3}, ObjectKey: "chat/secret-live.jpg"}
+	live.Image = &im.Image{AssetID: ids.From[ids.AssetID](uuid.UUID{0xa3}), ObjectKey: "chat/secret-live.jpg"}
 	e.reads.msgPage = im.MessagePage{Items: []im.Message{hidden, erased, live}, HasMore: true, PeerReadSeq: 2}
 	resp, err := e.app.ListMessages(accessCtx("ListMessages", signedIn()), connect.NewRequest(&pb.ListMessagesRequest{ConversationId: convID.String()}))
 	if err != nil {

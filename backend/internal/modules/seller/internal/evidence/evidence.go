@@ -48,8 +48,8 @@ type Target struct {
 }
 
 type Image struct {
-	OriginalAssetID uuid.UUID `json:"original_asset_id"`
-	SecureAssetID   uuid.UUID `json:"secure_asset_id"`
+	OriginalAssetID ids.AssetID `json:"original_asset_id"`
+	SecureAssetID   ids.AssetID `json:"secure_asset_id"`
 }
 
 type Content struct {
@@ -135,9 +135,9 @@ func (s *Service) FreezeReport(ctx context.Context, current Target, caseID uuid.
 	row := current.row
 	content := publicContent(row)
 	hashInput, err := json.Marshal(struct {
-		Content      Content    `json:"content"`
-		LogoAssetID  *uuid.UUID `json:"logo_asset_id"`
-		CoverAssetID *uuid.UUID `json:"cover_asset_id"`
+		Content      Content      `json:"content"`
+		LogoAssetID  *ids.AssetID `json:"logo_asset_id"`
+		CoverAssetID *ids.AssetID `json:"cover_asset_id"`
 	}{Content: content, LogoAssetID: row.LogoAssetID, CoverAssetID: row.CoverAssetID})
 	if err != nil {
 		return Snapshot{}, err
@@ -153,9 +153,9 @@ func (s *Service) FreezeReport(ctx context.Context, current Target, caseID uuid.
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return Snapshot{}, err
 	}
-	var copies []uuid.UUID
+	var copies []ids.AssetID
 	for _, image := range []struct {
-		source *uuid.UUID
+		source *ids.AssetID
 		into   **Image
 	}{{row.LogoAssetID, &content.Logo}, {row.CoverAssetID, &content.Cover}} {
 		if image.source == nil {
@@ -258,10 +258,10 @@ func (s *Service) Cleanup(ctx context.Context) (int64, error) {
 	})
 }
 
-func (s Snapshot) SecureImageIDs() []uuid.UUID { return s.Content.secureImageIDs() }
+func (s Snapshot) SecureImageIDs() []ids.AssetID { return s.Content.secureImageIDs() }
 
-func (c Content) secureImageIDs() []uuid.UUID {
-	var ids []uuid.UUID
+func (c Content) secureImageIDs() []ids.AssetID {
+	var ids []ids.AssetID
 	for _, image := range []*Image{c.Logo, c.Cover} {
 		if image != nil {
 			ids = append(ids, image.SecureAssetID)
@@ -270,7 +270,7 @@ func (c Content) secureImageIDs() []uuid.UUID {
 	return pevidence.ImageIDs(ids...)
 }
 
-func secureImageIDs(raw []byte) ([]uuid.UUID, error) {
+func secureImageIDs(raw []byte) ([]ids.AssetID, error) {
 	var content Content
 	if err := json.Unmarshal(raw, &content); err != nil {
 		return nil, fmt.Errorf("seller: decode evidence copies: %w", err)

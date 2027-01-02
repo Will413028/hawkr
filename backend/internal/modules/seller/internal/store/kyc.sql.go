@@ -430,7 +430,7 @@ VALUES ($1, $2, $3, $4)
 type InsertKYCDocumentParams struct {
 	ApplicationID uuid.UUID
 	Position      int32
-	AssetID       uuid.UUID
+	AssetID       ids.AssetID
 	ObjectKey     string
 }
 
@@ -454,7 +454,7 @@ type InsertKYCDocumentAccessParams struct {
 	AccessID      uuid.UUID
 	ApplicationID uuid.UUID
 	Position      int32
-	AssetID       uuid.UUID
+	AssetID       ids.AssetID
 	AdminID       ids.AdminID
 	Now           time.Time
 }
@@ -533,7 +533,7 @@ type InsertKYCReviewIssueParams struct {
 	ReviewID        uuid.UUID
 	Position        int32
 	Field           string
-	DocumentAssetID *uuid.UUID
+	DocumentAssetID *ids.AssetID
 	Code            string
 	Message         string
 }
@@ -832,7 +832,7 @@ type ListKYCDocumentAccessesRow struct {
 	AccessID   uuid.UUID
 	AdminID    ids.AdminID
 	Position   int32
-	AssetID    uuid.UUID
+	AssetID    ids.AssetID
 	AccessedAt time.Time
 }
 
@@ -1201,7 +1201,7 @@ WHERE r.application_id = $1 AND i.resolved_at IS NULL
 type UnresolvedKYCReviewIssuesRow struct {
 	IssueID         uuid.UUID
 	Field           string
-	DocumentAssetID *uuid.UUID
+	DocumentAssetID *ids.AssetID
 }
 
 func (q *Queries) UnresolvedKYCReviewIssues(ctx context.Context, applicationID uuid.UUID) ([]UnresolvedKYCReviewIssuesRow, error) {

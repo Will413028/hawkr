@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
@@ -29,7 +30,7 @@ type failingDelete struct {
 	fail bool
 }
 
-func (m *failingDelete) MarkDeleted(ctx context.Context, ids []uuid.UUID) error {
+func (m *failingDelete) MarkDeleted(ctx context.Context, ids []ids.AssetID) error {
 	if m.fail {
 		return errors.New("boom")
 	}
@@ -66,13 +67,13 @@ func setupReal(t *testing.T) *realFixture {
 	return f
 }
 
-func (f *realFixture) stage(t *testing.T) (string, uuid.UUID) {
+func (f *realFixture) stage(t *testing.T) (string, ids.AssetID) {
 	t.Helper()
 	put, err := f.media.PutPublic(context.Background(), media.Uploader{AdminID: adminID}, bytes.NewReader(pngOf(t)))
 	if err != nil {
 		t.Fatal(err)
 	}
-	var id uuid.UUID
+	var id ids.AssetID
 	if err := f.db.Conn(context.Background()).QueryRow(context.Background(),
 		"SELECT asset_id FROM media.staged_uploads WHERE token_hash = sha256($1::bytea)", put.Token).Scan(&id); err != nil {
 		t.Fatal(err)
@@ -80,7 +81,7 @@ func (f *realFixture) stage(t *testing.T) (string, uuid.UUID) {
 	return put.Token, id
 }
 
-func (f *realFixture) assetState(t *testing.T, id uuid.UUID) string {
+func (f *realFixture) assetState(t *testing.T, id ids.AssetID) string {
 	t.Helper()
 	st, err := media.AssetStateOf(context.Background(), f.db, id)
 	if err != nil {
@@ -89,7 +90,7 @@ func (f *realFixture) assetState(t *testing.T, id uuid.UUID) string {
 	return string(st)
 }
 
-func (f *realFixture) create(t *testing.T) (content.Banner, [2]uuid.UUID) {
+func (f *realFixture) create(t *testing.T) (content.Banner, [2]ids.AssetID) {
 	t.Helper()
 	pt, pa := f.stage(t)
 	qt, qa := f.stage(t)
@@ -99,7 +100,7 @@ func (f *realFixture) create(t *testing.T) (content.Banner, [2]uuid.UUID) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return b, [2]uuid.UUID{pa, qa}
+	return b, [2]ids.AssetID{pa, qa}
 }
 
 func TestReplacingABannerImageConfirmsTheNewAssetAndMarksTheOldDeleted(t *testing.T) {

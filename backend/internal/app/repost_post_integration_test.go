@@ -51,7 +51,7 @@ func (r *repostPosts) fingerprint(postID uuid.UUID, bits int) {
 	for i := 0; i < bits; i++ {
 		h[i/8] ^= 1 << (i % 8)
 	}
-	var asset uuid.UUID
+	var asset ids.AssetID
 	if err := r.d.Pool().QueryRow(context.Background(), `SELECT image_asset_id FROM social.posts WHERE id = $1`, postID).Scan(&asset); err != nil {
 		r.t.Fatal(err)
 	}

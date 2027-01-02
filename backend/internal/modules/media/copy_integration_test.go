@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/storage"
 	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func deleteAll(t *testing.T, f *fixture) {
@@ -26,7 +27,7 @@ func deleteAll(t *testing.T, f *fixture) {
 	}
 }
 
-func requestApplied(t *testing.T, f *fixture, assetID uuid.UUID) bool {
+func requestApplied(t *testing.T, f *fixture, assetID ids.AssetID) bool {
 	t.Helper()
 	return count(t, f, `SELECT count(*) FROM media.asset_deletion_requests WHERE asset_id = $1 AND applied_at IS NOT NULL`, assetID) == 1
 }
@@ -57,9 +58,9 @@ func publicSource(t *testing.T, f *fixture) (media.ConfirmedAsset, []byte) {
 	return src, readAll(t, rc)
 }
 
-func requestCopy(t *testing.T, f *fixture, sourceID uuid.UUID) uuid.UUID {
+func requestCopy(t *testing.T, f *fixture, sourceID ids.AssetID) ids.AssetID {
 	t.Helper()
-	var copyID uuid.UUID
+	var copyID ids.AssetID
 	err := f.d.InTx(t.Context(), func(ctx context.Context) error {
 		var err error
 		copyID, err = f.m.CopyToSecure(ctx, owner, sourceID)
@@ -181,7 +182,7 @@ func TestCopyToSecureAbandonsTheRequestWhenTheOriginalIsGone(t *testing.T) {
 
 func TestCopyStatusOfUnknownCopyIsAssetNotFound(t *testing.T) {
 	f := setup(t)
-	if _, err := f.m.CopyStatus(t.Context(), uuid.New()); !errors.Is(err, media.ErrAssetNotFound) {
+	if _, err := f.m.CopyStatus(t.Context(), ids.New[ids.AssetID](uuid.New)); !errors.Is(err, media.ErrAssetNotFound) {
 		t.Fatalf("不存在的副本 CopyStatus = %v，預期 ErrAssetNotFound", err)
 	}
 }
@@ -245,7 +246,7 @@ func TestCopyToSecureRefusesNonPublicOrUnconfirmedSources(t *testing.T) {
 	secureAsset := confirmSecure(t, f, owner, secureResult.Token)
 	res := ready(t, f, owner)
 	_, _, unconfirmed := uploadKeys(t, f, res.ID)
-	for name, id := range map[string]uuid.UUID{"機敏": secureAsset.ID, "未確認": *unconfirmed, "不存在": uuid.New()} {
+	for name, id := range map[string]ids.AssetID{"機敏": secureAsset.ID, "未確認": *unconfirmed, "不存在": ids.New[ids.AssetID](uuid.New)} {
 		err := f.d.InTx(t.Context(), func(ctx context.Context) error {
 			_, err := f.m.CopyToSecure(ctx, owner, id)
 			return err
@@ -262,7 +263,7 @@ func TestCopyToSecureRefusesNonPublicOrUnconfirmedSources(t *testing.T) {
 func TestCopyToSecureAbandonsWhenTheCopyIsDeletedMidCopy(t *testing.T) {
 	f := setup(t)
 	src, _ := publicSource(t, f)
-	var copyID uuid.UUID
+	var copyID ids.AssetID
 	err := f.d.InTx(t.Context(), func(ctx context.Context) error {
 		var err error
 		copyID, err = f.m.CopyToSecure(ctx, owner, src.ID)
@@ -305,7 +306,7 @@ func TestCopyToSecureAbandonsWhenTheCopyIsDeletedMidCopy(t *testing.T) {
 func TestCopyToSecureAbandonRecordsObjectsItCouldNotDeleteAndGCRetries(t *testing.T) {
 	f := setup(t)
 	src, _ := publicSource(t, f)
-	var copyID uuid.UUID
+	var copyID ids.AssetID
 	err := f.d.InTx(t.Context(), func(ctx context.Context) error {
 		var err error
 		copyID, err = f.m.CopyToSecure(ctx, owner, src.ID)
@@ -400,7 +401,7 @@ func TestReclaimSkipsExpiredConfirmedSecureCopyUpload(t *testing.T) {
 	}
 }
 
-func uploadIDForAsset(t *testing.T, f *fixture, assetID uuid.UUID) uuid.UUID {
+func uploadIDForAsset(t *testing.T, f *fixture, assetID ids.AssetID) uuid.UUID {
 	t.Helper()
 	var id uuid.UUID
 	if err := f.d.Pool().QueryRow(t.Context(), `SELECT id FROM media.staged_uploads WHERE asset_id = $1`, assetID).Scan(&id); err != nil {

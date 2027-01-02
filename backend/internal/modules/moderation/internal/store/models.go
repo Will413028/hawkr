@@ -152,7 +152,7 @@ type ModerationCaseInquiry struct {
 type ModerationCaseInquiryReplyEvidence struct {
 	InquiryID uuid.UUID
 	Position  int32
-	AssetID   uuid.UUID
+	AssetID   ids.AssetID
 	ObjectKey string
 }
 
@@ -276,7 +276,7 @@ type ModerationMeasureContent struct {
 	MeasureStatus      string
 	EvidenceOwnerKind  *string
 	EvidenceSnapshotID *uuid.UUID
-	ViolatingAssetIds  []uuid.UUID
+	ViolatingAssetIds  []ids.AssetID
 	ImagesChosenAt     *time.Time
 }
 
@@ -312,7 +312,7 @@ type ModerationMeasureRequest struct {
 type ModerationMeasureRequestEvidence struct {
 	RequestID uuid.UUID
 	Position  int32
-	AssetID   uuid.UUID
+	AssetID   ids.AssetID
 	ObjectKey string
 }
 
@@ -371,7 +371,7 @@ type ModerationSnapshotImageAccess struct {
 	AccessID          uuid.UUID
 	SnapshotOwnerKind string
 	SnapshotID        uuid.UUID
-	AssetID           uuid.UUID
+	AssetID           ids.AssetID
 	AdminID           ids.AdminID
 	AccessedAt        time.Time
 }
@@ -380,7 +380,7 @@ type ModerationSubmissionEvidence struct {
 	ReportID      uuid.UUID
 	SubmissionSeq int16
 	Position      int16
-	AssetID       *uuid.UUID
+	AssetID       *ids.AssetID
 	ObjectKey     *string
 	ClearedAt     *time.Time
 }

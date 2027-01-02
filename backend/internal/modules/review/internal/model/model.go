@@ -100,7 +100,7 @@ type Orders interface {
 }
 
 type Image struct {
-	AssetID   uuid.UUID
+	AssetID   ids.AssetID
 	ObjectKey string
 }
 

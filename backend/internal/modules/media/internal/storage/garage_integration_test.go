@@ -21,6 +21,8 @@ import (
 	"github.com/testcontainers/testcontainers-go"
 	tcexec "github.com/testcontainers/testcontainers-go/exec"
 	"github.com/testcontainers/testcontainers-go/wait"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 const (
@@ -336,8 +338,8 @@ func TestGarageStore(t *testing.T) {
 	})
 
 	t.Run("list_by_prefix", func(t *testing.T) {
-		asset := uuid.New()
-		other := uuid.New()
+		asset := ids.New[ids.AssetID](uuid.New)
+		other := ids.New[ids.AssetID](uuid.New)
 		want := []string{NewSecureChunkKey(asset, 0), NewSecureChunkKey(asset, 0), NewSecureChunkKey(asset, 1), NewSecureChunkKey(asset, 10)}
 		for _, k := range append(slices.Clone(want), NewSecureChunkKey(other, 0)) {
 			if err := s.Put(ctx, PutInput{Key: k, Body: bytes.NewReader([]byte("x")), Size: 1}); err != nil {
@@ -352,7 +354,7 @@ func TestGarageStore(t *testing.T) {
 		if !slices.Equal(got, want) {
 			t.Fatalf("List = %v，預期 %v", got, want)
 		}
-		none, err := s.List(ctx, SecurePrefix(uuid.New()))
+		none, err := s.List(ctx, SecurePrefix(ids.New[ids.AssetID](uuid.New)))
 		if err != nil || len(none) != 0 {
 			t.Fatalf("沒有符合的前綴：%v %v", none, err)
 		}

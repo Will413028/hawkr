@@ -3,11 +3,13 @@ package model
 import (
 	"testing"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func TestProductIdentityCoversOnlyTitleAndImages(t *testing.T) {
 	t.Parallel()
-	cover, body := uuid.NewV7(), uuid.NewV7()
+	cover, body := ids.New[ids.AssetID](uuid.NewV7), ids.New[ids.AssetID](uuid.NewV7)
 	base := func() Product {
 		return Product{
 			Title:       "手作陶杯",
@@ -34,7 +36,7 @@ func TestProductIdentityCoversOnlyTitleAndImages(t *testing.T) {
 	}
 	for name, change := range map[string]func(*Product){
 		"標題":    func(p *Product) { p.Title = "手作陶碗" },
-		"增圖":    func(p *Product) { p.Gallery = append(p.Gallery, Image{AssetID: uuid.NewV7()}) },
+		"增圖":    func(p *Product) { p.Gallery = append(p.Gallery, Image{AssetID: ids.New[ids.AssetID](uuid.NewV7)}) },
 		"刪主圖":   func(p *Product) { p.Gallery = nil },
 		"刪說明圖片": func(p *Product) { p.Description = nil },
 	} {

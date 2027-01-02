@@ -178,7 +178,7 @@ type SocialPost struct {
 	StoreID      ids.StoreID
 	Body         string
 	ImageKey     *string
-	ImageAssetID *uuid.UUID
+	ImageAssetID *ids.AssetID
 	ProductID    *uuid.UUID
 	// 貼文狀態：DRAFT、PUBLISHED、UNPUBLISHED（儲存的代碼是 UPPER_SNAKE，舊的 publish_status 4401、4402、4403 依序對應）
 	Status string

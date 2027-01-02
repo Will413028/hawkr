@@ -388,8 +388,8 @@ func (m *Service) UpdateBanner(ctx context.Context, input model.UpdateBannerInpu
 			IsActive:            input.Banner.IsActive,
 			StartDate:           input.Banner.StartsAt,
 			EndDate:             input.Banner.EndsAt,
-			PreviewImageAssetID: resolved[0].AssetID,
-			PopupImageAssetID:   resolved[1].AssetID,
+			PreviewImageAssetID: ids.UUIDPtr(resolved[0].AssetID),
+			PopupImageAssetID:   ids.UUIDPtr(resolved[1].AssetID),
 			ExpectedVersion:     input.Version,
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -401,7 +401,7 @@ func (m *Service) UpdateBanner(ctx context.Context, input model.UpdateBannerInpu
 		if !images.HasNew(resolved...) {
 			return nil
 		}
-		before := []uuid.UUID{old.PreviewImageAssetID, old.PopupImageAssetID}
+		before := []ids.AssetID{old.PreviewImageAssetID, old.PopupImageAssetID}
 		retired := media.RetiredAssets(before, images.After(before, resolved...))
 		return m.d.Media.MarkDeleted(ctx, retired)
 	})
@@ -428,7 +428,7 @@ func (m *Service) DeleteBanner(ctx context.Context, id uuid.UUID, version int64)
 		if n == 0 {
 			return m.bannerWriteMissed(ctx, id)
 		}
-		return m.d.Media.MarkDeleted(ctx, media.RetiredAssets([]uuid.UUID{old.PreviewImageAssetID, old.PopupImageAssetID}, nil))
+		return m.d.Media.MarkDeleted(ctx, media.RetiredAssets([]ids.AssetID{old.PreviewImageAssetID, old.PopupImageAssetID}, nil))
 	})
 }
 

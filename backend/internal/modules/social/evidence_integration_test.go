@@ -317,30 +317,30 @@ func TestConcurrentSameVersionFreezeDeletesLosingSecureCopy(t *testing.T) {
 	post := f.publishedPost(t, storeID, "有圖片的貼文", "organic")
 	snapshotID := uuid.NewV7()
 	winnerSnapshotID := uuid.NewV7()
-	var sourceID uuid.UUID
+	var sourceID ids.AssetID
 	var body string
 	var authoredAt time.Time
 	if err := f.db.Conn(ctx).QueryRow(ctx, `SELECT image_asset_id, body, created_at FROM social.posts WHERE id = $1`, post.ID).Scan(&sourceID, &body, &authoredAt); err != nil {
 		t.Fatal(err)
 	}
 	contentHashInput, err := json.Marshal(struct {
-		Body       string      `json:"body"`
-		AuthoredAt time.Time   `json:"authored_at"`
-		PostID     uuid.UUID   `json:"post_id"`
-		ThreadID   uuid.UUID   `json:"thread_id"`
-		StoreID    ids.StoreID `json:"store_id"`
-		AuthorKind string      `json:"author_kind"`
-		AuthorID   ids.StoreID `json:"author_id"`
-		ImageIDs   []uuid.UUID `json:"image_ids"`
-	}{Body: body, AuthoredAt: authoredAt.UTC(), PostID: post.ID, StoreID: storeID, AuthorKind: "STORE", AuthorID: storeID, ImageIDs: []uuid.UUID{sourceID}})
+		Body       string        `json:"body"`
+		AuthoredAt time.Time     `json:"authored_at"`
+		PostID     uuid.UUID     `json:"post_id"`
+		ThreadID   uuid.UUID     `json:"thread_id"`
+		StoreID    ids.StoreID   `json:"store_id"`
+		AuthorKind string        `json:"author_kind"`
+		AuthorID   ids.StoreID   `json:"author_id"`
+		ImageIDs   []ids.AssetID `json:"image_ids"`
+	}{Body: body, AuthoredAt: authoredAt.UTC(), PostID: post.ID, StoreID: storeID, AuthorKind: "STORE", AuthorID: storeID, ImageIDs: []ids.AssetID{sourceID}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	contentHash := sha256.Sum256(contentHashInput)
 	capturedAt := f.clock()
-	var losingCopyID uuid.UUID
+	var losingCopyID ids.AssetID
 	f.posts.mu.Lock()
-	f.posts.afterSecureCopy = func(copyID uuid.UUID) error {
+	f.posts.afterSecureCopy = func(copyID ids.AssetID) error {
 		losingCopyID = copyID
 		_, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO social.evidence_snapshots
 			(id, capture_id, content_kind, content_id, store_id, author_kind, author_id, captured_at, content, content_sha256, created_at)
@@ -369,7 +369,7 @@ func TestConcurrentSameVersionFreezeDeletesLosingSecureCopy(t *testing.T) {
 	if len(result) != 1 || result[0].ID != winnerSnapshotID {
 		t.Fatalf("freeze should reuse the concurrently inserted snapshot: result=%+v losingCopy=%s", result, losingCopyID)
 	}
-	if losingCopyID == uuid.Nil() || f.assetState(t, losingCopyID) != "DELETING" {
+	if losingCopyID.IsZero() || f.assetState(t, losingCopyID) != "DELETING" {
 		t.Fatalf("losing SECURE copy should be marked deleted: asset=%s state=%s", losingCopyID, f.assetState(t, losingCopyID))
 	}
 }

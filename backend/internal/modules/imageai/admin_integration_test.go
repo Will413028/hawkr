@@ -74,9 +74,9 @@ func (f *adminFixture) auditRows(t *testing.T, targetType, targetID string) int 
 	return f.count(t, `SELECT count(*) FROM adminaudit.records WHERE admin_id = '00000000-0000-7000-8000-000000000009' AND action = '/test/Admin' AND target_type = $1 AND target_id = $2`, targetType, targetID)
 }
 
-func (f *adminFixture) thumbnailAsset(t *testing.T, id uuid.UUID) *uuid.UUID {
+func (f *adminFixture) thumbnailAsset(t *testing.T, id uuid.UUID) *ids.AssetID {
 	t.Helper()
-	var asset *uuid.UUID
+	var asset *ids.AssetID
 	if err := f.d.Pool().QueryRow(context.Background(), `SELECT thumbnail_asset_id FROM imageai.styles WHERE id = $1`, id).Scan(&asset); err != nil {
 		t.Fatal(err)
 	}

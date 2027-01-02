@@ -41,15 +41,15 @@ func (m *catalogContentMatcher) RegisterViolating(_ context.Context, in contentm
 func TestSnapshotImagesAreHandedOverWithTheirSnapshot(t *testing.T) {
 	t.Parallel()
 	database := pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "catalog", Dir: os.DirFS("../../db/migrations")}))
-	chosen, skipped, blurry := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	chosen, skipped, blurry := ids.New[ids.AssetID](uuid.NewV7), ids.New[ids.AssetID](uuid.NewV7), ids.New[ids.AssetID](uuid.NewV7)
 	rootMeasureID, derivedMeasureID, productID, snapshotID := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	at := time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)
 	sharp, poor := int16(80), int16(49)
 	hash := func(first byte) []byte { h := pdq.Hash{first}; return h[:] }
 	content, err := json.Marshal(SnapshotContent{Title: "商品", Gallery: []SnapshotImage{
-		{OriginalAssetID: chosen, SecureAssetID: uuid.NewV7(), PDQHash: hash(1), PDQQuality: &sharp},
-		{OriginalAssetID: skipped, SecureAssetID: uuid.NewV7(), PDQHash: hash(2), PDQQuality: &sharp},
-		{OriginalAssetID: blurry, SecureAssetID: uuid.NewV7(), PDQHash: hash(3), PDQQuality: &poor},
+		{OriginalAssetID: chosen, SecureAssetID: ids.New[ids.AssetID](uuid.NewV7), PDQHash: hash(1), PDQQuality: &sharp},
+		{OriginalAssetID: skipped, SecureAssetID: ids.New[ids.AssetID](uuid.NewV7), PDQHash: hash(2), PDQQuality: &sharp},
+		{OriginalAssetID: blurry, SecureAssetID: ids.New[ids.AssetID](uuid.NewV7), PDQHash: hash(3), PDQQuality: &poor},
 	}})
 	if err != nil {
 		t.Fatal(err)
@@ -82,7 +82,7 @@ func TestSnapshotImagesAreHandedOverWithTheirSnapshot(t *testing.T) {
 			PrimaryCategory: policy.IPInfringement, OccurredAt: at,
 			Content:  contentkind.ContentRef{Kind: contentkind.Product, ID: productID},
 			Snapshot: contentkind.EvidenceSnapshotRef{OwnerKind: contentkind.EvidenceOwnerCatalog, SnapshotID: snapshotID},
-			Choice:   &contentaction.ImageChoice{AssetIDs: []uuid.UUID{chosen, blurry}},
+			Choice:   &contentaction.ImageChoice{AssetIDs: []ids.AssetID{chosen, blurry}},
 		}
 		registered, err = service.RegisterViolatingImages(ctx, in)
 		return err

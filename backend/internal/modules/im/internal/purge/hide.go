@@ -27,7 +27,7 @@ func (HideBuyerArgs) InsertOpts() river.InsertOpts {
 
 type image struct {
 	messageID uuid.UUID
-	assetID   uuid.UUID
+	assetID   ids.AssetID
 }
 
 func (s *Service) EnqueueHide(ctx context.Context, buyerID ids.BuyerID) error {
@@ -80,10 +80,10 @@ func (s *Service) withdraw(ctx context.Context, q *store.Queries, accountID ids.
 		published[i] = media.Published{
 			AssetID: img.assetID,
 			Missing: func(ctx context.Context) error {
-				return q.MarkMessageImageWithdrawn(ctx, store.MarkMessageImageWithdrawnParams{ID: img.messageID, AssetID: img.assetID})
+				return q.MarkMessageImageWithdrawn(ctx, store.MarkMessageImageWithdrawnParams{ID: img.messageID, AssetID: img.assetID.UUID()})
 			},
-			Repoint: func(ctx context.Context, kept uuid.UUID) error {
-				return q.RepointMessageImage(ctx, store.RepointMessageImageParams{ID: img.messageID, AssetID: img.assetID, KeptAssetID: kept})
+			Repoint: func(ctx context.Context, kept ids.AssetID) error {
+				return q.RepointMessageImage(ctx, store.RepointMessageImageParams{ID: img.messageID, AssetID: img.assetID.UUID(), KeptAssetID: kept.UUID()})
 			},
 		}
 	}

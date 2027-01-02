@@ -233,8 +233,8 @@ func (service *Service) withdrawAvatar(ctx context.Context, queries *store.Queri
 	}
 	return media.Withdraw(ctx, service.deps.Media, media.Uploader{AccountID: current.AccountID}, []media.Published{{
 		AssetID: *current.AvatarAssetID,
-		Repoint: func(ctx context.Context, kept uuid.UUID) error {
-			return queries.KeepAvatarPrivately(ctx, store.KeepAvatarPrivatelyParams{BuyerID: current.BuyerID, AvatarAssetID: kept})
+		Repoint: func(ctx context.Context, kept ids.AssetID) error {
+			return queries.KeepAvatarPrivately(ctx, store.KeepAvatarPrivatelyParams{BuyerID: current.BuyerID, AvatarAssetID: kept.UUID()})
 		},
 	}})
 }
@@ -243,7 +243,7 @@ func (service *Service) retireAvatar(ctx context.Context, current store.BuyerBuy
 	if current.AvatarAssetID == nil {
 		return nil
 	}
-	return service.deps.Media.MarkDeleted(ctx, []uuid.UUID{*current.AvatarAssetID})
+	return service.deps.Media.MarkDeleted(ctx, []ids.AssetID{*current.AvatarAssetID})
 }
 
 func (service *Service) clearBlocksAgainst(ctx context.Context, queries *store.Queries, buyerID ids.BuyerID) error {

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"slices"
 	"testing"
 	"time"
@@ -126,11 +127,11 @@ func TestRequestHashIgnoresTheOrderOfChosenImagesAndSeparatesNoneFromAbsent(t *t
 		}}}
 		return in
 	}
-	want := requestHash(input(&contentaction.ImageChoice{AssetIDs: []uuid.UUID{a[1], a[2]}}))
-	if !bytes.Equal(requestHash(input(&contentaction.ImageChoice{AssetIDs: []uuid.UUID{a[2], a[1]}})), want) {
+	want := requestHash(input(&contentaction.ImageChoice{AssetIDs: []ids.AssetID{ids.From[ids.AssetID](a[1]), ids.From[ids.AssetID](a[2])}}))
+	if !bytes.Equal(requestHash(input(&contentaction.ImageChoice{AssetIDs: []ids.AssetID{ids.From[ids.AssetID](a[2]), ids.From[ids.AssetID](a[1])}})), want) {
 		t.Error("選圖順序不能影響 hash")
 	}
-	if bytes.Equal(requestHash(input(&contentaction.ImageChoice{AssetIDs: []uuid.UUID{a[1]}})), want) {
+	if bytes.Equal(requestHash(input(&contentaction.ImageChoice{AssetIDs: []ids.AssetID{ids.From[ids.AssetID](a[1])}})), want) {
 		t.Error("不同的選擇不能有相同的 hash")
 	}
 	if bytes.Equal(requestHash(input(&contentaction.ImageChoice{})), requestHash(input(nil))) {

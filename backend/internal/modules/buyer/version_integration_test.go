@@ -203,7 +203,7 @@ func TestAvatarAndTextInOneUpdate(t *testing.T) {
 	}
 	ds, err := f.module.BatchDisplay(ctx, []ids.BuyerID{p.BuyerID})
 	must(t, err)
-	var stored uuid.UUID
+	var stored ids.AssetID
 	if err := f.database.Conn(ctx).QueryRow(ctx, "SELECT avatar_asset_id FROM buyer.buyers WHERE buyer_id = $1", p.BuyerID).Scan(&stored); err != nil {
 		t.Fatal(err)
 	}

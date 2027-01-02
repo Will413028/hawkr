@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 var takedownImagesPaths = rpc.FieldPaths{"Content": "content"}
@@ -64,7 +65,7 @@ func imageChoice(field string, selection *adminpb.ViolatingImageSelection) (*mod
 		}
 		out := &moderation.ImageChoice{}
 		for i, value := range raw {
-			id, err := rpc.ParseUUID(apperr.IndexedField(field, i), value)
+			id, err := rpc.ParseEntityUUID[ids.AssetID](apperr.IndexedField(field, i), value)
 			if err != nil {
 				return nil, err
 			}

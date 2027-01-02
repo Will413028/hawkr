@@ -1477,7 +1477,7 @@ RETURNING store_id, store_code, account_id, status, version, store_name, currenc
 
 type UpdateCoverParams struct {
 	CoverKey        *string
-	CoverAssetID    *uuid.UUID
+	CoverAssetID    *ids.AssetID
 	Now             time.Time
 	StoreID         ids.StoreID
 	ExpectedVersion int64
@@ -1543,7 +1543,7 @@ RETURNING store_id, store_code, account_id, status, version, store_name, currenc
 
 type UpdateLogoParams struct {
 	LogoKey         *string
-	LogoAssetID     *uuid.UUID
+	LogoAssetID     *ids.AssetID
 	Now             time.Time
 	StoreID         ids.StoreID
 	ExpectedVersion int64

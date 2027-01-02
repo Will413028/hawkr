@@ -50,7 +50,7 @@ type InsertSnapshotImageAccessParams struct {
 	AccessID          uuid.UUID
 	SnapshotOwnerKind string
 	SnapshotID        uuid.UUID
-	AssetID           uuid.UUID
+	AssetID           ids.AssetID
 	AdminID           ids.AdminID
 	Now               time.Time
 }

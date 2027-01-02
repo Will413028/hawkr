@@ -5,16 +5,17 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"slices"
-	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
-func ContentIdentity(body string, imageIDs ...uuid.UUID) string {
-	ids := slices.Clone(imageIDs)
-	slices.SortFunc(ids, func(a, b uuid.UUID) int { return a.Compare(b) })
+func ContentIdentity(body string, imageIDs ...ids.AssetID) string {
+	assetIDs := slices.Clone(imageIDs)
+	slices.SortFunc(assetIDs, ids.AssetID.Compare)
 	encoded, err := json.Marshal(struct {
 		Body   string
-		Images []uuid.UUID
-	}{body, append([]uuid.UUID{}, slices.Compact(ids)...)})
+		Images []ids.AssetID
+	}{body, append([]ids.AssetID{}, slices.Compact(assetIDs)...)})
 	if err != nil {
 		panic(err)
 	}
@@ -22,9 +23,9 @@ func ContentIdentity(body string, imageIDs ...uuid.UUID) string {
 	return hex.EncodeToString(sum[:])
 }
 
-func ImageIDs(id *uuid.UUID) []uuid.UUID {
+func ImageIDs(id *ids.AssetID) []ids.AssetID {
 	if id == nil {
 		return nil
 	}
-	return []uuid.UUID{*id}
+	return []ids.AssetID{*id}
 }

@@ -12,6 +12,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
@@ -107,7 +108,7 @@ func (s *Service) Process(ctx context.Context, id uuid.UUID, attempt, maxAttempt
 var errLost = errors.New("media：暫存列已不是 UPLOADED 或已過期")
 
 func (s *Service) finish(ctx context.Context, row store.MediaStagedUpload, res ProcessResult) error {
-	assetID := s.d.NewID()
+	assetID := ids.New[ids.AssetID](s.d.NewID)
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		now := s.d.Now()
 		q := s.q(ctx)

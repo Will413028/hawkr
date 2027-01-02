@@ -7,6 +7,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/pdq"
 )
 
@@ -29,9 +30,9 @@ func (s *Service) CurrentImages(ctx context.Context, productID uuid.UUID) (conte
 		return contentaction.CurrentContent{}, false, err
 	}
 	out := contentaction.CurrentContent{StoreID: p.StoreID, Identity: model.ProductIdentity(p)}
-	seen := make(map[uuid.UUID]bool, len(images))
+	seen := make(map[ids.AssetID]bool, len(images))
 	for _, image := range images {
-		if image.AssetID == uuid.Nil() || seen[image.AssetID] {
+		if image.AssetID.IsZero() || seen[image.AssetID] {
 			continue
 		}
 		seen[image.AssetID] = true

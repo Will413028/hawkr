@@ -27,7 +27,7 @@ type ContentmatchBankEntry struct {
 	MeasureRevision        int32
 	CreatedAt              time.Time
 	SnapshotID             uuid.UUID
-	AssetID                uuid.UUID
+	AssetID                ids.AssetID
 	DisabledAt             *time.Time
 	DisabledByCorrectionID *uuid.UUID
 }
@@ -56,7 +56,7 @@ type ContentmatchMatchEvent struct {
 	EntryContentID   uuid.UUID
 	PdqDistance      int16
 	TitleJaccard     float64
-	ContentAssetID   uuid.UUID
+	ContentAssetID   ids.AssetID
 	EntryPdqHash     []byte
 }
 

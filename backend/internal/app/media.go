@@ -4,11 +4,10 @@ import (
 	"context"
 	"io"
 
-	"uuid"
-
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/config"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type mediaSettings struct {
@@ -18,11 +17,11 @@ type mediaSettings struct {
 
 type mediaPort interface {
 	Confirm(ctx context.Context, uploader media.Uploader, token string, want media.Visibility) (media.ConfirmedAsset, error)
-	MarkDeleted(ctx context.Context, assetIDs []uuid.UUID) error
-	ReadSecure(ctx context.Context, assetID uuid.UUID) (io.ReadCloser, string, error)
-	CopyPublic(ctx context.Context, uploader media.Uploader, sourceID uuid.UUID) (media.PutPublicResult, error)
-	CopyToSecure(ctx context.Context, uploader media.Uploader, sourceID uuid.UUID) (uuid.UUID, error)
-	ImageFingerprints(context.Context, db.DBTX, []uuid.UUID) (map[uuid.UUID]media.ImageFingerprint, error)
+	MarkDeleted(ctx context.Context, assetIDs []ids.AssetID) error
+	ReadSecure(ctx context.Context, assetID ids.AssetID) (io.ReadCloser, string, error)
+	CopyPublic(ctx context.Context, uploader media.Uploader, sourceID ids.AssetID) (media.PutPublicResult, error)
+	CopyToSecure(ctx context.Context, uploader media.Uploader, sourceID ids.AssetID) (ids.AssetID, error)
+	ImageFingerprints(context.Context, db.DBTX, []ids.AssetID) (map[ids.AssetID]media.ImageFingerprint, error)
 }
 
 var _ mediaPort = (*media.Module)(nil)

@@ -35,7 +35,7 @@ func (f *fixture) holdSubject(t *testing.T, subject preservation.Subject) (relea
 	}
 }
 
-func (f *fixture) sendImage(t *testing.T, buyerID ids.BuyerID, storeID ids.StoreID) (im.Message, uuid.UUID) {
+func (f *fixture) sendImage(t *testing.T, buyerID ids.BuyerID, storeID ids.StoreID) (im.Message, ids.AssetID) {
 	t.Helper()
 	token, asset := f.stage(t, idfixture.Account(idfixture.Number(idfixture.Offset(buyerID.UUID(), 1000))))
 	m, err := f.m.Send(context.Background(), im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(buyerID), Counterpart: im.StoreRef(storeID), Type: im.TypeImage, StagedToken: token})
@@ -45,9 +45,9 @@ func (f *fixture) sendImage(t *testing.T, buyerID ids.BuyerID, storeID ids.Store
 	return m, asset
 }
 
-func (f *fixture) assetOf(t *testing.T, messageID uuid.UUID) uuid.UUID {
+func (f *fixture) assetOf(t *testing.T, messageID uuid.UUID) ids.AssetID {
 	t.Helper()
-	var id uuid.UUID
+	var id ids.AssetID
 	if err := f.db.Conn(context.Background()).QueryRow(context.Background(), "SELECT image_asset_id FROM im.messages WHERE id = $1", messageID).Scan(&id); err != nil {
 		t.Fatal(err)
 	}
@@ -178,7 +178,7 @@ func TestHideSweepStopsAfterAnImageThatIsNoLongerPublic(t *testing.T) {
 	ctx := context.Background()
 	_, public := f.sendImage(t, b1, f.s1)
 	f.buyerDeleted(t, b1)
-	if err := f.db.InTx(ctx, func(ctx context.Context) error { return f.media.MarkDeleted(ctx, []uuid.UUID{public}) }); err != nil {
+	if err := f.db.InTx(ctx, func(ctx context.Context) error { return f.media.MarkDeleted(ctx, []ids.AssetID{public}) }); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.m.HideBuyerMessages(ctx, b1); err != nil {

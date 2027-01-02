@@ -115,7 +115,7 @@ func (w *holdWorld) image(id uuid.UUID, bits int) {
 	for i := range bits {
 		h[i/8] ^= 1 << (i % 8)
 	}
-	var asset uuid.UUID
+	var asset ids.AssetID
 	if w.kind == contentkind.Product {
 		asset = w.product(id).Gallery[0].AssetID
 	} else {

@@ -11,6 +11,10 @@ sql:
         emit_empty_slices: true
         emit_pointers_for_null_types: true
         overrides:
+          - column: "contentmatch.bank_entries.asset_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AssetID"
           - column: "contentmatch.bank_entries.linked_account_ids"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -34,6 +38,10 @@ sql:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AdminID"
               pointer: true
+          - column: "contentmatch.match_events.content_asset_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AssetID"
           - column: "contentmatch.match_events.owner_account_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"

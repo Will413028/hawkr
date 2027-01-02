@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"time"
-	"uuid"
 
 	"github.com/riverqueue/river"
 
@@ -48,7 +47,7 @@ func (s *Service) Hide(ctx context.Context, buyerID ids.BuyerID) error {
 			published[i] = media.Published{
 				AssetID: image.AssetID,
 				Missing: func(ctx context.Context) error { return q.MarkReferenceImageWithdrawn(ctx, image.ID) },
-				Repoint: func(ctx context.Context, kept uuid.UUID) error {
+				Repoint: func(ctx context.Context, kept ids.AssetID) error {
 					return q.RepointReferenceImage(ctx, store.RepointReferenceImageParams{ID: image.ID, KeptAssetID: kept})
 				},
 			}

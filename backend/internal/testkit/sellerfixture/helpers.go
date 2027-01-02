@@ -105,7 +105,7 @@ func (p *MediaProbe) SetFailConfirm(token string, err error) {
 	p.failConfirm[token] = err
 }
 
-func (p *MediaProbe) ReadSecure(ctx context.Context, assetID uuid.UUID) (io.ReadCloser, string, error) {
+func (p *MediaProbe) ReadSecure(ctx context.Context, assetID ids.AssetID) (io.ReadCloser, string, error) {
 	p.mu.Lock()
 	p.reads++
 	fail := p.failRead
@@ -130,7 +130,7 @@ func (p *MediaProbe) Reads() int {
 
 func EvidencePDF(name string) []byte { return []byte("%PDF-1.4 " + name) }
 
-func (p *MediaProbe) StagePublic(t testing.TB, d *db.DB, uploader media.Uploader) (string, uuid.UUID) {
+func (p *MediaProbe) StagePublic(t testing.TB, d *db.DB, uploader media.Uploader) (string, ids.AssetID) {
 	t.Helper()
 	var body bytes.Buffer
 	if err := png.Encode(&body, image.NewNRGBA(image.Rect(0, 0, 4, 4))); err != nil {
@@ -143,7 +143,7 @@ func (p *MediaProbe) StagePublic(t testing.TB, d *db.DB, uploader media.Uploader
 	return put.Token, AssetIDOfToken(t, d, put.Token)
 }
 
-func (p *MediaProbe) StageSecure(t testing.TB, d *db.DB, uploader media.Uploader, data []byte) (string, uuid.UUID) {
+func (p *MediaProbe) StageSecure(t testing.TB, d *db.DB, uploader media.Uploader, data []byte) (string, ids.AssetID) {
 	t.Helper()
 	put, err := p.PutSecure(context.Background(), uploader, bytes.NewReader(data), int64(len(data)))
 	if err != nil {
@@ -152,9 +152,9 @@ func (p *MediaProbe) StageSecure(t testing.TB, d *db.DB, uploader media.Uploader
 	return put.Token, AssetIDOfToken(t, d, put.Token)
 }
 
-func AssetIDOfToken(t testing.TB, d *db.DB, token string) uuid.UUID {
+func AssetIDOfToken(t testing.TB, d *db.DB, token string) ids.AssetID {
 	t.Helper()
-	var assetID uuid.UUID
+	var assetID ids.AssetID
 	if err := d.Conn(context.Background()).QueryRow(context.Background(),
 		"SELECT asset_id FROM media.staged_uploads WHERE token_hash = sha256($1::bytea)", token).Scan(&assetID); err != nil {
 		t.Fatal(err)
@@ -168,11 +168,11 @@ func ActiveEvidenceAssets(t testing.TB, d *db.DB, query string, inquiryID uuid.U
 	if err != nil {
 		t.Fatal(err)
 	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	assetIDs, err := pgx.CollectRows(rows, pgx.RowTo[ids.AssetID])
 	if err != nil {
 		t.Fatal(err)
 	}
-	return len(slices.DeleteFunc(ids, func(id uuid.UUID) bool {
+	return len(slices.DeleteFunc(assetIDs, func(id ids.AssetID) bool {
 		st, err := media.AssetStateOf(context.Background(), d, id)
 		if err != nil {
 			t.Fatal(err)

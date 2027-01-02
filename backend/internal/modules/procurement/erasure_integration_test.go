@@ -213,7 +213,7 @@ func TestHidingADeactivatedBuyersReferenceImagesRepointsThemAtASecureCopy(t *tes
 	c := seed(ctx, t, store.New(f.d.Pool()), idfixture.Buyer(41), true)
 	exec(ctx, t, f.d, `INSERT INTO buyer.buyers (buyer_id, account_id, status, display_name, created_at, updated_at, deleted_at)
 		VALUES ('00000000-0000-7000-800b-000000000029', '00000000-0000-7000-800a-000000000411', 'CLOSED', 'b', $1, $1, $1)`, epoch)
-	public := uuid.New()
+	public := ids.New[ids.AssetID](uuid.New)
 	exec(ctx, t, f.d, `INSERT INTO procurement.request_reference_images (id, request_id, asset_id, object_key, upload_digest, created_at)
 		VALUES ($1, $2, $3, 'public/a.jpg', $4, $5)`, uuid.NewV7(), c.request, public, make([]byte, 32), epoch)
 	if n, err := f.m.retention.SweepHide(ctx); err != nil || n != 1 {
@@ -240,7 +240,7 @@ func TestErasingBeforeHidingStillWithdrawsThePublicImageOfAnAcceptedRequest(t *t
 	ctx := context.Background()
 	f := newErasureFixture(t)
 	c := seed(ctx, t, store.New(f.d.Pool()), idfixture.Buyer(41), true)
-	public := uuid.New()
+	public := ids.New[ids.AssetID](uuid.New)
 	exec(ctx, t, f.d, `INSERT INTO procurement.request_reference_images (id, request_id, asset_id, object_key, upload_digest, created_at)
 		VALUES ($1, $2, $3, 'public/a.jpg', $4, $5)`, uuid.NewV7(), c.request, public, make([]byte, 32), epoch)
 	f.erase(idfixture.Buyer(41))

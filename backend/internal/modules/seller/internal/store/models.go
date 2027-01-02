@@ -97,7 +97,7 @@ type SellerKycApplication struct {
 type SellerKycDocument struct {
 	ApplicationID uuid.UUID
 	Position      int32
-	AssetID       uuid.UUID
+	AssetID       ids.AssetID
 	ObjectKey     string
 }
 
@@ -105,7 +105,7 @@ type SellerKycDocumentAccess struct {
 	AccessID      uuid.UUID
 	ApplicationID uuid.UUID
 	Position      int32
-	AssetID       uuid.UUID
+	AssetID       ids.AssetID
 	AdminID       ids.AdminID
 	AccessedAt    time.Time
 }
@@ -156,7 +156,7 @@ type SellerKycReviewIssue struct {
 	ReviewID        uuid.UUID
 	Position        int32
 	Field           string
-	DocumentAssetID *uuid.UUID
+	DocumentAssetID *ids.AssetID
 	Code            string
 	Message         string
 	ResolvedAt      *time.Time
@@ -201,9 +201,9 @@ type SellerStore struct {
 	Currency            string
 	Description         *string
 	LogoKey             *string
-	LogoAssetID         *uuid.UUID
+	LogoAssetID         *ids.AssetID
 	CoverKey            *string
-	CoverAssetID        *uuid.UUID
+	CoverAssetID        *ids.AssetID
 	ContactPhone        *string
 	ContactName         *string
 	ContactMobile       *string
