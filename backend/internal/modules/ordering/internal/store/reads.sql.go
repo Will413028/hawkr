@@ -477,7 +477,7 @@ func (q *Queries) HasPaidOrderBetween(ctx context.Context, arg HasPaidOrderBetwe
 }
 
 const listBuyerAfterSalePage = `-- name: ListBuyerAfterSalePage :many
-SELECT a.id::uuid AS id, a.order_id, a.created_at
+SELECT a.id, a.order_id, a.created_at
 FROM ordering.after_sale_cases a
 JOIN ordering.orders o ON o.id = a.order_id
 WHERE o.buyer_id = $1 AND (NOT $2::boolean OR a.is_open)
@@ -495,7 +495,7 @@ type ListBuyerAfterSalePageParams struct {
 }
 
 type ListBuyerAfterSalePageRow struct {
-	ID        uuid.UUID
+	ID        ids.AfterSaleCaseID
 	OrderID   ids.OrderID
 	CreatedAt time.Time
 }
@@ -1200,7 +1200,7 @@ func (q *Queries) ListReviewItems(ctx context.Context, orderID ids.OrderID) ([]L
 }
 
 const listStoreAfterSalePage = `-- name: ListStoreAfterSalePage :many
-SELECT a.id::uuid AS id, a.order_id, a.created_at
+SELECT a.id, a.order_id, a.created_at
 FROM ordering.after_sale_cases a
 JOIN ordering.orders o ON o.id = a.order_id
 WHERE o.store_id = $1 AND (NOT $2::boolean OR a.is_open)
@@ -1218,7 +1218,7 @@ type ListStoreAfterSalePageParams struct {
 }
 
 type ListStoreAfterSalePageRow struct {
-	ID        uuid.UUID
+	ID        ids.AfterSaleCaseID
 	OrderID   ids.OrderID
 	CreatedAt time.Time
 }

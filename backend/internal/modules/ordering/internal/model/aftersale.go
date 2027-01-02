@@ -69,7 +69,7 @@ func (s NotReceivedStatus) Open() bool { return s == NotReceivedReported }
 func MinimumReturnRefund(refundable int64) int64 { return refundable - refundable/2 }
 
 type AfterSale struct {
-	ID          uuid.UUID
+	ID          ids.AfterSaleCaseID
 	OrderID     ids.OrderID
 	OrderNo     string
 	Type        AfterSaleType
@@ -105,11 +105,11 @@ func (s AfterSales) Entries(orderID ids.OrderID, orderNo string) []AfterSale {
 	out := make([]AfterSale, 0, len(s.ReturnRequests)+len(s.NotReceivedReports))
 	for i := range s.ReturnRequests {
 		r := &s.ReturnRequests[i]
-		out = append(out, AfterSale{ID: r.ID.UUID(), OrderID: orderID, OrderNo: orderNo, Type: AfterSaleReturn, CreatedAt: r.RequestedAt, Return: r})
+		out = append(out, AfterSale{ID: ids.CaseOfReturnRequest(r.ID), OrderID: orderID, OrderNo: orderNo, Type: AfterSaleReturn, CreatedAt: r.RequestedAt, Return: r})
 	}
 	for i := range s.NotReceivedReports {
 		n := &s.NotReceivedReports[i]
-		out = append(out, AfterSale{ID: n.ID.UUID(), OrderID: orderID, OrderNo: orderNo, Type: AfterSaleNotReceived, CreatedAt: n.ReportedAt, NotReceived: n})
+		out = append(out, AfterSale{ID: ids.CaseOfNotReceivedReport(n.ID), OrderID: orderID, OrderNo: orderNo, Type: AfterSaleNotReceived, CreatedAt: n.ReportedAt, NotReceived: n})
 	}
 	slices.SortStableFunc(out, func(a, b AfterSale) int { return a.CreatedAt.Compare(b.CreatedAt) })
 	return out

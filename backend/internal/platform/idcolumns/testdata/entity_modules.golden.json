@@ -31,6 +31,9 @@
   "AdminRoleEventID": [
     "identity"
   ],
+  "AfterSaleCaseID": [
+    "ordering"
+  ],
   "AfterSaleEvidenceID": [
     "ordering"
   ],

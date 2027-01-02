@@ -153,6 +153,26 @@ func (s *Service) lockReport(ctx context.Context, id ids.NotReceivedReportID) (s
 	return r, err
 }
 
+type lockedCase struct {
+	request *store.LockReturnRequestRow
+	report  *store.LockNotReceivedReportRow
+}
+
+func (s *Service) lockCase(ctx context.Context, id ids.AfterSaleCaseID) (lockedCase, error) {
+	r, err := s.q(ctx).LockReturnRequest(ctx, ids.From[ids.ReturnRequestID](id.UUID()))
+	if err == nil {
+		return lockedCase{request: &r}, nil
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return lockedCase{}, err
+	}
+	report, err := s.lockReport(ctx, ids.From[ids.NotReceivedReportID](id.UUID()))
+	if err != nil {
+		return lockedCase{}, err
+	}
+	return lockedCase{report: &report}, nil
+}
+
 func (s *Service) onReturn(ctx context.Context, id ids.ReturnRequestID, owns viewer, fn func(ctx context.Context, o order, r store.LockReturnRequestRow) error) error {
 	ref, err := s.afterSaleRef(ctx, id.UUID(), owns)
 	if err != nil {

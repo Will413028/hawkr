@@ -34,7 +34,7 @@ type BuyerPubInactiveBuyer struct {
 }
 
 type OrderingAfterSaleCase struct {
-	ID        ids.ReturnRequestID
+	ID        ids.AfterSaleCaseID
 	OrderID   ids.OrderID
 	CreatedAt time.Time
 	IsOpen    bool

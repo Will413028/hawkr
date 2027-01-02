@@ -512,7 +512,7 @@ func (m *Module) ReportNotReceived(ctx context.Context, in ReportNotReceivedInpu
 	return m.afterSale.ReportNotReceived(ctx, in)
 }
 
-func (m *Module) WithdrawAfterSale(ctx context.Context, buyerID ids.BuyerID, id uuid.UUID) error {
+func (m *Module) WithdrawAfterSale(ctx context.Context, buyerID ids.BuyerID, id ids.AfterSaleCaseID) error {
 	return m.afterSale.WithdrawAfterSale(ctx, buyerID, id)
 }
 

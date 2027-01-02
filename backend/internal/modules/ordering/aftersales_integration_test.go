@@ -58,7 +58,7 @@ func (f *lifecycleFixture) requestReturn(t *testing.T, o shippedOrder, reason Re
 
 func (f *lifecycleFixture) afterSale(t *testing.T, id uuid.UUID) AfterSale {
 	t.Helper()
-	v, err := f.ordering.AfterSale(context.Background(), id)
+	v, err := f.ordering.AfterSale(context.Background(), ids.From[ids.AfterSaleCaseID](id))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -216,7 +216,7 @@ func TestB8AfterSaleLimitsOpenRequestsAttemptsAndOwnership(t *testing.T) {
 	wantReason(t, err, apperr.ReasonAfterSaleAlreadyOpen)
 	_, err = f.ordering.RefundSellerOrder(ctx, RefundSellerOrderInput{StoreID: o.StoreID, OrderNo: o.No, Currency: "TWD", Amount: 1, Reason: "x"})
 	wantReason(t, err, apperr.ReasonAfterSaleAlreadyOpen)
-	wantNotFound(t, f.ordering.WithdrawAfterSale(ctx, other.BuyerID, first.UUID()))
+	wantNotFound(t, f.ordering.WithdrawAfterSale(ctx, other.BuyerID, ids.CaseOfReturnRequest(first)))
 	wantNotFound(t, f.ordering.RejectReturnRequest(ctx, ids.New[ids.StoreID](uuid.NewV7), first, "不"))
 	wantNotFound(t, f.ordering.ExtendReturnConfirmation(ctx, ids.New[ids.StoreID](uuid.NewV7), first))
 	for range 2 {
@@ -226,7 +226,7 @@ func TestB8AfterSaleLimitsOpenRequestsAttemptsAndOwnership(t *testing.T) {
 	}
 	second := f.requestReturn(t, o, ReturnReasonOther)
 	for range 2 {
-		if err := f.ordering.WithdrawAfterSale(ctx, o.Owner.BuyerID, second.UUID()); err != nil {
+		if err := f.ordering.WithdrawAfterSale(ctx, o.Owner.BuyerID, ids.CaseOfReturnRequest(second)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -537,7 +537,7 @@ func TestB8AfterSaleNotReceivedReportsAreCappedSoTheyCannotHoldThePayout(t *test
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := f.ordering.WithdrawAfterSale(ctx, o.Owner.BuyerID, id.UUID()); err != nil {
+		if err := f.ordering.WithdrawAfterSale(ctx, o.Owner.BuyerID, ids.CaseOfNotReceivedReport(id)); err != nil {
 			t.Fatal(err)
 		}
 	}

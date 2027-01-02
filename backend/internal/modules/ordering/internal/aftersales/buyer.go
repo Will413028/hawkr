@@ -273,8 +273,8 @@ func (s *Service) ReportNotReceived(ctx context.Context, in ReportNotReceivedInp
 	return id, nil
 }
 
-func (s *Service) WithdrawAfterSale(ctx context.Context, buyerID ids.BuyerID, id uuid.UUID) error {
-	ref, err := s.afterSaleRef(ctx, id, buyerIs(buyerID))
+func (s *Service) WithdrawAfterSale(ctx context.Context, buyerID ids.BuyerID, id ids.AfterSaleCaseID) error {
+	ref, err := s.afterSaleRef(ctx, id.UUID(), buyerIs(buyerID))
 	if err != nil {
 		return err
 	}
@@ -285,41 +285,41 @@ func (s *Service) WithdrawAfterSale(ctx context.Context, buyerID ids.BuyerID, id
 		}
 		q := s.q(ctx)
 		now := s.now()
-		kind := model.AfterSaleReturn
-		r, err := q.LockReturnRequest(ctx, ids.From[ids.ReturnRequestID](id))
+		locked, err := s.lockCase(ctx, id)
+		if err != nil {
+			return err
+		}
+		var kind model.AfterSaleType
 		switch {
-		case errors.Is(err, pgx.ErrNoRows):
-			report, err := s.lockReport(ctx, ids.From[ids.NotReceivedReportID](id))
-			if err != nil {
-				return err
-			}
+		case locked.report != nil:
+			report := locked.report
 			if model.NotReceivedStatus(report.Status) == model.NotReceivedWithdrawn {
 				return nil
 			}
 			if !model.NotReceivedStatus(report.Status).Open() || !now.Before(report.RespondDueAt) {
 				return statusInvalid()
 			}
-			if err := changed(q.WithdrawNotReceivedReport(ctx, store.WithdrawNotReceivedReportParams{ID: ids.From[ids.NotReceivedReportID](id), At: &now})); err != nil {
+			if err := changed(q.WithdrawNotReceivedReport(ctx, store.WithdrawNotReceivedReportParams{ID: report.ID, At: &now})); err != nil {
 				return err
 			}
 			kind = model.AfterSaleNotReceived
-		case err != nil:
-			return err
 		default:
+			r := locked.request
 			if model.ReturnStatus(r.Status) == model.ReturnWithdrawn {
 				return nil
 			}
 			if model.ReturnStatus(r.Status) != model.ReturnRequested || !now.Before(r.RespondDueAt) {
 				return statusInvalid()
 			}
-			if err := changed(q.WithdrawReturnRequest(ctx, store.WithdrawReturnRequestParams{ID: ids.From[ids.ReturnRequestID](id), At: &now})); err != nil {
+			if err := changed(q.WithdrawReturnRequest(ctx, store.WithdrawReturnRequestParams{ID: r.ID, At: &now})); err != nil {
 				return err
 			}
+			kind = model.AfterSaleReturn
 		}
 		if err := s.extendCompletion(ctx, o, model.CompletionAfterSaleClosed, now); err != nil {
 			return err
 		}
-		facts, err := s.openFacts(ctx, o, id, now)
+		facts, err := s.openFacts(ctx, o, id.UUID(), now)
 		if err != nil {
 			return err
 		}

@@ -5,6 +5,7 @@ type (
 	adminAuditLogEntity           struct{}
 	adminEntity                   struct{}
 	adminRoleEventEntity          struct{}
+	afterSaleCaseEntity           struct{}
 	afterSaleEvidenceEntity       struct{}
 	agentInterruptEntity          struct{}
 	agentRunEntity                struct{}
@@ -111,6 +112,7 @@ type (
 	AdminAuditLogID           = ID[adminAuditLogEntity]
 	AdminID                   = ID[adminEntity]
 	AdminRoleEventID          = ID[adminRoleEventEntity]
+	AfterSaleCaseID           = ID[afterSaleCaseEntity]
 	AfterSaleEvidenceID       = ID[afterSaleEvidenceEntity]
 	AgentInterruptID          = ID[agentInterruptEntity]
 	AgentRunID                = ID[agentRunEntity]

@@ -293,7 +293,7 @@ func TestReadsSayWhichAfterSaleRefundsWereRevoked(t *testing.T) {
 	id := f.requestReturn(t, o, ReturnReasonDefective)
 	read := func() *ReturnRequest {
 		t.Helper()
-		view, err := f.ordering.BuyerAfterSale(ctx, o.Owner.BuyerID, id.UUID())
+		view, err := f.ordering.BuyerAfterSale(ctx, o.Owner.BuyerID, ids.CaseOfReturnRequest(id))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -315,7 +315,7 @@ func TestReadsSayWhichAfterSaleRefundsWereRevoked(t *testing.T) {
 VALUES ($1, $2, $3, 'APPROVED', 'NOT_DELIVERED', now(), now(), now(), 1, now())`, report, n.ID, uuid.NewV7()); err != nil {
 		t.Fatal(err)
 	}
-	view, err := f.ordering.BuyerAfterSale(ctx, n.Owner.BuyerID, report)
+	view, err := f.ordering.BuyerAfterSale(ctx, n.Owner.BuyerID, ids.From[ids.AfterSaleCaseID](report))
 	if err != nil || !view.AfterSale.NotReceived.RefundRevoked {
 		t.Fatalf("撤銷的未收到 = %+v, %v", view.AfterSale.NotReceived, err)
 	}

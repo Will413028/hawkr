@@ -2,7 +2,6 @@ package model
 
 import (
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
@@ -22,7 +21,7 @@ type OrderCursor struct {
 
 type AfterSaleCursor struct {
 	CreatedAt time.Time
-	ID        uuid.UUID
+	ID        ids.AfterSaleCaseID
 }
 
 type OrderFilter struct {

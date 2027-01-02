@@ -54,7 +54,7 @@ func ParseColumns(sql string) []Column {
 	return out
 }
 
-func Problems(found []string, columns, exceptions, views map[string]string) []string {
+func Problems(found []string, columns, exceptions, views map[string]string, unions map[string][]string) []string {
 	var out []string
 	seen := map[string]bool{}
 	for _, name := range found {
@@ -84,6 +84,19 @@ func Problems(found []string, columns, exceptions, views map[string]string) []st
 		_, excepted := exceptions[source]
 		if !entity && !excepted {
 			out = append(out, "view 欄位 "+name+" 的來源 "+source+" 不在對照表或例外名單")
+		}
+	}
+	for name, sources := range unions {
+		if _, own := columns[name]; !own {
+			out = append(out, "聯集 view 欄位 "+name+" 有自己的種類，要列在對照表")
+		}
+		if len(sources) == 0 {
+			out = append(out, "聯集 view 欄位 "+name+" 沒有列來源")
+		}
+		for _, source := range sources {
+			if _, entity := columns[source]; !entity {
+				out = append(out, "聯集 view 欄位 "+name+" 的來源 "+source+" 不在對照表")
+			}
 		}
 	}
 	slices.Sort(out)

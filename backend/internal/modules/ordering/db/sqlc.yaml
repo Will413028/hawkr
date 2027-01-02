@@ -42,7 +42,7 @@ sql:
           - column: "ordering.after_sale_cases.id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
-              type: "ReturnRequestID"
+              type: "AfterSaleCaseID"
           - column: "ordering.after_sale_cases.order_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"

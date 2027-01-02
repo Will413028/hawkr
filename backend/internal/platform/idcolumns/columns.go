@@ -338,6 +338,7 @@ var Columns = map[string]string{
 	"offboarding.request_attempts.id":                                  "RequestAttemptID",
 	"offboarding.request_attempts.operator_admin_id":                   "AdminID",
 	"offboarding.request_attempts.request_id":                          "DeletionRequestID",
+	"ordering.after_sale_cases.id":                                     "AfterSaleCaseID",
 	"ordering.after_sale_evidence.asset_id":                            "AssetID",
 	"ordering.after_sale_evidence.id":                                  "AfterSaleEvidenceID",
 	"ordering.after_sale_evidence.not_received_report_id":              "NotReceivedReportID",
@@ -661,7 +662,6 @@ var Exceptions = map[string]string{
 }
 
 var ViewColumns = map[string]string{
-	"ordering.after_sale_cases.id":                "ordering.return_requests.id",
 	"ordering.after_sale_cases.order_id":          "ordering.return_requests.order_id",
 	"ordering.order_refunds.buyer_id":             "ordering.orders.buyer_id",
 	"ordering.order_refunds.id":                   "ordering.orders.id",
@@ -679,4 +679,8 @@ var ViewColumns = map[string]string{
 	"seller.store_requirement_flags.store_id":     "seller.stores.store_id",
 }
 
-var Converted = []string{"AccountID", "AdminID", "AssetID", "StoreID", "BuyerID", "SkuID", "ProductID", "OrderID", "MeasureID", "AuthorityOrderID", "CaseID", "ReportID", "CaseInquiryID", "MeasureRequestID", "BankEntryID", "MatchReviewID", "MatchCorrectionID", "MatchEventID", "ImageClearanceID", "CategoryID", "CollectionID", "VoucherID", "ShippingOptionID", "ShippingProfileID", "OrderItemID", "QuoteAcceptanceID", "SessionID", "DelegationSessionID", "ShippingZoneID", "StockOperationID", "CampaignID", "CouponRedemptionLogID", "AfterSaleEvidenceID", "CancellationID", "CheckoutID", "NotReceivedReportID", "OrderShippingProfileID", "ReturnRequestID", "SellerRefundID", "ShipmentID", "DisputeID", "EarningsEntryID", "ExternalPayoutID", "MovementID", "PaymentAttemptID", "PaymentID", "PaymentOrderID", "RefundAttemptID", "RefundClosureID", "RefundDuplicateID", "RefundID"}
+var UnionViewColumns = map[string][]string{
+	"ordering.after_sale_cases.id": {"ordering.not_received_reports.id", "ordering.return_requests.id"},
+}
+
+var Converted = []string{"AccountID", "AdminID", "AssetID", "StoreID", "BuyerID", "SkuID", "ProductID", "OrderID", "MeasureID", "AuthorityOrderID", "CaseID", "ReportID", "CaseInquiryID", "MeasureRequestID", "BankEntryID", "MatchReviewID", "MatchCorrectionID", "MatchEventID", "ImageClearanceID", "CategoryID", "CollectionID", "VoucherID", "ShippingOptionID", "ShippingProfileID", "OrderItemID", "QuoteAcceptanceID", "SessionID", "DelegationSessionID", "ShippingZoneID", "StockOperationID", "CampaignID", "CouponRedemptionLogID", "AfterSaleEvidenceID", "CancellationID", "CheckoutID", "NotReceivedReportID", "OrderShippingProfileID", "ReturnRequestID", "AfterSaleCaseID", "SellerRefundID", "ShipmentID", "DisputeID", "EarningsEntryID", "ExternalPayoutID", "MovementID", "PaymentAttemptID", "PaymentID", "PaymentOrderID", "RefundAttemptID", "RefundClosureID", "RefundDuplicateID", "RefundID"}

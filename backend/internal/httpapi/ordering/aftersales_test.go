@@ -346,10 +346,10 @@ func TestAfterSaleMessagesOfAnOrderWithoutPersonalDataOmitIt(t *testing.T) {
 	order := modordering.Order{ID: ids.New[ids.OrderID](uuid.NewV7), OrderNo: "O1", Currency: "TWD", PersonalDataClearedAt: &at}
 	evidence := []modordering.AfterSaleEvidence{{ID: ids.New[ids.AfterSaleEvidenceID](uuid.NewV7), Role: modordering.EvidenceBuyerClaim}}
 	for name, a := range map[string]modordering.AfterSale{
-		"return": {ID: uuid.NewV7(), OrderNo: "O1", Type: modordering.AfterSaleReturn, Return: &modordering.ReturnRequest{
+		"return": {ID: ids.New[ids.AfterSaleCaseID](uuid.NewV7), OrderNo: "O1", Type: modordering.AfterSaleReturn, Return: &modordering.ReturnRequest{
 			Description: "壞了", ReturnAddress: &modordering.ShippingRecipient{ReceiverName: "店"}, Evidence: evidence, Label: &evidence[0],
 		}},
-		"not received": {ID: uuid.NewV7(), OrderNo: "O1", Type: modordering.AfterSaleNotReceived, NotReceived: &modordering.NotReceivedReport{Description: "沒收到"}},
+		"not received": {ID: ids.New[ids.AfterSaleCaseID](uuid.NewV7), OrderNo: "O1", Type: modordering.AfterSaleNotReceived, NotReceived: &modordering.NotReceivedReport{Description: "沒收到"}},
 	} {
 		got, err := toAfterSale(order, a, nil, false)
 		if err != nil {
@@ -386,8 +386,8 @@ func TestAfterSaleMessagesSayTheRefundWasRevoked(t *testing.T) {
 	order := modordering.Order{ID: ids.New[ids.OrderID](uuid.NewV7), OrderNo: "O1", Currency: "TWD"}
 	for _, revoked := range []bool{true, false} {
 		for name, a := range map[string]modordering.AfterSale{
-			"return":       {ID: uuid.NewV7(), OrderNo: "O1", Type: modordering.AfterSaleReturn, Return: &modordering.ReturnRequest{Status: modordering.ReturnReceived, RefundRevoked: revoked}},
-			"not received": {ID: uuid.NewV7(), OrderNo: "O1", Type: modordering.AfterSaleNotReceived, NotReceived: &modordering.NotReceivedReport{Status: modordering.NotReceivedApproved, RefundRevoked: revoked}},
+			"return":       {ID: ids.New[ids.AfterSaleCaseID](uuid.NewV7), OrderNo: "O1", Type: modordering.AfterSaleReturn, Return: &modordering.ReturnRequest{Status: modordering.ReturnReceived, RefundRevoked: revoked}},
+			"not received": {ID: ids.New[ids.AfterSaleCaseID](uuid.NewV7), OrderNo: "O1", Type: modordering.AfterSaleNotReceived, NotReceived: &modordering.NotReceivedReport{Status: modordering.NotReceivedApproved, RefundRevoked: revoked}},
 		} {
 			if got := toAfterSaleSummary(a).GetRefundRevoked(); got != revoked {
 				t.Errorf("%s 摘要 refund_revoked = %v，要 %v", name, got, revoked)
