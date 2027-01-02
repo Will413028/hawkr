@@ -59,7 +59,7 @@ func scansInto(oid uint32, t reflect.Type) bool {
 	case pgtype.BoolOID:
 		return t.Kind() == reflect.Bool
 	case pgtype.UUIDOID:
-		return t == reflect.TypeOf(uuid.UUID{})
+		return t == reflect.TypeFor[uuid.UUID]() || reflect.PointerTo(t).Implements(reflect.TypeFor[pgtype.UUIDScanner]())
 	case pgtype.TimestamptzOID:
 		return t == reflect.TypeOf(time.Time{})
 	}
