@@ -46,14 +46,14 @@ type paidCancel struct {
 	actor     *delegatedactor.Actor
 }
 
-func (s *Service) ListPaidStoreOrderIDs(ctx context.Context, storeID ids.StoreID, after uuid.UUID, limit int) ([]uuid.UUID, error) {
+func (s *Service) ListPaidStoreOrderIDs(ctx context.Context, storeID ids.StoreID, after ids.OrderID, limit int) ([]ids.OrderID, error) {
 	if storeID.IsZero() || limit < 1 || limit > sweepBatchSize {
 		return nil, apperr.DeveloperOnly(apperr.KindInvalidInput, "invalid store id or batch size")
 	}
 	return s.q(ctx).ListPaidStoreOrderIDs(ctx, store.ListPaidStoreOrderIDsParams{StoreID: storeID, AfterID: after, BatchSize: int32(limit)})
 }
 
-func (s *Service) CancelTerminatedStoreOrder(ctx context.Context, storeID ids.StoreID, orderID uuid.UUID) error {
+func (s *Service) CancelTerminatedStoreOrder(ctx context.Context, storeID ids.StoreID, orderID ids.OrderID) error {
 	if _, ok := db.TxFrom(ctx); !ok {
 		return errors.New("ordering：CancelTerminatedStoreOrder 必須在 transaction 內呼叫")
 	}
@@ -174,7 +174,7 @@ func (s *Service) cancelledBy(ctx context.Context, orderNo string, role model.Ca
 func (s *Service) cancelPaid(ctx context.Context, o order, c paidCancel) error {
 	var stock []catalog.StockItem
 	if model.SourceKind(o.SourceKind) == model.SourceCatalog && o.CheckoutID != nil {
-		rows, err := s.q(ctx).ListCatalogItemsByOrderIDs(ctx, []uuid.UUID{o.ID})
+		rows, err := s.q(ctx).ListCatalogItemsByOrderIDs(ctx, []uuid.UUID{o.ID.UUID()})
 		if err != nil {
 			return err
 		}

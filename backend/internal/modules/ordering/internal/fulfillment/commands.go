@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 const refundKeyBatchSize = 500
@@ -49,7 +50,7 @@ func (s *Service) resubmitPaymentCommandsPage(ctx context.Context, before uuid.U
 			ID: r.ID, OrderNo: r.OrderNo, Status: model.Status(r.Status), Currency: r.Currency, PayableAmount: r.PayableAmount, PaidAt: r.PaidAt, CancelledAt: r.CancelledAt,
 		}
 	}
-	return s.nextPage(len(rows), rows[len(rows)-1].ID), s.resubmitPaymentCommands(ctx, orders, committedUntil)
+	return s.nextPage(len(rows), rows[len(rows)-1].ID.UUID()), s.resubmitPaymentCommands(ctx, orders, committedUntil)
 }
 
 func (s *Service) resubmitPaymentCommands(ctx context.Context, orders []model.Order, committedUntil time.Time) error {
@@ -111,11 +112,11 @@ func (s *Service) unacceptedSubjects(ctx context.Context, orders []model.Order, 
 	if len(subjects) == 0 {
 		return nil, nil
 	}
-	ids := make([]uuid.UUID, len(orders))
+	orderIDs := make([]ids.OrderID, len(orders))
 	for i, o := range orders {
-		ids[i] = o.ID
+		orderIDs[i] = o.ID
 	}
-	sources, err := s.q(ctx).ListUnacceptedRefundSources(ctx, ids)
+	sources, err := s.q(ctx).ListUnacceptedRefundSources(ctx, ids.UUIDs(orderIDs))
 	if err != nil {
 		return nil, err
 	}

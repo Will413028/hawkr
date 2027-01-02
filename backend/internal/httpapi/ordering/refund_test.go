@@ -14,6 +14,7 @@ import (
 	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	modordering "github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -37,7 +38,7 @@ func refundRequest() *pb.RefundSellerOrderRequest {
 func refundingFixture(t *testing.T) (*queryFixture, *countingRefunds) {
 	t.Helper()
 	f := newQueryFixture(t)
-	f.m.detail.Order = modordering.Order{ID: uuid.NewV7(), Currency: "TWD"}
+	f.m.detail.Order = modordering.Order{ID: ids.New[ids.OrderID](uuid.NewV7), Currency: "TWD"}
 	m := &countingRefunds{fakeModule: f.m}
 	f.app.m = m
 	return f, m

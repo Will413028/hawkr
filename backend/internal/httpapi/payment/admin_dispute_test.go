@@ -145,7 +145,7 @@ func TestDisputeWriteHandlersPassTheInputAndTheCallingAdmin(t *testing.T) {
 	if _, err := h.SetPaymentDisputeAbsorbed(ctx, connect.NewRequest(&adminpb.SetPaymentDisputeAbsorbedRequest{DisputeId: id.String(), PlatformAbsorbed: true, Reason: "承擔"})); err != nil {
 		t.Fatal(err)
 	}
-	if len(m.disputeCalls) != 2 || m.disputeCalls[0].id != id || m.disputeCalls[0].orderID != order || m.disputeCalls[0].reason != "指定" || m.disputeCalls[0].actor.AdminID != idfixture.Admin(77) ||
+	if len(m.disputeCalls) != 2 || m.disputeCalls[0].id != id || m.disputeCalls[0].paymentOrderID != order || m.disputeCalls[0].reason != "指定" || m.disputeCalls[0].actor.AdminID != idfixture.Admin(77) ||
 		m.disputeCalls[1].id != id || !m.disputeCalls[1].absorbed || m.disputeCalls[1].reason != "承擔" || m.disputeCalls[1].actor.AdminID != idfixture.Admin(77) {
 		t.Fatalf("calls = %+v", m.disputeCalls)
 	}

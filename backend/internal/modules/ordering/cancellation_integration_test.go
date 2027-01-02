@@ -57,7 +57,7 @@ func (p *refundPayments) CreatePaymentRefund(_ context.Context, in payment.Refun
 	return payment.PaymentRefund{RequestKey: in.RequestKey}, nil
 }
 
-func (f *lifecycleFixture) cancellationRows(t *testing.T, orderID uuid.UUID) (n int, role, reason, remark string) {
+func (f *lifecycleFixture) cancellationRows(t *testing.T, orderID ids.OrderID) (n int, role, reason, remark string) {
 	t.Helper()
 	if err := f.d.Pool().QueryRow(context.Background(), `SELECT count(*), COALESCE(max(role), ''), COALESCE(max(reason_code), ''), COALESCE(max(remark), '') FROM ordering.cancellations WHERE order_id = $1`, orderID).Scan(&n, &role, &reason, &remark); err != nil {
 		t.Fatal(err)
@@ -96,7 +96,7 @@ func (f *lifecycleFixture) quoteOrder(t *testing.T, key string) fulfillmentOrder
 		t.Fatal(err)
 	}
 	f.payOnly(t, CreatedOrder{OrderNo: res.OrderNo, PayableAmount: res.PayableAmount})
-	var id uuid.UUID
+	var id ids.OrderID
 	if err := f.d.Pool().QueryRow(ctx, `SELECT id FROM ordering.orders WHERE order_no = $1`, res.OrderNo).Scan(&id); err != nil {
 		t.Fatal(err)
 	}

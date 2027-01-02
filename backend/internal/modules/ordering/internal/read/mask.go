@@ -23,7 +23,7 @@ func (s *Service) StoreEvidenceHidden(ctx context.Context, evidenceID uuid.UUID)
 	if err != nil {
 		return false, err
 	}
-	rows, err := s.q(ctx).ListOrdersByIDs(ctx, []uuid.UUID{orderID})
+	rows, err := s.q(ctx).ListOrdersByIDs(ctx, []uuid.UUID{orderID.UUID()})
 	if err != nil || len(rows) == 0 {
 		return false, err
 	}

@@ -29,7 +29,7 @@ func storeReturnAddress(p seller.Profile) (model.ShippingRecipient, bool) {
 	return out, true
 }
 
-func (s *Service) ReleaseOrderEvidence(ctx context.Context, orderID uuid.UUID) error {
+func (s *Service) ReleaseOrderEvidence(ctx context.Context, orderID ids.OrderID) error {
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
 		rows, err := q.ListOrderAfterSaleAssets(ctx, orderID)

@@ -4,7 +4,6 @@ import (
 	"context"
 	"slices"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/store"
@@ -115,52 +114,52 @@ func (s *Service) erasableBuyers(ctx context.Context, rows []store.OrderingOrder
 	return out, nil
 }
 
-func (s *Service) facts(ctx context.Context, rows []store.OrderingOrder) (map[uuid.UUID]facts, error) {
-	ids := make([]uuid.UUID, len(rows))
+func (s *Service) facts(ctx context.Context, rows []store.OrderingOrder) (map[ids.OrderID]facts, error) {
+	orderIDs := make([]ids.OrderID, len(rows))
 	orderNos := make([]string, len(rows))
 	orders := make([]model.Order, len(rows))
-	idByNo := make(map[string]uuid.UUID, len(rows))
+	idByNo := make(map[string]ids.OrderID, len(rows))
 	for i, o := range rows {
-		ids[i], orderNos[i], idByNo[o.OrderNo] = o.ID, o.OrderNo, o.ID
+		orderIDs[i], orderNos[i], idByNo[o.OrderNo] = o.ID, o.OrderNo, o.ID
 		orders[i] = model.Order{
 			ID: o.ID, OrderNo: o.OrderNo, Status: model.Status(o.Status), Currency: o.Currency, PayableAmount: o.PayableAmount,
 			PaidAt: o.PaidAt, CancelledAt: o.CancelledAt,
 		}
 	}
-	out := make(map[uuid.UUID]facts, len(rows))
-	update := func(id uuid.UUID, change func(*facts)) {
+	out := make(map[ids.OrderID]facts, len(rows))
+	update := func(id ids.OrderID, change func(*facts)) {
 		f := out[id]
 		change(&f)
 		out[id] = f
 	}
-	ended := func(id uuid.UUID, at *time.Time) {
+	ended := func(id ids.OrderID, at *time.Time) {
 		if at != nil {
 			update(id, func(f *facts) { f.afterSaleEnds = append(f.afterSaleEnds, *at) })
 		}
 	}
 	q := s.q(ctx)
-	open, err := q.ListOrderIDsWithOpenAfterSale(ctx, ids)
+	open, err := q.ListOrderIDsWithOpenAfterSale(ctx, ids.UUIDs(orderIDs))
 	if err != nil {
 		return nil, err
 	}
 	for _, id := range open {
 		update(id, func(f *facts) { f.openAfterSale = true })
 	}
-	returns, err := q.ListOrderReturnRequests(ctx, ids)
+	returns, err := q.ListOrderReturnRequests(ctx, ids.UUIDs(orderIDs))
 	if err != nil {
 		return nil, err
 	}
 	for _, r := range returns {
 		ended(r.OrderID, r.ClosedAt)
 	}
-	reports, err := q.ListOrderNotReceivedReports(ctx, ids)
+	reports, err := q.ListOrderNotReceivedReports(ctx, ids.UUIDs(orderIDs))
 	if err != nil {
 		return nil, err
 	}
 	for _, r := range reports {
 		ended(r.OrderID, r.ClosedAt)
 	}
-	sellerRefunds, err := q.ListOrderSellerRefunds(ctx, ids)
+	sellerRefunds, err := q.ListOrderSellerRefunds(ctx, ids.UUIDs(orderIDs))
 	if err != nil {
 		return nil, err
 	}

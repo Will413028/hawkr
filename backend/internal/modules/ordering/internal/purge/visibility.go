@@ -13,7 +13,7 @@ import (
 )
 
 func (s *Service) SyncVisibilityPage(ctx context.Context, buyerID ids.BuyerID, after uuid.UUID) (*uuid.UUID, error) {
-	rows, err := s.q(ctx).ListDeactivatedBuyerOrders(ctx, store.ListDeactivatedBuyerOrdersParams{AfterID: after, BuyerID: db.NullID(buyerID.UUID()), BatchSize: s.d.BatchSize})
+	rows, err := s.q(ctx).ListDeactivatedBuyerOrders(ctx, store.ListDeactivatedBuyerOrdersParams{AfterID: ids.From[ids.OrderID](after), BuyerID: db.NullID(buyerID.UUID()), BatchSize: s.d.BatchSize})
 	if err != nil || len(rows) == 0 {
 		return nil, err
 	}
@@ -38,10 +38,11 @@ func (s *Service) SyncVisibilityPage(ctx context.Context, buyerID ids.BuyerID, a
 	if len(rows) < int(s.d.BatchSize) {
 		return nil, errors.Join(errs...)
 	}
-	return &orders[len(orders)-1].ID, errors.Join(errs...)
+	next := orders[len(orders)-1].ID.UUID()
+	return &next, errors.Join(errs...)
 }
 
-func (s *Service) setRecipientHidden(ctx context.Context, orderID uuid.UUID) error {
+func (s *Service) setRecipientHidden(ctx context.Context, orderID ids.OrderID) error {
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
 		locked, err := q.LockOrderForPurge(ctx, orderID)

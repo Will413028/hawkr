@@ -54,16 +54,16 @@ type fakeReads struct {
 	revealed   []adminaudit.Actor
 	revealErr  error
 	grounds    []modordering.RevealGrounds
-	refunds    map[uuid.UUID][]modordering.OrderRefund
-	afterSales map[uuid.UUID]modordering.AfterSales
+	refunds    map[ids.OrderID][]modordering.OrderRefund
+	afterSales map[ids.OrderID]modordering.AfterSales
 	AfterSales
 }
 
-func (f *fakeReads) OrderAfterSales(context.Context, []uuid.UUID) (map[uuid.UUID]modordering.AfterSales, error) {
+func (f *fakeReads) OrderAfterSales(context.Context, []ids.OrderID) (map[ids.OrderID]modordering.AfterSales, error) {
 	return f.afterSales, nil
 }
 
-func (f *fakeReads) OrderRefunds(context.Context, []modordering.Order) (map[uuid.UUID][]modordering.OrderRefund, error) {
+func (f *fakeReads) OrderRefunds(context.Context, []modordering.Order) (map[ids.OrderID][]modordering.OrderRefund, error) {
 	return f.refunds, nil
 }
 
@@ -226,7 +226,7 @@ const sampleBuyerNote = "call 0987654321 first"
 func sampleOrder() modordering.Order {
 	product := ids.New[ids.ProductID](uuid.NewV7)
 	o := modordering.Order{
-		ID: uuid.NewV7(), OrderNo: "O1", BuyerID: idfixture.Buyer(50), StoreID: idfixture.Store(700), Source: modordering.SourceCatalog, Status: modordering.StatusPaid, Currency: "TWD",
+		ID: ids.New[ids.OrderID](uuid.NewV7), OrderNo: "O1", BuyerID: idfixture.Buyer(50), StoreID: idfixture.Store(700), Source: modordering.SourceCatalog, Status: modordering.StatusPaid, Currency: "TWD",
 		PayableAmount: 120, BuyerNote: sampleBuyerNote, PlacedAt: time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC),
 		Items: []modordering.OrderLine{{ID: uuid.NewV7(), ProductID: &product, ProductTitle: "tea", Quantity: 1}},
 	}
@@ -254,7 +254,7 @@ func newQueryFixture(t *testing.T) *queryFixture {
 	}
 	f := &queryFixture{m: &fakeModule{}, acting: &fakeActing{storeID: idfixture.Store(700)}, delegated: &fakeDelegated{}, products: &fakeProducts{}, reviews: &fakeReviews{}}
 	o := sampleOrder()
-	f.m.page = modordering.OrderPage{Orders: []modordering.Order{o}, Next: &modordering.OrderCursor{PlacedAt: o.PlacedAt, ID: o.ID}}
+	f.m.page = modordering.OrderPage{Orders: []modordering.Order{o}, Next: &modordering.OrderCursor{PlacedAt: o.PlacedAt, ID: o.ID.UUID()}}
 	f.m.detail = modordering.OrderDetail{Order: o}
 	shop := "shop"
 	cards := &fakeCards{cards: []seller.StoreCard{{StoreID: idfixture.Store(700), Name: &shop}}}
@@ -330,7 +330,7 @@ func TestBuyerReadsUseTheResolvedBuyerAndShowStoreAndImages(t *testing.T) {
 		t.Fatalf("buyers asked = %v", f.m.buyerAsked)
 	}
 	_, err = f.app.ListOrders(accessCtx("ListOrders", ctx), connect.NewRequest(&pb.ListOrdersRequest{PageToken: list.Msg.GetNextPageToken()}))
-	if err != nil || f.m.after == nil || f.m.after.ID != f.m.page.Orders[0].ID || !f.m.after.PlacedAt.Equal(f.m.page.Orders[0].PlacedAt) {
+	if err != nil || f.m.after == nil || f.m.after.ID != f.m.page.Orders[0].ID.UUID() || !f.m.after.PlacedAt.Equal(f.m.page.Orders[0].PlacedAt) {
 		t.Fatalf("cursor = %+v, %v", f.m.after, err)
 	}
 	_, err = f.app.ListOrders(accessCtx("ListOrders", ctx), connect.NewRequest(&pb.ListOrdersRequest{
@@ -350,7 +350,7 @@ func TestEveryOrderReadCarriesTheRefundState(t *testing.T) {
 	ctx := accountCtx(idfixture.Account(5))
 	id := f.m.page.Orders[0].ID
 	f.m.detail.ID = id
-	f.m.refunds = map[uuid.UUID][]modordering.OrderRefund{id: {
+	f.m.refunds = map[ids.OrderID][]modordering.OrderRefund{id: {
 		{State: modordering.RefundStateNotCompleted, Amount: 120}, {State: modordering.RefundStateRefunded, Amount: 30},
 	}}
 	list, err := f.app.ListOrders(accessCtx("ListOrders", ctx), connect.NewRequest(&pb.ListOrdersRequest{}))
@@ -640,7 +640,7 @@ func TestAdminAfterSaleDetailsStayMaskedUntilRevealed(t *testing.T) {
 	o.Status = modordering.StatusShipped
 	returnID, sellerRefundID, claim, inspection := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	reads := &fakeReads{
-		refunds: map[uuid.UUID][]modordering.OrderRefund{o.ID: {
+		refunds: map[ids.OrderID][]modordering.OrderRefund{o.ID: {
 			{SourceID: returnID, State: modordering.RefundStateNotCompleted, Amount: 40},
 			{SourceID: sellerRefundID, State: modordering.RefundStateInProgress, Amount: 5},
 		}},

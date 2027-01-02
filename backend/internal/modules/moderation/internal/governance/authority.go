@@ -382,7 +382,7 @@ func (s *Service) CreateAuthorityOrder(ctx context.Context, in sanction.CreateAu
 			}
 			if len(t.ProductIDs) > 0 {
 				if err := s.d.Evidence.CaptureOrderEvidence(ctx, contentaction.OrderCapture{
-					OrderID: row.ID, AccountID: t.AccountID, StoreID: t.StoreID, ProductIDs: productIDs, HoldUntil: row.HoldUntil,
+					AuthorityOrderID: row.ID, AccountID: t.AccountID, StoreID: t.StoreID, ProductIDs: productIDs, HoldUntil: row.HoldUntil,
 				}); err != nil {
 					return &sanction.AuthorityOrderTargetEventError{TargetPosition: i, Err: err}
 				}
@@ -515,7 +515,7 @@ func (s *Service) holdExtended(ctx context.Context, order sanction.AuthorityOrde
 		productIDs = append(productIDs, idList...)
 	}
 	slices.SortFunc(productIDs, ids.ProductID.Compare)
-	missing, err := s.d.Evidence.ExtendOrderEvidence(ctx, contentaction.OrderHold{OrderID: order.ID, HoldUntil: until, ProductIDs: slices.Compact(productIDs)})
+	missing, err := s.d.Evidence.ExtendOrderEvidence(ctx, contentaction.OrderHold{AuthorityOrderID: order.ID, HoldUntil: until, ProductIDs: slices.Compact(productIDs)})
 	if err != nil {
 		return err
 	}
@@ -832,17 +832,17 @@ func (s *Service) RevokeAuthorityOrder(ctx context.Context, in sanction.RevokeAu
 	return result, err
 }
 
-func (s *Service) auditOrder(ctx context.Context, adminID ids.AdminID, action string, orderID uuid.UUID, detail map[string]any) error {
+func (s *Service) auditOrder(ctx context.Context, adminID ids.AdminID, action string, authorityOrderID uuid.UUID, detail map[string]any) error {
 	return s.d.Audit.Record(ctx, adminaudit.Entry{
-		Actor: adminaudit.Actor{AdminID: adminID, Action: action}, TargetType: "authority_order", TargetID: orderID.String(), Detail: detail,
+		Actor: adminaudit.Actor{AdminID: adminID, Action: action}, TargetType: "authority_order", TargetID: authorityOrderID.String(), Detail: detail,
 	})
 }
 
-func (s *Service) RecordAuthorityOrderMissingEvidence(ctx context.Context, orderID uuid.UUID, productIDs []ids.ProductID) error {
+func (s *Service) RecordAuthorityOrderMissingEvidence(ctx context.Context, authorityOrderID uuid.UUID, productIDs []ids.ProductID) error {
 	if _, ok := db.TxFrom(ctx); !ok {
 		return errors.New("seller：RecordAuthorityOrderMissingEvidence 必須在 transaction 內呼叫")
 	}
-	return store.New(s.d.DB.Conn(ctx)).InsertAuthorityOrderMissingEvidence(ctx, store.InsertAuthorityOrderMissingEvidenceParams{OrderID: orderID, ProductIds: ids.UUIDs(productIDs)})
+	return store.New(s.d.DB.Conn(ctx)).InsertAuthorityOrderMissingEvidence(ctx, store.InsertAuthorityOrderMissingEvidenceParams{OrderID: authorityOrderID, ProductIds: ids.UUIDs(productIDs)})
 }
 
 func (s *Service) AuthorityOrder(ctx context.Context, id uuid.UUID) (sanction.AdminAuthorityOrder, error) {

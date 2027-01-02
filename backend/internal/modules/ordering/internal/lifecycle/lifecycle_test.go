@@ -90,7 +90,7 @@ type fakeRepo struct {
 	paymentRows  []store.ListOrdersForPaymentRow
 	paymentReads int
 	ordersByNo   map[string]store.GetOrderForUpdateByOrderNoRow
-	markedPaid   []uuid.UUID
+	markedPaid   []ids.OrderID
 	paidEvents   []model.OrderPaid
 	expiredRows  []store.ListExpiredPendingOrdersRow
 	byCheckout   map[uuid.UUID][]store.ListPendingOrdersByCheckoutIDRow
@@ -99,11 +99,11 @@ type fakeRepo struct {
 	cancels      []store.InsertCancellationParams
 	cancelEvts   []model.OrderCancelled
 	checkoutPaid []uuid.UUID
-	reopened     []uuid.UUID
+	reopened     []ids.OrderID
 	accepted     []store.MarkRefundAcceptedParams
 }
 
-func (f *fakeRepo) ReopenCancellationRefund(_ context.Context, orderID uuid.UUID) error {
+func (f *fakeRepo) ReopenCancellationRefund(_ context.Context, orderID ids.OrderID) error {
 	f.reopened = append(f.reopened, orderID)
 	return nil
 }
@@ -173,11 +173,11 @@ func (f *fakeRepo) ListPendingOrdersByCheckoutID(_ context.Context, checkoutID *
 	return f.byCheckout[*checkoutID], nil
 }
 
-func (f *fakeRepo) GetPendingOrderByID(context.Context, uuid.UUID) (store.GetPendingOrderByIDRow, error) {
+func (f *fakeRepo) GetPendingOrderByID(context.Context, ids.OrderID) (store.GetPendingOrderByIDRow, error) {
 	return store.GetPendingOrderByIDRow{}, pgx.ErrNoRows
 }
 
-func (f *fakeRepo) ListCatalogItemsByOrderIDs(context.Context, []uuid.UUID) ([]store.ListCatalogItemsByOrderIDsRow, error) {
+func (f *fakeRepo) ListCatalogItemsByOrderIDs(context.Context, []ids.OrderID) ([]store.ListCatalogItemsByOrderIDsRow, error) {
 	return f.itemsByID, nil
 }
 
@@ -188,7 +188,7 @@ func (f *fakeRepo) CancelPendingOrdersByIDs(ctx context.Context, arg store.Cance
 	}
 	out := make([]store.CancelPendingOrdersByIDsRow, len(arg.Ids))
 	for i, id := range arg.Ids {
-		out[i] = store.CancelPendingOrdersByIDsRow{ID: id}
+		out[i] = store.CancelPendingOrdersByIDsRow{ID: ids.From[ids.OrderID](id)}
 	}
 	return out, nil
 }
@@ -231,7 +231,7 @@ func TestOnPaymentChangedHandlesMismatchPaidIdempotencyAndCancelledRefund(t *tes
 	r := newFakeRepo()
 	j := &recordingJobs{}
 
-	idPendingOK, idMismatch, idPaid, idCancelled := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	idPendingOK, idMismatch, idPaid, idCancelled := ids.New[ids.OrderID](uuid.NewV7), ids.New[ids.OrderID](uuid.NewV7), ids.New[ids.OrderID](uuid.NewV7), ids.New[ids.OrderID](uuid.NewV7)
 	r.ordersByNo = map[string]store.GetOrderForUpdateByOrderNoRow{
 		"O-OK":       {ID: idPendingOK, OrderNo: "O-OK", BuyerID: idfixture.Buyer(1), StoreID: idfixture.Store(11), Status: string(model.StatusPendingPayment), Currency: "TWD", PayableAmount: 500, HandlingDays: 2},
 		"O-MISMATCH": {ID: idMismatch, OrderNo: "O-MISMATCH", BuyerID: idfixture.Buyer(1), StoreID: idfixture.Store(12), Status: string(model.StatusPendingPayment), Currency: "TWD", PayableAmount: 600, HandlingDays: 2},
@@ -286,7 +286,7 @@ func TestOnPaymentChangedHandlesMismatchPaidIdempotencyAndCancelledRefund(t *tes
 	if got := refundArgs(j); !slices.Equal(got, want) {
 		t.Fatalf("refund args = %+v, want %+v (never refund O-OK or O-PAID)", got, want)
 	}
-	if !slices.Equal(r.reopened, []uuid.UUID{idCancelled}) {
+	if !slices.Equal(r.reopened, []ids.OrderID{idCancelled}) {
 		t.Fatalf("reopened cancellations = %v, want only the cancelled order %v", r.reopened, idCancelled)
 	}
 }
@@ -344,7 +344,7 @@ func TestOnPaymentChangedRefundsOnlyTheMismatchedOrderOfAMultiStorePayment(t *te
 	now := time.Date(2026, 12, 10, 8, 10, 0, 0, time.UTC)
 	r := newFakeRepo()
 	j := &recordingJobs{}
-	idA, idB, idC := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	idA, idB, idC := ids.New[ids.OrderID](uuid.NewV7), ids.New[ids.OrderID](uuid.NewV7), ids.New[ids.OrderID](uuid.NewV7)
 	r.ordersByNo = map[string]store.GetOrderForUpdateByOrderNoRow{
 		"O-A": {ID: idA, OrderNo: "O-A", BuyerID: idfixture.Buyer(1), StoreID: idfixture.Store(11), Status: string(model.StatusPendingPayment), Currency: "TWD", PayableAmount: 500, HandlingDays: 2},
 		"O-B": {ID: idB, OrderNo: "O-B", BuyerID: idfixture.Buyer(1), StoreID: idfixture.Store(12), Status: string(model.StatusPendingPayment), Currency: "TWD", PayableAmount: 600, HandlingDays: 2},
@@ -376,7 +376,7 @@ func TestOnPaymentChangedRefundsOnlyTheMismatchedOrderOfAMultiStorePayment(t *te
 	if err := svc.OnPaymentChanged(context.Background(), evt); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(r.markedPaid, []uuid.UUID{idA, idC}) {
+	if !slices.Equal(r.markedPaid, []ids.OrderID{idA, idC}) {
 		t.Fatalf("markedPaid = %v, want [%v %v]", r.markedPaid, idA, idC)
 	}
 	if got := refundArgs(j); !slices.Equal(got, []SubmitRefundArgs{want}) {
@@ -401,7 +401,7 @@ func TestOnPaymentChangedRefundsOnlyTheMismatchedOrderOfAMultiStorePayment(t *te
 func TestCancelPendingByBuyerLeavesAGroupThatKeepsChangingToTheCallerToReread(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 10, 8, 10, 0, 0, time.UTC)
-	checkoutID, orderID := uuid.NewV7(), uuid.NewV7()
+	checkoutID, orderID := uuid.NewV7(), ids.New[ids.OrderID](uuid.NewV7)
 	r := newFakeRepo()
 	r.byCheckout[checkoutID] = []store.ListPendingOrdersByCheckoutIDRow{{ID: orderID, OrderNo: "O1", CheckoutID: &checkoutID, BuyerID: idfixture.Buyer(1), StoreID: idfixture.Store(11)}}
 	attempts := 0
@@ -431,7 +431,7 @@ func TestCancelPendingByBuyerLeavesAGroupThatKeepsChangingToTheCallerToReread(t 
 func TestCancelPendingByBuyerRecordsTheBuyerReasonOnEveryOrderOfTheGroup(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 10, 8, 10, 0, 0, time.UTC)
-	checkoutID, first, second := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	checkoutID, first, second := uuid.NewV7(), ids.New[ids.OrderID](uuid.NewV7), ids.New[ids.OrderID](uuid.NewV7)
 	r := newFakeRepo()
 	r.byCheckout[checkoutID] = []store.ListPendingOrdersByCheckoutIDRow{
 		{ID: first, OrderNo: "O1", CheckoutID: &checkoutID, BuyerID: idfixture.Buyer(1), StoreID: idfixture.Store(11), PaymentDueAt: now.Add(time.Hour)},

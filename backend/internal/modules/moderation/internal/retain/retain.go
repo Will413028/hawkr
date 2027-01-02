@@ -27,9 +27,9 @@ type OrderTarget struct {
 	StoreID   *ids.StoreID
 }
 
-func (r *Retainer) OrderRegistered(ctx context.Context, orderID uuid.UUID, targets []OrderTarget, until time.Time) error {
+func (r *Retainer) OrderRegistered(ctx context.Context, authorityOrderID uuid.UUID, targets []OrderTarget, until time.Time) error {
 	return db.BeforeCommit(ctx, func(ctx context.Context) error {
-		holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: orderID}
+		holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: authorityOrderID}
 		for _, t := range targets {
 			subject := preservation.Account(t.AccountID)
 			if t.StoreID != nil {
@@ -43,9 +43,9 @@ func (r *Retainer) OrderRegistered(ctx context.Context, orderID uuid.UUID, targe
 	})
 }
 
-func (r *Retainer) OrderExtended(ctx context.Context, orderID uuid.UUID, until time.Time) error {
+func (r *Retainer) OrderExtended(ctx context.Context, authorityOrderID uuid.UUID, until time.Time) error {
 	return db.BeforeCommit(ctx, func(ctx context.Context) error {
-		holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: orderID}
+		holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: authorityOrderID}
 		if err := r.pres.SetUntil(ctx, preservation.OwnerSeller, holder, until); err != nil {
 			return err
 		}
@@ -53,9 +53,9 @@ func (r *Retainer) OrderExtended(ctx context.Context, orderID uuid.UUID, until t
 	})
 }
 
-func (r *Retainer) OrderRevoked(ctx context.Context, orderID uuid.UUID) error {
+func (r *Retainer) OrderRevoked(ctx context.Context, authorityOrderID uuid.UUID) error {
 	return db.BeforeCommit(ctx, func(ctx context.Context) error {
-		holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: orderID}
+		holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: authorityOrderID}
 		if err := r.pres.Release(ctx, preservation.OwnerSeller, holder); err != nil {
 			return err
 		}

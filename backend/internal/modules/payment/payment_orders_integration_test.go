@@ -28,7 +28,7 @@ func (f *chargeFixture) paidGroup(t *testing.T) Payment {
 	return p
 }
 
-func (f *chargeFixture) orderID(t *testing.T, orderNo string) uuid.UUID {
+func (f *chargeFixture) paymentOrderID(t *testing.T, orderNo string) uuid.UUID {
 	t.Helper()
 	return uuid.MustParse(f.text(t, "SELECT id::text FROM payment.payment_orders WHERE order_no = $1", orderNo))
 }
@@ -109,7 +109,7 @@ func TestTheSingleOrderPathStillResolvesByOrderNo(t *testing.T) {
 		t.Fatalf("放行=%+v", rel)
 	}
 	f.settle(t)
-	if mv := f.movements(t, "L-1"); len(mv) != 1 || mv[0].Amount != 100 || mv[0].Status != "SUCCEEDED" || f.orderID(t, "L-1") != p.Orders[0].ID {
+	if mv := f.movements(t, "L-1"); len(mv) != 1 || mv[0].Amount != 100 || mv[0].Status != "SUCCEEDED" || f.paymentOrderID(t, "L-1") != p.Orders[0].ID {
 		t.Fatalf("移動=%+v", mv)
 	}
 	f.createRefund(t, "L-1", "k", 70, false)

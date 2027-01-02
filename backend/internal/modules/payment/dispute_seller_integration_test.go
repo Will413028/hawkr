@@ -51,7 +51,7 @@ func TestAPartialDisputeIsOnlyShownToTheOrderItIsAssignedTo(t *testing.T) {
 			t.Fatalf("指定前 %s=%+v", orderNo, got)
 		}
 	}
-	must(t, f.module.AssignDispute(context.Background(), f.admin(), f.disputeUUID(t, ext), f.orderID(t, "PO-B"), "指定 B"))
+	must(t, f.module.AssignDispute(context.Background(), f.admin(), f.disputeUUID(t, ext), f.paymentOrderID(t, "PO-B"), "指定 B"))
 	wantAmount(t, f.sellerDisputes(t, idfixture.Store(8), "PO-B"), DisputeOutcomeLost, 50)
 	if got := f.sellerDisputes(t, idfixture.Store(7), "PO-A"); len(got) != 0 {
 		t.Fatalf("沒分到的訂單不顯示：%+v", got)
@@ -122,7 +122,7 @@ func TestADisputeClosedWithoutARulingButWithADebitIsTreatedAsLost(t *testing.T) 
 	if len(rows) != 1 || rows[0].Outcome != DisputeOutcomeLost {
 		t.Fatalf("待指定=%+v", rows)
 	}
-	must(t, f.module.AssignDispute(context.Background(), f.admin(), f.disputeUUID(t, ext), f.orderID(t, "PO-B"), "指定 B"))
+	must(t, f.module.AssignDispute(context.Background(), f.admin(), f.disputeUUID(t, ext), f.paymentOrderID(t, "PO-B"), "指定 B"))
 	wantAmount(t, f.sellerDisputes(t, idfixture.Store(8), "PO-B"), DisputeOutcomeLost, 50)
 }
 

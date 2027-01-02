@@ -121,7 +121,7 @@ func TestOrderAfterSalesAreGroupedByOrder(t *testing.T) {
 	refund := int64(40)
 	seed.returnRequest(a.id, "RECEIVED", &refund)
 	seed.notReceived(b.id, "REPORTED")
-	got, err := reads.OrderAfterSales(ctx, []uuid.UUID{a.id, b.id, none.id})
+	got, err := reads.OrderAfterSales(ctx, []ids.OrderID{a.id, b.id, none.id})
 	if err != nil || len(got) != 2 || len(got[a.id].ReturnRequests) != 1 || *got[a.id].ReturnRequests[0].RefundAmount != refund || len(got[a.id].NotReceivedReports) != 0 ||
 		len(got[b.id].NotReceivedReports) != 1 || got[b.id].NotReceivedReports[0].Status != NotReceivedReported || len(got[b.id].ReturnRequests) != 0 {
 		t.Fatalf("after-sales = %+v, %v", got, err)
@@ -136,7 +136,7 @@ func TestOrderShipmentsAreGroupedByOrder(t *testing.T) {
 	none := seed.order(orderSpec{buyer: idfixture.Buyer(1), store: idfixture.Store(10), payable: 100, status: StatusPaid})
 	seed.shipment(a.id, "TA")
 	seed.shipment(b.id, "TB")
-	got, err := reads.OrderShipments(ctx, []uuid.UUID{a.id, b.id, none.id})
+	got, err := reads.OrderShipments(ctx, []ids.OrderID{a.id, b.id, none.id})
 	if err != nil || len(got) != 2 || len(got[a.id]) != 1 || got[a.id][0].TrackingNo != "TA" || got[b.id][0].TrackingNo != "TB" || !got[a.id][0].ShippedAt.Equal(readsNow) {
 		t.Fatalf("shipments = %+v, %v", got, err)
 	}

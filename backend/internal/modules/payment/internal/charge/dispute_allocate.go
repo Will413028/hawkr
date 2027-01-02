@@ -12,9 +12,9 @@ import (
 )
 
 type disputeShare struct {
-	orderID    uuid.UUID
-	weight     int64
-	assignedBy *ids.AdminID
+	paymentOrderID uuid.UUID
+	weight         int64
+	assignedBy     *ids.AdminID
 }
 
 func (s *Service) allocateDispute(ctx context.Context, q *store.Queries, pay store.PaymentPayment, d store.PaymentDispute) error {
@@ -27,7 +27,7 @@ func (s *Service) allocateDispute(ctx context.Context, q *store.Queries, pay sto
 	}
 	shares := make([]disputeShare, len(rows))
 	for i, r := range rows {
-		shares[i] = disputeShare{orderID: r.PaymentOrderID, weight: r.Weight, assignedBy: r.AssignedBy}
+		shares[i] = disputeShare{paymentOrderID: r.PaymentOrderID, weight: r.Weight, assignedBy: r.AssignedBy}
 	}
 	return putDisputeShares(ctx, q, d, shares)
 }
@@ -56,7 +56,7 @@ func automaticShares(ctx context.Context, q *store.Queries, pay store.PaymentPay
 		return nil, err
 	}
 	if len(orders) == 1 {
-		return []disputeShare{{orderID: orders[0].ID, weight: orders[0].Amount}}, nil
+		return []disputeShare{{paymentOrderID: orders[0].ID, weight: orders[0].Amount}}, nil
 	}
 	if d.Amount == nil || d.Currency == nil || *d.Currency != pay.Currency {
 		return nil, nil
@@ -72,7 +72,7 @@ func automaticShares(ctx context.Context, q *store.Queries, pay store.PaymentPay
 	out := make([]disputeShare, len(orders))
 	var remaining, total int64
 	for i, o := range orders {
-		out[i] = disputeShare{orderID: o.ID, weight: max(o.Amount-returned[o.ID], 0)}
+		out[i] = disputeShare{paymentOrderID: o.ID, weight: max(o.Amount-returned[o.ID], 0)}
 		remaining += out[i].weight
 		total += o.Amount
 	}
@@ -104,7 +104,7 @@ func putDisputeShares(ctx context.Context, q *store.Queries, d store.PaymentDisp
 		}
 	}
 	for i, sh := range shares {
-		params := store.PutDisputeOrderParams{DisputeID: d.ID, PaymentOrderID: sh.orderID, Weight: sh.weight, AssignedBy: sh.assignedBy}
+		params := store.PutDisputeOrderParams{DisputeID: d.ID, PaymentOrderID: sh.paymentOrderID, Weight: sh.weight, AssignedBy: sh.assignedBy}
 		if debits != nil {
 			params.SettlementAmount = &debits[i]
 		}

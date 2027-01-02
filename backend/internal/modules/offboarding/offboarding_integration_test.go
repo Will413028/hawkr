@@ -3,7 +3,6 @@
 package offboarding
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"log/slog"
@@ -70,9 +69,9 @@ type testOrders struct {
 	storeOpen  bool
 	storeErr   error
 	storeCalls []ids.StoreID
-	cancelled  []uuid.UUID
-	paid       map[ids.StoreID][]uuid.UUID
-	failOrder  map[uuid.UUID]error
+	cancelled  []ids.OrderID
+	paid       map[ids.StoreID][]ids.OrderID
+	failOrder  map[ids.OrderID]error
 	onQuery    func(context.Context, ids.StoreID)
 	failStore  map[ids.StoreID]error
 }
@@ -96,26 +95,26 @@ func (o *testOrders) HasUnsettledOrders(ctx context.Context, buyerID ids.BuyerID
 	return open, err
 }
 
-func (o *testOrders) ListPaidStoreOrderIDs(_ context.Context, storeID ids.StoreID, after uuid.UUID, limit int) ([]uuid.UUID, error) {
+func (o *testOrders) ListPaidStoreOrderIDs(_ context.Context, storeID ids.StoreID, after ids.OrderID, limit int) ([]ids.OrderID, error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	var out []uuid.UUID
+	var out []ids.OrderID
 	for _, id := range o.paid[storeID] {
-		if bytes.Compare(id[:], after[:]) > 0 && len(out) < limit {
+		if id.Compare(after) > 0 && len(out) < limit {
 			out = append(out, id)
 		}
 	}
 	return out, nil
 }
 
-func (o *testOrders) CancelTerminatedStoreOrder(_ context.Context, storeID ids.StoreID, orderID uuid.UUID) error {
+func (o *testOrders) CancelTerminatedStoreOrder(_ context.Context, storeID ids.StoreID, orderID ids.OrderID) error {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	if err := o.failOrder[orderID]; err != nil {
 		return err
 	}
 	o.cancelled = append(o.cancelled, orderID)
-	o.paid[storeID] = slices.DeleteFunc(o.paid[storeID], func(id uuid.UUID) bool { return id == orderID })
+	o.paid[storeID] = slices.DeleteFunc(o.paid[storeID], func(id ids.OrderID) bool { return id == orderID })
 	return nil
 }
 

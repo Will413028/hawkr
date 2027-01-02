@@ -121,11 +121,11 @@ func found(id uuid.UUID, err error) (uuid.UUID, bool, error) {
 	return id, err == nil, err
 }
 
-func (s *Service) replayedReturn(ctx context.Context, orderID, requestID uuid.UUID) (uuid.UUID, bool, error) {
+func (s *Service) replayedReturn(ctx context.Context, orderID ids.OrderID, requestID uuid.UUID) (uuid.UUID, bool, error) {
 	return found(s.q(ctx).GetReturnRequestByRequestID(ctx, store.GetReturnRequestByRequestIDParams{OrderID: orderID, RequestID: requestID}))
 }
 
-func (s *Service) replayedReport(ctx context.Context, orderID, requestID uuid.UUID) (uuid.UUID, bool, error) {
+func (s *Service) replayedReport(ctx context.Context, orderID ids.OrderID, requestID uuid.UUID) (uuid.UUID, bool, error) {
 	return found(s.q(ctx).GetNotReceivedReportByRequestID(ctx, store.GetNotReceivedReportByRequestIDParams{OrderID: orderID, RequestID: requestID}))
 }
 

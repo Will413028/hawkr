@@ -43,7 +43,7 @@ func (e *orderEnv) intents(t *testing.T, typ string) int {
 
 func (e *orderEnv) cancelled(checkout *uuid.UUID, orderNo string, reason ordering.CancellationReason, group []string, suspension *uuid.UUID) ordering.OrderCancelled {
 	return ordering.OrderCancelled{
-		OrderID: uuid.NewV7(), OrderNo: orderNo, CheckoutID: checkout, BuyerID: e.buyerID, StoreID: e.storeID,
+		OrderID: ids.New[ids.OrderID](uuid.NewV7), OrderNo: orderNo, CheckoutID: checkout, BuyerID: e.buyerID, StoreID: e.storeID,
 		Role: ordering.RoleSystem, ReasonCode: reason, CancelledAt: governanceAt, GroupOrderNos: group, SuspensionEventID: suspension,
 	}
 }
@@ -51,7 +51,7 @@ func (e *orderEnv) cancelled(checkout *uuid.UUID, orderNo string, reason orderin
 func TestACheckoutGroupSendsTheBuyerOneConfirmationAndEachSellerOneNewOrder(t *testing.T) {
 	e := setupOrders(t)
 	checkout := uuid.NewV7()
-	group := ordering.CheckoutPaid{CheckoutID: checkout, BuyerID: e.buyerID, Currency: "TWD", OrderIDs: []uuid.UUID{uuid.NewV7(), uuid.NewV7()}, OrderNos: []string{"OA", "OB"}, PaidAt: governanceAt}
+	group := ordering.CheckoutPaid{CheckoutID: checkout, BuyerID: e.buyerID, Currency: "TWD", OrderIDs: []ids.OrderID{ids.New[ids.OrderID](uuid.NewV7), ids.New[ids.OrderID](uuid.NewV7)}, OrderNos: []string{"OA", "OB"}, PaidAt: governanceAt}
 	emit(t, e.fixture, group)
 	emit(t, e.fixture, group)
 	if got := e.buyerRows(t); !slices.Equal(got, []string{"order_paid_buyer"}) {
@@ -68,7 +68,7 @@ func TestACheckoutGroupSendsTheBuyerOneConfirmationAndEachSellerOneNewOrder(t *t
 		t.Fatalf("快照的 checkout_id = %q（%v）", link, err)
 	}
 	for _, no := range []string{"OA", "OB"} {
-		emit(t, e.fixture, ordering.OrderPaid{OrderID: uuid.NewV7(), OrderNo: no, CheckoutID: &checkout, BuyerID: e.buyerID, StoreID: e.storeID, Currency: "TWD", PayableAmount: 100, PaidAt: governanceAt})
+		emit(t, e.fixture, ordering.OrderPaid{OrderID: ids.New[ids.OrderID](uuid.NewV7), OrderNo: no, CheckoutID: &checkout, BuyerID: e.buyerID, StoreID: e.storeID, Currency: "TWD", PayableAmount: 100, PaidAt: governanceAt})
 	}
 	if got := e.sellerRows(t); !slices.Equal(got, []string{"order_new_seller"}) {
 		t.Fatalf("賣家收件匣 %v，兩張單的未讀應合併成一列", got)
@@ -83,11 +83,11 @@ func TestACheckoutGroupSendsTheBuyerOneConfirmationAndEachSellerOneNewOrder(t *t
 
 func TestAQuoteOrderWithoutACheckoutNotifiesTheBuyerPerOrder(t *testing.T) {
 	e := setupOrders(t)
-	paid := ordering.OrderPaid{OrderID: uuid.NewV7(), OrderNo: "OQ1", BuyerID: e.buyerID, StoreID: e.storeID, Currency: "TWD", PayableAmount: 100, PaidAt: governanceAt}
+	paid := ordering.OrderPaid{OrderID: ids.New[ids.OrderID](uuid.NewV7), OrderNo: "OQ1", BuyerID: e.buyerID, StoreID: e.storeID, Currency: "TWD", PayableAmount: 100, PaidAt: governanceAt}
 	emit(t, e.fixture, paid)
 	emit(t, e.fixture, paid)
 	other := paid
-	other.OrderID, other.OrderNo = uuid.NewV7(), "OQ2"
+	other.OrderID, other.OrderNo = ids.New[ids.OrderID](uuid.NewV7), "OQ2"
 	emit(t, e.fixture, other)
 	if n := e.intents(t, "order_paid_buyer"); n != 2 {
 		t.Fatalf("QUOTE 單的成立意圖 %d 筆，預期兩張單各一筆（同單重送不重發）", n)
@@ -97,7 +97,7 @@ func TestAQuoteOrderWithoutACheckoutNotifiesTheBuyerPerOrder(t *testing.T) {
 func TestAZeroYuanOrderPlacedAsPaidNotifiesTheSellerButAPendingOneDoesNot(t *testing.T) {
 	e := setupOrders(t)
 	checkout := uuid.NewV7()
-	placed := ordering.OrderPlaced{OrderID: uuid.NewV7(), OrderNo: "OZ1", CheckoutID: &checkout, BuyerID: e.buyerID, StoreID: e.storeID, Status: ordering.StatusPendingPayment, Currency: "TWD", PayableAmount: 100, PlacedAt: governanceAt}
+	placed := ordering.OrderPlaced{OrderID: ids.New[ids.OrderID](uuid.NewV7), OrderNo: "OZ1", CheckoutID: &checkout, BuyerID: e.buyerID, StoreID: e.storeID, Status: ordering.StatusPendingPayment, Currency: "TWD", PayableAmount: 100, PlacedAt: governanceAt}
 	emit(t, e.fixture, placed)
 	if got := e.sellerRows(t); len(got) != 0 {
 		t.Fatalf("待付款的單不通知賣家：%v", got)
@@ -190,7 +190,7 @@ func TestHandlingOverdueCancellationNotifiesBothSides(t *testing.T) {
 func TestShipmentNotifiesOnlyTheBuyerAndReceiptAndCompletionNotifyNobody(t *testing.T) {
 	e := setupOrders(t)
 	checkout := uuid.NewV7()
-	order := uuid.NewV7()
+	order := ids.New[ids.OrderID](uuid.NewV7)
 	shipped := ordering.OrderShipped{OrderID: order, OrderNo: "OA", CheckoutID: &checkout, BuyerID: e.buyerID, StoreID: e.storeID, Carrier: ordering.CarrierBlackCat, TrackingNo: "T1", ShippedAt: governanceAt, CompletionDueAt: governanceAt.Add(14 * 24 * time.Hour)}
 	emit(t, e.fixture, shipped)
 	emit(t, e.fixture, shipped)
@@ -215,7 +215,7 @@ func TestShipmentNotifiesOnlyTheBuyerAndReceiptAndCompletionNotifyNobody(t *test
 
 func TestHandlingDueSoonWarnsTheSellerThroughInboxAndPushOnly(t *testing.T) {
 	e := setupOrders(t)
-	due := ordering.OrderHandlingDueSoon{OrderID: uuid.NewV7(), OrderNo: "OA", StoreID: e.storeID, HandlingDueAt: governanceAt.Add(24 * time.Hour), WarnAt: governanceAt}
+	due := ordering.OrderHandlingDueSoon{OrderID: ids.New[ids.OrderID](uuid.NewV7), OrderNo: "OA", StoreID: e.storeID, HandlingDueAt: governanceAt.Add(24 * time.Hour), WarnAt: governanceAt}
 	emit(t, e.fixture, due)
 	emit(t, e.fixture, due)
 	if got := e.sellerRows(t); !slices.Equal(got, []string{"order_handling_due_soon_seller"}) {

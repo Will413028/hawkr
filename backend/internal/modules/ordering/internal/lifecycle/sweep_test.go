@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -21,8 +22,8 @@ type sweepRepo struct {
 	held    []store.ListPendingOrdersByStoreIDRow
 	due     []store.ListExpiredPendingOrdersParams
 	byStore []store.ListPendingOrdersByStoreIDParams
-	loaded  []uuid.UUID
-	fail    map[uuid.UUID]error
+	loaded  []ids.OrderID
+	fail    map[ids.OrderID]error
 	onLoad  func()
 }
 
@@ -42,7 +43,7 @@ func (r *sweepRepo) ListPendingOrdersByStoreID(_ context.Context, arg store.List
 	return nil, nil
 }
 
-func (r *sweepRepo) GetPendingOrderByID(_ context.Context, id uuid.UUID) (store.GetPendingOrderByIDRow, error) {
+func (r *sweepRepo) GetPendingOrderByID(_ context.Context, id ids.OrderID) (store.GetPendingOrderByIDRow, error) {
 	r.loaded = append(r.loaded, id)
 	if r.onLoad != nil {
 		r.onLoad()
@@ -53,18 +54,18 @@ func (r *sweepRepo) GetPendingOrderByID(_ context.Context, id uuid.UUID) (store.
 	return store.GetPendingOrderByIDRow{}, pgx.ErrNoRows
 }
 
-func fullBatch() ([]store.ListExpiredPendingOrdersRow, []store.ListPendingOrdersByStoreIDRow, []uuid.UUID) {
+func fullBatch() ([]store.ListExpiredPendingOrdersRow, []store.ListPendingOrdersByStoreIDRow, []ids.OrderID) {
 	due := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	var expired []store.ListExpiredPendingOrdersRow
 	var held []store.ListPendingOrdersByStoreIDRow
-	var ids []uuid.UUID
+	var orderIDs []ids.OrderID
 	for i := range cancelBatchSize {
-		id := uuid.NewV7()
-		ids = append(ids, id)
+		id := ids.New[ids.OrderID](uuid.NewV7)
+		orderIDs = append(orderIDs, id)
 		expired = append(expired, store.ListExpiredPendingOrdersRow{ID: id, PaymentDueAt: due.Add(time.Duration(i) * time.Second)})
 		held = append(held, store.ListPendingOrdersByStoreIDRow{ID: id})
 	}
-	return expired, held, ids
+	return expired, held, orderIDs
 }
 
 func sweepService(r *sweepRepo) *Service {
@@ -72,7 +73,7 @@ func sweepService(r *sweepRepo) *Service {
 }
 
 func TestPendingCancelSweepsContinuePastAFailingOrder(t *testing.T) {
-	expired, held, ids := fullBatch()
+	expired, held, orderIDs := fullBatch()
 	broken := errors.New("broken order")
 	for name, run := range map[string]func(*Service, context.Context) error{
 		"payment timeout": (*Service).CancelExpiredPayments,
@@ -80,18 +81,18 @@ func TestPendingCancelSweepsContinuePastAFailingOrder(t *testing.T) {
 			return s.CancelStorePendingOrders(ctx, idfixture.Store(7), uuid.NewV7())
 		},
 	} {
-		r := &sweepRepo{expired: expired, held: held, fail: map[uuid.UUID]error{ids[0]: broken}}
+		r := &sweepRepo{expired: expired, held: held, fail: map[ids.OrderID]error{orderIDs[0]: broken}}
 		err := run(sweepService(r), t.Context())
 		if !errors.Is(err, broken) {
 			t.Fatalf("%s: err = %v, want the failure of the first order", name, err)
 		}
-		if !slices.Equal(r.loaded, ids) {
-			t.Fatalf("%s: handled %d orders, want all %d once", name, len(r.loaded), len(ids))
+		if !slices.Equal(r.loaded, orderIDs) {
+			t.Fatalf("%s: handled %d orders, want all %d once", name, len(r.loaded), len(orderIDs))
 		}
-		last := ids[len(ids)-1]
+		last := orderIDs[len(orderIDs)-1]
 		switch {
 		case len(r.due) == 2:
-			if r.due[1].AfterID != last || !r.due[1].AfterPaymentDueAt.Equal(expired[len(expired)-1].PaymentDueAt) {
+			if r.due[1].AfterID != last.UUID() || !r.due[1].AfterPaymentDueAt.Equal(expired[len(expired)-1].PaymentDueAt) {
 				t.Fatalf("%s: second page starts at %v %v", name, r.due[1].AfterPaymentDueAt, r.due[1].AfterID)
 			}
 		case len(r.byStore) == 2:

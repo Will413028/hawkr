@@ -97,7 +97,7 @@ FROM ordering.not_received_reports
 WHERE order_id = $1
 `
 
-func (q *Queries) CountNotReceivedReports(ctx context.Context, orderID uuid.UUID) (int64, error) {
+func (q *Queries) CountNotReceivedReports(ctx context.Context, orderID ids.OrderID) (int64, error) {
 	row := q.db.QueryRow(ctx, countNotReceivedReports, orderID)
 	var count int64
 	err := row.Scan(&count)
@@ -115,7 +115,7 @@ type CountReturnRequestsRow struct {
 	Received int64
 }
 
-func (q *Queries) CountReturnRequests(ctx context.Context, orderID uuid.UUID) (CountReturnRequestsRow, error) {
+func (q *Queries) CountReturnRequests(ctx context.Context, orderID ids.OrderID) (CountReturnRequestsRow, error) {
 	row := q.db.QueryRow(ctx, countReturnRequests, orderID)
 	var i CountReturnRequestsRow
 	err := row.Scan(&i.Total, &i.Received)
@@ -159,7 +159,7 @@ WHERE order_id = $1 AND request_id = $2
 `
 
 type GetNotReceivedReportByRequestIDParams struct {
-	OrderID   uuid.UUID
+	OrderID   ids.OrderID
 	RequestID uuid.UUID
 }
 
@@ -177,7 +177,7 @@ WHERE order_id = $1 AND status = 'REPORTED'
 FOR UPDATE
 `
 
-func (q *Queries) GetOpenNotReceivedReportID(ctx context.Context, orderID uuid.UUID) (uuid.UUID, error) {
+func (q *Queries) GetOpenNotReceivedReportID(ctx context.Context, orderID ids.OrderID) (uuid.UUID, error) {
 	row := q.db.QueryRow(ctx, getOpenNotReceivedReportID, orderID)
 	var id uuid.UUID
 	err := row.Scan(&id)
@@ -195,7 +195,7 @@ type GetOrderRefundableRow struct {
 	Refundable    int64
 }
 
-func (q *Queries) GetOrderRefundable(ctx context.Context, orderID uuid.UUID) (GetOrderRefundableRow, error) {
+func (q *Queries) GetOrderRefundable(ctx context.Context, orderID ids.OrderID) (GetOrderRefundableRow, error) {
 	row := q.db.QueryRow(ctx, getOrderRefundable, orderID)
 	var i GetOrderRefundableRow
 	err := row.Scan(&i.FullyRefunded, &i.Refundable)
@@ -209,7 +209,7 @@ WHERE order_id = $1 AND request_id = $2
 `
 
 type GetReturnRequestByRequestIDParams struct {
-	OrderID   uuid.UUID
+	OrderID   ids.OrderID
 	RequestID uuid.UUID
 }
 
@@ -251,7 +251,7 @@ VALUES ($1, $2, $3, 'REPORTED', $4, $5, $6)
 
 type InsertNotReceivedReportParams struct {
 	ID           uuid.UUID
-	OrderID      uuid.UUID
+	OrderID      ids.OrderID
 	RequestID    uuid.UUID
 	Description  *string
 	ReportedAt   time.Time
@@ -277,7 +277,7 @@ VALUES ($1, $2, $3, 'REQUESTED', $4, $5, $6, $7)
 
 type InsertReturnRequestParams struct {
 	ID           uuid.UUID
-	OrderID      uuid.UUID
+	OrderID      ids.OrderID
 	RequestID    uuid.UUID
 	ReasonCode   string
 	Description  *string
@@ -305,7 +305,7 @@ VALUES ($1, $2, $3, $4, $5)
 
 type InsertSellerRefundParams struct {
 	ID        uuid.UUID
-	OrderID   uuid.UUID
+	OrderID   ids.OrderID
 	Amount    int64
 	Reason    string
 	CreatedAt time.Time
@@ -457,7 +457,7 @@ type ListOrderAfterSaleAssetsRow struct {
 	AssetID ids.AssetID
 }
 
-func (q *Queries) ListOrderAfterSaleAssets(ctx context.Context, orderID uuid.UUID) ([]ListOrderAfterSaleAssetsRow, error) {
+func (q *Queries) ListOrderAfterSaleAssets(ctx context.Context, orderID ids.OrderID) ([]ListOrderAfterSaleAssetsRow, error) {
 	rows, err := q.db.Query(ctx, listOrderAfterSaleAssets, orderID)
 	if err != nil {
 		return nil, err
@@ -520,7 +520,7 @@ FOR UPDATE
 
 type LockNotReceivedReportRow struct {
 	ID           uuid.UUID
-	OrderID      uuid.UUID
+	OrderID      ids.OrderID
 	Status       string
 	RespondDueAt time.Time
 	RespondedAt  *time.Time
@@ -549,7 +549,7 @@ FOR UPDATE
 
 type LockReturnRequestRow struct {
 	ID                uuid.UUID
-	OrderID           uuid.UUID
+	OrderID           ids.OrderID
 	Status            string
 	ReasonCode        string
 	RespondDueAt      time.Time
@@ -792,7 +792,7 @@ WHERE id = $2 AND status = 'SHIPPED'
 
 type SetCompletionDueParams struct {
 	CompletionDueAt *time.Time
-	ID              uuid.UUID
+	ID              ids.OrderID
 }
 
 func (q *Queries) SetCompletionDue(ctx context.Context, arg SetCompletionDueParams) (int64, error) {

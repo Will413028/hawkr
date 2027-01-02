@@ -129,7 +129,7 @@ type ConfirmCheckoutInput struct {
 }
 
 type CreatedOrder struct {
-	OrderID        uuid.UUID
+	OrderID        ids.OrderID
 	OrderNo        string
 	StoreID        ids.StoreID
 	Status         Status
@@ -189,7 +189,7 @@ type AcceptanceOrderResult struct {
 }
 
 type OrderPlaced struct {
-	OrderID       uuid.UUID
+	OrderID       ids.OrderID
 	OrderNo       string
 	CheckoutID    *uuid.UUID
 	BuyerID       ids.BuyerID
@@ -213,7 +213,7 @@ const (
 )
 
 type OrderPaid struct {
-	OrderID       uuid.UUID
+	OrderID       ids.OrderID
 	OrderNo       string
 	CheckoutID    *uuid.UUID
 	BuyerID       ids.BuyerID
@@ -225,7 +225,7 @@ type OrderPaid struct {
 }
 
 type OrderCancelled struct {
-	OrderID      uuid.UUID
+	OrderID      ids.OrderID
 	OrderNo      string
 	CheckoutID   *uuid.UUID
 	BuyerID      ids.BuyerID
@@ -244,7 +244,7 @@ type OrderCancelled struct {
 }
 
 type OrderPersonalDataCleared struct {
-	OrderID           uuid.UUID
+	OrderID           ids.OrderID
 	OrderNo           string
 	QuoteAcceptanceID *uuid.UUID
 	OccurredAt        time.Time
@@ -254,14 +254,14 @@ type CheckoutPaid struct {
 	CheckoutID   uuid.UUID
 	BuyerID      ids.BuyerID
 	Currency     string
-	OrderIDs     []uuid.UUID
+	OrderIDs     []ids.OrderID
 	OrderNos     []string
 	PayableTotal int64
 	PaidAt       time.Time
 }
 
 type OrderHandlingDueSoon struct {
-	OrderID       uuid.UUID
+	OrderID       ids.OrderID
 	OrderNo       string
 	StoreID       ids.StoreID
 	HandlingDueAt time.Time
@@ -369,7 +369,7 @@ const (
 )
 
 type OrderShipped struct {
-	OrderID         uuid.UUID
+	OrderID         ids.OrderID
 	OrderNo         string
 	CheckoutID      *uuid.UUID
 	BuyerID         ids.BuyerID
@@ -383,7 +383,7 @@ type OrderShipped struct {
 }
 
 type OrderReceiptConfirmed struct {
-	OrderID         uuid.UUID
+	OrderID         ids.OrderID
 	OrderNo         string
 	CheckoutID      *uuid.UUID
 	BuyerID         ids.BuyerID
@@ -393,7 +393,7 @@ type OrderReceiptConfirmed struct {
 }
 
 type OrderCompleted struct {
-	OrderID       uuid.UUID
+	OrderID       ids.OrderID
 	OrderNo       string
 	CheckoutID    *uuid.UUID
 	BuyerID       ids.BuyerID

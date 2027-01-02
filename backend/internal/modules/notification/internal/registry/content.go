@@ -128,6 +128,7 @@ var (
 	exampleObject    = uuid.MustParse("0190a000-0000-7000-8000-0000000000c2")
 	examplePostID    = uuid.MustParse("0190a000-0000-7000-8000-0000000000c3")
 	exampleStore     = Loaded{StoreCode: 20260001}
+	exampleOrderID   = ids.MustParse[ids.OrderID]("0190a000-0000-7000-8000-0000000000c2")
 	exampleProductID = ids.MustParse[ids.ProductID]("0190a000-0000-7000-8000-0000000000c2")
 	exampleStoreID   = ids.MustParse[ids.StoreID]("0190a000-0000-7000-8000-0000000000d7")
 	exampleBuyerID   = ids.MustParse[ids.BuyerID]("0190a000-0000-7000-8000-0000000000d9")

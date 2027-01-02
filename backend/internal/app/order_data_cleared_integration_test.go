@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
@@ -89,7 +90,7 @@ func (w *quoteWorld) publishCleared(acceptanceID *uuid.UUID) {
 	w.t.Helper()
 	w.must(w.d.InTx(w.ctx, func(ctx context.Context) error {
 		return events.Publish(ctx, w.modules.bus, ordering.OrderPersonalDataCleared{
-			OrderID: uuid.NewV7(), OrderNo: "O", QuoteAcceptanceID: acceptanceID, OccurredAt: w.now,
+			OrderID: ids.New[ids.OrderID](uuid.NewV7), OrderNo: "O", QuoteAcceptanceID: acceptanceID, OccurredAt: w.now,
 		})
 	}))
 }

@@ -109,7 +109,7 @@ func TestTransferredAmountsFallInTheMonthTheyMovedOrWereRecordedAsPaidOffPlatfor
 	november := f.summaryOf(t, idfixture.Store(7), 2026, time.November)
 	sent := time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC)
 	f.now = time.Date(2026, 12, 2, 3, 0, 0, 0, time.UTC)
-	must(t, f.module.RecordExternalPayout(ctx, f.admin(), f.orderID(t, "M-4"), ExternalPayout{ExpectedAmount: 50, Currency: "TWD", TransferredOn: sent, Reference: "TX-1"}))
+	must(t, f.module.RecordExternalPayout(ctx, f.admin(), f.paymentOrderID(t, "M-4"), ExternalPayout{ExpectedAmount: 50, Currency: "TWD", TransferredOn: sent, Reference: "TX-1"}))
 
 	nov, dec := f.summaryOf(t, idfixture.Store(7), 2026, time.November), f.summaryOf(t, idfixture.Store(7), 2026, time.December)
 	if !slices.Equal(nov, november) || len(dec) != 1 || dec[0].Transferred != 150 {
@@ -224,7 +224,7 @@ func TestARefundAfterAnOffPlatformPayoutShowsNothingLeftToCollect(t *testing.T) 
 	f.release(t, "E-4")
 	f.settle(t)
 	f.closeStore(t, idfixture.Store(7))
-	must(t, f.module.RecordExternalPayout(ctx, f.admin(), f.orderID(t, "E-4"), ExternalPayout{ExpectedAmount: 100, Currency: "TWD", TransferredOn: time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC), Reference: "TX-2"}))
+	must(t, f.module.RecordExternalPayout(ctx, f.admin(), f.paymentOrderID(t, "E-4"), ExternalPayout{ExpectedAmount: 100, Currency: "TWD", TransferredOn: time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC), Reference: "TX-2"}))
 	f.acceptedRefund(t, "E-4", "a", 40)
 
 	f.wantBalances(t, idfixture.Store(7), 0, model.CurrencyBalance{Currency: "TWD"})

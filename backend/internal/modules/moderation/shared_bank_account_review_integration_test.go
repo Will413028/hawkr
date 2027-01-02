@@ -54,7 +54,7 @@ func (f *fixture) sharedBankRows(t *testing.T, at time.Time) []reviewRow {
 	for items.Next() {
 		var r reviewRow
 		var orderNo *string
-		must(t, items.Scan(&r.Kind, &r.ItemID, &r.CaseID, &r.InquiryID, &r.OrderID, &r.Position, &r.AccountID,
+		must(t, items.Scan(&r.Kind, &r.ItemID, &r.CaseID, &r.InquiryID, &r.AuthorityOrderID, &r.Position, &r.AccountID,
 			&r.MeasureID, &r.RequestID, &r.KYCID, &r.MatchReviewID, &orderNo, &r.StoreID, &r.StoreName, &r.Start, &r.Due))
 		out = append(out, r)
 		queued = append(queued, r.ItemID)

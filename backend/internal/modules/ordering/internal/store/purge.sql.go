@@ -31,7 +31,7 @@ SET description = NULL
 WHERE order_id = $1
 `
 
-func (q *Queries) ClearNotReceivedPersonalData(ctx context.Context, orderID uuid.UUID) error {
+func (q *Queries) ClearNotReceivedPersonalData(ctx context.Context, orderID ids.OrderID) error {
 	_, err := q.db.Exec(ctx, clearNotReceivedPersonalData, orderID)
 	return err
 }
@@ -45,7 +45,7 @@ WHERE id = $2 AND personal_data_cleared_at IS NULL
 
 type ClearOrderPersonalDataParams struct {
 	ClearedAt time.Time
-	ID        uuid.UUID
+	ID        ids.OrderID
 }
 
 func (q *Queries) ClearOrderPersonalData(ctx context.Context, arg ClearOrderPersonalDataParams) (int64, error) {
@@ -63,7 +63,7 @@ SET description = NULL, return_receiver_name = NULL, return_receiver_phone = NUL
 WHERE order_id = $1
 `
 
-func (q *Queries) ClearReturnRequestPersonalData(ctx context.Context, orderID uuid.UUID) error {
+func (q *Queries) ClearReturnRequestPersonalData(ctx context.Context, orderID ids.OrderID) error {
 	_, err := q.db.Exec(ctx, clearReturnRequestPersonalData, orderID)
 	return err
 }
@@ -107,7 +107,7 @@ LIMIT $3::int
 `
 
 type ListDeactivatedBuyerOrdersParams struct {
-	AfterID   uuid.UUID
+	AfterID   ids.OrderID
 	BuyerID   *uuid.UUID
 	BatchSize int32
 }
@@ -208,15 +208,15 @@ FROM ordering.after_sale_cases a
 WHERE a.order_id = ANY ($1::uuid[]) AND a.is_open
 `
 
-func (q *Queries) ListOrderIDsWithOpenAfterSale(ctx context.Context, orderIds []uuid.UUID) ([]uuid.UUID, error) {
+func (q *Queries) ListOrderIDsWithOpenAfterSale(ctx context.Context, orderIds []uuid.UUID) ([]ids.OrderID, error) {
 	rows, err := q.db.Query(ctx, listOrderIDsWithOpenAfterSale, orderIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.OrderID{}
 	for rows.Next() {
-		var order_id uuid.UUID
+		var order_id ids.OrderID
 		if err := rows.Scan(&order_id); err != nil {
 			return nil, err
 		}
@@ -242,7 +242,7 @@ LIMIT $4::int
 `
 
 type ListPurgeCandidatesParams struct {
-	AfterID    uuid.UUID
+	AfterID    ids.OrderID
 	BuyerID    *uuid.UUID
 	EndedUntil time.Time
 	BatchSize  int32
@@ -330,7 +330,7 @@ type LockOrderForPurgeRow struct {
 	OrderingOrder OrderingOrder
 }
 
-func (q *Queries) LockOrderForPurge(ctx context.Context, id uuid.UUID) (LockOrderForPurgeRow, error) {
+func (q *Queries) LockOrderForPurge(ctx context.Context, id ids.OrderID) (LockOrderForPurgeRow, error) {
 	row := q.db.QueryRow(ctx, lockOrderForPurge, id)
 	var i LockOrderForPurgeRow
 	err := row.Scan(
@@ -411,7 +411,7 @@ WHERE id = $2
 
 type SetOrderRecipientHiddenParams struct {
 	HiddenAt *time.Time
-	ID       uuid.UUID
+	ID       ids.OrderID
 }
 
 func (q *Queries) SetOrderRecipientHidden(ctx context.Context, arg SetOrderRecipientHiddenParams) error {

@@ -23,7 +23,7 @@ func (f *fixture) pubReviewItems(t *testing.T, at time.Time) []reviewRow {
 	var out []reviewRow
 	for rows.Next() {
 		var r reviewRow
-		must(t, rows.Scan(&r.Kind, &r.ItemID, &r.ReportID, &r.CaseID, &r.InquiryID, &r.OrderID, &r.Position, &r.AccountID,
+		must(t, rows.Scan(&r.Kind, &r.ItemID, &r.ReportID, &r.CaseID, &r.InquiryID, &r.AuthorityOrderID, &r.Position, &r.AccountID,
 			&r.MeasureID, &r.RequestID, &r.KYCID, &r.MatchReviewID, &r.StoreID, &r.StoreName, &r.Start, &r.Due))
 		out = append(out, r)
 	}
@@ -46,7 +46,7 @@ func rowKey(r reviewRow) string {
 		return t.UTC().Format(time.RFC3339Nano)
 	}
 	return fmt.Sprintf("%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s", r.Kind, r.ItemID, ptrStr(r.ReportID), ptrStr(r.CaseID), ptrStr(r.InquiryID),
-		ptrStr(r.OrderID), ptrStr(r.Position), ptrStr(r.AccountID), ptrStr(r.MeasureID), ptrStr(r.RequestID), ptrStr(r.KYCID), ptrStr(r.MatchReviewID),
+		ptrStr(r.AuthorityOrderID), ptrStr(r.Position), ptrStr(r.AccountID), ptrStr(r.MeasureID), ptrStr(r.RequestID), ptrStr(r.KYCID), ptrStr(r.MatchReviewID),
 		ptrStr(r.StoreID), ptrStr(r.StoreName), ts(r.Start), ts(r.Due))
 }
 

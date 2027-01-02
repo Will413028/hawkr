@@ -29,7 +29,7 @@ type fulfillmentCapture struct {
 
 type fulfillmentOrder struct {
 	No      string
-	ID      uuid.UUID
+	ID      ids.OrderID
 	StoreID ids.StoreID
 	SkuID   ids.SkuID
 	Owner   Owner

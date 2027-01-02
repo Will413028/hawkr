@@ -144,7 +144,7 @@ func (s *Service) AdminOrderView(ctx context.Context, orderNo string) (model.Adm
 		if out.OrderDetail, err = s.detailOf(ctx, r.OrderingOrder); err != nil {
 			return err
 		}
-		afterSales, err := s.OrderAfterSales(ctx, []uuid.UUID{r.OrderingOrder.ID})
+		afterSales, err := s.OrderAfterSales(ctx, []ids.OrderID{r.OrderingOrder.ID})
 		out.AfterSales = afterSales[r.OrderingOrder.ID]
 		return err
 	})
@@ -189,7 +189,7 @@ func (s *Service) detailOf(ctx context.Context, row store.OrderingOrder) (model.
 		return model.OrderDetail{}, err
 	}
 	out.Order = orders[0]
-	shipments, err := s.OrderShipments(ctx, []uuid.UUID{row.ID})
+	shipments, err := s.OrderShipments(ctx, []ids.OrderID{row.ID})
 	if err != nil {
 		return model.OrderDetail{}, err
 	}
@@ -207,12 +207,12 @@ func (s *Service) detailOf(ctx context.Context, row store.OrderingOrder) (model.
 	return out, nil
 }
 
-func (s *Service) OrderShipments(ctx context.Context, orderIDs []uuid.UUID) (map[uuid.UUID][]model.OrderShipment, error) {
-	out := make(map[uuid.UUID][]model.OrderShipment, len(orderIDs))
+func (s *Service) OrderShipments(ctx context.Context, orderIDs []ids.OrderID) (map[ids.OrderID][]model.OrderShipment, error) {
+	out := make(map[ids.OrderID][]model.OrderShipment, len(orderIDs))
 	if len(orderIDs) == 0 {
 		return out, nil
 	}
-	rows, err := s.q(ctx).ListOrderShipments(ctx, orderIDs)
+	rows, err := s.q(ctx).ListOrderShipments(ctx, ids.UUIDs(orderIDs))
 	if err != nil {
 		return nil, err
 	}
@@ -224,13 +224,13 @@ func (s *Service) OrderShipments(ctx context.Context, orderIDs []uuid.UUID) (map
 	return out, nil
 }
 
-func (s *Service) OrderAfterSales(ctx context.Context, orderIDs []uuid.UUID) (map[uuid.UUID]model.AfterSales, error) {
-	out := make(map[uuid.UUID]model.AfterSales, len(orderIDs))
+func (s *Service) OrderAfterSales(ctx context.Context, orderIDs []ids.OrderID) (map[ids.OrderID]model.AfterSales, error) {
+	out := make(map[ids.OrderID]model.AfterSales, len(orderIDs))
 	if len(orderIDs) == 0 {
 		return out, nil
 	}
 	q := s.q(ctx)
-	photos, err := q.ListOrderAfterSaleEvidence(ctx, orderIDs)
+	photos, err := q.ListOrderAfterSaleEvidence(ctx, ids.UUIDs(orderIDs))
 	if err != nil {
 		return nil, err
 	}
@@ -238,7 +238,7 @@ func (s *Service) OrderAfterSales(ctx context.Context, orderIDs []uuid.UUID) (ma
 	for _, p := range photos {
 		evidence[p.AfterSaleID] = append(evidence[p.AfterSaleID], model.AfterSaleEvidence{ID: p.ID, AssetID: p.AssetID, Role: model.EvidenceRole(p.Role)})
 	}
-	returns, err := q.ListOrderReturnRequests(ctx, orderIDs)
+	returns, err := q.ListOrderReturnRequests(ctx, ids.UUIDs(orderIDs))
 	if err != nil {
 		return nil, err
 	}
@@ -260,7 +260,7 @@ func (s *Service) OrderAfterSales(ctx context.Context, orderIDs []uuid.UUID) (ma
 		}
 		out[r.OrderID] = a
 	}
-	reports, err := q.ListOrderNotReceivedReports(ctx, orderIDs)
+	reports, err := q.ListOrderNotReceivedReports(ctx, ids.UUIDs(orderIDs))
 	if err != nil {
 		return nil, err
 	}
@@ -273,7 +273,7 @@ func (s *Service) OrderAfterSales(ctx context.Context, orderIDs []uuid.UUID) (ma
 		})
 		out[r.OrderID] = a
 	}
-	sellerRefunds, err := q.ListOrderSellerRefunds(ctx, orderIDs)
+	sellerRefunds, err := q.ListOrderSellerRefunds(ctx, ids.UUIDs(orderIDs))
 	if err != nil {
 		return nil, err
 	}
@@ -304,7 +304,7 @@ func (s *Service) page(ctx context.Context, orders []model.Order, size int32) (m
 	if len(orders) > int(size) {
 		out.Orders = orders[:size]
 		last := out.Orders[size-1]
-		out.Next = &model.OrderCursor{PlacedAt: last.PlacedAt, ID: last.ID}
+		out.Next = &model.OrderCursor{PlacedAt: last.PlacedAt, ID: last.ID.UUID()}
 	}
 	if err := s.attachLines(ctx, out.Orders); err != nil {
 		return model.OrderPage{}, err
@@ -316,13 +316,13 @@ func (s *Service) attachLines(ctx context.Context, orders []model.Order) error {
 	if len(orders) == 0 {
 		return nil
 	}
-	ids := make([]uuid.UUID, len(orders))
-	index := make(map[uuid.UUID]int, len(orders))
+	orderIDs := make([]ids.OrderID, len(orders))
+	index := make(map[ids.OrderID]int, len(orders))
 	for i, o := range orders {
-		ids[i] = o.ID
+		orderIDs[i] = o.ID
 		index[o.ID] = i
 	}
-	rows, err := s.q(ctx).ListOrderLines(ctx, ids)
+	rows, err := s.q(ctx).ListOrderLines(ctx, ids.UUIDs(orderIDs))
 	if err != nil {
 		return err
 	}
@@ -333,7 +333,7 @@ func (s *Service) attachLines(ctx context.Context, orders []model.Order) error {
 			Quantity: r.Quantity, Unit: deref(r.Unit), UnitPrice: r.UnitPrice, LineTotal: r.LineTotal,
 		})
 	}
-	refunded, err := s.q(ctx).ListFullyRefundedOrderIDs(ctx, ids)
+	refunded, err := s.q(ctx).ListFullyRefundedOrderIDs(ctx, ids.UUIDs(orderIDs))
 	if err != nil {
 		return err
 	}

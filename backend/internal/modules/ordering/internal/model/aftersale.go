@@ -70,7 +70,7 @@ func MinimumReturnRefund(refundable int64) int64 { return refundable - refundabl
 
 type AfterSale struct {
 	ID          uuid.UUID
-	OrderID     uuid.UUID
+	OrderID     ids.OrderID
 	OrderNo     string
 	Type        AfterSaleType
 	CreatedAt   time.Time
@@ -101,7 +101,7 @@ func (a AfterSale) Open() bool {
 	return (a.Return != nil && a.Return.Status.Open()) || (a.NotReceived != nil && a.NotReceived.Status.Open())
 }
 
-func (s AfterSales) Entries(orderID uuid.UUID, orderNo string) []AfterSale {
+func (s AfterSales) Entries(orderID ids.OrderID, orderNo string) []AfterSale {
 	out := make([]AfterSale, 0, len(s.ReturnRequests)+len(s.NotReceivedReports))
 	for i := range s.ReturnRequests {
 		r := &s.ReturnRequests[i]
@@ -115,7 +115,7 @@ func (s AfterSales) Entries(orderID uuid.UUID, orderNo string) []AfterSale {
 	return out
 }
 
-func (s AfterSales) Current(orderID uuid.UUID, orderNo string) (AfterSale, bool) {
+func (s AfterSales) Current(orderID ids.OrderID, orderNo string) (AfterSale, bool) {
 	entries := s.Entries(orderID, orderNo)
 	if len(entries) == 0 {
 		return AfterSale{}, false
@@ -128,7 +128,7 @@ func (s AfterSales) Current(orderID uuid.UUID, orderNo string) (AfterSale, bool)
 
 type AfterSaleFacts struct {
 	AfterSaleID uuid.UUID
-	OrderID     uuid.UUID
+	OrderID     ids.OrderID
 	OrderNo     string
 	BuyerID     ids.BuyerID
 	StoreID     ids.StoreID

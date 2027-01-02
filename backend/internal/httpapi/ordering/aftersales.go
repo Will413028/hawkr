@@ -38,7 +38,7 @@ type AfterSales interface {
 	ApproveNotReceivedReport(ctx context.Context, storeID ids.StoreID, id uuid.UUID) error
 	RejectNotReceivedReport(ctx context.Context, storeID ids.StoreID, id uuid.UUID, reason string) error
 	RefundSellerOrder(ctx context.Context, in modordering.RefundSellerOrderInput) (modordering.SellerRefund, error)
-	OrderAfterSales(ctx context.Context, orderIDs []uuid.UUID) (map[uuid.UUID]modordering.AfterSales, error)
+	OrderAfterSales(ctx context.Context, orderIDs []ids.OrderID) (map[ids.OrderID]modordering.AfterSales, error)
 	BuyerAfterSales(ctx context.Context, buyerID ids.BuyerID, openOnly bool, after *modordering.OrderCursor, size int32) (modordering.AfterSalePage, error)
 	StoreAfterSales(ctx context.Context, storeID ids.StoreID, openOnly bool, after *modordering.OrderCursor, size int32) (modordering.AfterSalePage, error)
 	BuyerAfterSale(ctx context.Context, buyerID ids.BuyerID, id uuid.UUID) (modordering.AfterSaleView, error)
@@ -70,7 +70,7 @@ var (
 	}
 )
 
-func toRefunds(o modordering.Order, refunds map[uuid.UUID][]modordering.OrderRefund) ([]*pb.OrderRefund, error) {
+func toRefunds(o modordering.Order, refunds map[ids.OrderID][]modordering.OrderRefund) ([]*pb.OrderRefund, error) {
 	var out []*pb.OrderRefund
 	for _, r := range refunds[o.ID] {
 		p, err := toRefund(o.Currency, r)
@@ -88,7 +88,7 @@ func toRefund(currency string, r modordering.OrderRefund) (*pb.OrderRefund, erro
 	return out, amounts.Err()
 }
 
-func refundOf(o modordering.Order, sourceID uuid.UUID, refunds map[uuid.UUID][]modordering.OrderRefund) (*pb.OrderRefund, error) {
+func refundOf(o modordering.Order, sourceID uuid.UUID, refunds map[ids.OrderID][]modordering.OrderRefund) (*pb.OrderRefund, error) {
 	i := slices.IndexFunc(refunds[o.ID], func(r modordering.OrderRefund) bool { return r.SourceID == sourceID })
 	if i < 0 {
 		return nil, nil
@@ -112,7 +112,7 @@ func toAfterSaleSummary(a modordering.AfterSale) *pb.AfterSaleSummary {
 	return out
 }
 
-func currentSummary(o modordering.Order, all map[uuid.UUID]modordering.AfterSales) *pb.AfterSaleSummary {
+func currentSummary(o modordering.Order, all map[ids.OrderID]modordering.AfterSales) *pb.AfterSaleSummary {
 	a, ok := all[o.ID].Current(o.ID, o.OrderNo)
 	if !ok {
 		return nil
@@ -142,7 +142,7 @@ func toReturnAddress(r *modordering.ShippingRecipient, delegated bool) *pb.Retur
 	return &pb.ReturnAddress{ReceiverName: r.ReceiverName, ReceiverPhone: r.ReceiverPhone, Address: postal.ToProto(r.Destination)}
 }
 
-func toAfterSale(o modordering.Order, a modordering.AfterSale, refunds map[uuid.UUID][]modordering.OrderRefund, delegated bool) (*pb.AfterSale, error) {
+func toAfterSale(o modordering.Order, a modordering.AfterSale, refunds map[ids.OrderID][]modordering.OrderRefund, delegated bool) (*pb.AfterSale, error) {
 	out := &pb.AfterSale{
 		Id: a.ID.String(), OrderNo: a.OrderNo, Type: rpc.EnumToProto[pb.AfterSaleType](a.Type),
 		CreatedAt: timestamppb.New(a.CreatedAt), NextDueAt: optionalTime(a.NextDueAt()),
@@ -202,7 +202,7 @@ func dropAfterSalePersonalData(out *pb.AfterSale) {
 	}
 }
 
-func toSellerRefund(o modordering.Order, r modordering.SellerRefund, refunds map[uuid.UUID][]modordering.OrderRefund) (*pb.SellerRefund, error) {
+func toSellerRefund(o modordering.Order, r modordering.SellerRefund, refunds map[ids.OrderID][]modordering.OrderRefund) (*pb.SellerRefund, error) {
 	refund, err := refundOf(o, r.ID, refunds)
 	if err != nil {
 		return nil, err
@@ -212,8 +212,8 @@ func toSellerRefund(o modordering.Order, r modordering.SellerRefund, refunds map
 	return out, amounts.Err()
 }
 
-func (h *App) orderAfterSales(ctx context.Context, o modordering.Order, refunds map[uuid.UUID][]modordering.OrderRefund, delegated bool) ([]*pb.AfterSale, []*pb.SellerRefund, error) {
-	all, err := h.m.OrderAfterSales(ctx, []uuid.UUID{o.ID})
+func (h *App) orderAfterSales(ctx context.Context, o modordering.Order, refunds map[ids.OrderID][]modordering.OrderRefund, delegated bool) ([]*pb.AfterSale, []*pb.SellerRefund, error) {
+	all, err := h.m.OrderAfterSales(ctx, []ids.OrderID{o.ID})
 	if err != nil {
 		return nil, nil, err
 	}

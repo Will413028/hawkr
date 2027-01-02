@@ -7,7 +7,6 @@ import (
 	"log/slog"
 	"strconv"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant/internal/buyeragent"
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant/internal/retention"
@@ -85,8 +84,8 @@ func newRetention(d retentionPorts) *Retention {
 type orderViews interface {
 	ListOrders(ctx context.Context, buyerID ids.BuyerID, f ordering.OrderFilter, after *ordering.OrderCursor, size int32) (ordering.OrderPage, error)
 	BuyerOrderView(ctx context.Context, buyerID ids.BuyerID, orderNo string) (ordering.OrderDetail, error)
-	OrderShipments(ctx context.Context, orderIDs []uuid.UUID) (map[uuid.UUID][]ordering.OrderShipment, error)
-	OrderAfterSales(ctx context.Context, orderIDs []uuid.UUID) (map[uuid.UUID]ordering.AfterSales, error)
+	OrderShipments(ctx context.Context, orderIDs []ids.OrderID) (map[ids.OrderID][]ordering.OrderShipment, error)
+	OrderAfterSales(ctx context.Context, orderIDs []ids.OrderID) (map[ids.OrderID]ordering.AfterSales, error)
 }
 
 type storeNameReader interface {
@@ -126,7 +125,7 @@ func (a buyerOrders) MyOrders(ctx context.Context, buyerID ids.BuyerID, q BuyerO
 	if err != nil {
 		return BuyerOrderList{}, err
 	}
-	orderIDs := make([]uuid.UUID, 0, len(page.Orders))
+	orderIDs := make([]ids.OrderID, 0, len(page.Orders))
 	storeIDs := make([]ids.StoreID, 0, len(page.Orders))
 	for _, o := range page.Orders {
 		orderIDs = append(orderIDs, o.ID)
@@ -159,7 +158,7 @@ func (a buyerOrders) OrderDetail(ctx context.Context, buyerID ids.BuyerID, order
 		}
 		return BuyerOrder{}, err
 	}
-	afterSales, err := a.orders.OrderAfterSales(ctx, []uuid.UUID{d.ID})
+	afterSales, err := a.orders.OrderAfterSales(ctx, []ids.OrderID{d.ID})
 	if err != nil {
 		return BuyerOrder{}, err
 	}

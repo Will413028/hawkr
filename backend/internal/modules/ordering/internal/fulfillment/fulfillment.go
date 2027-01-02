@@ -50,7 +50,7 @@ type Coupon interface {
 }
 
 type PendingCanceller interface {
-	CancelPendingByBuyer(ctx context.Context, checkoutID *uuid.UUID, orderID uuid.UUID) error
+	CancelPendingByBuyer(ctx context.Context, checkoutID *uuid.UUID, orderID ids.OrderID) error
 }
 
 type Payments interface {
@@ -127,7 +127,7 @@ func statusInvalid() error {
 }
 
 type order struct {
-	ID                 uuid.UUID
+	ID                 ids.OrderID
 	OrderNo            string
 	CheckoutID         *uuid.UUID
 	SourceKind         string
@@ -332,7 +332,7 @@ func (s *Service) withdrawNotReceived(ctx context.Context, o order, now time.Tim
 func (s *Service) CancelOverdueUnshipped(ctx context.Context) error {
 	now := s.d.Now().UTC()
 	var errs []error
-	var after uuid.UUID
+	var after ids.OrderID
 	for {
 		ids, err := s.q(ctx).ListOverdueUnshippedOrderIDs(ctx, store.ListOverdueUnshippedOrderIDsParams{Now: &now, AfterID: after, BatchSize: sweepBatchSize})
 		if err != nil {
@@ -350,7 +350,7 @@ func (s *Service) CancelOverdueUnshipped(ctx context.Context) error {
 	}
 }
 
-func (s *Service) CancelOverdueOrder(ctx context.Context, id uuid.UUID) error {
+func (s *Service) CancelOverdueOrder(ctx context.Context, id ids.OrderID) error {
 	now := s.d.Now().UTC()
 	raw, err := s.q(ctx).GetOrderForFulfillmentByID(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -373,7 +373,7 @@ func (s *Service) CancelOverdueOrder(ctx context.Context, id uuid.UUID) error {
 func (s *Service) CompleteDueOrders(ctx context.Context) error {
 	now := s.d.Now().UTC()
 	var errs []error
-	var after uuid.UUID
+	var after ids.OrderID
 	for {
 		ids, err := s.q(ctx).ListCompletionDueOrderIDs(ctx, store.ListCompletionDueOrderIDsParams{Now: &now, AfterID: after, BatchSize: sweepBatchSize})
 		if err != nil {
@@ -395,7 +395,7 @@ func (s *Service) fullyRefunded(ctx context.Context, o order) (bool, error) {
 	return s.q(ctx).IsOrderFullyRefunded(ctx, o.ID)
 }
 
-func (s *Service) CompleteOrder(ctx context.Context, id uuid.UUID) error {
+func (s *Service) CompleteOrder(ctx context.Context, id ids.OrderID) error {
 	now := s.d.Now().UTC()
 	raw, err := s.q(ctx).GetOrderForFulfillmentByID(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -542,13 +542,13 @@ func (s *Service) reportUnacceptedTransfers(ctx context.Context) error {
 func (s *Service) resubmitTransfersPage(ctx context.Context, before uuid.UUID) (*uuid.UUID, error) {
 	until := s.d.Now().UTC().Add(-TransferResubmitGrace)
 	rows, err := s.q(ctx).ListTransferResubmitCandidates(ctx, store.ListTransferResubmitCandidatesParams{
-		CompletedUntil: &until, BeforeID: newestFirst(before), BatchSize: s.d.SweepBatchSize,
+		CompletedUntil: &until, BeforeID: ids.From[ids.OrderID](newestFirst(before)), BatchSize: s.d.SweepBatchSize,
 	})
 	if err != nil || len(rows) == 0 {
 		return nil, err
 	}
-	next := s.nextPage(len(rows), rows[len(rows)-1].ID)
-	var notDue []uuid.UUID
+	next := s.nextPage(len(rows), rows[len(rows)-1].ID.UUID())
+	var notDue []ids.OrderID
 	var orderNos []string
 	for _, r := range rows {
 		if r.FullyRefunded {
@@ -590,15 +590,15 @@ func (s *Service) paymentsForTransfer(ctx context.Context, orderNos []string) ([
 	return s.d.Payments.PaymentsByOrderNos(ctx, orderNos)
 }
 
-func (s *Service) markFullyRefundedTransfers(ctx context.Context, orderIDs []uuid.UUID) error {
+func (s *Service) markFullyRefundedTransfers(ctx context.Context, orderIDs []ids.OrderID) error {
 	if len(orderIDs) == 0 {
 		return nil
 	}
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
-		if _, err := s.q(ctx).LockOrdersForTransferMark(ctx, orderIDs); err != nil {
+		if _, err := s.q(ctx).LockOrdersForTransferMark(ctx, ids.UUIDs(orderIDs)); err != nil {
 			return err
 		}
-		return s.q(ctx).MarkFullyRefundedTransfers(ctx, store.MarkFullyRefundedTransfersParams{AcceptedAt: s.d.Now().UTC(), OrderIds: orderIDs})
+		return s.q(ctx).MarkFullyRefundedTransfers(ctx, store.MarkFullyRefundedTransfersParams{AcceptedAt: s.d.Now().UTC(), OrderIds: ids.UUIDs(orderIDs)})
 	})
 }
 
@@ -606,7 +606,7 @@ func (s *Service) WarnHandlingDue(ctx context.Context) error {
 	now := s.d.Now().UTC()
 	var cal *bizcalendar.Calendar
 	var errs []error
-	var after uuid.UUID
+	var after ids.OrderID
 	for {
 		rows, err := s.q(ctx).ListHandlingWarningCandidates(ctx, store.ListHandlingWarningCandidatesParams{Now: &now, AfterID: after, BatchSize: sweepBatchSize})
 		if err != nil {

@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/lifecycle"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
@@ -47,7 +48,7 @@ func TestLatePaymentSubjectsCarryTheOriginalRefundCommand(t *testing.T) {
 	t.Parallel()
 	cancelled := time.Date(2026, 12, 10, 8, 0, 0, 0, time.UTC)
 	paidAt := cancelled.Add(time.Hour)
-	order := model.Order{ID: uuid.NewV7(), OrderNo: "O1", PayableAmount: 660, Currency: "TWD", CancelledAt: &cancelled}
+	order := model.Order{ID: ids.New[ids.OrderID](uuid.NewV7), OrderNo: "O1", PayableAmount: 660, Currency: "TWD", CancelledAt: &cancelled}
 	paymentID := uuid.NewV7()
 	byOrderNo := map[string]payment.OrderPayment{"O1": {
 		Payment: payment.Payment{ID: paymentID, Status: payment.PaymentSucceeded, PaidAt: &paidAt},
@@ -68,7 +69,7 @@ func TestAMismatchedPaymentThatArrivedBeforeTheCancellationIsResubmitted(t *test
 	t.Parallel()
 	cancelled := time.Date(2026, 12, 10, 8, 0, 0, 0, time.UTC)
 	paidAt := cancelled.Add(-time.Minute)
-	order := model.Order{ID: uuid.NewV7(), OrderNo: "O1", PayableAmount: 660, Currency: "TWD", CancelledAt: &cancelled}
+	order := model.Order{ID: ids.New[ids.OrderID](uuid.NewV7), OrderNo: "O1", PayableAmount: 660, Currency: "TWD", CancelledAt: &cancelled}
 	for name, receivable := range map[string]payment.PaymentOrderReceivable{
 		"amount":   {OrderNo: "O1", Amount: 600, Currency: "TWD"},
 		"currency": {OrderNo: "O1", Amount: 660, Currency: "USD"},
@@ -87,7 +88,7 @@ func TestAMismatchedPaymentThatArrivedAfterTheCancellationIsRefundedInFull(t *te
 	t.Parallel()
 	cancelled := time.Date(2026, 12, 10, 8, 0, 0, 0, time.UTC)
 	paidAt := cancelled.Add(time.Minute)
-	order := model.Order{ID: uuid.NewV7(), OrderNo: "O1", PayableAmount: 660, Currency: "TWD", CancelledAt: &cancelled}
+	order := model.Order{ID: ids.New[ids.OrderID](uuid.NewV7), OrderNo: "O1", PayableAmount: 660, Currency: "TWD", CancelledAt: &cancelled}
 	p := payment.Payment{ID: uuid.NewV7(), Status: payment.PaymentSucceeded, PaidAt: &paidAt}
 	byOrderNo := map[string]payment.OrderPayment{"O1": {Payment: p, Order: payment.PaymentOrderReceivable{OrderNo: "O1", Amount: 600, Currency: "TWD"}}}
 	got := dueRefundCommands(latePaymentSubjects([]model.Order{order}, byOrderNo), nil, cancelled.Add(time.Hour))

@@ -67,11 +67,11 @@ type paymentAdminModule struct {
 }
 
 type disputeCall struct {
-	actor    payment.AdminActor
-	id       uuid.UUID
-	orderID  uuid.UUID
-	absorbed bool
-	reason   string
+	actor          payment.AdminActor
+	id             uuid.UUID
+	paymentOrderID uuid.UUID
+	absorbed       bool
+	reason         string
 }
 
 func (m *paymentAdminModule) ListDisputes(_ context.Context, f payment.DisputeFilter, after *payment.RecordCursor, size int32) (payment.DisputeRecordPage, error) {
@@ -79,8 +79,8 @@ func (m *paymentAdminModule) ListDisputes(_ context.Context, f payment.DisputeFi
 	return m.disputes, m.err
 }
 
-func (m *paymentAdminModule) AssignDispute(_ context.Context, actor payment.AdminActor, id, orderID uuid.UUID, reason string) error {
-	m.disputeCalls = append(m.disputeCalls, disputeCall{actor: actor, id: id, orderID: orderID, reason: reason})
+func (m *paymentAdminModule) AssignDispute(_ context.Context, actor payment.AdminActor, id, paymentOrderID uuid.UUID, reason string) error {
+	m.disputeCalls = append(m.disputeCalls, disputeCall{actor: actor, id: id, paymentOrderID: paymentOrderID, reason: reason})
 	return m.err
 }
 

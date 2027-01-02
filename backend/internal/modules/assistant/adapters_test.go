@@ -19,8 +19,8 @@ import (
 type fakeOrderReads struct {
 	detail     ordering.OrderDetail
 	page       ordering.OrderPage
-	shipments  map[uuid.UUID][]ordering.OrderShipment
-	afterSales map[uuid.UUID]ordering.AfterSales
+	shipments  map[ids.OrderID][]ordering.OrderShipment
+	afterSales map[ids.OrderID]ordering.AfterSales
 	err        error
 	filter     *ordering.OrderFilter
 	size       *int32
@@ -37,11 +37,11 @@ func (f fakeOrderReads) BuyerOrderView(context.Context, ids.BuyerID, string) (or
 	return f.detail, f.err
 }
 
-func (f fakeOrderReads) OrderShipments(context.Context, []uuid.UUID) (map[uuid.UUID][]ordering.OrderShipment, error) {
+func (f fakeOrderReads) OrderShipments(context.Context, []ids.OrderID) (map[ids.OrderID][]ordering.OrderShipment, error) {
 	return f.shipments, f.err
 }
 
-func (f fakeOrderReads) OrderAfterSales(context.Context, []uuid.UUID) (map[uuid.UUID]ordering.AfterSales, error) {
+func (f fakeOrderReads) OrderAfterSales(context.Context, []ids.OrderID) (map[ids.OrderID]ordering.AfterSales, error) {
 	return f.afterSales, f.err
 }
 
@@ -78,7 +78,7 @@ func fullOrderDetail() ordering.OrderDetail {
 	}
 	return ordering.OrderDetail{
 		Order: ordering.Order{
-			ID: uuid.NewV7(), OrderNo: "O1", StoreID: idfixture.Store(3), Status: ordering.StatusShipped, PayableAmount: 5, ShippingFee: 9, ShippingOptionName: "宅配",
+			ID: ids.New[ids.OrderID](uuid.NewV7), OrderNo: "O1", StoreID: idfixture.Store(3), Status: ordering.StatusShipped, PayableAmount: 5, ShippingFee: 9, ShippingOptionName: "宅配",
 			Recipient: ordering.Recipient{Name: "王"}, PlacedAt: *at(1), HandlingDueAt: at(2), CompletionDueAt: at(4), CompletedAt: at(5), CancelledAt: at(6),
 			Items: []ordering.OrderLine{{ProductTitle: "高麗菜", SkuName: "一箱", Quantity: 2, Unit: "BOX", LineTotal: 4}},
 		},
@@ -159,7 +159,7 @@ func TestAssistantOrdersFillsEveryFieldTheAssistantDeclares(t *testing.T) {
 	var size int32
 	a := buyerOrders{stores: fakeAssistantStores{}, orders: fakeOrderReads{
 		detail: d, page: ordering.OrderPage{Orders: []ordering.Order{d.Order}, Next: &ordering.OrderCursor{}},
-		shipments: map[uuid.UUID][]ordering.OrderShipment{d.ID: d.Shipments}, afterSales: map[uuid.UUID]ordering.AfterSales{d.ID: fullAfterSales()}, filter: &filter, size: &size,
+		shipments: map[ids.OrderID][]ordering.OrderShipment{d.ID: d.Shipments}, afterSales: map[ids.OrderID]ordering.AfterSales{d.ID: fullAfterSales()}, filter: &filter, size: &size,
 	}}
 	got, err := a.OrderDetail(t.Context(), idfixture.Buyer(7), "O1")
 	if err != nil {

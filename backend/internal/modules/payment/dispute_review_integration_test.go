@@ -45,7 +45,7 @@ func TestADisputeWaitingForAssignmentIsAReviewItemUntilItIsAssignedAbsorbedOrWon
 	ctx := context.Background()
 	for name, resolve := range map[string]func(*testing.T, *chargeFixture, string){
 		"assigned": func(t *testing.T, f *chargeFixture, ext string) {
-			must(t, f.module.AssignDispute(ctx, f.admin(), f.disputeUUID(t, ext), f.orderID(t, "PO-B"), "買家指 B 店商品"))
+			must(t, f.module.AssignDispute(ctx, f.admin(), f.disputeUUID(t, ext), f.paymentOrderID(t, "PO-B"), "買家指 B 店商品"))
 		},
 		"absorbed": func(t *testing.T, f *chargeFixture, ext string) {
 			must(t, f.module.SetDisputeAbsorbed(ctx, f.admin(), f.disputeUUID(t, ext), true, "有送達證明"))

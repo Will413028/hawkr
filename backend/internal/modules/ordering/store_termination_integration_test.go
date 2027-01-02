@@ -22,7 +22,7 @@ func TestTerminatedStoreCancelsPaidUnshippedOrdersAndLeavesShippedOnes(t *testin
 		t.Fatal(err)
 	}
 
-	idList, err := f.ordering.ListPaidStoreOrderIDs(ctx, storeID, uuid.UUID{}, 100)
+	idList, err := f.ordering.ListPaidStoreOrderIDs(ctx, storeID, ids.OrderID{}, 100)
 	if err != nil || len(idList) != 1 || idList[0] != paid.ID {
 		t.Fatalf("ids=%v err=%v", idList, err)
 	}

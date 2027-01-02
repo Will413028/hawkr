@@ -94,8 +94,8 @@ func (s settleStore) Fail(ctx context.Context, it workqueue.Item[uuid.UUID], f w
 	return n, err
 }
 
-func (s *Service) requestSettle(ctx context.Context, q *store.Queries, orderIDs ...uuid.UUID) error {
-	return q.RequestSettle(ctx, store.RequestSettleParams{Now: s.d.Now().UTC(), OrderIds: orderIDs})
+func (s *Service) requestSettle(ctx context.Context, q *store.Queries, paymentOrderIDs ...uuid.UUID) error {
+	return q.RequestSettle(ctx, store.RequestSettleParams{Now: s.d.Now().UTC(), OrderIds: paymentOrderIDs})
 }
 
 func (s *Service) RunSettle(ctx context.Context) error {
@@ -322,18 +322,18 @@ func (s *Service) evaluate(ctx context.Context, q *store.Queries, order store.Pa
 	return d, nil
 }
 
-func (s *Service) writeSettleState(ctx context.Context, q *store.Queries, orderID uuid.UUID, reason model.SettleBlockedReason, retryAt *time.Time, now time.Time) error {
+func (s *Service) writeSettleState(ctx context.Context, q *store.Queries, paymentOrderID uuid.UUID, reason model.SettleBlockedReason, retryAt *time.Time, now time.Time) error {
 	var r *string
 	if reason != "" {
 		v := string(reason)
 		r = &v
 	}
-	return q.SetSettleState(ctx, store.SetSettleStateParams{ID: orderID, Reason: r, RetryAt: retryAt, Now: now})
+	return q.SetSettleState(ctx, store.SetSettleStateParams{ID: paymentOrderID, Reason: r, RetryAt: retryAt, Now: now})
 }
 
-func (s *Service) Reconcile(ctx context.Context, orderID uuid.UUID) error {
+func (s *Service) Reconcile(ctx context.Context, paymentOrderID uuid.UUID) error {
 	q := store.New(s.d.DB.Conn(ctx))
-	_, order, err := lockOrder(ctx, q, orderID)
+	_, order, err := lockOrder(ctx, q, paymentOrderID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
@@ -439,7 +439,7 @@ func (s *Service) ReleaseOrderSettlement(ctx context.Context, orderNo string) (m
 	return out, err
 }
 
-func (s *Service) RetryOrderSettlement(ctx context.Context, actor adminActor, orderID uuid.UUID, note string) error {
+func (s *Service) RetryOrderSettlement(ctx context.Context, actor adminActor, paymentOrderID uuid.UUID, note string) error {
 	if _, ok := db.TxFrom(ctx); ok {
 		return errInTransaction
 	}
@@ -449,7 +449,7 @@ func (s *Service) RetryOrderSettlement(ctx context.Context, actor adminActor, or
 	}
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
-		_, order, err := lockOrder(ctx, q, orderID)
+		_, order, err := lockOrder(ctx, q, paymentOrderID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return apperr.ForUser(apperr.KindNotFound, text.PaymentOrderReceivableMissing())
 		}

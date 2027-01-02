@@ -475,11 +475,11 @@ func (m *Module) CancelStorePendingOrders(ctx context.Context, storeID ids.Store
 	return m.lifecycle.CancelStorePendingOrders(ctx, storeID, suspensionEventID)
 }
 
-func (m *Module) ListPaidStoreOrderIDs(ctx context.Context, storeID ids.StoreID, after uuid.UUID, limit int) ([]uuid.UUID, error) {
+func (m *Module) ListPaidStoreOrderIDs(ctx context.Context, storeID ids.StoreID, after ids.OrderID, limit int) ([]ids.OrderID, error) {
 	return m.fulfill.ListPaidStoreOrderIDs(ctx, storeID, after, limit)
 }
 
-func (m *Module) CancelTerminatedStoreOrder(ctx context.Context, storeID ids.StoreID, orderID uuid.UUID) error {
+func (m *Module) CancelTerminatedStoreOrder(ctx context.Context, storeID ids.StoreID, orderID ids.OrderID) error {
 	return m.fulfill.CancelTerminatedStoreOrder(ctx, storeID, orderID)
 }
 
@@ -551,7 +551,7 @@ func (m *Module) RefundSellerOrder(ctx context.Context, in RefundSellerOrderInpu
 	return m.afterSale.RefundSellerOrder(ctx, in)
 }
 
-func (m *Module) ReleaseOrderEvidence(ctx context.Context, orderID uuid.UUID) error {
+func (m *Module) ReleaseOrderEvidence(ctx context.Context, orderID ids.OrderID) error {
 	return m.afterSale.ReleaseOrderEvidence(ctx, orderID)
 }
 
@@ -600,7 +600,7 @@ func (m *Module) ConfirmOverdueReturns(ctx context.Context) error {
 	return m.afterSale.ConfirmOverdueReturns(ctx)
 }
 
-func (m *Module) OrderRefunds(ctx context.Context, orders []Order) (map[uuid.UUID][]OrderRefund, error) {
+func (m *Module) OrderRefunds(ctx context.Context, orders []Order) (map[ids.OrderID][]OrderRefund, error) {
 	return m.fulfill.OrderRefunds(ctx, orders)
 }
 

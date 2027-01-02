@@ -123,12 +123,12 @@ func TestAWaivedRefundAfterARecordedPayoutLeavesTheDifferenceRecordable(t *testi
 	f.settle(t)
 	f.closeStore(t, idfixture.Store(7))
 	in := ExternalPayout{ExpectedAmount: 60, Currency: "TWD", TransferredOn: time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC), Reference: "TX-10"}
-	must(t, f.module.RecordExternalPayout(ctx, f.admin(), f.orderID(t, "P-6"), in))
+	must(t, f.module.RecordExternalPayout(ctx, f.admin(), f.paymentOrderID(t, "P-6"), in))
 	f.finishRefund(t, r, ChargeRefundFailed, "declined")
 	f.waive(t, r)
 	f.settle(t)
 	in.ExpectedAmount, in.Reference = 40, "TX-11"
-	must(t, f.module.RecordExternalPayout(ctx, f.admin(), f.orderID(t, "P-6"), in))
+	must(t, f.module.RecordExternalPayout(ctx, f.admin(), f.paymentOrderID(t, "P-6"), in))
 	f.enableAccount(t, idfixture.Store(7), "acct_7", true)
 	f.requeue(t, "P-6")
 	f.settle(t)
@@ -144,11 +144,11 @@ func TestAPayoutRecordedAsPaidOtherwiseIsNeverTransferredNorReversed(t *testing.
 	f.paidPayment(t, "P-5", 100)
 	f.release(t, "P-5")
 	f.settle(t)
-	orderID := f.orderID(t, "P-5")
+	paymentOrderID := f.paymentOrderID(t, "P-5")
 	in := ExternalPayout{ExpectedAmount: 100, Currency: "TWD", TransferredOn: time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC), Reference: "TX-9"}
 	wantRefused := func(when string, in ExternalPayout) {
 		t.Helper()
-		if err := f.module.RecordExternalPayout(ctx, f.admin(), orderID, in); apperr.KindOf(err) != apperr.KindFailedPrecondition {
+		if err := f.module.RecordExternalPayout(ctx, f.admin(), paymentOrderID, in); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 			t.Fatalf("%s：err=%v，預期 failed_precondition", when, err)
 		}
 	}
@@ -167,7 +167,7 @@ func TestAPayoutRecordedAsPaidOtherwiseIsNeverTransferredNorReversed(t *testing.
 	wrong := in
 	wrong.ExpectedAmount = 99
 	wantRefused("金額不符", wrong)
-	must(t, f.module.RecordExternalPayout(ctx, f.admin(), orderID, in))
+	must(t, f.module.RecordExternalPayout(ctx, f.admin(), paymentOrderID, in))
 	wantRefused("重複登記", in)
 
 	f.enableAccount(t, idfixture.Store(7), "acct_7", true)
@@ -198,7 +198,7 @@ func TestAReopenedStoreCannotHaveAPayoutRecorded(t *testing.T) {
 	in := ExternalPayout{ExpectedAmount: 100, Currency: "TWD", TransferredOn: time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC), Reference: "TX-12"}
 	f.closeStore(t, idfixture.Store(7))
 	f.reopenStore(t, idfixture.Store(7))
-	if err := f.module.RecordExternalPayout(ctx, f.admin(), f.orderID(t, "P-7"), in); apperr.KindOf(err) != apperr.KindFailedPrecondition {
+	if err := f.module.RecordExternalPayout(ctx, f.admin(), f.paymentOrderID(t, "P-7"), in); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("重開後不能登記：%v", err)
 	}
 	listed, err := f.module.ListBlockedSettlements(ctx, BlockedSettlementFilter{}, nil, 20)
@@ -207,7 +207,7 @@ func TestAReopenedStoreCannotHaveAPayoutRecorded(t *testing.T) {
 		t.Fatalf("重開後等開通的訂單不列出：%+v", listed.Settlements)
 	}
 	f.closeStore(t, idfixture.Store(7))
-	must(t, f.module.RecordExternalPayout(ctx, f.admin(), f.orderID(t, "P-7"), in))
+	must(t, f.module.RecordExternalPayout(ctx, f.admin(), f.paymentOrderID(t, "P-7"), in))
 }
 
 func TestMoneyToRecoverKeepsTheAccountButIsNotAPayoutOwedToTheSeller(t *testing.T) {

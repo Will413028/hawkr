@@ -176,8 +176,8 @@ func (o orderEvidence) ExtendOrderEvidence(ctx context.Context, hold contentacti
 	return o.catalog.ExtendOrderEvidence(ctx, hold)
 }
 
-func (o orderEvidence) ReleaseOrderEvidence(ctx context.Context, orderID uuid.UUID) error {
-	return o.catalog.ReleaseOrderEvidence(ctx, orderID)
+func (o orderEvidence) ReleaseOrderEvidence(ctx context.Context, authorityOrderID uuid.UUID) error {
+	return o.catalog.ReleaseOrderEvidence(ctx, authorityOrderID)
 }
 
 type snapshotImages struct {

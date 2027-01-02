@@ -159,7 +159,7 @@ func (f *purgeFixture) exec(t *testing.T, sql string, args ...any) {
 	}
 }
 
-func (f *purgeFixture) complete(t *testing.T, id uuid.UUID, at time.Time) {
+func (f *purgeFixture) complete(t *testing.T, id ids.OrderID, at time.Time) {
 	t.Helper()
 	f.exec(t, `UPDATE ordering.orders SET status = 'COMPLETED', completed_at = $2 WHERE id = $1`, id, at)
 }
@@ -193,7 +193,7 @@ func (f *purgeFixture) tryPurgeAt(now time.Time) error {
 	}
 }
 
-func (f *purgeFixture) isCleared(t *testing.T, id uuid.UUID) bool {
+func (f *purgeFixture) isCleared(t *testing.T, id ids.OrderID) bool {
 	t.Helper()
 	var cleared bool
 	if err := f.d.Pool().QueryRow(context.Background(), `SELECT personal_data_cleared_at IS NOT NULL FROM ordering.orders WHERE id = $1`, id).Scan(&cleared); err != nil {
@@ -202,7 +202,7 @@ func (f *purgeFixture) isCleared(t *testing.T, id uuid.UUID) bool {
 	return cleared
 }
 
-func (f *purgeFixture) wantCleared(t *testing.T, name string, id uuid.UUID, want bool) {
+func (f *purgeFixture) wantCleared(t *testing.T, name string, id ids.OrderID, want bool) {
 	t.Helper()
 	if got := f.isCleared(t, id); got != want {
 		t.Fatalf("%s: cleared = %v, want %v", name, got, want)
@@ -234,20 +234,20 @@ func (f *purgeFixture) refundRecord(key string, status payment.PaymentRefundStat
 	f.pay.refunds[key] = payment.PaymentRefund{RequestKey: key, Status: status, Amount: 1}
 }
 
-func (f *purgeFixture) sellerRefund(t *testing.T, orderID uuid.UUID, at time.Time) string {
+func (f *purgeFixture) sellerRefund(t *testing.T, orderID ids.OrderID, at time.Time) string {
 	t.Helper()
 	id := uuid.NewV7()
 	f.exec(t, `INSERT INTO ordering.seller_refunds (id, order_id, amount, reason, created_at) VALUES ($1, $2, 1, '補償', $3)`, id, orderID, at)
 	return model.SellerRefundKey(id)
 }
 
-func (f *purgeFixture) returnRow(t *testing.T, orderID uuid.UUID, status string, closedAt *time.Time) {
+func (f *purgeFixture) returnRow(t *testing.T, orderID ids.OrderID, status string, closedAt *time.Time) {
 	t.Helper()
 	f.exec(t, `INSERT INTO ordering.return_requests (id, order_id, request_id, status, reason_code, requested_at, respond_due_at, closed_at)
 		VALUES ($1, $2, gen_random_uuid(), $3, 'OTHER', $4, $4, $5)`, uuid.NewV7(), orderID, status, f.now, closedAt)
 }
 
-func (f *purgeFixture) notReceivedRow(t *testing.T, orderID uuid.UUID, status string, closedAt *time.Time) {
+func (f *purgeFixture) notReceivedRow(t *testing.T, orderID ids.OrderID, status string, closedAt *time.Time) {
 	t.Helper()
 	f.exec(t, `INSERT INTO ordering.not_received_reports (id, order_id, request_id, status, description, reported_at, respond_due_at, closed_at)
 		VALUES ($1, $2, gen_random_uuid(), $3, '沒收到，電話 0912345678', $4, $4, $5)`, uuid.NewV7(), orderID, status, f.now, closedAt)
@@ -283,7 +283,7 @@ func TestPurgeClearsOnlyPersonalFieldsAfterExactly180Days(t *testing.T) {
 	snapshot := func() map[string][]map[string]any {
 		out := map[string][]map[string]any{}
 		for table, column := range tables {
-			out[table] = f.rows(t, table, column, o.ID)
+			out[table] = f.rows(t, table, column, o.ID.UUID())
 		}
 		return out
 	}

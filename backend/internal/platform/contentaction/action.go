@@ -48,17 +48,17 @@ type ReviewClosing struct {
 }
 
 type OrderCapture struct {
-	OrderID    uuid.UUID
-	AccountID  ids.AccountID
-	StoreID    *ids.StoreID
-	ProductIDs []ids.ProductID
-	HoldUntil  time.Time
+	AuthorityOrderID uuid.UUID
+	AccountID        ids.AccountID
+	StoreID          *ids.StoreID
+	ProductIDs       []ids.ProductID
+	HoldUntil        time.Time
 }
 
 type OrderHold struct {
-	OrderID    uuid.UUID
-	HoldUntil  time.Time
-	ProductIDs []ids.ProductID
+	AuthorityOrderID uuid.UUID
+	HoldUntil        time.Time
+	ProductIDs       []ids.ProductID
 }
 
 var (

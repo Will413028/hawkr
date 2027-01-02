@@ -284,20 +284,20 @@ func TestAPartialDisputeOfAMultiStorePaymentWaitsForAnAdministratorToAssignIt(t 
 	if rows := f.listedDisputes(t, DisputeFilter{NeedsAssignmentOnly: true}); len(rows) != 1 || rows[0].ID != id {
 		t.Fatalf("待指定=%+v", rows)
 	}
-	wantKind(t, f.module.AssignDispute(ctx, f.admin(), id, f.orderID(t, "PO-B"), " "), apperr.KindInvalidInput, "空理由")
-	must(t, f.module.AssignDispute(ctx, f.admin(), id, f.orderID(t, "PO-B"), "買家指 B 店商品"))
+	wantKind(t, f.module.AssignDispute(ctx, f.admin(), id, f.paymentOrderID(t, "PO-B"), " "), apperr.KindInvalidInput, "空理由")
+	must(t, f.module.AssignDispute(ctx, f.admin(), id, f.paymentOrderID(t, "PO-B"), "買家指 B 店商品"))
 	f.settle(t)
 	f.wantMoved(t, "PO-A", 100)
 	f.wantMoved(t, "PO-B", 200)
 	if rows := f.listedDisputes(t, DisputeFilter{NeedsAssignmentOnly: true}); len(rows) != 0 {
 		t.Fatalf("指定後仍待指定：%+v", rows)
 	}
-	wantKind(t, f.module.AssignDispute(ctx, f.admin(), id, f.orderID(t, "PO-B"), "重複"), apperr.KindFailedPrecondition, "同一張")
+	wantKind(t, f.module.AssignDispute(ctx, f.admin(), id, f.paymentOrderID(t, "PO-B"), "重複"), apperr.KindFailedPrecondition, "同一張")
 	f.disputeFunds(t, ext, 50, amountOf(40))
 	f.syncDispute(t, ext)
 	f.settle(t)
 	f.wantMoved(t, "PO-B", 210)
-	must(t, f.module.AssignDispute(ctx, f.admin(), id, f.orderID(t, "PO-A"), "改指 A 店"))
+	must(t, f.module.AssignDispute(ctx, f.admin(), id, f.paymentOrderID(t, "PO-A"), "改指 A 店"))
 	f.settle(t)
 	f.wantMoved(t, "PO-A", 60)
 	f.wantMoved(t, "PO-B", 250)
@@ -311,7 +311,7 @@ func TestAnAutomaticallyAllocatedDisputeCannotBeReassigned(t *testing.T) {
 	f := setupDispute(t)
 	f.twoStores(t)
 	ext := f.disputeOf(t, "PO-A", ChargeDisputeLost, 350, 350)
-	wantKind(t, f.module.AssignDispute(context.Background(), f.admin(), f.disputeUUID(t, ext), f.orderID(t, "PO-B"), "改指"), apperr.KindFailedPrecondition, "自動分配")
+	wantKind(t, f.module.AssignDispute(context.Background(), f.admin(), f.disputeUUID(t, ext), f.paymentOrderID(t, "PO-B"), "改指"), apperr.KindFailedPrecondition, "自動分配")
 	if got := f.deductions(t, ext); got["PO-A"] != 100 || got["PO-B"] != 250 {
 		t.Fatalf("分配=%v", got)
 	}
@@ -455,7 +455,7 @@ func TestADisputeAssignedOrRecordedInEitherOrderIsRecoveredOnce(t *testing.T) {
 				f.settle(t)
 			}
 			assign := func() {
-				must(t, f.module.AssignDispute(ctx, f.admin(), f.disputeUUID(t, ext), f.orderID(t, "PO-A"), "A 店"))
+				must(t, f.module.AssignDispute(ctx, f.admin(), f.disputeUUID(t, ext), f.paymentOrderID(t, "PO-A"), "A 店"))
 				f.settle(t)
 			}
 			if c.recordFirst {
@@ -584,7 +584,7 @@ func TestAPermanentlyRefusedDisputeReversalStopsAndCompletesAfterARetry(t *testi
 	if f.blockedReason(t, "R-13") != "PROVIDER_REFUSED" || f.blockedNow(t) != 1 {
 		t.Fatalf("原因=%q 清單=%d", f.blockedReason(t, "R-13"), f.blockedNow(t))
 	}
-	must(t, f.module.RetryOrderSettlement(context.Background(), f.admin(), f.orderID(t, "R-13"), "已確認原因排除"))
+	must(t, f.module.RetryOrderSettlement(context.Background(), f.admin(), f.paymentOrderID(t, "R-13"), "已確認原因排除"))
 	f.settle(t)
 	f.wantMoved(t, "R-13", 67)
 }
@@ -602,7 +602,7 @@ func TestACrossCurrencyDisputeAboveTheNetLeavesTheOtherOrderAlone(t *testing.T) 
 	ext := f.fake.OpenDispute(f.externalOf(t, "R-14a"), ChargeDisputeLost)
 	must(t, f.fake.SetDisputeFunds(ext, 333, "TWD", &ChargeDisputeDebit{Amount: 5000, Currency: "USD"}))
 	f.syncDispute(t, ext)
-	must(t, f.module.AssignDispute(context.Background(), f.admin(), f.disputeUUID(t, ext), f.orderID(t, "R-14a"), "A 單"))
+	must(t, f.module.AssignDispute(context.Background(), f.admin(), f.disputeUUID(t, ext), f.paymentOrderID(t, "R-14a"), "A 單"))
 	f.settle(t)
 	f.wantMoved(t, "R-14a", 0)
 	f.wantMoved(t, "R-14b", kept)

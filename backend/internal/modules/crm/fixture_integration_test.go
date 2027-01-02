@@ -203,7 +203,7 @@ func (f *fixture) scalar(sql string, args ...any) int64 {
 
 func (f *fixture) count(table string) int64 { return f.scalar("SELECT count(*) FROM " + table) }
 
-func (f *fixture) order(storeID ids.StoreID, buyerID ids.BuyerID, amount int64, status string) uuid.UUID {
+func (f *fixture) order(storeID ids.StoreID, buyerID ids.BuyerID, amount int64, status string) ids.OrderID {
 	f.t.Helper()
 	at := epoch.Add(time.Duration(f.tick.Add(1)) * time.Second)
 	id, err := orderfixture.Insert(context.Background(), f.db, orderfixture.Order{StoreID: storeID, BuyerID: buyerID, Payable: amount, Status: status, CompletedAt: at})
@@ -213,19 +213,19 @@ func (f *fixture) order(storeID ids.StoreID, buyerID ids.BuyerID, amount int64, 
 	return id
 }
 
-func (f *fixture) mustOrder(storeID ids.StoreID, buyerID ids.BuyerID, amount int64) uuid.UUID {
+func (f *fixture) mustOrder(storeID ids.StoreID, buyerID ids.BuyerID, amount int64) ids.OrderID {
 	f.t.Helper()
 	return f.order(storeID, buyerID, amount, "COMPLETED")
 }
 
-func (f *fixture) refund(orderID uuid.UUID, amount int64) {
+func (f *fixture) refund(orderID ids.OrderID, amount int64) {
 	f.t.Helper()
 	if err := orderfixture.Return(context.Background(), f.db, orderID, "RECEIVED", &amount, epoch); err != nil {
 		f.t.Fatal(err)
 	}
 }
 
-func (f *fixture) notReceived(orderID uuid.UUID, status string) {
+func (f *fixture) notReceived(orderID ids.OrderID, status string) {
 	f.t.Helper()
 	if err := orderfixture.NotReceived(context.Background(), f.db, orderID, status, epoch); err != nil {
 		f.t.Fatal(err)

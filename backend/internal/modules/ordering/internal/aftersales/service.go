@@ -133,7 +133,7 @@ func (s *Service) orderRef(ctx context.Context, orderNo string, owns viewer) (st
 	return o, nil
 }
 
-func (s *Service) lockOrder(ctx context.Context, id uuid.UUID) (order, error) {
+func (s *Service) lockOrder(ctx context.Context, id ids.OrderID) (order, error) {
 	return s.q(ctx).LockOrderForFulfillmentByID(ctx, id)
 }
 

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
@@ -131,13 +130,13 @@ func (s *Service) cancelUnshipped(ctx context.Context, storeID ids.StoreID) erro
 		return err
 	}
 	var errs []error
-	var after uuid.UUID
+	var after ids.OrderID
 	for {
-		ids, err := s.d.Ordering.ListPaidStoreOrderIDs(ctx, storeID, after, cancelledBatchSize)
+		orderIDs, err := s.d.Ordering.ListPaidStoreOrderIDs(ctx, storeID, after, cancelledBatchSize)
 		if err != nil {
 			return errors.Join(append(errs, err)...)
 		}
-		for _, id := range ids {
+		for _, id := range orderIDs {
 			if err := ctx.Err(); err != nil {
 				return errors.Join(append(errs, err)...)
 			}
@@ -149,13 +148,13 @@ func (s *Service) cancelUnshipped(ctx context.Context, storeID ids.StoreID) erro
 			}
 			after = id
 		}
-		if len(ids) < cancelledBatchSize {
+		if len(orderIDs) < cancelledBatchSize {
 			return errors.Join(errs...)
 		}
 	}
 }
 
-func (s *Service) cancelOne(ctx context.Context, storeID ids.StoreID, orderID uuid.UUID) error {
+func (s *Service) cancelOne(ctx context.Context, storeID ids.StoreID, orderID ids.OrderID) error {
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		if err := s.d.Seller.LockForDeletion(ctx, storeID); err != nil {
 			return err

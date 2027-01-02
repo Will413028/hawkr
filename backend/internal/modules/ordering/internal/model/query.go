@@ -66,7 +66,7 @@ type OrderLine struct {
 }
 
 type Order struct {
-	ID                 uuid.UUID
+	ID                 ids.OrderID
 	OrderNo            string
 	BuyerID            ids.BuyerID
 	StoreID            ids.StoreID

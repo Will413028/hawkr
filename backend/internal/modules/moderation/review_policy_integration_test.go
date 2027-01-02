@@ -33,14 +33,14 @@ var reviewKinds = []struct{ kind, fn string }{
 }
 
 type reviewRow struct {
-	Kind, ItemID                               string
-	ReportID, CaseID, InquiryID, OrderID       *uuid.UUID
-	Position                                   *int16
-	AccountID                                  *ids.AccountID
-	MeasureID, RequestID, KYCID, MatchReviewID *uuid.UUID
-	StoreID                                    *ids.StoreID
-	StoreName                                  *string
-	Start, Due                                 *time.Time
+	Kind, ItemID                                  string
+	ReportID, CaseID, InquiryID, AuthorityOrderID *uuid.UUID
+	Position                                      *int16
+	AccountID                                     *ids.AccountID
+	MeasureID, RequestID, KYCID, MatchReviewID    *uuid.UUID
+	StoreID                                       *ids.StoreID
+	StoreName                                     *string
+	Start, Due                                    *time.Time
 }
 
 func reviewSchema(fn string) string {
@@ -71,7 +71,7 @@ func (f *fixture) reviewOf(t *testing.T, fn string, at time.Time) []reviewRow {
 	var out []reviewRow
 	for rows.Next() {
 		var r reviewRow
-		must(t, rows.Scan(&r.Kind, &r.ItemID, &r.ReportID, &r.CaseID, &r.InquiryID, &r.OrderID, &r.Position, &r.AccountID,
+		must(t, rows.Scan(&r.Kind, &r.ItemID, &r.ReportID, &r.CaseID, &r.InquiryID, &r.AuthorityOrderID, &r.Position, &r.AccountID,
 			&r.MeasureID, &r.RequestID, &r.KYCID, &r.MatchReviewID, &r.StoreID, &r.StoreName, &r.Start, &r.Due))
 		out = append(out, r)
 	}
@@ -405,7 +405,7 @@ func TestReviewBoundariesAreExactToTheMicrosecond(t *testing.T) {
 			t.Errorf("告知：%v 進入=%v，預期 %v", tt.at, ok, tt.want)
 		}
 		if ok && (!r.Start.Equal(midnight) || !r.Due.Equal(midnight.Add(72*time.Hour)) || r.Position == nil || *r.Position != 0 ||
-			r.StoreID == nil || *r.StoreID != w.withheld.store || r.AccountID == nil || r.OrderID == nil || *r.OrderID != w.withheld.order) {
+			r.StoreID == nil || *r.StoreID != w.withheld.store || r.AccountID == nil || r.AuthorityOrderID == nil || *r.AuthorityOrderID != w.withheld.order) {
 			t.Errorf("告知：%v 的開始 %v、期限 %v（預期 %v、%v）：%+v", tt.at, fmtTime(r.Start), fmtTime(r.Due), midnight, midnight.Add(72*time.Hour), r)
 		}
 	}

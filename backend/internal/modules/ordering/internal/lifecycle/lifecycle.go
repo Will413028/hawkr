@@ -73,11 +73,11 @@ type repo interface {
 	ListExpiredPendingOrders(ctx context.Context, arg store.ListExpiredPendingOrdersParams) ([]store.ListExpiredPendingOrdersRow, error)
 	ListPendingOrdersByStoreID(ctx context.Context, arg store.ListPendingOrdersByStoreIDParams) ([]store.ListPendingOrdersByStoreIDRow, error)
 	ListPendingOrdersByCheckoutID(ctx context.Context, checkoutID *uuid.UUID) ([]store.ListPendingOrdersByCheckoutIDRow, error)
-	GetPendingOrderByID(ctx context.Context, id uuid.UUID) (store.GetPendingOrderByIDRow, error)
-	ListCatalogItemsByOrderIDs(ctx context.Context, orderIDs []uuid.UUID) ([]store.ListCatalogItemsByOrderIDsRow, error)
+	GetPendingOrderByID(ctx context.Context, id ids.OrderID) (store.GetPendingOrderByIDRow, error)
+	ListCatalogItemsByOrderIDs(ctx context.Context, orderIDs []ids.OrderID) ([]store.ListCatalogItemsByOrderIDsRow, error)
 	CancelPendingOrdersByIDs(ctx context.Context, arg store.CancelPendingOrdersByIDsParams) ([]store.CancelPendingOrdersByIDsRow, error)
 	InsertCancellation(ctx context.Context, arg store.InsertCancellationParams) error
-	ReopenCancellationRefund(ctx context.Context, orderID uuid.UUID) error
+	ReopenCancellationRefund(ctx context.Context, orderID ids.OrderID) error
 	MarkRefundAccepted(ctx context.Context, arg store.MarkRefundAcceptedParams) error
 	PublishOrderPaid(ctx context.Context, evt model.OrderPaid) error
 	PublishSellerOrdersChanged(ctx context.Context, storeID ids.StoreID) error
@@ -104,7 +104,7 @@ func (r pgRepo) GetOrderForUpdateByOrderNo(ctx context.Context, orderNo string) 
 	return r.q(ctx).GetOrderForUpdateByOrderNo(ctx, orderNo)
 }
 
-func (r pgRepo) ReopenCancellationRefund(ctx context.Context, orderID uuid.UUID) error {
+func (r pgRepo) ReopenCancellationRefund(ctx context.Context, orderID ids.OrderID) error {
 	return r.q(ctx).ReopenCancellationRefund(ctx, orderID)
 }
 
@@ -128,12 +128,12 @@ func (r pgRepo) ListPendingOrdersByCheckoutID(ctx context.Context, checkoutID *u
 	return r.q(ctx).ListPendingOrdersByCheckoutID(ctx, checkoutID)
 }
 
-func (r pgRepo) GetPendingOrderByID(ctx context.Context, id uuid.UUID) (store.GetPendingOrderByIDRow, error) {
+func (r pgRepo) GetPendingOrderByID(ctx context.Context, id ids.OrderID) (store.GetPendingOrderByIDRow, error) {
 	return r.q(ctx).GetPendingOrderByID(ctx, id)
 }
 
-func (r pgRepo) ListCatalogItemsByOrderIDs(ctx context.Context, orderIDs []uuid.UUID) ([]store.ListCatalogItemsByOrderIDsRow, error) {
-	return r.q(ctx).ListCatalogItemsByOrderIDs(ctx, orderIDs)
+func (r pgRepo) ListCatalogItemsByOrderIDs(ctx context.Context, orderIDs []ids.OrderID) ([]store.ListCatalogItemsByOrderIDsRow, error) {
+	return r.q(ctx).ListCatalogItemsByOrderIDs(ctx, ids.UUIDs(orderIDs))
 }
 
 func (r pgRepo) CancelPendingOrdersByIDs(ctx context.Context, arg store.CancelPendingOrdersByIDsParams) ([]store.CancelPendingOrdersByIDsRow, error) {
@@ -350,7 +350,7 @@ func (s *Service) CancelExpiredPayments(ctx context.Context) error {
 		if len(rows) < cancelBatchSize {
 			return errors.Join(failures...)
 		}
-		afterDue, afterID = rows[len(rows)-1].PaymentDueAt, rows[len(rows)-1].ID
+		afterDue, afterID = rows[len(rows)-1].PaymentDueAt, rows[len(rows)-1].ID.UUID()
 	}
 }
 
@@ -364,7 +364,7 @@ func (s *Service) CancelStorePendingOrders(ctx context.Context, storeID ids.Stor
 	}
 	now := s.d.Now().UTC()
 	var failures []error
-	var afterID uuid.UUID
+	var afterID ids.OrderID
 	for {
 		rows, err := s.repo.ListPendingOrdersByStoreID(ctx, store.ListPendingOrdersByStoreIDParams{
 			StoreID:   storeID,
@@ -391,7 +391,7 @@ func (s *Service) cancelEach(ctx context.Context, targets []cancelTarget, spec g
 			return err
 		}
 		if err := s.cancelPendingGroup(ctx, target, spec, now); err != nil {
-			id := target.orderID
+			id := target.orderID.UUID()
 			if target.checkoutID != nil {
 				id = *target.checkoutID
 			}
@@ -423,11 +423,11 @@ func (s *Service) ClosePayment(ctx context.Context, orderNo string) error {
 
 type cancelTarget struct {
 	checkoutID *uuid.UUID
-	orderID    uuid.UUID
+	orderID    ids.OrderID
 }
 
 type pendingCandidate struct {
-	id           uuid.UUID
+	id           ids.OrderID
 	orderNo      string
 	checkoutID   *uuid.UUID
 	sourceKind   string
@@ -440,7 +440,7 @@ type pendingCandidate struct {
 func uniqueTargetsFromExpired(rows []store.ListExpiredPendingOrdersRow) []cancelTarget {
 	out := make([]cancelTarget, 0, len(rows))
 	seenCheckout := map[uuid.UUID]bool{}
-	seenOrder := map[uuid.UUID]bool{}
+	seenOrder := map[ids.OrderID]bool{}
 	for _, r := range rows {
 		if r.CheckoutID != nil {
 			if seenCheckout[*r.CheckoutID] {
@@ -463,7 +463,7 @@ func uniqueTargetsFromExpired(rows []store.ListExpiredPendingOrdersRow) []cancel
 func uniqueTargetsFromStore(rows []store.ListPendingOrdersByStoreIDRow) []cancelTarget {
 	out := make([]cancelTarget, 0, len(rows))
 	seenCheckout := map[uuid.UUID]bool{}
-	seenOrder := map[uuid.UUID]bool{}
+	seenOrder := map[ids.OrderID]bool{}
 	for _, r := range rows {
 		if r.CheckoutID != nil {
 			if seenCheckout[*r.CheckoutID] {
@@ -483,7 +483,7 @@ func uniqueTargetsFromStore(rows []store.ListPendingOrdersByStoreIDRow) []cancel
 	return out
 }
 
-func (s *Service) loadCancelCandidates(ctx context.Context, target cancelTarget) ([]pendingCandidate, map[uuid.UUID][]catalog.StockItem, error) {
+func (s *Service) loadCancelCandidates(ctx context.Context, target cancelTarget) ([]pendingCandidate, map[ids.OrderID][]catalog.StockItem, error) {
 	var candidates []pendingCandidate
 	if target.checkoutID != nil {
 		rows, err := s.repo.ListPendingOrdersByCheckoutID(ctx, target.checkoutID)
@@ -525,15 +525,15 @@ func (s *Service) loadCancelCandidates(ctx context.Context, target cancelTarget)
 	if len(candidates) == 0 {
 		return nil, nil, nil
 	}
-	ids := make([]uuid.UUID, len(candidates))
+	orderIDs := make([]ids.OrderID, len(candidates))
 	for i, c := range candidates {
-		ids[i] = c.id
+		orderIDs[i] = c.id
 	}
-	itemRows, err := s.repo.ListCatalogItemsByOrderIDs(ctx, ids)
+	itemRows, err := s.repo.ListCatalogItemsByOrderIDs(ctx, orderIDs)
 	if err != nil {
 		return nil, nil, err
 	}
-	itemsByOrder := make(map[uuid.UUID][]catalog.StockItem, len(candidates))
+	itemsByOrder := make(map[ids.OrderID][]catalog.StockItem, len(candidates))
 	for _, ir := range itemRows {
 		if ir.SkuID == nil {
 			continue
@@ -551,14 +551,14 @@ type groupCancel struct {
 	baseReason       model.CancellationReason
 	triggeredStoreID ids.StoreID
 	suspensionID     *uuid.UUID
-	mustInclude      uuid.UUID
+	mustInclude      ids.OrderID
 }
 
 func systemGroupCancel(reason model.CancellationReason, triggeredStoreID ids.StoreID, suspensionID *uuid.UUID) groupCancel {
 	return groupCancel{role: model.RoleSystem, baseReason: reason, triggeredStoreID: triggeredStoreID, suspensionID: suspensionID}
 }
 
-func (s *Service) CancelPendingByBuyer(ctx context.Context, checkoutID *uuid.UUID, orderID uuid.UUID) error {
+func (s *Service) CancelPendingByBuyer(ctx context.Context, checkoutID *uuid.UUID, orderID ids.OrderID) error {
 	spec := groupCancel{role: model.RoleBuyer, baseReason: model.CancelReasonBuyerRequested, mustInclude: orderID}
 	err := s.cancelPendingGroup(ctx, cancelTarget{checkoutID: checkoutID, orderID: orderID}, spec, s.d.Now().UTC())
 	if errors.Is(err, errGroupStateChanged) {
@@ -573,13 +573,13 @@ func (s *Service) cancelPendingGroup(ctx context.Context, target cancelTarget, s
 		if err != nil || len(candidates) == 0 {
 			return err
 		}
-		if spec.mustInclude != (uuid.UUID{}) && !slices.ContainsFunc(candidates, func(c pendingCandidate) bool { return c.id == spec.mustInclude }) {
+		if !spec.mustInclude.IsZero() && !slices.ContainsFunc(candidates, func(c pendingCandidate) bool { return c.id == spec.mustInclude }) {
 			return nil
 		}
-		ids := make([]uuid.UUID, len(candidates))
+		orderIDs := make([]ids.OrderID, len(candidates))
 		groupOrderNos := make([]string, len(candidates))
 		for i, c := range candidates {
-			ids[i] = c.id
+			orderIDs[i] = c.id
 			groupOrderNos[i] = c.orderNo
 		}
 		slices.Sort(groupOrderNos)
@@ -603,7 +603,7 @@ func (s *Service) cancelPendingGroup(ctx context.Context, target cancelTarget, s
 			}
 			cancelled, err := s.repo.CancelPendingOrdersByIDs(ctx, store.CancelPendingOrdersByIDsParams{
 				CancelledAt: &now,
-				Ids:         ids,
+				Ids:         ids.UUIDs(orderIDs),
 			})
 			if err != nil {
 				return err

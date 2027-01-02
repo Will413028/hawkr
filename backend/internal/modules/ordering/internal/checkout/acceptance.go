@@ -9,6 +9,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func (s *Service) CreateFromAcceptance(ctx context.Context, in model.AcceptanceOrderInput) (model.AcceptanceOrderResult, error) {
@@ -33,7 +34,7 @@ func (s *Service) CreateFromAcceptance(ctx context.Context, in model.AcceptanceO
 	if err != nil {
 		return zero, err
 	}
-	orderID := s.d.NewID()
+	orderID := ids.New[ids.OrderID](s.d.NewID)
 	acceptanceID := in.AcceptanceID
 	dest := in.Recipient.Destination
 	addressLine1, addressLine2 := in.Recipient.AddressLines()

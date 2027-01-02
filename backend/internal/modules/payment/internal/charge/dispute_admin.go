@@ -118,7 +118,7 @@ func (s *Service) AssignDispute(ctx context.Context, actor adminActor, disputeID
 		if err := q.DeleteDisputeOrders(ctx, d.ID); err != nil {
 			return nil, err
 		}
-		return detail, putDisputeShares(ctx, q, d, []disputeShare{{orderID: picked.ID, weight: picked.Amount, assignedBy: &actor.AdminID}})
+		return detail, putDisputeShares(ctx, q, d, []disputeShare{{paymentOrderID: picked.ID, weight: picked.Amount, assignedBy: &actor.AdminID}})
 	})
 }
 

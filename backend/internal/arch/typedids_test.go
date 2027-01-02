@@ -2,6 +2,7 @@ package arch
 
 import (
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -23,6 +24,7 @@ func TestConvertedIDKindsKeepTheirTypes(t *testing.T) {
 	root := moduleRoot(t)
 	used := map[string]bool{}
 	scanned := 0
+	known := slices.Collect(maps.Values(idcolumns.Columns))
 	for _, top := range []string{"cmd", "internal"} {
 		err := filepath.WalkDir(filepath.Join(root, top), func(path string, d fs.DirEntry, err error) error {
 			if err != nil {
@@ -49,7 +51,7 @@ func TestConvertedIDKindsKeepTheirTypes(t *testing.T) {
 				return err
 			}
 			scanned++
-			violations, err := CheckTypedIDs(filepath.ToSlash(rel), src, idcolumns.Converted)
+			violations, err := CheckTypedIDs(filepath.ToSlash(rel), src, idcolumns.Converted, known)
 			if err != nil {
 				return err
 			}
@@ -83,18 +85,28 @@ func TestCheckTypedIDs(t *testing.T) {
 	for name, c := range map[string]struct {
 		file, src string
 		want      []string
+		kinds     []string
 	}{
-		"參數":          {"internal/a.go", head + "func f(skuID uuid.UUID) {}\n", []string{"skuID"}},
-		"切片參數與指標欄位":   {"internal/a.go", head + "func f(skuIDs []uuid.UUID) {}\ntype t struct{ SingleSkuID *uuid.UUID }\n", []string{"skuIDs", "SingleSkuID"}},
-		"具名結果與方法結果":   {"internal/a.go", head + "func f() (newSKUID uuid.UUID) { return }\ntype i interface{ SkuIDs() []uuid.UUID }\n", []string{"newSKUID", "SkuIDs"}},
-		"區域變數":        {"internal/a.go", head + "func f() {\n\tvar skuID uuid.UUID\n\tskuIDs := make([]uuid.UUID, 0)\n\t_, _ = skuID, skuIDs\n}\n", []string{"skuID", "skuIDs"}},
-		"型別對了":        {"internal/a.go", head + "func f(skuID ids.SkuID, productID uuid.UUID) {}\n", nil},
-		"以 kind 查別的值": {"internal/a.go", head + "func AccountIDBySkuID() uuid.UUID { return uuid.Nil() }\nfunc CurrentSkuID() uuid.UUID { return uuid.Nil() }\n", []string{"CurrentSkuID"}},
-		"服務層轉型":       {"internal/a.go", head + "func f(id uuid.UUID) { _ = ids.From[ids.SkuID](id) }\n", []string{"ids.From"}},
-		"store 邊界轉型":  {"internal/a.go", store + "func f(id uuid.UUID) { _ = ids.From[ids.SkuID](id) }\n", nil},
-		"rpc 轉型":      {"internal/httpapi/rpc/a.go", head + "func f(id uuid.UUID) { _ = ids.FromPtr[ids.SkuID](&id) }\n", nil},
+		"參數":             {"internal/a.go", head + "func f(skuID uuid.UUID) {}\n", []string{"skuID"}, nil},
+		"切片參數與指標欄位":      {"internal/a.go", head + "func f(skuIDs []uuid.UUID) {}\ntype t struct{ SingleSkuID *uuid.UUID }\n", []string{"skuIDs", "SingleSkuID"}, nil},
+		"具名結果與方法結果":      {"internal/a.go", head + "func f() (newSKUID uuid.UUID) { return }\ntype i interface{ SkuIDs() []uuid.UUID }\n", []string{"newSKUID", "SkuIDs"}, nil},
+		"區域變數":           {"internal/a.go", head + "func f() {\n\tvar skuID uuid.UUID\n\tskuIDs := make([]uuid.UUID, 0)\n\t_, _ = skuID, skuIDs\n}\n", []string{"skuID", "skuIDs"}, nil},
+		"型別對了":           {"internal/a.go", head + "func f(skuID ids.SkuID, productID uuid.UUID) {}\n", nil, nil},
+		"以 kind 查別的值":    {"internal/a.go", head + "func AccountIDBySkuID() uuid.UUID { return uuid.Nil() }\nfunc CurrentSkuID() uuid.UUID { return uuid.Nil() }\n", []string{"CurrentSkuID"}, nil},
+		"服務層轉型":          {"internal/a.go", head + "func f(id uuid.UUID) { _ = ids.From[ids.SkuID](id) }\n", []string{"ids.From"}, nil},
+		"store 邊界轉型":     {"internal/a.go", store + "func f(id uuid.UUID) { _ = ids.From[ids.SkuID](id) }\n", nil, nil},
+		"rpc 轉型":         {"internal/httpapi/rpc/a.go", head + "func f(id uuid.UUID) { _ = ids.FromPtr[ids.SkuID](&id) }\n", nil, nil},
+		"訂單 ID":          {"internal/a.go", head + "func f(orderID, buyerOrderID uuid.UUID) {}\n", []string{"orderID", "buyerOrderID"}, nil},
+		"別的種類不要求訂單型別":    {"internal/a.go", head + "func f(paymentOrderID, authorityOrderID uuid.UUID, paymentOrderIDs map[uuid.UUID]bool) {}\n", nil, nil},
+		"別的種類標成訂單型別":     {"internal/a.go", head + "func f(paymentOrderID ids.OrderID, SourceAuthorityOrderIDs []ids.OrderID) {}\n", []string{"paymentOrderID", "SourceAuthorityOrderIDs"}, nil},
+		"較長的種類換完後要求它的型別": {"internal/a.go", head + "func f(paymentOrderID uuid.UUID) {}\n", []string{"paymentOrderID"}, []string{"OrderID", "PaymentOrderID"}},
+		"字中的大寫邊界":        {"internal/a.go", head + "func f(repaymentOrderID uuid.UUID) {}\n", []string{"repaymentOrderID"}, nil},
 	} {
-		got, err := CheckTypedIDs(c.file, []byte(c.src), []string{"SkuID"})
+		kinds := c.kinds
+		if kinds == nil {
+			kinds = []string{"SkuID", "BuyerID", "OrderID"}
+		}
+		got, err := CheckTypedIDs(c.file, []byte(c.src), kinds, slices.Collect(maps.Values(idcolumns.Columns)))
 		if err != nil {
 			t.Fatalf("%s：%v", name, err)
 		}

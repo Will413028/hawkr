@@ -289,8 +289,8 @@ func (h *App) sellerRead(ctx context.Context, resourceID string, fn func(ctx con
 	return fn(ctx, st.StoreID, false)
 }
 
-func orderIDs(orders []modordering.Order) []uuid.UUID {
-	out := make([]uuid.UUID, len(orders))
+func orderIDs(orders []modordering.Order) []ids.OrderID {
+	out := make([]ids.OrderID, len(orders))
 	for i, o := range orders {
 		out[i] = o.ID
 	}

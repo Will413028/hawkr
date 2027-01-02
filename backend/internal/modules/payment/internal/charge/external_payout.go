@@ -32,7 +32,7 @@ func (s *Service) externalPayable(ctx context.Context, q *store.Queries, order s
 	return max(*outstanding, 0), nil
 }
 
-func (s *Service) RecordExternalPayout(ctx context.Context, actor adminActor, orderID uuid.UUID, in model.ExternalPayout) error {
+func (s *Service) RecordExternalPayout(ctx context.Context, actor adminActor, paymentOrderID uuid.UUID, in model.ExternalPayout) error {
 	if _, ok := db.TxFrom(ctx); ok {
 		return errInTransaction
 	}
@@ -45,7 +45,7 @@ func (s *Service) RecordExternalPayout(ctx context.Context, actor adminActor, or
 	}
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
-		_, order, err := lockOrder(ctx, q, orderID)
+		_, order, err := lockOrder(ctx, q, paymentOrderID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return apperr.ForUser(apperr.KindNotFound, text.PaymentOrderReceivableMissing())
 		}

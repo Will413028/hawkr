@@ -173,7 +173,7 @@ func TestReportOrderNumberMustBeTheReportersOwnOrderOfThatStore(t *testing.T) {
 	other := f.shop(t)
 	reporter, _ := f.newBuyer(t)
 	stranger, _ := f.newBuyer(t)
-	order := mustV[uuid.UUID](t)(orderfixture.Insert(ctx, f.db, orderfixture.Order{StoreID: s.storeID, BuyerID: reporter, Payable: 100, CompletedAt: f.clock()}))
+	order := mustV[ids.OrderID](t)(orderfixture.Insert(ctx, f.db, orderfixture.Order{StoreID: s.storeID, BuyerID: reporter, Payable: 100, CompletedAt: f.clock()}))
 	must(t, orderfixture.Item(ctx, f.db, order, uuid.NewV7(), s.product, "預設", 100))
 	no := "O" + order.String()
 	unrelated := f.listedProduct(t, s.storeID, "沒買過")

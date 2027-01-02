@@ -16,7 +16,7 @@ import (
 
 type afterSaleKey struct {
 	id      uuid.UUID
-	orderID uuid.UUID
+	orderID ids.OrderID
 }
 
 func (s *Service) BuyerAfterSales(ctx context.Context, buyerID ids.BuyerID, openOnly bool, after *model.OrderCursor, size int32) (model.AfterSalePage, error) {
@@ -128,17 +128,17 @@ func (s *Service) afterSaleViews(ctx context.Context, keys []afterSaleKey) ([]mo
 	if len(keys) == 0 {
 		return nil, nil
 	}
-	orderIDs := make([]uuid.UUID, 0, len(keys))
+	orderIDs := make([]ids.OrderID, 0, len(keys))
 	for _, k := range keys {
 		if !slices.Contains(orderIDs, k.orderID) {
 			orderIDs = append(orderIDs, k.orderID)
 		}
 	}
-	rows, err := s.q(ctx).ListOrdersByIDs(ctx, orderIDs)
+	rows, err := s.q(ctx).ListOrdersByIDs(ctx, ids.UUIDs(orderIDs))
 	if err != nil {
 		return nil, err
 	}
-	orders := make(map[uuid.UUID]model.Order, len(rows))
+	orders := make(map[ids.OrderID]model.Order, len(rows))
 	for _, r := range rows {
 		orders[r.OrderingOrder.ID] = toOrder(r.OrderingOrder)
 	}
@@ -168,13 +168,13 @@ func (s *Service) EvidenceAsset(ctx context.Context, evidenceID uuid.UUID) (asse
 	return row.AssetID, row.BuyerID, row.StoreID, nil
 }
 
-func (s *Service) EvidenceOrder(ctx context.Context, evidenceID uuid.UUID) (uuid.UUID, error) {
+func (s *Service) EvidenceOrder(ctx context.Context, evidenceID uuid.UUID) (ids.OrderID, error) {
 	row, err := s.q(ctx).GetAfterSaleEvidenceOwner(ctx, evidenceID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return uuid.UUID{}, afterSaleNotFound(ctx)
+		return ids.OrderID{}, afterSaleNotFound(ctx)
 	}
 	if err != nil {
-		return uuid.UUID{}, err
+		return ids.OrderID{}, err
 	}
 	return row.OrderID, nil
 }

@@ -481,7 +481,7 @@ func TestConfirmCheckoutPreTxReplayAndKeyReuse(t *testing.T) {
 	}
 	reqHash := hashConfirmRequest(normIn)
 	checkoutID := uuid.NewV7()
-	orderID := uuid.NewV7()
+	orderID := ids.New[ids.OrderID](uuid.NewV7)
 	r := newFakeRepo()
 	r.checkoutsByKey[keyFor(idfixture.Buyer(101), "idem-replay")] = store.OrderingCheckout{
 		ID:             checkoutID,
@@ -553,7 +553,7 @@ func TestConfirmCheckoutInTxRaceReplayAndKeyReuse(t *testing.T) {
 				RequestHash:    reqHash,
 			}
 			fr.ordersByCheckoutID[checkoutID] = []store.ListOrdersByCheckoutIDRow{{
-				ID:            uuid.NewV7(),
+				ID:            ids.New[ids.OrderID](uuid.NewV7),
 				OrderNo:       "ORD-RACE",
 				StoreID:       idfixture.Store(201),
 				Status:        string(model.StatusPendingPayment),
@@ -1082,7 +1082,7 @@ func TestARestrictedBuyerCanReplayACheckoutButNotStartOne(t *testing.T) {
 	checkoutID := uuid.NewV7()
 	r := newFakeRepo()
 	r.checkoutsByKey[keyFor(idfixture.Buyer(101), "idem-restricted")] = store.OrderingCheckout{ID: checkoutID, BuyerID: idfixture.Buyer(101), IdempotencyKey: "idem-restricted", RequestHash: hashConfirmRequest(normIn)}
-	r.ordersByCheckoutID[checkoutID] = []store.ListOrdersByCheckoutIDRow{{ID: uuid.NewV7(), OrderNo: "20261227-FIRST", StoreID: idfixture.Store(201), Currency: "TWD"}}
+	r.ordersByCheckoutID[checkoutID] = []store.ListOrdersByCheckoutIDRow{{ID: ids.New[ids.OrderID](uuid.NewV7), OrderNo: "20261227-FIRST", StoreID: idfixture.Store(201), Currency: "TWD"}}
 	buyers := &fakeBuyers{restricted: apperr.DeveloperOnly(apperr.KindPermissionDenied, "restricted").WithReason(apperr.ReasonBuyerRestricted)}
 	cat := &fakeCatalog{snaps: map[ids.SkuID]catalog.SkuSnapshot{skuID: sampleSnap(skuID, ids.New[ids.ProductID](uuid.NewV7), idfixture.Store(201), 250, 5)}}
 	svc := newTestServiceWithRepo(t, buildCalendar(t, 2026, 2027), buyers, fakeStores{quote: sampleShippingQuote()}, cat, fakeCoupon{}, &fakeCart{}, r, time.Date(2026, 12, 10, 8, 0, 0, 0, time.UTC))

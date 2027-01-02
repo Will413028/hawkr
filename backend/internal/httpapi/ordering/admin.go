@@ -19,6 +19,7 @@ import (
 	modordering "github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -27,7 +28,7 @@ type AdminReads interface {
 	AdminOrderView(ctx context.Context, orderNo string) (modordering.AdminOrderDetail, error)
 	AdminRevealRecipient(ctx context.Context, actor adminaudit.Actor, orderNo string, grounds modordering.RevealGrounds) (modordering.RevealedContact, error)
 	AdminRevealReturnDetails(ctx context.Context, actor adminaudit.Actor, returnID uuid.UUID, grounds modordering.RevealGrounds) (modordering.RevealedReturn, error)
-	OrderRefunds(ctx context.Context, orders []modordering.Order) (map[uuid.UUID][]modordering.OrderRefund, error)
+	OrderRefunds(ctx context.Context, orders []modordering.Order) (map[ids.OrderID][]modordering.OrderRefund, error)
 	WaiveRefund(ctx context.Context, actor adminaudit.Actor, refundID uuid.UUID, reason string) error
 }
 
@@ -291,7 +292,7 @@ func (h *Admin) movements(ctx context.Context, orderNo string) ([]*paymentpb.Pay
 	}
 }
 
-func toReturnRequests(o modordering.Order, in []modordering.ReturnRequest, refunds map[uuid.UUID][]modordering.OrderRefund) ([]*adminpb.ReturnRequest, error) {
+func toReturnRequests(o modordering.Order, in []modordering.ReturnRequest, refunds map[ids.OrderID][]modordering.OrderRefund) ([]*adminpb.ReturnRequest, error) {
 	amounts := rpc.NewAmounts(o.Currency)
 	out := make([]*adminpb.ReturnRequest, len(in))
 	for i, r := range in {
@@ -326,7 +327,7 @@ func toReturnRequests(o modordering.Order, in []modordering.ReturnRequest, refun
 	return out, amounts.Err()
 }
 
-func toNotReceivedReports(o modordering.Order, in []modordering.NotReceivedReport, refunds map[uuid.UUID][]modordering.OrderRefund) ([]*adminpb.NotReceivedReport, error) {
+func toNotReceivedReports(o modordering.Order, in []modordering.NotReceivedReport, refunds map[ids.OrderID][]modordering.OrderRefund) ([]*adminpb.NotReceivedReport, error) {
 	amounts := rpc.NewAmounts(o.Currency)
 	out := make([]*adminpb.NotReceivedReport, len(in))
 	for i, r := range in {

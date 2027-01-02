@@ -11,6 +11,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -32,7 +33,7 @@ func TestRefundStatesFollowThePaymentStatusAndStayInProgressWhenPaymentHasNoReco
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			order := uuid.NewV7()
+			order := ids.New[ids.OrderID](uuid.NewV7)
 			var refunds []payment.PaymentRefund
 			if tc.found {
 				refunds = append(refunds, payment.PaymentRefund{RequestKey: "cancel:a", Status: tc.status, Amount: 660})
@@ -114,7 +115,7 @@ func TestOrderRefundsCoverAPaymentThatArrivedAfterAnUnpaidCancellation(t *testin
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			cancelled := model.Order{ID: uuid.NewV7(), OrderNo: key, Status: model.StatusCancelled, PayableAmount: 660}
+			cancelled := model.Order{ID: ids.New[ids.OrderID](uuid.NewV7), OrderNo: key, Status: model.StatusCancelled, PayableAmount: 660}
 			fake := &readPayments{
 				payments: []payment.OrderPayment{{
 					Payment: payment.Payment{ID: paymentID, Status: tc.status},
@@ -139,7 +140,7 @@ func TestOrderRefundsCoverAPaymentThatArrivedAfterAnUnpaidCancellation(t *testin
 
 func TestAWaivedRefundIsReportedAsRevoked(t *testing.T) {
 	t.Parallel()
-	order := uuid.NewV7()
+	order := ids.New[ids.OrderID](uuid.NewV7)
 	refunds := []payment.PaymentRefund{{RequestKey: "return:a", Status: payment.RefundWaived, Amount: 660}}
 	got := refundStates([]refundSubject{{orderID: order, requestKey: "return:a", amount: 660}}, refunds)[order]
 	want := []model.OrderRefund{{State: model.RefundStateRevoked, Amount: 660}}
@@ -150,7 +151,7 @@ func TestAWaivedRefundIsReportedAsRevoked(t *testing.T) {
 
 func TestRefundStatesKeepEveryRefundOfAnOrderWithItsSource(t *testing.T) {
 	t.Parallel()
-	order, returned, lost, given := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	order, returned, lost, given := ids.New[ids.OrderID](uuid.NewV7), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	got := refundStates([]refundSubject{
 		{orderID: order, sourceID: returned, requestKey: model.ReturnRefundKey(returned), amount: 50},
 		{orderID: order, sourceID: lost, requestKey: model.NotReceivedRefundKey(lost), amount: 30},

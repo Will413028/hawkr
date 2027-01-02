@@ -341,7 +341,7 @@ func (f *lifecycleFixture) voucherStatus(t *testing.T, voucherID uuid.UUID) stri
 	return s
 }
 
-func (f *lifecycleFixture) cancellationReason(t *testing.T, orderID uuid.UUID) string {
+func (f *lifecycleFixture) cancellationReason(t *testing.T, orderID ids.OrderID) string {
 	t.Helper()
 	var reason string
 	if err := f.d.Pool().QueryRow(context.Background(), `SELECT reason_code FROM ordering.cancellations WHERE order_id = $1`, orderID).Scan(&reason); err != nil {

@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 )
 
 type TypedIDViolation struct {
@@ -23,25 +24,61 @@ func (v TypedIDViolation) String() string {
 
 const idsPackage = ModulePath + "/internal/platform/ids"
 
-func namesKind(name string, kinds []string) (string, bool) {
+func namesKind(name string, kinds, known []string) (string, bool) {
 	lower := strings.ToLower(name)
+	best := ""
 	for _, kind := range kinds {
 		k := strings.ToLower(kind)
-		if strings.HasSuffix(lower, k) || strings.HasSuffix(lower, k+"s") {
-			return kind, true
+		if (strings.HasSuffix(lower, k) || strings.HasSuffix(lower, k+"s")) && len(kind) > len(best) {
+			best = kind
 		}
 	}
-	return "", false
+	if best == "" || longerKind(name, best, known) != "" {
+		return "", false
+	}
+	return best, true
 }
 
-func lookupKey(name string, kinds []string) bool {
-	kind, ok := namesKind(name, kinds)
+func longerKind(name, kind string, known []string) string {
+	lower := strings.ToLower(name)
+	best := ""
+	for _, other := range known {
+		if len(other) <= max(len(kind), len(best)) || !strings.HasSuffix(other, kind) {
+			continue
+		}
+		k := strings.ToLower(other)
+		for _, suffix := range []string{k, k + "s"} {
+			at := len(name) - len(suffix)
+			if strings.HasSuffix(lower, suffix) && (at == 0 || unicode.IsUpper(rune(name[at]))) {
+				best = other
+			}
+		}
+	}
+	return best
+}
+
+func lookupKey(name string, kinds, known []string) bool {
+	kind, ok := namesKind(name, kinds, known)
 	if !ok {
 		return false
 	}
 	lower := strings.ToLower(name)
 	k := strings.ToLower(kind)
 	return strings.HasSuffix(strings.TrimSuffix(strings.TrimSuffix(lower, "s"), k), "by")
+}
+
+func idsTypes(expr ast.Expr, idsName string) []string {
+	var out []string
+	ast.Inspect(expr, func(n ast.Node) bool {
+		if s, ok := n.(*ast.SelectorExpr); ok {
+			if x, ok := s.X.(*ast.Ident); ok && idsName != "" && x.Name == idsName {
+				out = append(out, s.Sel.Name)
+			}
+		}
+		_, fn := n.(*ast.FuncType)
+		return !fn
+	})
+	return out
 }
 
 func mentionsUUID(expr ast.Expr) bool {
@@ -81,7 +118,7 @@ func convertsUUIDs(file string, f *ast.File) bool {
 	})
 }
 
-func CheckTypedIDs(file string, src []byte, kinds []string) ([]TypedIDViolation, error) {
+func CheckTypedIDs(file string, src []byte, kinds, known []string) ([]TypedIDViolation, error) {
 	fset := token.NewFileSet()
 	f, err := parser.ParseFile(fset, file, src, parser.SkipObjectResolution)
 	if err != nil {
@@ -91,20 +128,28 @@ func CheckTypedIDs(file string, src []byte, kinds []string) ([]TypedIDViolation,
 	add := func(at ast.Node, name, detail string) {
 		out = append(out, TypedIDViolation{File: file, Line: fset.Position(at.Pos()).Line, Name: name, Detail: detail})
 	}
+	idsName := ""
 	declared := func(name *ast.Ident, typ ast.Expr) {
-		if kind, ok := namesKind(name.Name, kinds); ok && typ != nil && mentionsUUID(typ) {
+		if typ == nil {
+			return
+		}
+		if kind, ok := namesKind(name.Name, kinds, known); ok && mentionsUUID(typ) {
 			add(name, name.Name, "宣告成 uuid.UUID，要用 ids."+kind)
+		}
+		for _, used := range idsTypes(typ, idsName) {
+			if other := longerKind(name.Name, used, known); other != "" {
+				add(name, name.Name, "是 "+other+"，不能宣告成 ids."+used)
+			}
 		}
 	}
 	function := func(name *ast.Ident, typ *ast.FuncType) {
-		if typ.Results == nil || lookupKey(name.Name, kinds) {
+		if typ.Results == nil || lookupKey(name.Name, kinds, known) {
 			return
 		}
 		for _, result := range typ.Results.List {
 			declared(name, result.Type)
 		}
 	}
-	idsName := ""
 	for _, i := range f.Imports {
 		if path, err := strconv.Unquote(i.Path.Value); err == nil && path == idsPackage {
 			idsName = "ids"

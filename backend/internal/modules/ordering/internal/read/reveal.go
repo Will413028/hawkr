@@ -10,6 +10,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/reveal"
 )
 
@@ -61,7 +62,7 @@ func (s *Service) AdminRevealReturnDetails(ctx context.Context, actor adminaudit
 		if order.OrderingOrder.PersonalDataClearedAt != nil {
 			return model.ErrPersonalDataCleared
 		}
-		all, err := s.OrderAfterSales(ctx, []uuid.UUID{ref.OrderID})
+		all, err := s.OrderAfterSales(ctx, []ids.OrderID{ref.OrderID})
 		if err != nil {
 			return err
 		}

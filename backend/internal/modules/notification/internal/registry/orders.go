@@ -22,7 +22,7 @@ const (
 type OrderGroupParams struct {
 	BuyerID    ids.BuyerID `json:"buyer_id"`
 	CheckoutID *uuid.UUID  `json:"checkout_id,omitempty"`
-	OrderID    uuid.UUID   `json:"order_id"`
+	OrderID    ids.OrderID `json:"order_id"`
 	OrderNos   []string    `json:"order_nos"`
 	OccurredAt time.Time   `json:"occurred_at"`
 }
@@ -35,14 +35,14 @@ type OrderStoreSuspendedParams struct {
 
 type OrderStoreClosedParams struct {
 	BuyerID    ids.BuyerID `json:"buyer_id"`
-	OrderID    uuid.UUID   `json:"order_id"`
+	OrderID    ids.OrderID `json:"order_id"`
 	OrderNo    string      `json:"order_no"`
 	OccurredAt time.Time   `json:"occurred_at"`
 }
 
 type OrderShippedParams struct {
 	BuyerID    ids.BuyerID      `json:"buyer_id"`
-	OrderID    uuid.UUID        `json:"order_id"`
+	OrderID    ids.OrderID      `json:"order_id"`
 	OrderNo    string           `json:"order_no"`
 	Carrier    ordering.Carrier `json:"carrier"`
 	TrackingNo string           `json:"tracking_no"`
@@ -52,14 +52,14 @@ type OrderShippedParams struct {
 type OrderParams struct {
 	BuyerID    ids.BuyerID `json:"buyer_id,omitzero"`
 	StoreID    ids.StoreID `json:"store_id,omitzero"`
-	OrderID    uuid.UUID   `json:"order_id"`
+	OrderID    ids.OrderID `json:"order_id"`
 	OrderNo    string      `json:"order_no"`
 	OccurredAt time.Time   `json:"occurred_at"`
 }
 
 type OrderSellerCancelledParams struct {
 	BuyerID      ids.BuyerID `json:"buyer_id"`
-	OrderID      uuid.UUID   `json:"order_id"`
+	OrderID      ids.OrderID `json:"order_id"`
 	OrderNo      string      `json:"order_no"`
 	Reason       string      `json:"reason"`
 	RefundAmount int64       `json:"refund_amount"`
@@ -68,7 +68,7 @@ type OrderSellerCancelledParams struct {
 
 type OrderDelegateCancelledParams struct {
 	StoreID      ids.StoreID `json:"store_id"`
-	OrderID      uuid.UUID   `json:"order_id"`
+	OrderID      ids.OrderID `json:"order_id"`
 	OrderNo      string      `json:"order_no"`
 	Reason       string      `json:"reason"`
 	Currency     string      `json:"currency"`
@@ -78,7 +78,7 @@ type OrderDelegateCancelledParams struct {
 
 type OrderHandlingDueSoonParams struct {
 	StoreID       ids.StoreID `json:"store_id"`
-	OrderID       uuid.UUID   `json:"order_id"`
+	OrderID       ids.OrderID `json:"order_id"`
 	OrderNo       string      `json:"order_no"`
 	HandlingDueAt time.Time   `json:"handling_due_at"`
 	OccurredAt    time.Time   `json:"occurred_at"`
@@ -104,7 +104,7 @@ var orderTypes = []Entry{
 	orderNewSeller, orderCancelledByBuyerSeller, orderCancelledBySellerBuyer, orderCancelledByDelegateSeller, orderHandlingDueSoonSeller, orderHandlingOverdueSeller, transferSucceededSeller,
 }
 
-func groupKey(checkoutID *uuid.UUID, orderID uuid.UUID) string {
+func groupKey(checkoutID *uuid.UUID, orderID ids.OrderID) string {
 	if checkoutID != nil {
 		return "checkout/" + checkoutID.String()
 	}
@@ -151,7 +151,7 @@ func orderGroupDefinition(name, source string, title func(uitext.Locale) uitext.
 		},
 		DeepLink: func(p OrderGroupParams) string { return buyerOrderLink(p.OrderNos) },
 		Example: OrderGroupParams{
-			BuyerID: exampleBuyerID, CheckoutID: &exampleCheckoutID, OrderID: exampleObject, OrderNos: []string{exampleOrderNo, exampleOrderNo2}, OccurredAt: exampleAt,
+			BuyerID: exampleBuyerID, CheckoutID: &exampleCheckoutID, OrderID: exampleOrderID, OrderNos: []string{exampleOrderNo, exampleOrderNo2}, OccurredAt: exampleAt,
 		},
 	}
 }
@@ -217,7 +217,7 @@ var orderStoreClosedBuyer = Define(Definition[OrderStoreClosedParams]{
 		return Content{Title: text.OrderStoreClosedBuyerTitle(l), Body: text.OrderStoreClosedBuyerPaid(l, text.OrderStoreClosedBuyerPaidArgs{OrderNo: p.OrderNo})}, nil
 	},
 	DeepLink: func(p OrderStoreClosedParams) string { return buyerOrderLink([]string{p.OrderNo}) },
-	Example:  OrderStoreClosedParams{BuyerID: exampleBuyerID, OrderID: exampleObject, OrderNo: exampleOrderNo, OccurredAt: exampleAt},
+	Example:  OrderStoreClosedParams{BuyerID: exampleBuyerID, OrderID: exampleOrderID, OrderNo: exampleOrderNo, OccurredAt: exampleAt},
 })
 
 var orderHandlingOverdueBuyer = Define(Definition[OrderParams]{
@@ -237,7 +237,7 @@ var orderHandlingOverdueBuyer = Define(Definition[OrderParams]{
 		return Content{Title: text.OrderHandlingOverdueBuyerTitle(l), Body: text.OrderHandlingOverdueBuyerBody(l, text.OrderHandlingOverdueBuyerBodyArgs{OrderNo: p.OrderNo})}, nil
 	},
 	DeepLink: func(p OrderParams) string { return buyerOrderLink([]string{p.OrderNo}) },
-	Example:  OrderParams{BuyerID: exampleBuyerID, OrderID: exampleObject, OrderNo: exampleOrderNo, OccurredAt: exampleAt},
+	Example:  OrderParams{BuyerID: exampleBuyerID, OrderID: exampleOrderID, OrderNo: exampleOrderNo, OccurredAt: exampleAt},
 })
 
 func carrierLabel(l uitext.Locale, code string) (uitext.Message, bool) {
@@ -270,7 +270,7 @@ var orderShippedBuyer = Define(Definition[OrderShippedParams]{
 	},
 	DeepLink: func(p OrderShippedParams) string { return buyerOrderLink([]string{p.OrderNo}) },
 	Example: OrderShippedParams{
-		BuyerID: exampleBuyerID, OrderID: exampleObject, OrderNo: exampleOrderNo, Carrier: ordering.CarrierBlackCat, TrackingNo: "TRK0123456789", OccurredAt: exampleAt,
+		BuyerID: exampleBuyerID, OrderID: exampleOrderID, OrderNo: exampleOrderNo, Carrier: ordering.CarrierBlackCat, TrackingNo: "TRK0123456789", OccurredAt: exampleAt,
 	},
 })
 
@@ -289,7 +289,7 @@ func storeOrderDefinition(name, source string, presentation model.Presentation, 
 			return StoreRecipient(ctx, r, p.StoreID)
 		},
 		DeepLink: func(p OrderParams) string { return sellerOrderLink(p.OrderNo) },
-		Example:  OrderParams{StoreID: exampleStoreID, OrderID: exampleObject, OrderNo: exampleOrderNo, OccurredAt: exampleAt},
+		Example:  OrderParams{StoreID: exampleStoreID, OrderID: exampleOrderID, OrderNo: exampleOrderNo, OccurredAt: exampleAt},
 	}
 }
 
@@ -340,7 +340,7 @@ var orderCancelledBySellerBuyer = Define(Definition[OrderSellerCancelledParams]{
 		return Content{Title: text.OrderCancelledBySellerBuyerTitle(l), Body: body}, nil
 	},
 	DeepLink: func(p OrderSellerCancelledParams) string { return buyerOrderLink([]string{p.OrderNo}) },
-	Example:  OrderSellerCancelledParams{BuyerID: exampleBuyerID, OrderID: exampleObject, OrderNo: exampleOrderNo, Reason: "Out of stock", RefundAmount: 660, OccurredAt: exampleAt},
+	Example:  OrderSellerCancelledParams{BuyerID: exampleBuyerID, OrderID: exampleOrderID, OrderNo: exampleOrderNo, Reason: "Out of stock", RefundAmount: 660, OccurredAt: exampleAt},
 })
 
 var orderCancelledByDelegateSeller = Define(Definition[OrderDelegateCancelledParams]{
@@ -368,7 +368,7 @@ var orderCancelledByDelegateSeller = Define(Definition[OrderDelegateCancelledPar
 		return Content{Title: text.OrderCancelledByDelegateSellerTitle(l), Body: body}, nil
 	},
 	DeepLink: func(p OrderDelegateCancelledParams) string { return sellerOrderLink(p.OrderNo) },
-	Example:  OrderDelegateCancelledParams{StoreID: exampleStoreID, OrderID: exampleObject, OrderNo: exampleOrderNo, Reason: "Out of stock", Currency: "TWD", RefundAmount: 1660, OccurredAt: exampleAt},
+	Example:  OrderDelegateCancelledParams{StoreID: exampleStoreID, OrderID: exampleOrderID, OrderNo: exampleOrderNo, Reason: "Out of stock", Currency: "TWD", RefundAmount: 1660, OccurredAt: exampleAt},
 })
 
 var orderHandlingDueSoonSeller = Define(Definition[OrderHandlingDueSoonParams]{
@@ -389,7 +389,7 @@ var orderHandlingDueSoonSeller = Define(Definition[OrderHandlingDueSoonParams]{
 	},
 	DeepLink: func(p OrderHandlingDueSoonParams) string { return sellerOrderLink(p.OrderNo) },
 	Example: OrderHandlingDueSoonParams{
-		StoreID: exampleStoreID, OrderID: exampleObject, OrderNo: exampleOrderNo, HandlingDueAt: exampleAt.Add(24 * time.Hour), OccurredAt: exampleAt,
+		StoreID: exampleStoreID, OrderID: exampleOrderID, OrderNo: exampleOrderNo, HandlingDueAt: exampleAt.Add(24 * time.Hour), OccurredAt: exampleAt,
 	},
 })
 

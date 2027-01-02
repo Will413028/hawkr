@@ -318,7 +318,7 @@ func TestConfirmCheckoutMapsOrdersStatusesAndErrors(t *testing.T) {
 	t.Parallel()
 	skuID := ids.New[ids.SkuID](uuid.NewV7)
 	checkoutID := uuid.NewV7()
-	orderID := uuid.NewV7()
+	orderID := ids.New[ids.OrderID](uuid.NewV7)
 	due := time.Date(2026, 12, 10, 8, 30, 0, 0, time.UTC)
 
 	for status, wantProto := range map[modordering.Status]pb.OrderStatus{

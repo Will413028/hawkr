@@ -458,9 +458,9 @@ func (s *Service) Confirm(ctx context.Context, in model.ConfirmCheckoutInput) (m
 			return err
 		}
 
-		orderIDs := make([]uuid.UUID, len(preparedTx.stores))
+		orderIDs := make([]ids.OrderID, len(preparedTx.stores))
 		for i := range orderIDs {
-			orderIDs[i] = s.d.NewID()
+			orderIDs[i] = ids.New[ids.OrderID](s.d.NewID)
 		}
 		var createdOrders []model.CreatedOrder
 		orderNos, err := s.repo.InsertOrdersWithNos(ctx, len(preparedTx.stores), func(ctx context.Context, candidateNos []string) error {
@@ -617,7 +617,7 @@ func (s *Service) Confirm(ctx context.Context, in model.ConfirmCheckoutInput) (m
 	return out, nil
 }
 
-func (s *Service) insertStoreOrderChildren(ctx context.Context, orderID uuid.UUID, items []model.CheckoutItemInput, snaps map[ids.SkuID]catalog.SkuSnapshot, profiles []shipping.ShippingProfileQuote) error {
+func (s *Service) insertStoreOrderChildren(ctx context.Context, orderID ids.OrderID, items []model.CheckoutItemInput, snaps map[ids.SkuID]catalog.SkuSnapshot, profiles []shipping.ShippingProfileQuote) error {
 	for _, pq := range profiles {
 		freeApplied := pq.FreeShippingRemaining != nil && *pq.FreeShippingRemaining == 0
 		if err := s.repo.InsertOrderShippingProfile(ctx, store.InsertOrderShippingProfileParams{

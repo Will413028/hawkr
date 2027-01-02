@@ -37,7 +37,7 @@ func (e *orderEnv) afterSaleRows(t *testing.T, account ids.AccountID, id uuid.UU
 func (e *orderEnv) afterSaleFacts(auto bool) ordering.AfterSaleFacts {
 	due := governanceAt.Add(72 * time.Hour)
 	return ordering.AfterSaleFacts{
-		AfterSaleID: uuid.NewV7(), OrderID: uuid.NewV7(), OrderNo: "OA", BuyerID: e.buyerID, StoreID: e.storeID,
+		AfterSaleID: uuid.NewV7(), OrderID: ids.New[ids.OrderID](uuid.NewV7), OrderNo: "OA", BuyerID: e.buyerID, StoreID: e.storeID,
 		Currency: "TWD", Amount: 1200, Reason: "理由", DueAt: &due, At: governanceAt, Auto: auto,
 	}
 }

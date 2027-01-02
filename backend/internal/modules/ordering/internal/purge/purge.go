@@ -37,11 +37,11 @@ type Payments interface {
 }
 
 type Refunds interface {
-	OrderRefunds(ctx context.Context, orders []model.Order) (map[uuid.UUID][]model.OrderRefund, error)
+	OrderRefunds(ctx context.Context, orders []model.Order) (map[ids.OrderID][]model.OrderRefund, error)
 }
 
 type Evidence interface {
-	ReleaseOrderEvidence(ctx context.Context, orderID uuid.UUID) error
+	ReleaseOrderEvidence(ctx context.Context, orderID ids.OrderID) error
 }
 
 type Deps struct {
@@ -128,7 +128,7 @@ func (s *Service) ClearedQuoteAcceptances(ctx context.Context, acceptanceIDs []u
 
 func (s *Service) PurgePage(ctx context.Context, buyerID ids.BuyerID, after uuid.UUID) (*uuid.UUID, error) {
 	rows, err := s.q(ctx).ListPurgeCandidates(ctx, store.ListPurgeCandidatesParams{
-		AfterID: after, BuyerID: db.NullID(buyerID.UUID()), EndedUntil: s.d.Now().UTC().Add(-Retention), BatchSize: s.d.BatchSize,
+		AfterID: ids.From[ids.OrderID](after), BuyerID: db.NullID(buyerID.UUID()), EndedUntil: s.d.Now().UTC().Add(-Retention), BatchSize: s.d.BatchSize,
 	})
 	if err != nil || len(rows) == 0 {
 		return nil, err
@@ -151,7 +151,8 @@ func (s *Service) PurgePage(ctx context.Context, buyerID ids.BuyerID, after uuid
 	if len(rows) < int(s.d.BatchSize) {
 		return nil, errors.Join(errs...)
 	}
-	return &rows[len(rows)-1].OrderingOrder.ID, errors.Join(errs...)
+	next := rows[len(rows)-1].OrderingOrder.ID.UUID()
+	return &next, errors.Join(errs...)
 }
 
 func (s *Service) clear(ctx context.Context, o store.OrderingOrder) error {

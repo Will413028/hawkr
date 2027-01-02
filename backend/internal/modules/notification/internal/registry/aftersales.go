@@ -17,7 +17,7 @@ type AfterSaleParams struct {
 	BuyerID     ids.BuyerID            `json:"buyer_id,omitzero"`
 	StoreID     ids.StoreID            `json:"store_id,omitzero"`
 	AfterSaleID uuid.UUID              `json:"after_sale_id"`
-	OrderID     uuid.UUID              `json:"order_id"`
+	OrderID     ids.OrderID            `json:"order_id"`
 	OrderNo     string                 `json:"order_no"`
 	Kind        ordering.AfterSaleType `json:"kind,omitempty"`
 	Currency    string                 `json:"currency,omitempty"`
@@ -66,7 +66,7 @@ type afterSaleDefinition struct {
 
 func defineAfterSale(a afterSaleDefinition) Entry {
 	example := a.example
-	example.AfterSaleID, example.OrderID, example.OrderNo, example.OccurredAt = exampleObject, exampleObject, exampleOrderNo, exampleAt
+	example.AfterSaleID, example.OrderID, example.OrderNo, example.OccurredAt = exampleObject, exampleOrderID, exampleOrderNo, exampleAt
 	link := sellerOrderLink
 	if a.audience == model.AudienceBuyer {
 		example.BuyerID = exampleBuyerID

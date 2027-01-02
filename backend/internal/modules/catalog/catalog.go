@@ -591,8 +591,8 @@ func (m *Module) ExtendOrderEvidence(ctx context.Context, hold contentaction.Ord
 	return m.evidence.OnAuthorityOrderHoldExtended(ctx, hold)
 }
 
-func (m *Module) ReleaseOrderEvidence(ctx context.Context, orderID uuid.UUID) error {
-	return m.evidence.OnAuthorityOrderRevoked(ctx, orderID)
+func (m *Module) ReleaseOrderEvidence(ctx context.Context, authorityOrderID uuid.UUID) error {
+	return m.evidence.OnAuthorityOrderRevoked(ctx, authorityOrderID)
 }
 
 func hasProductMeasureContent(refs []contentkind.ContentRef) bool {

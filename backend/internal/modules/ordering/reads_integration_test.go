@@ -19,7 +19,7 @@ import (
 var readsNow = time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
 
 type seededOrder struct {
-	id uuid.UUID
+	id ids.OrderID
 	no string
 }
 
@@ -51,7 +51,7 @@ func (s *readSeed) order(o orderSpec) seededOrder {
 		o.placedAgo = time.Duration(100-s.n) * time.Minute
 	}
 	placed := readsNow.Add(-o.placedAgo)
-	id, no := uuid.NewV7(), fmt.Sprintf("OREAD%08d", s.n)
+	id, no := ids.New[ids.OrderID](uuid.NewV7), fmt.Sprintf("OREAD%08d", s.n)
 	var paidAt, completedAt, cancelledAt *time.Time
 	switch o.status {
 	case StatusPaid, StatusShipped:
@@ -72,7 +72,7 @@ func (s *readSeed) order(o orderSpec) seededOrder {
 	return seededOrder{id: id, no: no}
 }
 
-func (s *readSeed) item(orderID uuid.UUID, productID ids.ProductID) uuid.UUID {
+func (s *readSeed) item(orderID ids.OrderID, productID ids.ProductID) uuid.UUID {
 	s.t.Helper()
 	id := uuid.NewV7()
 	s.exec(`INSERT INTO ordering.order_items (id, order_id, sku_id, product_id, product_title, sku_name, unit_price, quantity, line_total)
@@ -80,25 +80,25 @@ func (s *readSeed) item(orderID uuid.UUID, productID ids.ProductID) uuid.UUID {
 	return id
 }
 
-func (s *readSeed) shipment(orderID uuid.UUID, trackingNo string) {
+func (s *readSeed) shipment(orderID ids.OrderID, trackingNo string) {
 	s.t.Helper()
 	s.exec(`INSERT INTO ordering.shipments (id, order_id, carrier_code, tracking_no, shipped_at) VALUES ($1, $2, 'BLACK_CAT', $3, $4)`,
 		uuid.NewV7(), orderID, trackingNo, readsNow)
 }
 
-func (s *readSeed) returnRequest(orderID uuid.UUID, status string, refund *int64) {
+func (s *readSeed) returnRequest(orderID ids.OrderID, status string, refund *int64) {
 	s.t.Helper()
 	s.exec(`INSERT INTO ordering.return_requests (id, order_id, request_id, status, reason_code, requested_at, respond_due_at, refund_amount, reject_reason)
 		VALUES ($1, $2, gen_random_uuid(), $3, 'DEFECTIVE', $4, $4, $5, CASE WHEN $3 = 'REJECTED' THEN '已超過可退貨的情況' END)`, uuid.NewV7(), orderID, status, readsNow, refund)
 }
 
-func (s *readSeed) notReceived(orderID uuid.UUID, status string) {
+func (s *readSeed) notReceived(orderID ids.OrderID, status string) {
 	s.t.Helper()
 	s.exec(`INSERT INTO ordering.not_received_reports (id, order_id, request_id, status, reported_at, respond_due_at, refund_amount)
 		VALUES ($1, $2, gen_random_uuid(), $3, $4, $4, (SELECT CASE WHEN $3 = 'APPROVED' THEN payable_amount END FROM ordering.orders WHERE id = $2))`, uuid.NewV7(), orderID, status, readsNow)
 }
 
-func (s *readSeed) cancellation(orderID uuid.UUID, role string) {
+func (s *readSeed) cancellation(orderID ids.OrderID, role string) {
 	s.t.Helper()
 	s.exec(`INSERT INTO ordering.cancellations (id, order_id, role, reason_code, created_at) VALUES ($1, $2, $3, 'OUT_OF_STOCK', $4)`,
 		uuid.NewV7(), orderID, role, readsNow)

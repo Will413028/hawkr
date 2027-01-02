@@ -3,7 +3,6 @@
 package offboarding
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"log/slog"
@@ -153,12 +152,12 @@ func (f *fixture) closingStore(t *testing.T) seller.Store {
 	return s
 }
 
-func paidOrders(n int) []uuid.UUID {
-	out := make([]uuid.UUID, n)
+func paidOrders(n int) []ids.OrderID {
+	out := make([]ids.OrderID, n)
 	for i := range out {
-		out[i] = uuid.NewV7()
+		out[i] = ids.New[ids.OrderID](uuid.NewV7)
 	}
-	slices.SortFunc(out, func(a, b uuid.UUID) int { return bytes.Compare(a[:], b[:]) })
+	slices.SortFunc(out, func(a, b ids.OrderID) int { return a.Compare(b) })
 	return out
 }
 
@@ -168,8 +167,8 @@ func TestAFailingCancellationDoesNotStopTheLaterOrders(t *testing.T) {
 	s := f.closingStore(t)
 	idList := paidOrders(3)
 	boom := errors.New("boom")
-	f.orders.paid = map[ids.StoreID][]uuid.UUID{s.StoreID: slices.Clone(idList)}
-	f.orders.failOrder = map[uuid.UUID]error{idList[0]: boom}
+	f.orders.paid = map[ids.StoreID][]ids.OrderID{s.StoreID: slices.Clone(idList)}
+	f.orders.failOrder = map[ids.OrderID]error{idList[0]: boom}
 	err := f.terminatingService(func() bool { return true }).AdvanceClosingStore(context.Background(), s.StoreID)
 	if !errors.Is(err, boom) || !slices.Equal(f.orders.cancelled, idList[1:]) {
 		t.Fatalf("err=%v cancelled=%v", err, f.orders.cancelled)
@@ -181,7 +180,7 @@ func TestAWithdrawnCancellationStopsAtOnce(t *testing.T) {
 	f := setup(t)
 	s := f.closingStore(t)
 	f.orders.storeOpen = true
-	f.orders.paid = map[ids.StoreID][]uuid.UUID{s.StoreID: paidOrders(3)}
+	f.orders.paid = map[ids.StoreID][]ids.OrderID{s.StoreID: paidOrders(3)}
 	calls := 0
 	err := f.terminatingService(func() bool { calls++; return calls != 3 }).AdvanceClosingStore(context.Background(), s.StoreID)
 	if err != nil || len(f.orders.cancelled) != 1 {

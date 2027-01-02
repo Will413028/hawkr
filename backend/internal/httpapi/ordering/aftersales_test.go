@@ -120,7 +120,7 @@ func TestSellerOrderDetailMasksTheReturnAddressForADelegatedOperator(t *testing.
 	f.m.detail.ID = id
 	now := time.Date(2026, 3, 2, 0, 0, 0, 0, time.UTC)
 	address := &modordering.ShippingRecipient{ReceiverName: "王小明", ReceiverPhone: "0912345678", Destination: postaladdr.Address{RegionCode: "TW", PostalCode: "106", Lines: []string{"信義路 1 號"}}}
-	f.m.afterSales = map[uuid.UUID]modordering.AfterSales{id: {ReturnRequests: []modordering.ReturnRequest{{
+	f.m.afterSales = map[ids.OrderID]modordering.AfterSales{id: {ReturnRequests: []modordering.ReturnRequest{{
 		ID: uuid.NewV7(), Status: "APPROVED", Reason: "OTHER", Description: "私人說明", RequestedAt: now, RespondDueAt: now, ShipBackDueAt: &now,
 		ReturnAddress: address, ShippingPayer: modordering.ShippingPaidByBuyer,
 		Evidence: []modordering.AfterSaleEvidence{{ID: uuid.NewV7(), Role: modordering.EvidenceBuyerClaim}},
@@ -185,7 +185,7 @@ func TestReturnLabelLinkIsGivenToThePartiesButNotToADelegatedOperator(t *testing
 	f.m.detail.ID = id
 	now := time.Date(2026, 3, 2, 0, 0, 0, 0, time.UTC)
 	label := uuid.NewV7()
-	f.m.afterSales = map[uuid.UUID]modordering.AfterSales{id: {ReturnRequests: []modordering.ReturnRequest{{
+	f.m.afterSales = map[ids.OrderID]modordering.AfterSales{id: {ReturnRequests: []modordering.ReturnRequest{{
 		ID: uuid.NewV7(), Status: "APPROVED", Reason: "DEFECTIVE", RequestedAt: now, RespondDueAt: now, ShipBackDueAt: &now,
 		ShippingPayer: modordering.ShippingPaidBySeller, ReturnCarrier: modordering.CarrierBlackCat, ReturnTrackingNo: "R-1",
 		Label: &modordering.AfterSaleEvidence{ID: label, Role: modordering.EvidenceReturnLabel},
@@ -339,7 +339,7 @@ func TestHiddenEvidenceIsNotServedToTheStore(t *testing.T) {
 
 func TestAfterSaleMessagesOfAnOrderWithoutPersonalDataOmitIt(t *testing.T) {
 	at := time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)
-	order := modordering.Order{ID: uuid.NewV7(), OrderNo: "O1", Currency: "TWD", PersonalDataClearedAt: &at}
+	order := modordering.Order{ID: ids.New[ids.OrderID](uuid.NewV7), OrderNo: "O1", Currency: "TWD", PersonalDataClearedAt: &at}
 	evidence := []modordering.AfterSaleEvidence{{ID: uuid.NewV7(), Role: modordering.EvidenceBuyerClaim}}
 	for name, a := range map[string]modordering.AfterSale{
 		"return": {ID: uuid.NewV7(), OrderNo: "O1", Type: modordering.AfterSaleReturn, Return: &modordering.ReturnRequest{
@@ -379,7 +379,7 @@ func TestAdminEvidenceFileIsOnlyServedToAnAdmin(t *testing.T) {
 }
 
 func TestAfterSaleMessagesSayTheRefundWasRevoked(t *testing.T) {
-	order := modordering.Order{ID: uuid.NewV7(), OrderNo: "O1", Currency: "TWD"}
+	order := modordering.Order{ID: ids.New[ids.OrderID](uuid.NewV7), OrderNo: "O1", Currency: "TWD"}
 	for _, revoked := range []bool{true, false} {
 		for name, a := range map[string]modordering.AfterSale{
 			"return":       {ID: uuid.NewV7(), OrderNo: "O1", Type: modordering.AfterSaleReturn, Return: &modordering.ReturnRequest{Status: modordering.ReturnReceived, RefundRevoked: revoked}},

@@ -112,7 +112,7 @@ WHERE e.id = $1
 
 type GetAfterSaleEvidenceOwnerRow struct {
 	AssetID ids.AssetID
-	OrderID uuid.UUID
+	OrderID ids.OrderID
 	BuyerID ids.BuyerID
 	StoreID ids.StoreID
 }
@@ -138,7 +138,7 @@ WHERE o.id = (SELECT r.order_id FROM ordering.return_requests r WHERE r.id = $1
 
 type GetAfterSaleOrderRow struct {
 	OrderNo string
-	OrderID uuid.UUID
+	OrderID ids.OrderID
 	BuyerID ids.BuyerID
 	StoreID ids.StoreID
 }
@@ -291,7 +291,7 @@ type GetOrderCancellationRow struct {
 	CreatedAt  time.Time
 }
 
-func (q *Queries) GetOrderCancellation(ctx context.Context, orderID uuid.UUID) (GetOrderCancellationRow, error) {
+func (q *Queries) GetOrderCancellation(ctx context.Context, orderID ids.OrderID) (GetOrderCancellationRow, error) {
 	row := q.db.QueryRow(ctx, getOrderCancellation, orderID)
 	var i GetOrderCancellationRow
 	err := row.Scan(
@@ -310,7 +310,7 @@ WHERE o.order_no = $1
 `
 
 type GetOrderForReviewRow struct {
-	ID            uuid.UUID
+	ID            ids.OrderID
 	OrderNo       string
 	BuyerID       ids.BuyerID
 	StoreID       ids.StoreID
@@ -496,7 +496,7 @@ type ListBuyerAfterSalePageParams struct {
 
 type ListBuyerAfterSalePageRow struct {
 	ID        uuid.UUID
-	OrderID   uuid.UUID
+	OrderID   ids.OrderID
 	CreatedAt time.Time
 }
 
@@ -681,7 +681,7 @@ type ListBuyerStoreSpendingOrdersParams struct {
 }
 
 type ListBuyerStoreSpendingOrdersRow struct {
-	ID             uuid.UUID
+	ID             ids.OrderID
 	OrderNo        string
 	PlacedAt       time.Time
 	PayableAmount  int64
@@ -754,15 +754,15 @@ FROM ordering.order_refunds o
 WHERE o.id = ANY ($1::uuid[]) AND o.fully_refunded
 `
 
-func (q *Queries) ListFullyRefundedOrderIDs(ctx context.Context, orderIds []uuid.UUID) ([]uuid.UUID, error) {
+func (q *Queries) ListFullyRefundedOrderIDs(ctx context.Context, orderIds []uuid.UUID) ([]ids.OrderID, error) {
 	rows, err := q.db.Query(ctx, listFullyRefundedOrderIDs, orderIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.OrderID{}
 	for rows.Next() {
-		var id uuid.UUID
+		var id ids.OrderID
 		if err := rows.Scan(&id); err != nil {
 			return nil, err
 		}
@@ -862,7 +862,7 @@ ORDER BY order_id ASC, reported_at ASC, id ASC
 `
 
 type ListOrderNotReceivedReportsRow struct {
-	OrderID       uuid.UUID
+	OrderID       ids.OrderID
 	ID            uuid.UUID
 	Status        string
 	ReasonCode    *string
@@ -921,7 +921,7 @@ ORDER BY order_id ASC, requested_at ASC, id ASC
 `
 
 type ListOrderReturnRequestsRow struct {
-	OrderID                  uuid.UUID
+	OrderID                  ids.OrderID
 	ID                       uuid.UUID
 	Status                   string
 	ReasonCode               string
@@ -1014,7 +1014,7 @@ ORDER BY order_id ASC, created_at ASC, id ASC
 `
 
 type ListOrderSellerRefundsRow struct {
-	OrderID   uuid.UUID
+	OrderID   ids.OrderID
 	ID        uuid.UUID
 	Amount    int64
 	Reason    string
@@ -1055,7 +1055,7 @@ ORDER BY order_id ASC, shipped_at ASC, id ASC
 `
 
 type ListOrderShipmentsRow struct {
-	OrderID     uuid.UUID
+	OrderID     ids.OrderID
 	CarrierCode string
 	CarrierName *string
 	TrackingNo  string
@@ -1174,7 +1174,7 @@ type ListReviewItemsRow struct {
 	UnitPrice *int64
 }
 
-func (q *Queries) ListReviewItems(ctx context.Context, orderID uuid.UUID) ([]ListReviewItemsRow, error) {
+func (q *Queries) ListReviewItems(ctx context.Context, orderID ids.OrderID) ([]ListReviewItemsRow, error) {
 	rows, err := q.db.Query(ctx, listReviewItems, orderID)
 	if err != nil {
 		return nil, err
@@ -1219,7 +1219,7 @@ type ListStoreAfterSalePageParams struct {
 
 type ListStoreAfterSalePageRow struct {
 	ID        uuid.UUID
-	OrderID   uuid.UUID
+	OrderID   ids.OrderID
 	CreatedAt time.Time
 }
 
@@ -1419,14 +1419,14 @@ type ReportableOrderParams struct {
 	ProductID *uuid.UUID
 }
 
-func (q *Queries) ReportableOrder(ctx context.Context, arg ReportableOrderParams) (uuid.UUID, error) {
+func (q *Queries) ReportableOrder(ctx context.Context, arg ReportableOrderParams) (ids.OrderID, error) {
 	row := q.db.QueryRow(ctx, reportableOrder,
 		arg.BuyerID,
 		arg.StoreID,
 		arg.OrderNo,
 		arg.ProductID,
 	)
-	var id uuid.UUID
+	var id ids.OrderID
 	err := row.Scan(&id)
 	return id, err
 }

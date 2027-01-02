@@ -107,7 +107,7 @@ func (s *Service) BuyerOrdersForSeller(ctx context.Context, buyerID ids.BuyerID,
 	var out model.SpendingPage
 	if len(rows) > size {
 		rows = rows[:size]
-		out.Next = &model.OrderCursor{PlacedAt: rows[size-1].PlacedAt.UTC(), ID: rows[size-1].ID}
+		out.Next = &model.OrderCursor{PlacedAt: rows[size-1].PlacedAt.UTC(), ID: rows[size-1].ID.UUID()}
 	}
 	out.Records = make([]model.SpendingRecord, 0, len(rows))
 	for _, r := range rows {

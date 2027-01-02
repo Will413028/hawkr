@@ -9,10 +9,11 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/lifecycle"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type refundSubject struct {
-	orderID          uuid.UUID
+	orderID          ids.OrderID
 	sourceID         uuid.UUID
 	orderNo          string
 	requestKey       string
@@ -22,7 +23,7 @@ type refundSubject struct {
 	onlyWhenRefunded bool
 }
 
-func (s *Service) OrderRefunds(ctx context.Context, orders []model.Order) (map[uuid.UUID][]model.OrderRefund, error) {
+func (s *Service) OrderRefunds(ctx context.Context, orders []model.Order) (map[ids.OrderID][]model.OrderRefund, error) {
 	paid, unpaid, shipped := refundOrders(orders)
 	subjects, err := s.cancellationRefunds(ctx, paid)
 	if err != nil {
@@ -59,27 +60,27 @@ func (s *Service) afterSaleRefunds(ctx context.Context, orders []model.Order) ([
 	if len(orders) == 0 {
 		return nil, nil
 	}
-	ids := make([]uuid.UUID, len(orders))
-	orderNos := make(map[uuid.UUID]string, len(orders))
+	orderIDs := make([]ids.OrderID, len(orders))
+	orderNos := make(map[ids.OrderID]string, len(orders))
 	for i, o := range orders {
-		ids[i] = o.ID
+		orderIDs[i] = o.ID
 		orderNos[o.ID] = o.OrderNo
 	}
 	q := s.q(ctx)
-	returns, err := q.ListOrderReturnRequests(ctx, ids)
+	returns, err := q.ListOrderReturnRequests(ctx, ids.UUIDs(orderIDs))
 	if err != nil {
 		return nil, err
 	}
-	reports, err := q.ListOrderNotReceivedReports(ctx, ids)
+	reports, err := q.ListOrderNotReceivedReports(ctx, ids.UUIDs(orderIDs))
 	if err != nil {
 		return nil, err
 	}
-	sellerRefunds, err := q.ListOrderSellerRefunds(ctx, ids)
+	sellerRefunds, err := q.ListOrderSellerRefunds(ctx, ids.UUIDs(orderIDs))
 	if err != nil {
 		return nil, err
 	}
 	var subjects []refundSubject
-	add := func(orderID, sourceID uuid.UUID, key string, amount *int64, committedAt *time.Time) {
+	add := func(orderID ids.OrderID, sourceID uuid.UUID, key string, amount *int64, committedAt *time.Time) {
 		if amount != nil && *amount > 0 {
 			subjects = append(subjects, refundSubject{
 				orderID: orderID, sourceID: sourceID, orderNo: orderNos[orderID], requestKey: key, amount: *amount, committedAt: timeOf(committedAt),
@@ -106,13 +107,13 @@ func (s *Service) cancellationRefunds(ctx context.Context, orders []model.Order)
 	if len(orders) == 0 {
 		return nil, nil
 	}
-	ids := make([]uuid.UUID, len(orders))
-	byID := make(map[uuid.UUID]model.Order, len(orders))
+	orderIDs := make([]ids.OrderID, len(orders))
+	byID := make(map[ids.OrderID]model.Order, len(orders))
 	for i, o := range orders {
-		ids[i] = o.ID
+		orderIDs[i] = o.ID
 		byID[o.ID] = o
 	}
-	rows, err := s.q(ctx).ListCancellationIDsByOrderIDs(ctx, ids)
+	rows, err := s.q(ctx).ListCancellationIDsByOrderIDs(ctx, ids.UUIDs(orderIDs))
 	if err != nil {
 		return nil, err
 	}
@@ -193,7 +194,7 @@ func dueRefundCommands(subjects []refundSubject, refunds []payment.PaymentRefund
 	return out
 }
 
-func (s *Service) refundOutcomes(ctx context.Context, subjects []refundSubject) (map[uuid.UUID][]model.OrderRefund, error) {
+func (s *Service) refundOutcomes(ctx context.Context, subjects []refundSubject) (map[ids.OrderID][]model.OrderRefund, error) {
 	if len(subjects) == 0 {
 		return nil, nil
 	}
@@ -220,12 +221,12 @@ func (s *Service) refundsByRequestKeys(ctx context.Context, keys []string) ([]pa
 	return refunds, nil
 }
 
-func refundStates(subjects []refundSubject, refunds []payment.PaymentRefund) map[uuid.UUID][]model.OrderRefund {
+func refundStates(subjects []refundSubject, refunds []payment.PaymentRefund) map[ids.OrderID][]model.OrderRefund {
 	byKey := make(map[string]payment.PaymentRefund, len(refunds))
 	for _, r := range refunds {
 		byKey[r.RequestKey] = r
 	}
-	out := make(map[uuid.UUID][]model.OrderRefund, len(subjects))
+	out := make(map[ids.OrderID][]model.OrderRefund, len(subjects))
 	for _, sub := range subjects {
 		refund, found := byKey[sub.requestKey]
 		if !found && sub.onlyWhenRefunded {

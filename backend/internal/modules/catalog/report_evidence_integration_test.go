@@ -185,7 +185,7 @@ func TestReportEvidenceCoversAProductTheSellerDeleted(t *testing.T) {
 	}
 
 	err = f.d.InTx(f.ct, func(ctx context.Context) error {
-		return f.m.CaptureOrderEvidence(ctx, contentaction.OrderCapture{OrderID: uuid.New(), ProductIDs: []ids.ProductID{p.ID}, StoreID: &storeID, AccountID: acct, HoldUntil: f.clock().Add(time.Hour)})
+		return f.m.CaptureOrderEvidence(ctx, contentaction.OrderCapture{AuthorityOrderID: uuid.New(), ProductIDs: []ids.ProductID{p.ID}, StoreID: &storeID, AccountID: acct, HoldUntil: f.clock().Add(time.Hour)})
 	})
 	var takedown *TakedownContentError
 	if !errors.As(err, &takedown) {

@@ -314,9 +314,9 @@ func TestAPermanentRefusalStopsTheSettlementAndShowsInTheBlockedListUntilRetried
 	if b.OrderNo != "S-9" || b.Reason != SettleProviderRefused || b.Outstanding == nil || *b.Outstanding != 100 || b.LastRefused == nil || b.LastRefused.ProviderErrorCode != "account_closed" || b.LastRefused.ID != rows[0].ID {
 		t.Fatalf("清單的列=%+v", b)
 	}
-	orderID := f.orderID(t, "S-9")
-	wantKind(t, f.module.RetryOrderSettlement(ctx, f.admin(), orderID, " "), apperr.KindInvalidInput, "空備註")
-	must(t, f.module.RetryOrderSettlement(ctx, f.admin(), orderID, "已確認原因排除"))
+	paymentOrderID := f.paymentOrderID(t, "S-9")
+	wantKind(t, f.module.RetryOrderSettlement(ctx, f.admin(), paymentOrderID, " "), apperr.KindInvalidInput, "空備註")
+	must(t, f.module.RetryOrderSettlement(ctx, f.admin(), paymentOrderID, "已確認原因排除"))
 	if f.auditCount(t) != 1 || f.text(t, "SELECT target_type FROM adminaudit.records") != "payment_order" {
 		t.Fatalf("稽核 %d 筆", f.auditCount(t))
 	}
@@ -328,7 +328,7 @@ func TestAPermanentRefusalStopsTheSettlementAndShowsInTheBlockedListUntilRetried
 	if f.blockedReason(t, "S-9") != "" {
 		t.Fatalf("重新嘗試之後原因 %q", f.blockedReason(t, "S-9"))
 	}
-	wantKind(t, f.module.RetryOrderSettlement(ctx, f.admin(), orderID, "沒有卡住"), apperr.KindFailedPrecondition, "沒有卡住的訂單")
+	wantKind(t, f.module.RetryOrderSettlement(ctx, f.admin(), paymentOrderID, "沒有卡住"), apperr.KindFailedPrecondition, "沒有卡住的訂單")
 	page, err = f.module.ListBlockedSettlements(ctx, BlockedSettlementFilter{}, nil, 20)
 	must(t, err)
 	if len(page.Settlements) != 0 {
@@ -739,7 +739,7 @@ func TestRetryingAnOrderWaitingOutATransientRefusalSendsItAtOnce(t *testing.T) {
 	if f.retryAt(t, "S-30") == "" || f.blockedReason(t, "S-30") != "PLATFORM_BALANCE" {
 		t.Fatalf("原因 %q，重送時間 %q", f.blockedReason(t, "S-30"), f.retryAt(t, "S-30"))
 	}
-	must(t, f.module.RetryOrderSettlement(ctx, f.admin(), f.orderID(t, "S-30"), "平台餘額已補"))
+	must(t, f.module.RetryOrderSettlement(ctx, f.admin(), f.paymentOrderID(t, "S-30"), "平台餘額已補"))
 	if !f.movements(t, "S-30")[0].Approved {
 		t.Fatal("核准沒有寫在被拒的那一列")
 	}
@@ -796,7 +796,7 @@ func TestAReconcileThatKeepsFailingIsListedAsASystemErrorAndCanBeRetried(t *test
 		t.Fatalf("清單=%+v", page.Settlements)
 	}
 	f.exec(t, "DROP TRIGGER boom ON payment.movements")
-	must(t, f.module.RetryOrderSettlement(ctx, f.admin(), f.orderID(t, "S-32"), "已修好"))
+	must(t, f.module.RetryOrderSettlement(ctx, f.admin(), f.paymentOrderID(t, "S-32"), "已修好"))
 	f.settle(t)
 	wantShape(t, f.movements(t, "S-32"), "TRANSFER:SUCCEEDED:100")
 	if f.blockedReason(t, "S-32") != "" || f.count(t, "SELECT count(*) FROM payment.settle_queue") != 0 {
@@ -928,7 +928,7 @@ func TestAResendSentByARetryThatIsRefusedAgainWaitsOutTheNextBackoffAsUsual(t *t
 	f.fake.FailTransfer(errPlatformBalance, errPlatformBalance)
 	f.release(t, "S-39")
 	f.settle(t)
-	must(t, f.module.RetryOrderSettlement(ctx, f.admin(), f.orderID(t, "S-39"), "平台餘額已補"))
+	must(t, f.module.RetryOrderSettlement(ctx, f.admin(), f.paymentOrderID(t, "S-39"), "平台餘額已補"))
 	f.settle(t)
 	wantShape(t, f.movements(t, "S-39"), "TRANSFER:FAILED:100", "TRANSFER:FAILED:100")
 	if f.retryAt(t, "S-39") == "" || f.blockedReason(t, "S-39") != "PLATFORM_BALANCE" {

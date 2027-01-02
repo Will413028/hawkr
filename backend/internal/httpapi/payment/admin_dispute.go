@@ -97,7 +97,7 @@ func disputeActions(r payment.DisputeRecord) []adminpb.PaymentDisputeAction {
 }
 
 func (h *Admin) AssignPaymentDispute(ctx context.Context, req *connect.Request[adminpb.AssignPaymentDisputeRequest]) (*connect.Response[adminpb.AssignPaymentDisputeResponse], error) {
-	orderID, err := rpc.ParseUUID("payment_order_id", req.Msg.GetPaymentOrderId())
+	paymentOrderID, err := rpc.ParseUUID("payment_order_id", req.Msg.GetPaymentOrderId())
 	if err != nil {
 		return nil, err
 	}
@@ -105,7 +105,7 @@ func (h *Admin) AssignPaymentDispute(ctx context.Context, req *connect.Request[a
 	if err != nil {
 		return nil, err
 	}
-	if err := h.m.AssignDispute(ctx, actor, id, orderID, req.Msg.GetReason()); err != nil {
+	if err := h.m.AssignDispute(ctx, actor, id, paymentOrderID, req.Msg.GetReason()); err != nil {
 		return nil, rpc.WithFieldPaths(err, disputePaths)
 	}
 	return connect.NewResponse(&adminpb.AssignPaymentDisputeResponse{}), nil
