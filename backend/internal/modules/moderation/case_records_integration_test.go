@@ -25,7 +25,7 @@ func (f *fixture) reload(t *testing.T, c Case) Case {
 	return mustV[CaseDetail](t)(f.module.Case(context.Background(), c.ID)).Case
 }
 
-func (f *fixture) caseMeasure(buyerID ids.BuyerID, kind BuyerMeasureKind, caseID *uuid.UUID) (CreateBuyerMeasureResult, error) {
+func (f *fixture) caseMeasure(buyerID ids.BuyerID, kind BuyerMeasureKind, caseID *ids.CaseID) (CreateBuyerMeasureResult, error) {
 	in := CreateBuyerMeasureInput{
 		Actor: buyerMeasureActor, BuyerID: buyerID, Kind: kind, Category: policy.Harassment, Severity: string(SeverityValues()[0]), Statement: "違反社群規範", CaseID: caseID,
 	}
@@ -106,7 +106,7 @@ func TestACaseBoundMeasureMustMatchTheCaseAndTheCaseMustBeOpen(t *testing.T) {
 	if _, err := f.caseMeasure(stranger, BuyerWarning, &c.ID); kindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("對象不是案件當事人：%v", err)
 	}
-	missing := uuid.NewV7()
+	missing := ids.New[ids.CaseID](uuid.NewV7)
 	if _, err := f.caseMeasure(w.author, BuyerWarning, &missing); kindOf(err) != apperr.KindNotFound {
 		t.Fatalf("不存在的案件：%v", err)
 	}

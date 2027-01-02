@@ -231,7 +231,7 @@ func (h *Admin) ListAuthorityOrders(ctx context.Context, req *connect.Request[ad
 }
 
 func (h *Admin) GetAuthorityOrder(ctx context.Context, req *connect.Request[adminpb.GetAuthorityOrderRequest]) (*connect.Response[adminpb.GetAuthorityOrderResponse], error) {
-	id, err := rpc.ParseUUID("id", req.Msg.GetId())
+	id, err := rpc.ParseEntityUUID[ids.AuthorityOrderID]("id", req.Msg.GetId())
 	if err != nil {
 		return nil, err
 	}
@@ -248,7 +248,7 @@ func (h *Admin) CompleteAuthorityOrder(ctx context.Context, req *connect.Request
 		return nil, err
 	}
 	msg := req.Msg
-	id, err := rpc.ParseUUID("id", msg.GetId())
+	id, err := rpc.ParseEntityUUID[ids.AuthorityOrderID]("id", msg.GetId())
 	if err != nil {
 		return nil, err
 	}
@@ -275,7 +275,7 @@ func (h *Admin) ExtendAuthorityOrderHold(ctx context.Context, req *connect.Reque
 		return nil, err
 	}
 	msg := req.Msg
-	id, err := rpc.ParseUUID("id", msg.GetId())
+	id, err := rpc.ParseEntityUUID[ids.AuthorityOrderID]("id", msg.GetId())
 	if err != nil {
 		return nil, err
 	}
@@ -302,7 +302,7 @@ func (h *Admin) RecordAuthorityTargetNotice(ctx context.Context, req *connect.Re
 		return nil, err
 	}
 	msg := req.Msg
-	id, err := rpc.ParseUUID("id", msg.GetId())
+	id, err := rpc.ParseEntityUUID[ids.AuthorityOrderID]("id", msg.GetId())
 	if err != nil {
 		return nil, err
 	}
@@ -325,7 +325,7 @@ func (h *Admin) RevokeAuthorityOrder(ctx context.Context, req *connect.Request[a
 		return nil, err
 	}
 	msg := req.Msg
-	id, err := rpc.ParseUUID("id", msg.GetId())
+	id, err := rpc.ParseEntityUUID[ids.AuthorityOrderID]("id", msg.GetId())
 	if err != nil {
 		return nil, err
 	}

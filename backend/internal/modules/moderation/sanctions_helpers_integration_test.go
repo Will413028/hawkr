@@ -97,9 +97,9 @@ func (f *fixture) exposable(t *testing.T) (ids.AccountID, seller.Store) {
 	return accountID, s
 }
 
-func (f *fixture) exposed(t *testing.T, ids ...ids.StoreID) []ids.StoreID {
+func (f *fixture) exposed(t *testing.T, list ...ids.StoreID) []ids.StoreID {
 	t.Helper()
-	return sellerfixture.Exposed(t, f.seller, ids...)
+	return sellerfixture.Exposed(t, f.seller, list...)
 }
 
 func (f *fixture) firstFingerprintAt(t *testing.T, storeID ids.StoreID) time.Time {
@@ -208,7 +208,7 @@ func (f *fixture) afterCreation(m Measure) {
 	}
 }
 
-func (f *fixture) measureOf(t *testing.T, id uuid.UUID) Measure {
+func (f *fixture) measureOf(t *testing.T, id ids.MeasureID) Measure {
 	t.Helper()
 	m, err := f.module.Measure(context.Background(), id)
 	must(t, err)

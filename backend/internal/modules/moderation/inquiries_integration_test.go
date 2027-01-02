@@ -41,7 +41,7 @@ type storeSubjectCase struct {
 	account ids.AccountID
 }
 
-func (f *fixture) caseNow(t *testing.T, id uuid.UUID) Case {
+func (f *fixture) caseNow(t *testing.T, id ids.CaseID) Case {
 	t.Helper()
 	d, err := f.module.Case(context.Background(), id)
 	must(t, err)
@@ -75,19 +75,19 @@ func (f *fixture) foodCase(t *testing.T) storeSubjectCase {
 	return f.storeCase(t, policy.FoodSafety)
 }
 
-func (f *fixture) inquire(t *testing.T, caseID uuid.UUID, kind InquiryKind, message string) (CreateInquiryResult, error) {
+func (f *fixture) inquire(t *testing.T, caseID ids.CaseID, kind InquiryKind, message string) (CreateInquiryResult, error) {
 	t.Helper()
 	return f.module.CreateCaseInquiry(context.Background(), CreateCaseInquiryInput{CaseID: caseID, AdminID: inquiryCreator, Action: inquiryAction, Kind: kind, Message: message})
 }
 
-func (f *fixture) mustInquire(t *testing.T, caseID uuid.UUID) CreateInquiryResult {
+func (f *fixture) mustInquire(t *testing.T, caseID ids.CaseID) CreateInquiryResult {
 	t.Helper()
 	r, err := f.inquire(t, caseID, InquiryKindRecords, "請提供這批商品的來源與進貨紀錄")
 	must(t, err)
 	return r
 }
 
-func (f *fixture) reply(t *testing.T, inquiryID uuid.UUID, receivedAt time.Time, tokens ...string) (RecordInquiryReplyResult, error) {
+func (f *fixture) reply(t *testing.T, inquiryID ids.CaseInquiryID, receivedAt time.Time, tokens ...string) (RecordInquiryReplyResult, error) {
 	t.Helper()
 	return f.module.RecordCaseInquiryReply(context.Background(), RecordCaseInquiryReplyInput{
 		InquiryID: inquiryID, AdminID: inquiryRecorder, Action: inquiryAction, Channel: InquiryChannelPhone, ReceivedAt: receivedAt,
@@ -95,7 +95,7 @@ func (f *fixture) reply(t *testing.T, inquiryID uuid.UUID, receivedAt time.Time,
 	})
 }
 
-func (f *fixture) withdraw(t *testing.T, inquiryID uuid.UUID) (WithdrawInquiryResult, error) {
+func (f *fixture) withdraw(t *testing.T, inquiryID ids.CaseInquiryID) (WithdrawInquiryResult, error) {
 	t.Helper()
 	return f.module.WithdrawCaseInquiry(context.Background(), WithdrawCaseInquiryInput{InquiryID: inquiryID, AdminID: inquiryWithdraw, Action: inquiryAction})
 }
@@ -119,7 +119,7 @@ func (f *fixture) decideNone(t *testing.T, c Case) (CaseDetail, error) {
 	}))
 }
 
-func (f *fixture) inquiriesOf(t *testing.T, caseID uuid.UUID) []AdminInquiry {
+func (f *fixture) inquiriesOf(t *testing.T, caseID ids.CaseID) []AdminInquiry {
 	t.Helper()
 	var out []AdminInquiry
 	var after *InquiryCursor
@@ -134,7 +134,7 @@ func (f *fixture) inquiriesOf(t *testing.T, caseID uuid.UUID) []AdminInquiry {
 	}
 }
 
-func (f *fixture) caseAuditRows(t *testing.T, caseID uuid.UUID) int {
+func (f *fixture) caseAuditRows(t *testing.T, caseID ids.CaseID) int {
 	t.Helper()
 	return f.count(t, "SELECT count(*) FROM adminaudit.records WHERE target_type = 'moderation_case' AND target_id = $1", caseID.String())
 }
@@ -205,7 +205,7 @@ func TestCreateInquiryStartsTheWaitAndAllowsOnlyOneOpenInquiry(t *testing.T) {
 			t.Errorf("期限 %v：%v", d, r.Inquiry.DueAt)
 		}
 	}
-	_, err = f.inquire(t, uuid.NewV7(), InquiryKindRecords, "x")
+	_, err = f.inquire(t, ids.New[ids.CaseID](uuid.NewV7), InquiryKindRecords, "x")
 	wantKind(t, err, apperr.KindNotFound)
 }
 
@@ -458,7 +458,7 @@ func TestWithdrawInquiry(t *testing.T) {
 	}
 	_, err = f.reply(t, i.ID, f.clock())
 	wantBlocked(t, err, "這筆詢問已撤回。")
-	_, err = f.withdraw(t, uuid.NewV7())
+	_, err = f.withdraw(t, ids.New[ids.CaseInquiryID](uuid.NewV7))
 	wantKind(t, err, apperr.KindNotFound)
 }
 
@@ -555,13 +555,13 @@ func TestInquiryEvidenceReadIsRecordedBeforeTheRead(t *testing.T) {
 	_, err := f.reply(t, i.ID, f.clock(), f.secureFiles(t, sellerfixture.Uploader{AdminID: inquiryRecorder}, "m0", "m1")...)
 	must(t, err)
 	for name, in := range map[string]ReadEvidenceInput{
-		"位置沒有附件":     {AdminID: idfixture.Admin(9), Kind: EvidenceInquiry, RefID: i.ID, Position: 2},
-		"負的位置":       {AdminID: idfixture.Admin(9), Kind: EvidenceInquiry, RefID: i.ID, Position: -1},
-		"位置超出上限":     {AdminID: idfixture.Admin(9), Kind: EvidenceInquiry, RefID: i.ID, Position: 5},
+		"位置沒有附件":     {AdminID: idfixture.Admin(9), Kind: EvidenceInquiry, RefID: i.ID.UUID(), Position: 2},
+		"負的位置":       {AdminID: idfixture.Admin(9), Kind: EvidenceInquiry, RefID: i.ID.UUID(), Position: -1},
+		"位置超出上限":     {AdminID: idfixture.Admin(9), Kind: EvidenceInquiry, RefID: i.ID.UUID(), Position: 5},
 		"不存在的詢問":     {AdminID: idfixture.Admin(9), Kind: EvidenceInquiry, RefID: uuid.NewV7(), Position: 0},
-		"以案件 ID 讀":   {AdminID: idfixture.Admin(9), Kind: EvidenceInquiry, RefID: c.ID, Position: 0},
-		"以詢問 ID 讀通報": {AdminID: idfixture.Admin(9), Kind: EvidenceReport, RefID: i.ID, Position: 0},
-		"以詢問 ID 讀申覆": {AdminID: idfixture.Admin(9), Kind: EvidenceRequest, RefID: i.ID, Position: 0},
+		"以案件 ID 讀":   {AdminID: idfixture.Admin(9), Kind: EvidenceInquiry, RefID: c.ID.UUID(), Position: 0},
+		"以詢問 ID 讀通報": {AdminID: idfixture.Admin(9), Kind: EvidenceReport, RefID: i.ID.UUID(), Position: 0},
+		"以詢問 ID 讀申覆": {AdminID: idfixture.Admin(9), Kind: EvidenceRequest, RefID: i.ID.UUID(), Position: 0},
 	} {
 		if _, err := f.module.ReadEvidence(ctx, in); apperr.KindOf(err) != apperr.KindNotFound {
 			t.Fatalf("%s：%v", name, err)
@@ -570,7 +570,7 @@ func TestInquiryEvidenceReadIsRecordedBeforeTheRead(t *testing.T) {
 	if f.count(t, "SELECT count(*) FROM moderation.evidence_accesses") != 0 {
 		t.Fatal("找不到的附件不能留下紀錄")
 	}
-	read, err := f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: idfixture.Admin(9), Kind: EvidenceInquiry, RefID: i.ID, Position: 1})
+	read, err := f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: idfixture.Admin(9), Kind: EvidenceInquiry, RefID: i.ID.UUID(), Position: 1})
 	must(t, err)
 	if !bytes.Equal(fileData(t, read), evidencePDF("m1")) || read.ContentType != "application/pdf" {
 		t.Fatalf("read type=%s", read.ContentType)
@@ -579,7 +579,7 @@ func TestInquiryEvidenceReadIsRecordedBeforeTheRead(t *testing.T) {
 		t.Fatalf("讀取紀錄=%d", n)
 	}
 	f.exec(t, "ALTER TABLE moderation.evidence_accesses ADD CONSTRAINT test_no_writes CHECK (false) NOT VALID")
-	read, err = f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: idfixture.Admin(9), Kind: EvidenceInquiry, RefID: i.ID, Position: 0})
+	read, err = f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: idfixture.Admin(9), Kind: EvidenceInquiry, RefID: i.ID.UUID(), Position: 0})
 	if err == nil || read.Body != nil {
 		t.Fatalf("紀錄寫不進去就不能讀：err=%v", err)
 	}
@@ -589,7 +589,7 @@ func TestCaseListAwaitingSellerFollowsTheOpenInquiry(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	var waiting, others []uuid.UUID
+	var waiting, others []ids.CaseID
 	w := f.storeCase(t, policy.Fraud)
 	f.mustInquire(t, w.ID)
 	food := f.foodCase(t)
@@ -610,16 +610,16 @@ func TestCaseListAwaitingSellerFollowsTheOpenInquiry(t *testing.T) {
 	_, err = f.decideNone(t, ci.Case)
 	must(t, err)
 
-	ids := func(filter CaseFilter) []uuid.UUID {
-		var out []uuid.UUID
+	list := func(filter CaseFilter) []ids.CaseID {
+		var out []ids.CaseID
 		for _, c := range f.allUnifiedCases(t, filter, 2) {
 			out = append(out, c.ID)
 		}
-		slices.SortFunc(out, uuid.UUID.Compare)
+		slices.SortFunc(out, ids.CaseID.Compare)
 		return out
 	}
-	slices.SortFunc(waiting, uuid.UUID.Compare)
-	if got := ids(CaseFilter{AwaitingSeller: true}); !slices.Equal(got, waiting) {
+	slices.SortFunc(waiting, ids.CaseID.Compare)
+	if got := list(CaseFilter{AwaitingSeller: true}); !slices.Equal(got, waiting) {
 		t.Fatalf("awaiting_seller=%v，預期 %v（等賣家看未回覆的詢問，不看暫停）", got, waiting)
 	}
 	all := f.allUnifiedCases(t, CaseFilter{}, 100)
@@ -640,7 +640,7 @@ func TestListInquiriesIsOldestFirstAndPaged(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	c := f.foodCase(t)
-	var want []uuid.UUID
+	var want []ids.CaseInquiryID
 	for range 5 {
 		f.advance(time.Minute)
 		r := f.mustInquire(t, c.ID)
@@ -649,14 +649,14 @@ func TestListInquiriesIsOldestFirstAndPaged(t *testing.T) {
 		_, err := f.withdraw(t, r.Inquiry.ID)
 		must(t, err)
 	}
-	var ids []uuid.UUID
+	var list []ids.CaseInquiryID
 	for _, i := range f.inquiriesOf(t, c.ID) {
-		ids = append(ids, i.ID)
+		list = append(list, i.ID)
 	}
-	if !slices.Equal(ids, want) {
-		t.Fatalf("ids=%v want=%v", ids, want)
+	if !slices.Equal(list, want) {
+		t.Fatalf("ids=%v want=%v", list, want)
 	}
-	_, err := f.module.CaseInquiries(ctx, CaseInquiryListInput{CaseID: uuid.NewV7()})
+	_, err := f.module.CaseInquiries(ctx, CaseInquiryListInput{CaseID: ids.New[ids.CaseID](uuid.NewV7)})
 	wantKind(t, err, apperr.KindNotFound)
 }
 
@@ -674,7 +674,7 @@ func TestCaseInquirySchemaConstraints(t *testing.T) {
 	must(t, err)
 
 	creator := idfixture.Admin(1).String()
-	insert := func(caseID uuid.UUID, storeID ids.StoreID, admin, due string, extraColumns, extraValues string) string {
+	insert := func(caseID ids.CaseID, storeID ids.StoreID, admin, due string, extraColumns, extraValues string) string {
 		return fmt.Sprintf("INSERT INTO moderation.case_inquiries (id, case_id, store_id, kind, message, created_at, created_by_admin_id, due_at%s) VALUES (uuidv7(), '%s', '%s', 'RECORDS', 'x', now(), '%s', %s%s)",
 			extraColumns, caseID, storeID, admin, due, extraValues)
 	}

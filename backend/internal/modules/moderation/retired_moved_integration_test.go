@@ -22,7 +22,7 @@ func TestRetiringTwoStoresLocksAllMeasureEvidenceRefsBeforePublishing(t *testing
 	retiredEvents := record[seller.StoreRetired](f)
 	type evidenceHold struct {
 		storeID   ids.StoreID
-		measureID uuid.UUID
+		measureID ids.MeasureID
 		snapshot  uuid.UUID
 	}
 	holds := make([]evidenceHold, 0, 2)

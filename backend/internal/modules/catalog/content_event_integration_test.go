@@ -34,7 +34,7 @@ type switchableMatches struct {
 	high *bool
 }
 
-func (m switchableMatches) Match(context.Context, contentmatch.Content, uuid.UUID, ...uuid.UUID) (contentmatch.MatchHit, bool, error) {
+func (m switchableMatches) Match(context.Context, contentmatch.Content, ids.MeasureID, ...ids.BankEntryID) (contentmatch.MatchHit, bool, error) {
 	return contentmatch.MatchHit{Confidence: contentmatch.MatchConfidenceHigh}, *m.high, nil
 }
 
@@ -64,17 +64,17 @@ func TestHighConfidenceMatchHoldsTheProductFromPublicReads(t *testing.T) {
 	if readable() {
 		t.Fatal("高信心命中的商品讀得到")
 	}
-	hit, err := m.MatchContent(f.ct, draft.ID.UUID(), uuid.Nil())
+	hit, err := m.MatchContent(f.ct, contentkind.ContentRef{Kind: contentkind.Product, ID: draft.ID.UUID()}, ids.MeasureID{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := m.ReleaseHold(f.ct, draft.ID.UUID(), "another identity"); err != nil {
+	if err := m.ReleaseHold(f.ct, contentkind.ContentRef{Kind: contentkind.Product, ID: draft.ID.UUID()}, "another identity"); err != nil {
 		t.Fatal(err)
 	}
 	if readable() {
 		t.Fatal("識別值不同的解除放行了扣住的商品")
 	}
-	if err := m.ReleaseHold(f.ct, draft.ID.UUID(), hit.Identity); err != nil {
+	if err := m.ReleaseHold(f.ct, contentkind.ContentRef{Kind: contentkind.Product, ID: draft.ID.UUID()}, hit.Identity); err != nil {
 		t.Fatal(err)
 	}
 	if !readable() {
@@ -210,7 +210,7 @@ func TestClosingAReviewWithoutAReadableSnapshotTreatsTheProductAsChanged(t *test
 		before := len(f.content.changed())
 		if err := f.d.InTx(f.ct, func(ctx context.Context) error {
 			return f.m.CloseMatchReview(ctx, contentaction.ReviewClosing{
-				ReviewID: uuid.NewV7(), StoreID: storeID, Content: contentkind.ContentRef{Kind: contentkind.Product, ID: p.ID.UUID()}, EvidenceRef: ref, ContentAllowed: allowed,
+				ReviewID: ids.New[ids.MatchReviewID](uuid.NewV7), StoreID: storeID, Content: contentkind.ContentRef{Kind: contentkind.Product, ID: p.ID.UUID()}, EvidenceRef: ref, ContentAllowed: allowed,
 			})
 		}); err != nil {
 			t.Fatal(err)

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"slices"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
@@ -96,7 +95,7 @@ func chosenAssets(choice *contentaction.ImageChoice) []ids.AssetID {
 	return assetIDs
 }
 
-func saveImageChoice(ctx context.Context, q *store.Queries, measureID uuid.UUID, ref contentkind.ContentRef, choice *contentaction.ImageChoice, chosenAt time.Time) error {
+func saveImageChoice(ctx context.Context, q *store.Queries, measureID ids.MeasureID, ref contentkind.ContentRef, choice *contentaction.ImageChoice, chosenAt time.Time) error {
 	if choice == nil {
 		return nil
 	}

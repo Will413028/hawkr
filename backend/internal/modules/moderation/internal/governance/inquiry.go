@@ -23,6 +23,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -60,20 +61,20 @@ func adminInquiries(ctx context.Context, q *store.Queries, rows []store.Moderati
 	if len(rows) == 0 {
 		return out, nil
 	}
-	ids := make([]uuid.UUID, 0, len(rows))
-	index := make(map[uuid.UUID]int, len(rows))
+	inquiryIDs := make([]ids.CaseInquiryID, 0, len(rows))
+	index := make(map[ids.CaseInquiryID]int, len(rows))
 	for i, r := range rows {
 		inquiry := toInquiry(r)
 		out[i] = sanction.AdminInquiry{CaseInquiry: inquiry, Availability: inquiry.Availability()}
 		if inquiry.Reply != nil {
-			ids = append(ids, r.ID)
+			inquiryIDs = append(inquiryIDs, r.ID)
 			index[r.ID] = i
 		}
 	}
-	if len(ids) == 0 {
+	if len(inquiryIDs) == 0 {
 		return out, nil
 	}
-	evidence, err := q.CaseInquiryEvidence(ctx, ids)
+	evidence, err := q.CaseInquiryEvidence(ctx, ids.UUIDs(inquiryIDs))
 	if err != nil {
 		return nil, err
 	}
@@ -84,7 +85,7 @@ func adminInquiries(ctx context.Context, q *store.Queries, rows []store.Moderati
 	return out, nil
 }
 
-func readInquiry(ctx context.Context, q *store.Queries, id uuid.UUID) (sanction.AdminInquiry, error) {
+func readInquiry(ctx context.Context, q *store.Queries, id ids.CaseInquiryID) (sanction.AdminInquiry, error) {
 	row, err := q.CaseInquiryByID(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return sanction.AdminInquiry{}, errInquiryNotFound(ctx)
@@ -182,7 +183,7 @@ func (s *Service) CreateInquiry(ctx context.Context, in sanction.CreateCaseInqui
 			result = replayed
 			return err
 		}
-		open, err := q.OpenCaseInquiries(ctx, []uuid.UUID{locked.ID})
+		open, err := q.OpenCaseInquiries(ctx, []uuid.UUID{locked.ID.UUID()})
 		if err != nil {
 			return err
 		}
@@ -204,7 +205,7 @@ func (s *Service) CreateInquiry(ctx context.Context, in sanction.CreateCaseInqui
 			}
 		}
 		row, err := q.InsertCaseInquiry(ctx, store.InsertCaseInquiryParams{
-			ID: uuid.NewV7(), CaseID: locked.ID, StoreID: standing.StoreID, Kind: string(in.Kind), Message: message, Now: now, AdminID: in.AdminID,
+			ID: ids.New[ids.CaseInquiryID](uuid.NewV7), CaseID: locked.ID, StoreID: standing.StoreID, Kind: string(in.Kind), Message: message, Now: now, AdminID: in.AdminID,
 			DueAt: dueAt, RequestID: in.RequestID, RequestHash: hash,
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -385,7 +386,7 @@ func (s *Service) WithdrawInquiry(ctx context.Context, in sanction.WithdrawCaseI
 	return result, err
 }
 
-func (s *Service) lockInquiry(ctx context.Context, q *store.Queries, id uuid.UUID) (store.ModerationCaseInquiry, store.ModerationCase, error) {
+func (s *Service) lockInquiry(ctx context.Context, q *store.Queries, id ids.CaseInquiryID) (store.ModerationCaseInquiry, store.ModerationCase, error) {
 	var c store.ModerationCase
 	found, err := q.CaseInquiryByID(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -412,7 +413,7 @@ func (s *Service) resume(ctx context.Context, q *store.Queries, c store.Moderati
 	return err
 }
 
-func (s *Service) audit(ctx context.Context, actor adminaudit.Actor, caseID, inquiryID uuid.UUID) error {
+func (s *Service) audit(ctx context.Context, actor adminaudit.Actor, caseID ids.CaseID, inquiryID ids.CaseInquiryID) error {
 	return s.d.Audit.Record(ctx, adminaudit.Entry{
 		Actor: actor, TargetType: "moderation_case", TargetID: caseID.String(), Detail: map[string]any{"inquiry_id": inquiryID.String()},
 	})
@@ -434,7 +435,7 @@ func (s *Service) Inquiries(ctx context.Context, in sanction.CaseInquiryListInpu
 	}
 	params := store.CaseInquiriesParams{CaseID: in.CaseID, PageSize: size + 1}
 	if in.After != nil {
-		params.AfterCreatedAt, params.AfterID = &in.After.CreatedAt, &in.After.ID
+		params.AfterCreatedAt, params.AfterID = &in.After.CreatedAt, ids.UUIDPtr(&in.After.ID)
 	}
 	var page sanction.AdminInquiryPage
 	err = s.d.DB.InReadSnapshot(ctx, func(ctx context.Context) error {

@@ -25,7 +25,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
-func takedownOf(ctx context.Context, f *fixture, measure, id uuid.UUID, kind contentkind.Kind) error {
+func takedownOf(ctx context.Context, f *fixture, measure ids.MeasureID, id uuid.UUID, kind contentkind.Kind) error {
 	var buyerID ids.BuyerID
 	var store ids.StoreID
 	if err := f.db.Conn(ctx).QueryRow(ctx, "SELECT buyer_id, store_id FROM review.reviews WHERE id = $1", id).Scan(&buyerID, &store); err != nil {
@@ -41,16 +41,16 @@ func takedownOf(ctx context.Context, f *fixture, measure, id uuid.UUID, kind con
 	})
 }
 
-func hide(t *testing.T, f *fixture, id uuid.UUID) uuid.UUID {
+func hide(t *testing.T, f *fixture, id uuid.UUID) ids.MeasureID {
 	t.Helper()
-	measure := uuid.NewV7()
+	measure := ids.New[ids.MeasureID](uuid.NewV7)
 	if err := takedownOf(context.Background(), f, measure, id, contentkind.Review); err != nil {
 		t.Fatal(err)
 	}
 	return measure
 }
 
-func restore(t *testing.T, f *fixture, measure, id uuid.UUID, kind contentkind.Kind) {
+func restore(t *testing.T, f *fixture, measure ids.MeasureID, id uuid.UUID, kind contentkind.Kind) {
 	t.Helper()
 	release := contentaction.Release{MeasureID: measure, Contents: []contentkind.ContentRef{{Kind: kind, ID: id}}}
 	if err := f.db.InTx(context.Background(), func(ctx context.Context) error { return f.module.ReleaseTakedown(ctx, release) }); err != nil {
@@ -226,7 +226,7 @@ func TestRD3HideCanBeRestoredAndHiddenAgain(t *testing.T) {
 		t.Fatalf("隱藏後單筆讀取是 NotFound：%v", err)
 	}
 	var active *apperr.Error
-	if err := takedownOf(ctx, f, uuid.NewV7(), r.ID, contentkind.Review); !errors.As(err, &active) || active.Reason != apperr.ReasonContentTakedownActive {
+	if err := takedownOf(ctx, f, ids.New[ids.MeasureID](uuid.NewV7), r.ID, contentkind.Review); !errors.As(err, &active) || active.Reason != apperr.ReasonContentTakedownActive {
 		t.Fatalf("已下架的評價本文不能再下架：%v", err)
 	}
 	if _, ok := f.queueRow(t, pid(700)); ok {
@@ -557,7 +557,7 @@ func TestReplyWaitsForAConcurrentHide(t *testing.T) {
 
 	replyErr := make(chan error, 1)
 	err := f.db.InTx(ctx, func(txCtx context.Context) error {
-		if err := takedownOf(txCtx, f, uuid.NewV7(), r.ID, contentkind.Review); err != nil {
+		if err := takedownOf(txCtx, f, ids.New[ids.MeasureID](uuid.NewV7), r.ID, contentkind.Review); err != nil {
 			return err
 		}
 		go func() {
@@ -591,7 +591,7 @@ func TestReleasingAnotherMeasureLeavesTheReviewHidden(t *testing.T) {
 	storeID := f.exposableStore(t)
 	r := f.submit(t, f.newBuyer(t), storeID, 700, 3, "普通")
 	measure := hide(t, f, r.ID)
-	restore(t, f, uuid.NewV7(), r.ID, contentkind.Review)
+	restore(t, f, ids.New[ids.MeasureID](uuid.NewV7), r.ID, contentkind.Review)
 	if _, err := f.module.GetReview(ctx, r.ID, ids.BuyerID{}); kindOf(err) != apperr.KindNotFound {
 		t.Fatalf("解除別的措施時隱藏仍在：%v", err)
 	}
@@ -610,7 +610,7 @@ func TestReviewBodyAndSellerReplyAreTakenDownAndRestoredIndependently(t *testing
 	must[review.Review](t)(f.module.Reply(ctx, review.ReplyInput{Store: f.store(t, storeID), ReviewID: r.ID, Content: "謝謝"}))
 
 	body := hide(t, f, r.ID)
-	reply := uuid.NewV7()
+	reply := ids.New[ids.MeasureID](uuid.NewV7)
 	if err := takedownOf(ctx, f, reply, r.ID, contentkind.ReviewReply); err != nil {
 		t.Fatalf("同一則評價的回覆可以另外下架：%v", err)
 	}

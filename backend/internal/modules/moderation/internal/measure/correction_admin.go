@@ -5,7 +5,6 @@ import (
 	"errors"
 	"slices"
 	"time"
-	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
@@ -20,14 +19,14 @@ import (
 )
 
 func (s *Service) SameImageSamples(ctx context.Context, subject sanction.SameImageSubject) ([]sanction.SameImageSample, error) {
-	if (subject.MeasureID == uuid.Nil()) == (subject.ReviewID == uuid.Nil()) {
+	if (subject.MeasureID.IsZero()) == (subject.ReviewID.IsZero()) {
 		return nil, apperr.DeveloperOnly(apperr.KindInvalidInput, "exactly one of measure and review is required").On("Subject")
 	}
 	q := store.New(s.d.DB.Conn(ctx))
 	var review store.ModerationMatchReview
 	var err error
 	lifting := subject.MeasureID
-	if subject.MeasureID != uuid.Nil() {
+	if !subject.MeasureID.IsZero() {
 		row, rowErr := q.MeasureByID(ctx, subject.MeasureID)
 		if rowErr != nil {
 			return nil, measureReadError(ctx, rowErr)
@@ -35,9 +34,9 @@ func (s *Service) SameImageSamples(ctx context.Context, subject sanction.SameIma
 		if !fromContentMatch(row) {
 			return nil, correctionNotAllowed()
 		}
-		review, err = q.MatchReviewOfMeasure(ctx, row.ID)
+		review, err = q.MatchReviewOfMeasure(ctx, row.ID.UUID())
 	} else {
-		review, err = q.MatchReviewByID(ctx, subject.ReviewID)
+		review, err = q.MatchReviewByID(ctx, subject.ReviewID.UUID())
 	}
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, apperr.ForUser(apperr.KindNotFound, text.MeasureReviewItemNotFound())
@@ -45,7 +44,7 @@ func (s *Service) SameImageSamples(ctx context.Context, subject sanction.SameIma
 	if err != nil {
 		return nil, err
 	}
-	if lifting == uuid.Nil() && review.MeasureID != nil {
+	if lifting.IsZero() && review.MeasureID != nil {
 		lifting = *review.MeasureID
 	}
 	event, err := s.d.ContentMatch.MatchEventByID(ctx, review.MatchEventID)
@@ -64,7 +63,7 @@ func (s *Service) SameImageSamples(ctx context.Context, subject sanction.SameIma
 	if err != nil {
 		return nil, err
 	}
-	needsReview := map[uuid.UUID]bool{}
+	needsReview := map[ids.MeasureID]bool{}
 	out := make([]sanction.SameImageSample, 0, len(same.Samples))
 	for _, sample := range same.Samples {
 		view, err := s.sampleView(ctx, q, sample)
@@ -88,8 +87,8 @@ func (s *Service) SameImageSamples(ctx context.Context, subject sanction.SameIma
 	return out, nil
 }
 
-func (s *Service) liftedMeasures(ctx context.Context, q *store.Queries, measureID uuid.UUID) ([]uuid.UUID, error) {
-	if measureID == uuid.Nil() {
+func (s *Service) liftedMeasures(ctx context.Context, q *store.Queries, measureID ids.MeasureID) ([]ids.MeasureID, error) {
+	if measureID.IsZero() {
 		return nil, nil
 	}
 	target, err := q.MeasureByID(ctx, measureID)
@@ -103,7 +102,7 @@ func (s *Service) liftedMeasures(ctx context.Context, q *store.Queries, measureI
 	return append(measureIDs(closure.measures), target.ID), nil
 }
 
-func (s *Service) ViolatingImagesCleared(ctx context.Context, measureID uuid.UUID) (bool, error) {
+func (s *Service) ViolatingImagesCleared(ctx context.Context, measureID ids.MeasureID) (bool, error) {
 	q := store.New(s.d.DB.Conn(ctx))
 	row, err := q.MeasureByID(ctx, measureID)
 	if err != nil {
@@ -142,18 +141,18 @@ func (s *Service) sampleView(ctx context.Context, q *store.Queries, sample conte
 	return out, nil
 }
 
-func (s *Service) Corrections(ctx context.Context, measureID uuid.UUID) ([]sanction.SampleCorrection, error) {
+func (s *Service) Corrections(ctx context.Context, measureID ids.MeasureID) ([]sanction.SampleCorrection, error) {
 	q := store.New(s.d.DB.Conn(ctx))
-	rows, err := q.MatchCorrectionsOfMeasure(ctx, measureID)
+	rows, err := q.MatchCorrectionsOfMeasure(ctx, measureID.UUID())
 	if err != nil {
 		return nil, err
 	}
 	return s.correctionViews(ctx, q, rows)
 }
 
-func (s *Service) ReviewCorrections(ctx context.Context, reviewID uuid.UUID) ([]sanction.SampleCorrection, error) {
+func (s *Service) ReviewCorrections(ctx context.Context, reviewID ids.MatchReviewID) ([]sanction.SampleCorrection, error) {
 	q := store.New(s.d.DB.Conn(ctx))
-	rows, err := q.MatchCorrectionsOfReview(ctx, reviewID)
+	rows, err := q.MatchCorrectionsOfReview(ctx, reviewID.UUID())
 	if err != nil {
 		return nil, err
 	}
@@ -174,16 +173,16 @@ func (s *Service) correctionViews(ctx context.Context, q *store.Queries, rows []
 	return out, nil
 }
 
-func reactivationsOf(ctx context.Context, q *store.Queries, rows ...store.ModerationMatchCorrection) (map[uuid.UUID]*store.ModerationMatchCorrectionReactivation, error) {
-	correctionIDs := make([]uuid.UUID, len(rows))
+func reactivationsOf(ctx context.Context, q *store.Queries, rows ...store.ModerationMatchCorrection) (map[ids.MatchCorrectionID]*store.ModerationMatchCorrectionReactivation, error) {
+	correctionIDs := make([]ids.MatchCorrectionID, len(rows))
 	for i, row := range rows {
 		correctionIDs[i] = row.ID
 	}
-	found, err := q.MatchCorrectionReactivations(ctx, correctionIDs)
+	found, err := q.MatchCorrectionReactivations(ctx, ids.UUIDs(correctionIDs))
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[uuid.UUID]*store.ModerationMatchCorrectionReactivation, len(found))
+	out := make(map[ids.MatchCorrectionID]*store.ModerationMatchCorrectionReactivation, len(found))
 	for _, reactivation := range found {
 		out[reactivation.CorrectionID] = &reactivation
 	}
@@ -207,7 +206,7 @@ func toCorrection(row store.ModerationMatchCorrection) sanction.SampleCorrection
 	}
 }
 
-func (s *Service) DisabledSamples(ctx context.Context, correctionID uuid.UUID) ([]uuid.UUID, error) {
+func (s *Service) DisabledSamples(ctx context.Context, correctionID ids.MatchCorrectionID) ([]ids.BankEntryID, error) {
 	samples, err := s.d.ContentMatch.SamplesDisabledBy(ctx, correctionID)
 	if err != nil {
 		return nil, err

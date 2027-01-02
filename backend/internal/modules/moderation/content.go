@@ -32,9 +32,9 @@ type takedownOwner interface {
 
 type sampleOwner interface {
 	RegisterViolatingImages(context.Context, contentaction.SampleRegistration) (int, error)
-	MatchContent(context.Context, uuid.UUID, uuid.UUID, ...uuid.UUID) (contentmatch.ContentHit, error)
-	FreezeMatched(context.Context, uuid.UUID, string) (contentkind.EvidenceSnapshotRef, bool, error)
-	SnapshotPrints(context.Context, contentkind.EvidenceSnapshotRef, uuid.UUID, ids.StoreID) ([]contentaction.ImagePrint, error)
+	MatchContent(context.Context, contentkind.ContentRef, ids.MeasureID, ...ids.BankEntryID) (contentmatch.ContentHit, error)
+	FreezeMatched(context.Context, contentkind.ContentRef, string) (contentkind.EvidenceSnapshotRef, bool, error)
+	SnapshotPrints(context.Context, contentkind.EvidenceSnapshotRef, contentkind.ContentRef, ids.StoreID) ([]contentaction.ImagePrint, error)
 }
 
 type reviewOwner interface {
@@ -67,12 +67,12 @@ func (o contentOwners) RegisterViolatingImages(ctx context.Context, in contentac
 	return owner.RegisterViolatingImages(ctx, in)
 }
 
-func (o contentOwners) MatchContent(ctx context.Context, ref contentkind.ContentRef, excluded []uuid.UUID) (contentmatch.ContentHit, error) {
+func (o contentOwners) MatchContent(ctx context.Context, ref contentkind.ContentRef, excluded []ids.BankEntryID) (contentmatch.ContentHit, error) {
 	owner, err := o.sampled(ref.Kind)
 	if err != nil {
 		return contentmatch.ContentHit{}, err
 	}
-	return owner.MatchContent(ctx, ref.ID, uuid.Nil(), excluded...)
+	return owner.MatchContent(ctx, ref, ids.MeasureID{}, excluded...)
 }
 
 func (o contentOwners) FreezeMatched(ctx context.Context, ref contentkind.ContentRef, identity string) (contentkind.EvidenceSnapshotRef, bool, error) {
@@ -80,7 +80,7 @@ func (o contentOwners) FreezeMatched(ctx context.Context, ref contentkind.Conten
 	if err != nil {
 		return contentkind.EvidenceSnapshotRef{}, false, err
 	}
-	return owner.FreezeMatched(ctx, ref.ID, identity)
+	return owner.FreezeMatched(ctx, ref, identity)
 }
 
 func (o contentOwners) SnapshotPrints(ctx context.Context, snapshot contentkind.EvidenceSnapshotRef, ref contentkind.ContentRef, storeID ids.StoreID) ([]contentaction.ImagePrint, error) {
@@ -88,7 +88,7 @@ func (o contentOwners) SnapshotPrints(ctx context.Context, snapshot contentkind.
 	if err != nil {
 		return nil, err
 	}
-	return owner.SnapshotPrints(ctx, snapshot, ref.ID, storeID)
+	return owner.SnapshotPrints(ctx, snapshot, ref, storeID)
 }
 
 func (o contentOwners) CurrentImages(ctx context.Context, ref contentkind.ContentRef) (contentaction.CurrentContent, bool, error) {
@@ -176,7 +176,7 @@ func (o orderEvidence) ExtendOrderEvidence(ctx context.Context, hold contentacti
 	return o.catalog.ExtendOrderEvidence(ctx, hold)
 }
 
-func (o orderEvidence) ReleaseOrderEvidence(ctx context.Context, authorityOrderID uuid.UUID) error {
+func (o orderEvidence) ReleaseOrderEvidence(ctx context.Context, authorityOrderID ids.AuthorityOrderID) error {
 	return o.catalog.ReleaseOrderEvidence(ctx, authorityOrderID)
 }
 

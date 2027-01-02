@@ -116,13 +116,13 @@ func (f *visibilityFixture) deleted(assetID ids.AssetID) bool {
 
 func (f *visibilityFixture) authorityOrder(storeID ids.StoreID, accountID ids.AccountID, products []ids.ProductID, kind moderation.AuthorityOrderKind) moderation.AdminAuthorityOrder {
 	f.t.Helper()
-	ids := make([]string, len(products))
+	list := make([]string, len(products))
 	for i, id := range products {
-		ids[i] = id.String()
+		list[i] = id.String()
 	}
 	result, err := f.moderation.CreateAuthorityOrder(context.Background(), moderation.CreateAuthorityOrderInput{
 		AdminID: idfixture.Admin(7), Action: "/test/CreateAuthorityOrder", Agency: "臺北市政府", DocumentNo: uuid.NewV7().String(), ReceivedAt: f.now, Kind: kind, Summary: "商品資料調取",
-		Targets: []moderation.AuthorityTargetInput{{AccountID: accountID, StoreID: &storeID, ProductIDs: ids}},
+		Targets: []moderation.AuthorityTargetInput{{AccountID: accountID, StoreID: &storeID, ProductIDs: list}},
 	})
 	if err != nil {
 		f.t.Fatal(err)
@@ -141,7 +141,7 @@ func TestAuthorityOrderTargetsFreezeSnapshotAndCopies(t *testing.T) {
 	if err := f.d.Pool().QueryRow(context.Background(), "SELECT id, capture_id FROM catalog.evidence_snapshots WHERE capture_id = $1 AND product_id = $2", order.ID, p.ID).Scan(&snapshotID, &captureID); err != nil {
 		t.Fatal(err)
 	}
-	if captureID != order.ID {
+	if captureID != order.ID.UUID() {
 		t.Fatalf("capture_id=%s, want order %s", captureID, order.ID)
 	}
 	snapshot, err := f.catalog.GetEvidenceSnapshot(context.Background(), snapshotID)
@@ -752,7 +752,7 @@ func TestMeasureCreatedRegistersEligibleImageFingerprint(t *testing.T) {
 	measure := f.takedown(storeID, p.ID)
 	var kind string
 	var contentID uuid.UUID
-	var rootMeasureID uuid.UUID
+	var rootMeasureID ids.MeasureID
 	var applicableKinds []string
 	var ownerID ids.AccountID
 	var linked []uuid.UUID
@@ -848,7 +848,7 @@ func TestMeasureForProductOfOtherStoreRollsBackWhole(t *testing.T) {
 	content := contentkind.ContentRef{Kind: contentkind.Product, ID: p.ID.UUID()}
 	err = f.d.InTx(context.Background(), func(ctx context.Context) error {
 		_, err := f.catalog.ApplyTakedown(ctx, contentaction.Takedown{
-			MeasureID: uuid.NewV7(), StoreID: storeA, AccountID: accountB, PrimaryCategory: policy.Counterfeit, OccurredAt: f.now,
+			MeasureID: ids.New[ids.MeasureID](uuid.NewV7), StoreID: storeA, AccountID: accountB, PrimaryCategory: policy.Counterfeit, OccurredAt: f.now,
 			Contents: []contentkind.ContentRef{content}, EvidenceSnapshots: map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef{},
 		})
 		return err
@@ -1002,7 +1002,7 @@ func TestCleanupDeletesOnlySnapshotsWithoutActivePreservationHolds(t *testing.T)
 	secondCopy := secondSnapshot.Content.Gallery[0].SecureAssetID
 	registry := preservation.New(preservation.Deps{DB: f.d, Now: func() time.Time { return f.now }})
 	if err := f.d.InTx(ctx, func(ctx context.Context) error {
-		return registry.SetUntil(ctx, preservation.OwnerCatalog, preservation.Holder{Kind: preservation.HolderMeasure, ID: firstMeasure.ID}, f.now.Add(-time.Hour))
+		return registry.SetUntil(ctx, preservation.OwnerCatalog, preservation.Holder{Kind: preservation.HolderMeasure, ID: firstMeasure.ID.UUID()}, f.now.Add(-time.Hour))
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -1086,7 +1086,7 @@ func TestSecureCopyDeletedOnlyBySnapshotPurge(t *testing.T) {
 	}
 	registry := preservation.New(preservation.Deps{DB: f.d, Now: func() time.Time { return f.now }})
 	if err := f.d.InTx(ctx, func(ctx context.Context) error {
-		return registry.SetUntil(ctx, preservation.OwnerCatalog, preservation.Holder{Kind: preservation.HolderMeasure, ID: measure.ID}, f.now.Add(-time.Hour))
+		return registry.SetUntil(ctx, preservation.OwnerCatalog, preservation.Holder{Kind: preservation.HolderMeasure, ID: measure.ID.UUID()}, f.now.Add(-time.Hour))
 	}); err != nil {
 		t.Fatal(err)
 	}

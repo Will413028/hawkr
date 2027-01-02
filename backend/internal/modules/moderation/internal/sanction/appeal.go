@@ -1,8 +1,6 @@
 package sanction
 
 import (
-	"uuid"
-
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -14,7 +12,7 @@ func ValidateDecideAppeal(in DecideAppealInput) (DecideAppealInput, error) {
 	if err := NonNil(in.AdminID); err != nil {
 		return in, err
 	}
-	if in.RequestID == (uuid.UUID{}) {
+	if in.RequestID.IsZero() {
 		return in, apperr.DeveloperOnly(apperr.KindInvalidInput, "request_id is required").On("RequestID")
 	}
 	if in.Outcome != RequestAccepted && in.Outcome != RequestRejected {

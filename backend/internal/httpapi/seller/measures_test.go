@@ -12,6 +12,7 @@ import (
 
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1"
 	modsharedpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"connectrpc.com/connect"
 
@@ -34,12 +35,12 @@ func measureFixture() moderation.Measure {
 	end := at.Add(72 * time.Hour)
 	ground := model.RiskFraud
 	return moderation.Measure{
-		ID: uuid.MustParse("0192f1c0-0000-7000-8000-000000000002"), AccountID: idfixture.Account(7), StoreID: idfixture.Store(11), Kind: moderation.MeasureSuspension, Basis: moderation.BasisRisk,
+		ID: ids.MustParse[ids.MeasureID]("0192f1c0-0000-7000-8000-000000000002"), AccountID: idfixture.Account(7), StoreID: idfixture.Store(11), Kind: moderation.MeasureSuspension, Basis: moderation.BasisRisk,
 		RiskGround: &ground, ReviewBy: &end, Status: moderation.MeasureStatusEnforced, Version: 9, CurrentRevision: 2, Creator: moderation.MeasureActor{AdminID: adminIDOf(idfixture.Admin(7771))}, CreatedAt: at, StartsAt: at,
 		Statement: "商品說明不實", EndsAt: &end, State: moderation.StateActive,
 		Findings: []moderation.Violation{{ID: uuid.MustParse("0192f1c0-0000-7000-8000-000000000003"), Category: policy.MisleadingInfo, Severity: moderation.SeverityMedium, CreatedByAdminID: idfixture.Admin(7772), CreatedAt: at}},
 		Requests: []moderation.MeasureRequest{{
-			ID: uuid.MustParse("0192f1c0-0000-7000-8000-000000000004"), Kind: moderation.RequestKindAppeal, State: moderation.RequestRejected, Reason: "我沒有",
+			ID: ids.MustParse[ids.MeasureRequestID]("0192f1c0-0000-7000-8000-000000000004"), Kind: moderation.RequestKindAppeal, State: moderation.RequestRejected, Reason: "我沒有",
 			SubmittedAt: at, DecisionReason: &decision, DecidedAt: &at, Decider: &moderation.MeasureActor{AdminID: adminIDOf(idfixture.Admin(7773))},
 		}},
 		Revisions: []moderation.MeasureRevision{{Revision: 1, Statement: "舊的理由不可外流", Author: moderation.MeasureActor{AdminID: adminIDOf(idfixture.Admin(7774))}, CreatedAt: at}},
@@ -100,7 +101,7 @@ func TestMeasureResponseCarriesThePeriod(t *testing.T) {
 }
 
 func TestSellerMeasureOutputsCascadeRoots(t *testing.T) {
-	root := uuid.MustParse("0192f1c0-0000-7000-8000-000000000099")
+	root := ids.MustParse[ids.MeasureID]("0192f1c0-0000-7000-8000-000000000099")
 	m := measureFixture()
 	m.RevokedCascadeFromMeasureID = &root
 	m.Findings[0].RevokedCascadeFromMeasureID = &root
@@ -134,7 +135,7 @@ func TestMeasureMethodsScopeByTheCallingAccount(t *testing.T) {
 	if _, err := h.ListMyMeasures(declared(ctx, "ListMyMeasures"), connect.NewRequest(&pb.ListMyMeasuresRequest{PageToken: rpc.TokenFor(scope, moderation.MeasureCursor{})})); err == nil || !strings.HasPrefix(err.Error(), "invalid_argument") {
 		t.Fatalf("內容不合法的 page token：err=%v", err)
 	}
-	if _, err := h.GetMyMeasure(declared(ctx, "GetMyMeasure"), connect.NewRequest(&pb.GetMyMeasureRequest{MeasureId: v.ID.String()})); err != nil || m.getAccount != idfixture.Account(7) || m.getID != v.ID {
+	if _, err := h.GetMyMeasure(declared(ctx, "GetMyMeasure"), connect.NewRequest(&pb.GetMyMeasureRequest{MeasureId: v.ID.String()})); err != nil || m.getAccount != idfixture.Account(7) || m.getID != v.ID.UUID() {
 		t.Fatalf("err=%v account=%s id=%v", err, m.getAccount, m.getID)
 	}
 	if _, err := h.SubmitAppeal(declared(ctx, "SubmitAppeal"), connect.NewRequest(&pb.SubmitAppealRequest{MeasureId: v.ID.String(), Etag: "3", Reason: "我沒有", EvidenceStagedTokens: []string{"t1"}})); err != nil {
@@ -199,7 +200,7 @@ func TestRequestRemediationAndTheRemediationFieldsOfTheMeasure(t *testing.T) {
 	}
 	m.remedyIn = moderation.RequestRemediationInput{}
 	_, err := h.RequestRemediation(declared(accountContext(idfixture.Account(7)), "RequestRemediation"), connect.NewRequest(&pb.RequestRemediationRequest{MeasureId: v.ID.String(), Reason: "x"}))
-	if apperr.KindOf(err) != apperr.KindInvalidInput || m.remedyIn.MeasureID != uuid.Nil() {
+	if apperr.KindOf(err) != apperr.KindInvalidInput || !m.remedyIn.MeasureID.IsZero() {
 		t.Fatalf("沒有 etag：err=%v input=%+v", err, m.remedyIn)
 	}
 }
@@ -211,7 +212,7 @@ func TestSubmitAppealRequiresAnEtag(t *testing.T) {
 	if apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Errorf("err=%v", err)
 	}
-	if m.appealIn.MeasureID != uuid.Nil() {
+	if !m.appealIn.MeasureID.IsZero() {
 		t.Fatal("沒有 etag 的申訴不能呼叫模組")
 	}
 }
@@ -254,7 +255,7 @@ func TestMeasureMethodsRejectMalformedIDsAndMissingPrincipals(t *testing.T) {
 
 func TestSellerTerminationCarriesGroundDeadlineAndAppealReasons(t *testing.T) {
 	m := terminationFixture(model.GroundNotice, moderation.BasisContract)
-	source := uuid.NewV7()
+	source := ids.New[ids.MeasureID](uuid.NewV7)
 	m.DerivedFromMeasureID = &source
 	out := toMeasure(uitext.ZhTW, m)
 	if out.GetKind() != pb.MeasureKind_MEASURE_KIND_TERMINATION || out.GetBasis() != modsharedpb.MeasureBasis_MEASURE_BASIS_CONTRACT || out.GetState() != modsharedpb.MeasureState_MEASURE_STATE_SCHEDULED ||
@@ -286,8 +287,8 @@ func TestSellerTerminationCarriesGroundDeadlineAndAppealReasons(t *testing.T) {
 	}
 }
 
-func measureTestID(n int) uuid.UUID {
-	return uuid.MustParse(fmt.Sprintf("0192f1c0-0000-7000-8000-%012d", n))
+func measureTestID(n int) ids.MeasureRequestID {
+	return ids.MustParse[ids.MeasureRequestID](fmt.Sprintf("0192f1c0-0000-7000-8000-%012d", n))
 }
 
 func containsAdminID(text string) bool {

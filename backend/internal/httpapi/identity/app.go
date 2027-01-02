@@ -45,7 +45,7 @@ type buyerProfiles interface {
 }
 
 type suspensionMeasures interface {
-	BuyerMeasure(ctx context.Context, measureID uuid.UUID) (moderation.BuyerMeasure, error)
+	BuyerMeasure(ctx context.Context, measureID ids.MeasureID) (moderation.BuyerMeasure, error)
 }
 
 type App struct {

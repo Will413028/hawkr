@@ -62,7 +62,7 @@ const deleteTakedownsOfMeasure = `-- name: DeleteTakedownsOfMeasure :execrows
 DELETE FROM social.content_takedowns WHERE measure_id = $1
 `
 
-func (q *Queries) DeleteTakedownsOfMeasure(ctx context.Context, measureID uuid.UUID) (int64, error) {
+func (q *Queries) DeleteTakedownsOfMeasure(ctx context.Context, measureID ids.MeasureID) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteTakedownsOfMeasure, measureID)
 	if err != nil {
 		return 0, err
@@ -330,7 +330,7 @@ ORDER BY post_id
 
 type TakedownMeasuresOfPostsRow struct {
 	PostID    *uuid.UUID
-	MeasureID uuid.UUID
+	MeasureID ids.MeasureID
 }
 
 func (q *Queries) TakedownMeasuresOfPosts(ctx context.Context, postIds []uuid.UUID) ([]TakedownMeasuresOfPostsRow, error) {
@@ -401,7 +401,7 @@ type TakedownsOfMeasureRow struct {
 	ForumEntryID *uuid.UUID
 }
 
-func (q *Queries) TakedownsOfMeasure(ctx context.Context, measureID uuid.UUID) ([]TakedownsOfMeasureRow, error) {
+func (q *Queries) TakedownsOfMeasure(ctx context.Context, measureID ids.MeasureID) ([]TakedownsOfMeasureRow, error) {
 	rows, err := q.db.Query(ctx, takedownsOfMeasure, measureID)
 	if err != nil {
 		return nil, err

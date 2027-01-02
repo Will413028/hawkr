@@ -308,7 +308,7 @@ func (m *Module) applyTakedown(ctx context.Context, takedown contentaction.Taked
 	}
 	for ref, evidenceRef := range takedown.EvidenceSnapshots {
 		if evidenceRef.OwnerKind == contentkind.EvidenceOwnerReview && ref.Kind == contentkind.ReviewReply {
-			if err := m.evidence.HoldEvidenceSnapshot(ctx, evidenceRef.SnapshotID, "MEASURE", takedown.MeasureID); err != nil {
+			if err := m.evidence.HoldEvidenceSnapshot(ctx, evidenceRef.SnapshotID, "MEASURE", takedown.MeasureID.UUID()); err != nil {
 				return err
 			}
 		}
@@ -316,7 +316,7 @@ func (m *Module) applyTakedown(ctx context.Context, takedown contentaction.Taked
 	if len(refs) == 0 {
 		return nil
 	}
-	rows, err := m.evidence.Freeze(ctx, evidence.FreezeInput{CaptureID: takedown.MeasureID, Holder: preservation.Holder{Kind: preservation.HolderMeasure, ID: takedown.MeasureID}, AccountID: takedown.AccountID, CapturedAt: takedown.OccurredAt, Refs: refs})
+	rows, err := m.evidence.Freeze(ctx, evidence.FreezeInput{CaptureID: takedown.MeasureID.UUID(), Holder: preservation.Holder{Kind: preservation.HolderMeasure, ID: takedown.MeasureID.UUID()}, AccountID: takedown.AccountID, CapturedAt: takedown.OccurredAt, Refs: refs})
 	if err != nil {
 		return evidenceFreezeError(err)
 	}
@@ -332,7 +332,7 @@ func (m *Module) LockReportEvidenceTarget(ctx context.Context, in ReportEvidence
 	return target, evidenceFreezeError(err)
 }
 
-func (m *Module) FreezeReportEvidence(ctx context.Context, target EvidenceTarget, caseID uuid.UUID) (EvidenceSnapshot, error) {
+func (m *Module) FreezeReportEvidence(ctx context.Context, target EvidenceTarget, caseID ids.CaseID) (EvidenceSnapshot, error) {
 	row, err := m.evidence.FreezeReport(ctx, target, caseID)
 	return row, evidenceFreezeError(err)
 }

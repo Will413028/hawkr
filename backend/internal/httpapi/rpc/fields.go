@@ -48,6 +48,17 @@ func ParseEntityID[I any, P ids.Pointer[I]](path, raw string) (I, error) {
 	return ids.From[I, P](id), err
 }
 
+func ParseOptional[T any](path, raw string, parse func(string, string) (T, error)) (*T, error) {
+	if raw == "" {
+		return nil, nil
+	}
+	value, err := parse(path, raw)
+	if err != nil {
+		return nil, err
+	}
+	return &value, nil
+}
+
 func ParseRequestID(raw string) (*uuid.UUID, error) {
 	if raw == "" {
 		return nil, nil

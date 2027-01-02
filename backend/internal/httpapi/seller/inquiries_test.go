@@ -5,7 +5,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/reflect/protoreflect"
@@ -14,16 +13,17 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-var inquiryID = uuid.MustParse("0192f1c0-0000-7000-8000-0000000000a1")
+var inquiryID = ids.MustParse[ids.CaseInquiryID]("0192f1c0-0000-7000-8000-0000000000a1")
 
 func sellerInquiryFixture() moderation.SellerInquiry {
 	at := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
 	return moderation.SellerInquiry{
 		CaseInquiry: moderation.CaseInquiry{
-			ID: inquiryID, CaseID: uuid.MustParse("0192f1c0-0000-7000-8000-0000000000c1"), StoreID: idfixture.Store(4401), Kind: moderation.InquiryKindRecords,
+			ID: inquiryID, CaseID: ids.MustParse[ids.CaseID]("0192f1c0-0000-7000-8000-0000000000c1"), StoreID: idfixture.Store(4401), Kind: moderation.InquiryKindRecords,
 			Message: "請提供進貨紀錄", CreatedAt: at, CreatedByAdminID: idfixture.Admin(7771), DueAt: at.Add(72 * time.Hour),
 		},
 		CanReply: true,
@@ -103,7 +103,7 @@ func TestInquiryMethodsScopeByTheCallingAccount(t *testing.T) {
 	if _, err := h.ListMyInquiries(declared(ctx, "ListMyInquiries"), connect.NewRequest(&pb.ListMyInquiriesRequest{PageToken: list.Msg.GetNextPageToken()})); err == nil {
 		t.Fatal("換了篩選仍接受上一組的 page token")
 	}
-	if _, err := h.GetMyInquiry(declared(ctx, "GetMyInquiry"), connect.NewRequest(&pb.GetMyInquiryRequest{InquiryId: v.ID.String()})); err != nil || m.getAccount != idfixture.Account(7) || m.getID != v.ID {
+	if _, err := h.GetMyInquiry(declared(ctx, "GetMyInquiry"), connect.NewRequest(&pb.GetMyInquiryRequest{InquiryId: v.ID.String()})); err != nil || m.getAccount != idfixture.Account(7) || m.getID != v.ID.UUID() {
 		t.Fatalf("err=%v account=%s id=%v", err, m.getAccount, m.getID)
 	}
 	resp, err := h.ReplyToInquiry(declared(ctx, "ReplyToInquiry"), connect.NewRequest(&pb.ReplyToInquiryRequest{InquiryId: v.ID.String(), Body: "回覆", EvidenceStagedTokens: []string{"t1"}}))

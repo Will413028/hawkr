@@ -45,14 +45,14 @@ func (f *fixture) remediable(t *testing.T) (ids.AccountID, seller.Store, Measure
 	return accountID, s, f.riskMeasure(t, s.StoreID, nil)
 }
 
-func (f *fixture) sellerView(t *testing.T, accountID ids.AccountID, id uuid.UUID) Measure {
+func (f *fixture) sellerView(t *testing.T, accountID ids.AccountID, id ids.MeasureID) Measure {
 	t.Helper()
 	m, err := f.module.AccountMeasure(context.Background(), accountID, id)
 	must(t, err)
 	return m
 }
 
-func (f *fixture) remediationInput(t *testing.T, accountID ids.AccountID, id uuid.UUID, reason string, names ...string) RequestRemediationInput {
+func (f *fixture) remediationInput(t *testing.T, accountID ids.AccountID, id ids.MeasureID, reason string, names ...string) RequestRemediationInput {
 	t.Helper()
 	return RequestRemediationInput{
 		AccountID: accountID, MeasureID: id, ExpectedVersion: f.sellerView(t, accountID, id).SellerVersion(), Reason: reason,
@@ -60,14 +60,14 @@ func (f *fixture) remediationInput(t *testing.T, accountID ids.AccountID, id uui
 	}
 }
 
-func (f *fixture) remediate(t *testing.T, accountID ids.AccountID, id uuid.UUID, reason string, names ...string) Measure {
+func (f *fixture) remediate(t *testing.T, accountID ids.AccountID, id ids.MeasureID, reason string, names ...string) Measure {
 	t.Helper()
 	_, err := f.module.RequestRemediation(context.Background(), f.remediationInput(t, accountID, id, reason, names...))
 	must(t, err)
 	return f.measureOf(t, id)
 }
 
-func (f *fixture) decideRemediation(id uuid.UUID, adminID ids.AdminID, outcome RequestState, reason string) (Measure, error) {
+func (f *fixture) decideRemediation(id ids.MeasureID, adminID ids.AdminID, outcome RequestState, reason string) (Measure, error) {
 	current, err := f.module.Measure(context.Background(), id)
 	if err != nil {
 		return Measure{}, err
@@ -80,7 +80,7 @@ func (f *fixture) decideRemediation(id uuid.UUID, adminID ids.AdminID, outcome R
 	})
 }
 
-func (f *fixture) decideAppeal(t *testing.T, id uuid.UUID, outcome RequestState, reason string) Measure {
+func (f *fixture) decideAppeal(t *testing.T, id ids.MeasureID, outcome RequestState, reason string) Measure {
 	t.Helper()
 	current := f.measureOf(t, id)
 	m, err := decideMeasureAppeal(context.Background(), f.module, id, DecideAppealInput{Action: "test",
@@ -407,7 +407,7 @@ func TestDecideRemediationRules(t *testing.T) {
 	must(t, err)
 	_, err = f.module.DecideRemediation(ctx, DecideRemediationInput{Action: "test", MeasureID: m.ID, AdminID: idfixture.Admin(9), ExpectedVersion: admin.Version, Outcome: RequestRejected, Reason: "佐證不足"})
 	wantFailure(t, "重送", err, apperr.KindVersionConflict)
-	_, err = f.module.DecideRemediation(ctx, DecideRemediationInput{Action: "test", MeasureID: uuid.NewV7(), AdminID: idfixture.Admin(9), ExpectedVersion: 1, Outcome: RequestRejected, Reason: "x"})
+	_, err = f.module.DecideRemediation(ctx, DecideRemediationInput{Action: "test", MeasureID: ids.New[ids.MeasureID](uuid.NewV7), AdminID: idfixture.Admin(9), ExpectedVersion: 1, Outcome: RequestRejected, Reason: "x"})
 	wantFailure(t, "不存在", err, apperr.KindNotFound)
 }
 
@@ -686,18 +686,18 @@ func TestListMeasuresByRequestState(t *testing.T) {
 	f.now = f.now.Add(time.Minute)
 	f.remediate(t, bAcc, b.ID, "b1")
 
-	list := func(in AdminMeasureListInput) []uuid.UUID {
+	list := func(in AdminMeasureListInput) []ids.MeasureID {
 		t.Helper()
 		in.PageSize = 50
 		page, err := f.module.AdminMeasures(ctx, in)
 		must(t, err)
-		ids := make([]uuid.UUID, len(page.Items))
+		list := make([]ids.MeasureID, len(page.Items))
 		for i, m := range page.Items {
-			ids[i] = m.ID
+			list[i] = m.ID
 		}
-		return ids
+		return list
 	}
-	same := func(label string, got, want []uuid.UUID) {
+	same := func(label string, got, want []ids.MeasureID) {
 		t.Helper()
 		if len(got) != len(want) {
 			t.Fatalf("%s：got=%v want=%v", label, got, want)
@@ -710,27 +710,27 @@ func TestListMeasuresByRequestState(t *testing.T) {
 	}
 	pending, rejected, accepted, closed := RequestPending, RequestRejected, RequestAccepted, RequestClosed
 	remediation, appealKind := RequestKindRemediation, RequestKindAppeal
-	same("PENDING 收件匣：依請求提出時間舊到新", list(AdminMeasureListInput{RequestState: &pending}), []uuid.UUID{a.ID, b.ID})
-	same("REJECTED 集合", list(AdminMeasureListInput{RequestState: &rejected}), []uuid.UUID{c.ID, a.ID})
+	same("PENDING 收件匣：依請求提出時間舊到新", list(AdminMeasureListInput{RequestState: &pending}), []ids.MeasureID{a.ID, b.ID})
+	same("REJECTED 集合", list(AdminMeasureListInput{RequestState: &rejected}), []ids.MeasureID{c.ID, a.ID})
 	same("ACCEPTED", list(AdminMeasureListInput{RequestState: &accepted}), nil)
 	same("CLOSED", list(AdminMeasureListInput{RequestState: &closed}), nil)
-	same("只有種類：補正", list(AdminMeasureListInput{RequestKind: &remediation}), []uuid.UUID{c.ID, b.ID, a.ID})
+	same("只有種類：補正", list(AdminMeasureListInput{RequestKind: &remediation}), []ids.MeasureID{c.ID, b.ID, a.ID})
 	same("只有種類：申訴", list(AdminMeasureListInput{RequestKind: &appealKind}), nil)
-	same("PENDING 與店家篩選合用", list(AdminMeasureListInput{RequestState: &pending, AccountID: bAcc}), []uuid.UUID{b.ID})
+	same("PENDING 與店家篩選合用", list(AdminMeasureListInput{RequestState: &pending, AccountID: bAcc}), []ids.MeasureID{b.ID})
 
 	_, err = f.decideRemediation(b.ID, idfixture.Admin(9), RequestRejected, "不足")
 	must(t, err)
 	f.now = f.now.Add(time.Minute)
 	f.appeal(t, bAcc, f.sellerView(t, bAcc, b.ID), "b 申訴")
-	same("兩種請求同一個收件匣", list(AdminMeasureListInput{RequestState: &pending}), []uuid.UUID{a.ID, b.ID})
-	same("收件匣只看補正", list(AdminMeasureListInput{RequestState: &pending, RequestKind: &remediation}), []uuid.UUID{a.ID})
-	same("收件匣只看申訴", list(AdminMeasureListInput{RequestState: &pending, RequestKind: &appealKind}), []uuid.UUID{b.ID})
-	same("種類加狀態是同一筆請求：b 的補正被駁回", list(AdminMeasureListInput{RequestState: &rejected, RequestKind: &remediation}), []uuid.UUID{c.ID, b.ID, a.ID})
+	same("兩種請求同一個收件匣", list(AdminMeasureListInput{RequestState: &pending}), []ids.MeasureID{a.ID, b.ID})
+	same("收件匣只看補正", list(AdminMeasureListInput{RequestState: &pending, RequestKind: &remediation}), []ids.MeasureID{a.ID})
+	same("收件匣只看申訴", list(AdminMeasureListInput{RequestState: &pending, RequestKind: &appealKind}), []ids.MeasureID{b.ID})
+	same("種類加狀態是同一筆請求：b 的補正被駁回", list(AdminMeasureListInput{RequestState: &rejected, RequestKind: &remediation}), []ids.MeasureID{c.ID, b.ID, a.ID})
 	same("種類加狀態是同一筆請求：b 沒有被駁回的申訴", list(AdminMeasureListInput{RequestState: &rejected, RequestKind: &appealKind}), nil)
 
 	f.now = f.now.Add(8 * oneDay)
 	due := list(AdminMeasureListInput{ReviewDue: true, RequestState: &pending, RequestKind: &remediation})
-	same("review_due 加 request_state=PENDING", due, []uuid.UUID{a.ID})
+	same("review_due 加 request_state=PENDING", due, []ids.MeasureID{a.ID})
 
 	bad := RequestState("WITHDRAWN")
 	_, err = f.module.AdminMeasures(ctx, AdminMeasureListInput{RequestState: &bad, PageSize: 10})
@@ -780,7 +780,7 @@ func TestListMeasuresByRequestStateAgreesWithEffectiveRequest(t *testing.T) {
 		kinds := []RequestKind{"", RequestKindAppeal, RequestKindRemediation}
 		for _, st := range states {
 			for _, kd := range kinds {
-				want := map[uuid.UUID]bool{}
+				want := map[ids.MeasureID]bool{}
 				for _, m := range all.Items {
 					for _, r := range m.EffectiveRequests() {
 						if (st == "" || r.State == st) && (kd == "" || r.Kind == kd) {
@@ -802,7 +802,7 @@ func TestListMeasuresByRequestStateAgreesWithEffectiveRequest(t *testing.T) {
 				}
 				page, err := f.module.AdminMeasures(ctx, in)
 				must(t, err)
-				got := map[uuid.UUID]bool{}
+				got := map[ids.MeasureID]bool{}
 				for _, m := range page.Items {
 					got[m.ID] = true
 				}
@@ -816,7 +816,7 @@ func TestListMeasuresByRequestStateAgreesWithEffectiveRequest(t *testing.T) {
 		must(t, err)
 		closedList, err := f.module.AdminMeasures(ctx, AdminMeasureListInput{RequestState: &closed, PageSize: 100})
 		must(t, err)
-		contains := func(page MeasurePage, id uuid.UUID) bool {
+		contains := func(page MeasurePage, id ids.MeasureID) bool {
 			return slices.ContainsFunc(page.Items, func(m Measure) bool { return m.ID == id })
 		}
 		if contains(inbox, moot.ID) || !contains(closedList, moot.ID) || !contains(inbox, activePending.ID) || !contains(inbox, appealed.ID) || contains(closedList, activePending.ID) {
@@ -836,7 +836,7 @@ func TestPendingRemediationInboxPaginatesOldestFirst(t *testing.T) {
 	t.Parallel()
 	f := setupSanctions(t)
 	ctx := context.Background()
-	var want []uuid.UUID
+	var want []ids.MeasureID
 	for i := range 5 {
 		f.now = f.now.Add(time.Minute)
 		accountID, _, m := f.remediable(t)
@@ -845,7 +845,7 @@ func TestPendingRemediationInboxPaginatesOldestFirst(t *testing.T) {
 		want = append(want, m.ID)
 	}
 	pending := RequestPending
-	var got []uuid.UUID
+	var got []ids.MeasureID
 	var after = AdminMeasureListInput{}.After
 	pages := 0
 	for {

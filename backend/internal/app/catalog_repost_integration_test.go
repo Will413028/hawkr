@@ -111,7 +111,7 @@ func (r *repostScreen) count(sql string, args ...any) int {
 	return n
 }
 
-func (r *repostScreen) openReview(productID ids.ProductID) (reviewID uuid.UUID, version int64, snapshotID *uuid.UUID) {
+func (r *repostScreen) openReview(productID ids.ProductID) (reviewID ids.MatchReviewID, version int64, snapshotID *uuid.UUID) {
 	r.t.Helper()
 	if err := r.d.Pool().QueryRow(context.Background(), `SELECT id, version, evidence_snapshot_id FROM moderation.match_reviews WHERE content_kind = 'PRODUCT' AND content_id = $1 AND status = 'OPEN'`, productID).Scan(&reviewID, &version, &snapshotID); err != nil {
 		r.t.Fatalf("讀 OPEN 待審：%v", err)
@@ -119,7 +119,7 @@ func (r *repostScreen) openReview(productID ids.ProductID) (reviewID uuid.UUID, 
 	return reviewID, version, snapshotID
 }
 
-func (r *repostScreen) resolve(reviewID uuid.UUID, version int64, decision moderation.MatchReviewDecision) {
+func (r *repostScreen) resolve(reviewID ids.MatchReviewID, version int64, decision moderation.MatchReviewDecision) {
 	r.t.Helper()
 	in := moderation.ResolveMatchReviewInput{
 		Actor: adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "test.match_review.resolve"}, ReviewID: reviewID, ExpectedVersion: version, Decision: decision,
@@ -215,7 +215,7 @@ func TestConfirmingReviewRegistersFrozenPDQEvenAfterImageChangeOrDeletion(t *tes
 			reviewID, version, snapshotID := r.openReview(p.ID)
 			mutate(r, p)
 			r.resolve(reviewID, version, moderation.MatchReviewConfirm)
-			var measureID uuid.UUID
+			var measureID ids.MeasureID
 			var evidence *uuid.UUID
 			if err := r.d.Pool().QueryRow(context.Background(), `SELECT c.measure_id, c.evidence_snapshot_id FROM moderation.measure_contents c JOIN moderation.measures m ON m.id = c.measure_id WHERE c.content_kind = 'PRODUCT' AND c.content_id = $1 AND m.status = 'ENFORCED'`, p.ID).Scan(&measureID, &evidence); err != nil {
 				t.Fatalf("確認後讀措施：%v", err)
@@ -458,13 +458,13 @@ func TestRepostFromARevokedSourceNeverFreezesEvidence(t *testing.T) {
 	}
 }
 
-func (r *repostScreen) matchReviewHolds(reviewID uuid.UUID) int {
+func (r *repostScreen) matchReviewHolds(reviewID ids.MatchReviewID) int {
 	return r.count(`SELECT count(*) FROM preservation.holds WHERE owner_module = 'catalog' AND holder_kind = 'MATCH_REVIEW' AND holder_id = $1`, reviewID)
 }
 
 func (r *repostScreen) enforcedTakedown(productID ids.ProductID) moderation.Measure {
 	r.t.Helper()
-	var id uuid.UUID
+	var id ids.MeasureID
 	if err := r.d.Pool().QueryRow(context.Background(), `SELECT m.id FROM moderation.measures m JOIN moderation.measure_contents c ON c.measure_id = m.id WHERE c.content_kind = 'PRODUCT' AND c.content_id = $1 AND m.status = 'ENFORCED'`, productID).Scan(&id); err != nil {
 		r.t.Fatal(err)
 	}
@@ -477,14 +477,14 @@ func (r *repostScreen) enforcedTakedown(productID ids.ProductID) moderation.Meas
 
 func TestHighConfidenceReviewHoldEndsWithTheReview(t *testing.T) {
 	t.Parallel()
-	for name, end := range map[string]func(r *repostScreen, reviewID uuid.UUID, version int64){
-		"確認": func(r *repostScreen, reviewID uuid.UUID, version int64) {
+	for name, end := range map[string]func(r *repostScreen, reviewID ids.MatchReviewID, version int64){
+		"確認": func(r *repostScreen, reviewID ids.MatchReviewID, version int64) {
 			r.resolve(reviewID, version, moderation.MatchReviewConfirm)
 		},
-		"放行": func(r *repostScreen, reviewID uuid.UUID, version int64) {
+		"放行": func(r *repostScreen, reviewID ids.MatchReviewID, version int64) {
 			r.resolve(reviewID, version, moderation.MatchReviewRelease)
 		},
-		"撤銷來源而作廢": func(r *repostScreen, _ uuid.UUID, _ int64) {
+		"撤銷來源而作廢": func(r *repostScreen, _ ids.MatchReviewID, _ int64) {
 			r.revoke(r.enforcedTakedown(r.source.ID))
 		},
 	} {

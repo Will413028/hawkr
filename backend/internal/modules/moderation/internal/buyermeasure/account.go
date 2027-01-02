@@ -48,7 +48,8 @@ func (s *Service) CloseDeletedAccount(ctx context.Context, accountID ids.Account
 		if err != nil {
 			return err
 		}
-		var appealIDs, appealedMeasures []uuid.UUID
+		var appealIDs []ids.MeasureRequestID
+		var appealedMeasures []ids.MeasureID
 		for _, p := range pending {
 			appealIDs = append(appealIDs, p.ID)
 			appealedMeasures = append(appealedMeasures, p.MeasureID)
@@ -90,7 +91,7 @@ func (s *Service) CloseDeletedAccount(ctx context.Context, accountID ids.Account
 		if len(appealIDs) == 0 {
 			return nil
 		}
-		if _, err := q.CloseRequestsAsEnded(ctx, store.CloseRequestsAsEndedParams{Ids: appealIDs, Now: now}); err != nil {
+		if _, err := q.CloseRequestsAsEnded(ctx, store.CloseRequestsAsEndedParams{Ids: ids.UUIDs(appealIDs), Now: now}); err != nil {
 			return fmt.Errorf("moderation：刪帳號關閉申覆：%w", err)
 		}
 		return s.d.Retain.CasesSettled(ctx, cases)

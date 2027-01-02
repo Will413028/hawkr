@@ -163,15 +163,15 @@ func TestEffectiveMeasuresReadsScaleWithTheEffectiveSetNotTheHistory(t *testing.
 
 	rec := &recorder{inner: f.db.Conn(ctx)}
 	q := store.New(rec)
-	ids, err := measure.ActiveMeasureIDs(ctx, q, idfixture.Account(0), f.now)
+	list, err := measure.ActiveMeasureIDs(ctx, q, idfixture.Account(0), f.now)
 	must(t, err)
-	if len(ids) != timed+open {
-		t.Fatalf("生效中的措施 %d 筆，預期 %d", len(ids), timed+open)
+	if len(list) != timed+open {
+		t.Fatalf("生效中的措施 %d 筆，預期 %d", len(list), timed+open)
 	}
 	scheduled, err := measure.ScheduledMeasureIDs(ctx, q, idfixture.Account(0), f.now)
 	must(t, err)
 	for _, state := range []string{"ACTIVE", "ENDED"} {
-		_, err = q.AdminMeasures(ctx, store.AdminMeasuresParams{State: &state, ActiveIds: ids, ScheduledIds: scheduled, PageSize: 21})
+		_, err = q.AdminMeasures(ctx, store.AdminMeasuresParams{State: &state, ActiveIds: ids.UUIDs(list), ScheduledIds: ids.UUIDs(scheduled), PageSize: 21})
 		must(t, err)
 		plan := f.explain(t, rec)
 		t.Logf("AdminMeasures state=%s：\n%s", state, plan)
@@ -275,7 +275,7 @@ func TestEffectiveMeasuresPerAccountAllAccountsAndStateOfAgreeOnADataset(t *test
 					return err
 				}
 			}
-			if err := f.writeRestriction(ctx, uuid.MustParse(measureIDs[i])); err != nil {
+			if err := f.writeRestriction(ctx, ids.MustParse[ids.MeasureID](measureIDs[i])); err != nil {
 				return err
 			}
 		}

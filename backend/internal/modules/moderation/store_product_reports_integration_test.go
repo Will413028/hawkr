@@ -227,7 +227,7 @@ func TestReportAttachmentsAreFivePerSubmissionAndTwentyPerReport(t *testing.T) {
 	if _, _, err := send(6); kindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("單次超過 5 個：%v", err)
 	}
-	var reportID uuid.UUID
+	var reportID ids.ReportID
 	for i := range 4 {
 		r, assets, err := send(5)
 		must(t, err)
@@ -299,7 +299,7 @@ func TestReportAttachmentsAreClearedOnlyByTheRetentionPeriod(t *testing.T) {
 	var assets []ids.AssetID
 	in.EvidenceTokens, assets = f.attachments(t, account, 2)
 	r := f.send(t, in)
-	must(t, mustV[FileContent](t)(f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: idfixture.Admin(9), Kind: EvidenceReport, RefID: r.Report.ID, Position: 0})).Body.Close())
+	must(t, mustV[FileContent](t)(f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: idfixture.Admin(9), Kind: EvidenceReport, RefID: r.Report.ID.UUID(), Position: 0})).Body.Close())
 	f.dismiss(t, r.Case)
 	const cleared = "SELECT count(*) FROM moderation.submission_evidence WHERE cleared_at IS NOT NULL AND asset_id IS NULL AND object_key IS NULL"
 	must(t, f.module.Retention().EraseReporter(ctx, reporter, account))
@@ -325,7 +325,7 @@ func TestReportAttachmentsAreClearedOnlyByTheRetentionPeriod(t *testing.T) {
 	if n := f.count(t, "SELECT count(*) FROM moderation.evidence_accesses WHERE report_id = $1", r.Report.ID); n != 1 {
 		t.Errorf("讀取紀錄要留著：%d", n)
 	}
-	if _, err := f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: idfixture.Admin(9), Kind: EvidenceReport, RefID: r.Report.ID, Position: 0}); apperr.KindOf(err) != apperr.KindNotFound {
+	if _, err := f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: idfixture.Admin(9), Kind: EvidenceReport, RefID: r.Report.ID.UUID(), Position: 0}); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Errorf("清掉的附件讀不到：%v", err)
 	}
 }
@@ -381,7 +381,7 @@ func TestProductTakedownUsesTheChosenSubmissionOfItsOwnCase(t *testing.T) {
 	a := f.send(t, storeReport(first, productTarget(s.product), policy.Counterfeit))
 	f.exec(t, "UPDATE catalog.products SET title = '改過的標題', content_version = content_version + 1 WHERE id = $1", s.product)
 	b := f.send(t, storeReport(second, productTarget(s.product), policy.Counterfeit))
-	snapshot := func(reportID uuid.UUID) (id uuid.UUID) {
+	snapshot := func(reportID ids.ReportID) (id uuid.UUID) {
 		must(t, f.db.Conn(ctx).QueryRow(ctx, "SELECT evidence_snapshot_id FROM moderation.report_submissions WHERE report_id = $1 AND seq = 0", reportID).Scan(&id))
 		return id
 	}

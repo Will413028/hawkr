@@ -107,7 +107,7 @@ func TestListPostsComposesPostsMeasureIDsAndOpenReportCounts(t *testing.T) {
 	created := time.Date(2026, 11, 1, 3, 0, 0, 0, time.UTC)
 	published := created.Add(time.Hour)
 	taken, plain := uuid.New(), uuid.New()
-	measure := uuid.New()
+	measure := ids.New[ids.MeasureID](uuid.New)
 	productID := ids.New[ids.ProductID](uuid.New)
 	posts := &fakeAdminPosts{page: social.CreatedPostPage{
 		Posts: []social.Post{

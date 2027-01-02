@@ -20,7 +20,7 @@ import (
 const terminationNotice = 720 * time.Hour
 
 type Sanction struct {
-	ID          uuid.UUID
+	ID          ids.MeasureID
 	AccountID   ids.AccountID
 	StoreID     ids.StoreID
 	StartsAt    time.Time
@@ -55,7 +55,7 @@ func Terminate(ctx context.Context, d *db.DB, m *seller.Module, storeID ids.Stor
 }
 
 func impose(ctx context.Context, d *db.DB, m *seller.Module, storeID ids.StoreID, now time.Time, r seller.Restriction, immediate bool) (Sanction, error) {
-	s := Sanction{ID: uuid.NewV7(), StoreID: storeID, StartsAt: r.StartsAt, EndsAt: r.EndsAt}
+	s := Sanction{ID: ids.New[ids.MeasureID](uuid.NewV7), StoreID: storeID, StartsAt: r.StartsAt, EndsAt: r.EndsAt}
 	err := d.InTx(ctx, func(ctx context.Context) error {
 		locked, err := m.LockStoreAccount(ctx, storeID)
 		if err != nil {
@@ -133,7 +133,7 @@ func holdTerminationClosed(ctx context.Context, d *db.DB, m *seller.Module, acco
 	}
 	registry := preservation.New(preservation.Deps{DB: d, Now: func() time.Time { return now }})
 	for _, row := range rows {
-		holder := preservation.Holder{Kind: preservation.HolderMeasure, ID: row.RestrictionID}
+		holder := preservation.Holder{Kind: preservation.HolderMeasure, ID: row.RestrictionID.UUID()}
 		if err := registry.PlaceSubject(ctx, preservation.Store(row.StoreID), holder, preservation.Until(row.StartsAt.Add(retention.AppealPeriod))); err != nil {
 			return err
 		}
@@ -166,7 +166,7 @@ func RevokeSanction(ctx context.Context, d *db.DB, m *seller.Module, s Sanction,
 		if _, err := m.LockStoreAccount(ctx, s.StoreID); err != nil {
 			return err
 		}
-		reopen, err := m.LockReopenPlan(ctx, s.AccountID, []uuid.UUID{s.ID}, now)
+		reopen, err := m.LockReopenPlan(ctx, s.AccountID, []ids.MeasureID{s.ID}, now)
 		if err != nil {
 			return err
 		}
@@ -179,7 +179,7 @@ func RevokeSanction(ctx context.Context, d *db.DB, m *seller.Module, s Sanction,
 			}
 			if err := db.BeforeCommit(ctx, func(ctx context.Context) error {
 				registry := preservation.New(preservation.Deps{DB: d, Now: func() time.Time { return now }})
-				holder := preservation.Holder{Kind: preservation.HolderMeasure, ID: s.ID}
+				holder := preservation.Holder{Kind: preservation.HolderMeasure, ID: s.ID.UUID()}
 				if err := registry.Release(ctx, preservation.OwnerSeller, holder); err != nil {
 					return err
 				}

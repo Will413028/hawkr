@@ -152,7 +152,7 @@ func replyReviewCase(t *testing.T, w *world) probe {
 	hidden, content := written()
 	err := w.d.InTx(context.Background(), func(ctx context.Context) error {
 		_, err := w.stack.Review.ApplyTakedown(ctx, contentaction.Takedown{
-			MeasureID: uuid.NewV7(), BuyerID: buyer.buyer, OccurredAt: time.Now(),
+			MeasureID: ids.New[ids.MeasureID](uuid.NewV7), BuyerID: buyer.buyer, OccurredAt: time.Now(),
 			Contents: []contentkind.ContentRef{{Kind: contentkind.Review, ID: parsed(t, hidden)}},
 		})
 		return err

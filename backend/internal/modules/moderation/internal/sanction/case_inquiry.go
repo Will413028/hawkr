@@ -77,7 +77,8 @@ const (
 )
 
 type CaseInquiry struct {
-	ID, CaseID       uuid.UUID
+	ID               ids.CaseInquiryID
+	CaseID           ids.CaseID
 	StoreID          ids.StoreID
 	Kind             InquiryKind
 	Message          string
@@ -91,8 +92,8 @@ type CaseInquiry struct {
 type CaseInquiryCreated struct {
 	OccurredAt time.Time
 	EventID    uuid.UUID
-	InquiryID  uuid.UUID
-	CaseID     uuid.UUID
+	InquiryID  ids.CaseInquiryID
+	CaseID     ids.CaseID
 	StoreID    ids.StoreID
 	AccountID  ids.AccountID
 	Kind       InquiryKind
@@ -189,7 +190,7 @@ type SellerInquiryPage struct {
 
 type ReplyToInquiryInput struct {
 	AccountID      ids.AccountID
-	InquiryID      uuid.UUID
+	InquiryID      ids.CaseInquiryID
 	Body           string
 	EvidenceTokens []string
 }
@@ -200,7 +201,7 @@ type AdminInquiry struct {
 }
 
 type CreateCaseInquiryInput struct {
-	CaseID    uuid.UUID
+	CaseID    ids.CaseID
 	AdminID   ids.AdminID
 	Action    string
 	Kind      InquiryKind
@@ -210,7 +211,7 @@ type CreateCaseInquiryInput struct {
 }
 
 type RecordCaseInquiryReplyInput struct {
-	InquiryID      uuid.UUID
+	InquiryID      ids.CaseInquiryID
 	AdminID        ids.AdminID
 	Action         string
 	Channel        InquiryReplyChannel
@@ -220,20 +221,20 @@ type RecordCaseInquiryReplyInput struct {
 }
 
 type WithdrawCaseInquiryInput struct {
-	InquiryID uuid.UUID
+	InquiryID ids.CaseInquiryID
 	AdminID   ids.AdminID
 	Action    string
 }
 
 type InquiryCursor struct {
 	CreatedAt time.Time
-	ID        uuid.UUID
+	ID        ids.CaseInquiryID
 }
 
-func (c InquiryCursor) Valid() bool { return c.ID != uuid.Nil() && !c.CreatedAt.IsZero() }
+func (c InquiryCursor) Valid() bool { return !c.ID.IsZero() && !c.CreatedAt.IsZero() }
 
 type CaseInquiryListInput struct {
-	CaseID   uuid.UUID
+	CaseID   ids.CaseID
 	PageSize int32
 	After    *InquiryCursor
 }

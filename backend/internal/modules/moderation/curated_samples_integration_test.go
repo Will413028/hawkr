@@ -72,7 +72,7 @@ func TestAnImageThatWasNotChosenIsNotMatched(t *testing.T) {
 		"選了的圖": {w.repost(w.near(4)).ID, true},
 		"沒選的圖": {w.repost(other).ID, false},
 	} {
-		hit, err := w.social.MatchContent(ctx, test.id, uuid.Nil())
+		hit, err := w.social.MatchContent(ctx, contentkind.ContentRef{Kind: contentkind.Post, ID: test.id}, ids.MeasureID{})
 		must(t, err)
 		if hit.Found != test.found {
 			t.Errorf("%s：命中 = %t，預期 %t", name, hit.Found, test.found)
@@ -102,9 +102,9 @@ func TestTakedownRequestIDCoversTheImageChoice(t *testing.T) {
 	}
 }
 
-func (w *repostWorld) takedownOf(postID uuid.UUID) uuid.UUID {
+func (w *repostWorld) takedownOf(postID uuid.UUID) ids.MeasureID {
 	w.tt.Helper()
-	var id uuid.UUID
+	var id ids.MeasureID
 	must(w.tt, w.db.Conn(context.Background()).QueryRow(context.Background(), `SELECT measure_id FROM social.content_takedowns WHERE post_id = $1`, postID).Scan(&id))
 	return id
 }
@@ -142,7 +142,7 @@ func (w *repostWorld) confirmReopened(postID uuid.UUID, choice func(snapshot uui
 
 func (w *repostWorld) matched(postID uuid.UUID) bool {
 	w.tt.Helper()
-	hit, err := w.social.MatchContent(context.Background(), postID, uuid.Nil())
+	hit, err := w.social.MatchContent(context.Background(), contentkind.ContentRef{Kind: contentkind.Post, ID: postID}, ids.MeasureID{})
 	must(w.tt, err)
 	return hit.Found
 }
@@ -223,7 +223,7 @@ func TestASampleRemovedAfterTheMatchIsNotEnforced(t *testing.T) {
 	ctx := context.Background()
 	w := newRepostWorld(t)
 	p := w.repost(w.near(4))
-	hit, err := w.social.MatchContent(ctx, p.ID, uuid.Nil())
+	hit, err := w.social.MatchContent(ctx, contentkind.ContentRef{Kind: contentkind.Post, ID: p.ID}, ids.MeasureID{})
 	must(t, err)
 	if !hit.Found {
 		t.Fatal("移除樣本前要命中")
@@ -237,7 +237,7 @@ func TestASampleRemovedAfterTheMatchIsNotEnforced(t *testing.T) {
 		if enforced {
 			t.Error("樣本已移除，鎖內重讀要當成來源已消失")
 		}
-		evidence, _, err := w.social.FreezeMatched(ctx, p.ID, hit.Identity)
+		evidence, _, err := w.social.FreezeMatched(ctx, contentkind.ContentRef{Kind: contentkind.Post, ID: p.ID}, hit.Identity)
 		if err != nil {
 			return err
 		}

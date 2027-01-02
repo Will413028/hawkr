@@ -1,11 +1,9 @@
 package measure
 
 import (
-	"bytes"
 	"context"
 	"slices"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
@@ -52,9 +50,9 @@ func validState(state *sanction.MeasureState) (*string, error) {
 	return (*string)(state), nil
 }
 
-func (s *Service) stateIDs(ctx context.Context, q *store.Queries, accountID ids.AccountID, state *string, force bool, now time.Time) (active, scheduled []uuid.UUID, err error) {
+func (s *Service) stateIDs(ctx context.Context, q *store.Queries, accountID ids.AccountID, state *string, force bool, now time.Time) (active []ids.MeasureID, scheduled []ids.MeasureID, err error) {
 	if !force && (state == nil || (*state != string(sanction.StateActive) && *state != string(sanction.StateScheduled) && *state != string(sanction.StateEnded))) {
-		return []uuid.UUID{}, []uuid.UUID{}, nil
+		return []ids.MeasureID{}, []ids.MeasureID{}, nil
 	}
 	if active, err = ActiveMeasureIDs(ctx, q, accountID, now); err != nil {
 		return nil, nil, err
@@ -83,9 +81,9 @@ func (s *Service) AccountMeasures(ctx context.Context, in sanction.AccountMeasur
 		if err != nil {
 			return err
 		}
-		params := store.AccountMeasuresParams{AccountID: in.AccountID, State: state, ActiveIds: active, ScheduledIds: scheduled, PageSize: size + 1}
+		params := store.AccountMeasuresParams{AccountID: in.AccountID, State: state, ActiveIds: ids.UUIDs(active), ScheduledIds: ids.UUIDs(scheduled), PageSize: size + 1}
 		if in.After != nil {
-			params.AfterAt, params.AfterID = &in.After.SortAt, &in.After.ID
+			params.AfterAt, params.AfterID = &in.After.SortAt, ids.UUIDPtr(&in.After.ID)
 		}
 		rows, err := q.AccountMeasures(ctx, params)
 		if err != nil {
@@ -149,7 +147,7 @@ func (s *Service) AdminMeasures(ctx context.Context, in sanction.AdminMeasureLis
 		q := store.New(s.d.DB.Conn(ctx))
 		now := s.now()
 		var after *time.Time
-		var afterID *uuid.UUID
+		var afterID *ids.MeasureID
 		if in.After != nil {
 			after, afterID = &in.After.SortAt, &in.After.ID
 		}
@@ -161,8 +159,8 @@ func (s *Service) AdminMeasures(ctx context.Context, in sanction.AdminMeasureLis
 		switch {
 		case in.ReviewDue:
 			rows, err := q.AdminMeasuresReviewDue(ctx, store.AdminMeasuresReviewDueParams{
-				ActiveIds: active, ScheduledIds: scheduled, Now: now, StoreID: ids.UUIDPtr(storeID), AccountID: ids.UUIDPtr(accountID), BuyerID: db.NullID(in.BuyerID.UUID()), SubjectKind: subject, Basis: basis, RequestState: requestState, RequestKind: requestKind, State: state,
-				SourceAuthorityOrderID: in.SourceAuthorityOrderID, AfterAt: after, AfterID: afterID, PageSize: size + 1,
+				ActiveIds: ids.UUIDs(active), ScheduledIds: ids.UUIDs(scheduled), Now: now, StoreID: ids.UUIDPtr(storeID), AccountID: ids.UUIDPtr(accountID), BuyerID: db.NullID(in.BuyerID.UUID()), SubjectKind: subject, Basis: basis, RequestState: requestState, RequestKind: requestKind, State: state,
+				SourceAuthorityOrderID: ids.UUIDPtr(in.SourceAuthorityOrderID), AfterAt: after, AfterID: ids.UUIDPtr(afterID), PageSize: size + 1,
 			})
 			if err != nil {
 				return err
@@ -172,8 +170,8 @@ func (s *Service) AdminMeasures(ctx context.Context, in sanction.AdminMeasureLis
 			}
 		case inbox:
 			rows, err := q.AdminMeasuresPendingRequests(ctx, store.AdminMeasuresPendingRequestsParams{
-				StoreID: ids.UUIDPtr(storeID), AccountID: ids.UUIDPtr(accountID), BuyerID: db.NullID(in.BuyerID.UUID()), SubjectKind: subject, Now: now, Basis: basis, RequestKind: requestKind, State: state, ActiveIds: active, ScheduledIds: scheduled,
-				SourceAuthorityOrderID: in.SourceAuthorityOrderID, AfterAt: after, AfterID: afterID, PageSize: size + 1,
+				StoreID: ids.UUIDPtr(storeID), AccountID: ids.UUIDPtr(accountID), BuyerID: db.NullID(in.BuyerID.UUID()), SubjectKind: subject, Now: now, Basis: basis, RequestKind: requestKind, State: state, ActiveIds: ids.UUIDs(active), ScheduledIds: ids.UUIDs(scheduled),
+				SourceAuthorityOrderID: ids.UUIDPtr(in.SourceAuthorityOrderID), AfterAt: after, AfterID: ids.UUIDPtr(afterID), PageSize: size + 1,
 			})
 			if err != nil {
 				return err
@@ -183,8 +181,8 @@ func (s *Service) AdminMeasures(ctx context.Context, in sanction.AdminMeasureLis
 			}
 		default:
 			rows, err := q.AdminMeasures(ctx, store.AdminMeasuresParams{
-				StoreID: ids.UUIDPtr(storeID), AccountID: ids.UUIDPtr(accountID), BuyerID: db.NullID(in.BuyerID.UUID()), SubjectKind: subject, Now: now, Basis: basis, RequestState: requestState, RequestKind: requestKind, State: state, ActiveIds: active, ScheduledIds: scheduled,
-				SourceAuthorityOrderID: in.SourceAuthorityOrderID, AfterAt: after, AfterID: afterID, PageSize: size + 1,
+				StoreID: ids.UUIDPtr(storeID), AccountID: ids.UUIDPtr(accountID), BuyerID: db.NullID(in.BuyerID.UUID()), SubjectKind: subject, Now: now, Basis: basis, RequestState: requestState, RequestKind: requestKind, State: state, ActiveIds: ids.UUIDs(active), ScheduledIds: ids.UUIDs(scheduled),
+				SourceAuthorityOrderID: ids.UUIDPtr(in.SourceAuthorityOrderID), AfterAt: after, AfterID: ids.UUIDPtr(afterID), PageSize: size + 1,
 			})
 			if err != nil {
 				return err
@@ -211,11 +209,11 @@ func (s *Service) StoreWithActive(ctx context.Context, storeID ids.StoreID) (san
 		if result.Store, err = s.d.Stores.StoreView(ctx, storeID, now); err != nil {
 			return err
 		}
-		idList := make([]uuid.UUID, len(result.Store.EffectiveRestrictions()))
+		idList := make([]ids.MeasureID, len(result.Store.EffectiveRestrictions()))
 		for i, m := range result.Store.EffectiveRestrictions() {
 			idList[i] = m.SourceID
 		}
-		rows, err := q.MeasuresByIDs(ctx, idList)
+		rows, err := q.MeasuresByIDs(ctx, ids.UUIDs(idList))
 		if err != nil {
 			return err
 		}
@@ -234,7 +232,7 @@ func (s *Service) StoreWithActive(ctx context.Context, storeID ids.StoreID) (san
 			if c := b.CreatedAt.Compare(a.CreatedAt); c != 0 {
 				return c
 			}
-			return bytes.Compare(b.ID[:], a.ID[:])
+			return b.ID.Compare(a.ID)
 		})
 		return nil
 	})

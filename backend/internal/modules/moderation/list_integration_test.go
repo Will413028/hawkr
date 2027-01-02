@@ -7,10 +7,10 @@ import (
 	"slices"
 	"testing"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
@@ -37,15 +37,15 @@ func (f *fixture) listWorld(t *testing.T) listWorld {
 	return lw
 }
 
-func caseIDs(p CasePage) []uuid.UUID {
-	out := make([]uuid.UUID, len(p.Cases))
+func caseIDs(p CasePage) []ids.CaseID {
+	out := make([]ids.CaseID, len(p.Cases))
 	for i, c := range p.Cases {
 		out[i] = c.ID
 	}
 	return out
 }
 
-func sameIDs(got []uuid.UUID, want ...uuid.UUID) bool { return slices.Equal(got, want) }
+func sameIDs(got []ids.CaseID, want ...ids.CaseID) bool { return slices.Equal(got, want) }
 
 func TestCasesFilterByStateAndTargetKind(t *testing.T) {
 	t.Parallel()
@@ -88,7 +88,7 @@ func TestCasesKeysetPagingHasNoDuplicatesOrGaps(t *testing.T) {
 	f := setup(t)
 	lw := f.listWorld(t)
 	ctx := context.Background()
-	var got []uuid.UUID
+	var got []ids.CaseID
 	var after *CaseCursor
 	for pages := 0; ; pages++ {
 		if pages > 5 {
@@ -123,7 +123,7 @@ func TestCasesWithTheSameOpenTimePageByID(t *testing.T) {
 			t.Fatalf("同時間要依 ID 由大到小：%v", caseIDs(all))
 		}
 	}
-	var got []uuid.UUID
+	var got []ids.CaseID
 	var after *CaseCursor
 	for range 3 {
 		p := mustV[CasePage](t)(f.module.Cases(context.Background(), CaseFilter{}, after, 1))

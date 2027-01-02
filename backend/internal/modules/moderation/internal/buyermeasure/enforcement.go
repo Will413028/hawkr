@@ -53,7 +53,7 @@ type EnforcementAppeal struct {
 }
 
 type Enforcement struct {
-	ID             uuid.UUID
+	ID             ids.MeasureID
 	Kind           EnforcementKind
 	Category       policy.Category
 	Statement      string
@@ -68,11 +68,11 @@ type Enforcement struct {
 
 type EnforcementCursor struct {
 	CreatedAt time.Time
-	ID        uuid.UUID
+	ID        ids.MeasureID
 }
 
 func (c EnforcementCursor) Valid() bool {
-	return !c.CreatedAt.IsZero() && c.ID != (uuid.UUID{})
+	return !c.CreatedAt.IsZero() && !c.ID.IsZero()
 }
 
 type EnforcementPage struct {
@@ -93,7 +93,7 @@ func (s *Service) Enforcements(ctx context.Context, buyerID ids.BuyerID, after *
 	err := s.d.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
 		p := store.MyEnforcementsParams{BuyerID: buyerID.UUID(), PageSize: size + 1}
 		if after != nil {
-			p.AfterID, p.AfterCreatedAt = &after.ID, &after.CreatedAt
+			p.AfterID, p.AfterCreatedAt = ids.UUIDPtr(&after.ID), &after.CreatedAt
 		}
 		rows, err := s.q(ctx).MyEnforcements(ctx, p)
 		if err != nil {
@@ -118,7 +118,7 @@ func (s *Service) Enforcements(ctx context.Context, buyerID ids.BuyerID, after *
 	return out, err
 }
 
-func (s *Service) Enforcement(ctx context.Context, buyerID ids.BuyerID, id uuid.UUID) (Enforcement, error) {
+func (s *Service) Enforcement(ctx context.Context, buyerID ids.BuyerID, id ids.MeasureID) (Enforcement, error) {
 	if err := sanction.Positive(buyerID); err != nil {
 		return Enforcement{}, err
 	}
@@ -131,7 +131,7 @@ func (s *Service) Enforcement(ctx context.Context, buyerID ids.BuyerID, id uuid.
 	return out, err
 }
 
-func (s *Service) enforcement(ctx context.Context, buyerID ids.BuyerID, id uuid.UUID) (Enforcement, error) {
+func (s *Service) enforcement(ctx context.Context, buyerID ids.BuyerID, id ids.MeasureID) (Enforcement, error) {
 	q := s.q(ctx)
 	now := s.now()
 	row, err := q.BuyerMeasureByID(ctx, id)
@@ -144,7 +144,7 @@ func (s *Service) enforcement(ctx context.Context, buyerID ids.BuyerID, id uuid.
 	if *row.BuyerID != buyerID {
 		return Enforcement{}, errEnforcementNotFound(ctx)
 	}
-	findings, err := q.BuyerMeasureViolations(ctx, id)
+	findings, err := q.BuyerMeasureViolations(ctx, id.UUID())
 	if err != nil {
 		return Enforcement{}, err
 	}
@@ -171,7 +171,7 @@ func (s *Service) enforcement(ctx context.Context, buyerID ids.BuyerID, id uuid.
 		}
 		out.Content = &contentkind.ContentRef{Kind: contentkind.Kind(contents[0].ContentKind), ID: contents[0].ContentID}
 	}
-	requests, err := q.RequestsByMeasures(ctx, []uuid.UUID{id})
+	requests, err := q.RequestsByMeasures(ctx, []uuid.UUID{id.UUID()})
 	if err != nil {
 		return Enforcement{}, err
 	}

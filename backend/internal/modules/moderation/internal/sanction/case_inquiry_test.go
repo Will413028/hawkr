@@ -1,6 +1,7 @@
 package sanction
 
 import (
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"slices"
 	"testing"
@@ -12,7 +13,7 @@ var inquiryEpoch = time.Date(2026, 10, 19, 9, 0, 0, 0, time.UTC)
 
 func openInquiry() CaseInquiry {
 	return CaseInquiry{
-		ID: uuid.NewV7(), CaseID: uuid.NewV7(), StoreID: idfixture.Store(1), Kind: InquiryKindRecords, Message: "請提供批次", CreatedAt: inquiryEpoch, CreatedByAdminID: idfixture.Admin(7),
+		ID: ids.New[ids.CaseInquiryID](uuid.NewV7), CaseID: ids.New[ids.CaseID](uuid.NewV7), StoreID: idfixture.Store(1), Kind: InquiryKindRecords, Message: "請提供批次", CreatedAt: inquiryEpoch, CreatedByAdminID: idfixture.Admin(7),
 		DueAt: inquiryEpoch.Add(InquiryDefaultDue),
 	}
 }

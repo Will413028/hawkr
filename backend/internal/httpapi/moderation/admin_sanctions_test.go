@@ -57,15 +57,15 @@ var secretAssets = [...]ids.AssetID{
 	ids.MustParse[ids.AssetID]("0192a000-0000-7000-8000-0000000000a4"),
 }
 
-func (*governanceModule) ReviewSampleCorrections(context.Context, uuid.UUID) ([]moderation.SampleCorrection, error) {
+func (*governanceModule) ReviewSampleCorrections(context.Context, ids.MatchReviewID) ([]moderation.SampleCorrection, error) {
 	return nil, nil
 }
 
-func (*governanceModule) ViolatingImagesCleared(context.Context, uuid.UUID) (bool, error) {
+func (*governanceModule) ViolatingImagesCleared(context.Context, ids.MeasureID) (bool, error) {
 	return false, nil
 }
 
-func (*governanceModule) SampleCorrections(context.Context, uuid.UUID) ([]moderation.SampleCorrection, error) {
+func (*governanceModule) SampleCorrections(context.Context, ids.MeasureID) ([]moderation.SampleCorrection, error) {
 	return nil, nil
 }
 
@@ -102,7 +102,7 @@ func riskMeasureFixture() moderation.Measure {
 	ends := governanceNow.Add(72 * time.Hour)
 	review := governanceNow.Add(7 * 24 * time.Hour)
 	ground := model.RiskFraud
-	id := uuid.NewV7()
+	id := ids.New[ids.MeasureID](uuid.NewV7)
 	return moderation.Measure{
 		ID: id, AccountID: idfixture.Account(3), StoreID: idfixture.Store(12), Kind: moderation.MeasureSuspension, Basis: moderation.BasisRisk, RiskGround: &ground, ReviewBy: &review,
 		Status: moderation.MeasureStatusEnforced, Version: 3, CurrentRevision: 2, Creator: moderation.MeasureActor{AdminID: adminIDOf(idfixture.Admin(7))}, CreatedAt: governanceNow, StartsAt: governanceNow, UpdatedAt: governanceNow,
@@ -113,7 +113,7 @@ func riskMeasureFixture() moderation.Measure {
 			{Revision: 2, Statement: "給賣家", EndsAt: &ends, Author: moderation.MeasureActor{AdminID: adminIDOf(idfixture.Admin(8))}, CreatedAt: governanceNow},
 		},
 		Requests: []moderation.MeasureRequest{{
-			ID: uuid.NewV7(), Kind: moderation.RequestKindAppeal, State: moderation.RequestPending, Reason: "已改善", SubmittedAt: governanceNow, Revision: 1,
+			ID: ids.New[ids.MeasureRequestID](uuid.NewV7), Kind: moderation.RequestKindAppeal, State: moderation.RequestPending, Reason: "已改善", SubmittedAt: governanceNow, Revision: 1,
 			Evidence: []moderation.Evidence{{AssetID: secretAssets[2], ObjectKey: "secure/governance/k3"}},
 		}},
 	}
@@ -153,11 +153,11 @@ func (m *governanceModule) CreateMeasureNote(_ context.Context, in moderation.Cr
 	return moderation.GovernanceNote{ID: uuid.NewV7(), AdminID: in.AdminID, Body: in.Body, CreatedAt: governanceNow}, nil
 }
 
-func (m *governanceModule) Measure(context.Context, uuid.UUID) (moderation.Measure, error) {
+func (m *governanceModule) Measure(context.Context, ids.MeasureID) (moderation.Measure, error) {
 	return m.measure, nil
 }
 
-func (m *governanceModule) GetMatchReview(context.Context, uuid.UUID) (moderation.MatchReview, error) {
+func (m *governanceModule) GetMatchReview(context.Context, ids.MatchReviewID) (moderation.MatchReview, error) {
 	return m.matchReview, nil
 }
 
@@ -166,7 +166,7 @@ func (m *governanceModule) ResolveMatchReview(_ context.Context, in moderation.R
 	return m.resolveMatchResult, nil
 }
 
-func (m *governanceModule) CurrentMeasure(context.Context, uuid.UUID) (moderation.Measure, error) {
+func (m *governanceModule) CurrentMeasure(context.Context, ids.MeasureID) (moderation.Measure, error) {
 	return m.measure, nil
 }
 

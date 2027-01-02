@@ -19,7 +19,7 @@ import (
 
 func violation(a model.Action) model.DecideInput {
 	return model.DecideInput{
-		CaseID: uuid.NewV7(), Version: 1, Actor: adminaudit.Actor{AdminID: idfixture.Admin(3), Action: "/test/Decide"}, Decision: model.DecisionViolation, Category: policy.Spam, Severity: string(sanction.SeverityValues()[0]), Action: a, Text: "理由", UntilLifted: a.HasPeriod(),
+		CaseID: ids.New[ids.CaseID](uuid.NewV7), Version: 1, Actor: adminaudit.Actor{AdminID: idfixture.Admin(3), Action: "/test/Decide"}, Decision: model.DecisionViolation, Category: policy.Spam, Severity: string(sanction.SeverityValues()[0]), Action: a, Text: "理由", UntilLifted: a.HasPeriod(),
 	}
 }
 
@@ -29,7 +29,7 @@ func TestValidateViolationShapes(t *testing.T) {
 			t.Errorf("%s：合法的輸入被拒絕：%v", a, err)
 		}
 	}
-	noAction := model.DecideInput{CaseID: uuid.NewV7(), Version: 1, Actor: adminaudit.Actor{AdminID: idfixture.Admin(3), Action: "/test/Decide"}, Decision: model.DecisionViolation, Note: "說明"}
+	noAction := model.DecideInput{CaseID: ids.New[ids.CaseID](uuid.NewV7), Version: 1, Actor: adminaudit.Actor{AdminID: idfixture.Admin(3), Action: "/test/Decide"}, Decision: model.DecisionViolation, Note: "說明"}
 	if _, err := Validate(noAction); err != nil {
 		t.Errorf("違規但不帶處置：%v", err)
 	}
@@ -67,7 +67,7 @@ func TestValidateViolationShapes(t *testing.T) {
 		}
 	}
 	bad := map[string]func(*model.DecideInput){
-		"沒有案件":  func(in *model.DecideInput) { in.CaseID = uuid.UUID{} },
+		"沒有案件":  func(in *model.DecideInput) { in.CaseID = ids.CaseID{} },
 		"版本為零":  func(in *model.DecideInput) { in.Version = 0 },
 		"沒有處置":  func(in *model.DecideInput) { in.Action = "" },
 		"處置不認得": func(in *model.DecideInput) { in.Action = "DISMISS" },
@@ -99,7 +99,7 @@ func TestValidateViolationShapes(t *testing.T) {
 }
 
 func TestValidateLimitsAStatementLikeAMeasureStatement(t *testing.T) {
-	in := model.DecideInput{CaseID: uuid.NewV7(), Version: 1, Actor: adminaudit.Actor{AdminID: idfixture.Admin(1), Action: "/test/Decide"}, Decision: model.DecisionViolation,
+	in := model.DecideInput{CaseID: ids.New[ids.CaseID](uuid.NewV7), Version: 1, Actor: adminaudit.Actor{AdminID: idfixture.Admin(1), Action: "/test/Decide"}, Decision: model.DecisionViolation,
 		Action: model.ActionWarn, Category: policy.Spam, Severity: string(sanction.SeverityValues()[0]), Text: strings.Repeat("字", 2000)}
 	for _, a := range []model.Action{model.ActionWarn, model.ActionBuyerTakedown, model.ActionTakedown} {
 		in.Action = a
@@ -115,7 +115,7 @@ func TestValidateLimitsAStatementLikeAMeasureStatement(t *testing.T) {
 }
 
 func TestValidateWiringErrorsAreUnclassified(t *testing.T) {
-	base := model.DecideInput{CaseID: uuid.NewV7(), Version: 1, Actor: adminaudit.Actor{AdminID: idfixture.Admin(1), Action: "/test/Decide"}, Decision: model.DecisionNoViolation}
+	base := model.DecideInput{CaseID: ids.New[ids.CaseID](uuid.NewV7), Version: 1, Actor: adminaudit.Actor{AdminID: idfixture.Admin(1), Action: "/test/Decide"}, Decision: model.DecisionNoViolation}
 	for name, mutate := range map[string]func(*model.DecideInput){
 		"沒有管理員":        func(in *model.DecideInput) { in.Actor.AdminID = idfixture.Admin(0) },
 		"沒有 procedure": func(in *model.DecideInput) { in.Actor.Action = "" },
@@ -130,7 +130,7 @@ func TestValidateWiringErrorsAreUnclassified(t *testing.T) {
 }
 
 func TestValidateNoViolationCarriesNothingElse(t *testing.T) {
-	ok := model.DecideInput{CaseID: uuid.NewV7(), Version: 2, Actor: adminaudit.Actor{AdminID: idfixture.Admin(1), Action: "/test/Decide"}, Decision: model.DecisionNoViolation}
+	ok := model.DecideInput{CaseID: ids.New[ids.CaseID](uuid.NewV7), Version: 2, Actor: adminaudit.Actor{AdminID: idfixture.Admin(1), Action: "/test/Decide"}, Decision: model.DecisionNoViolation}
 	if _, err := Validate(ok); err != nil {
 		t.Fatal(err)
 	}
@@ -235,9 +235,9 @@ func TestViolationCategoriesAreTheDistinctEnforcedAndReusedOnes(t *testing.T) {
 
 func TestValidateTakesASubmissionOnlyForATakedown(t *testing.T) {
 	in := model.DecideInput{
-		CaseID: uuid.NewV7(), Version: 1, Actor: adminaudit.Actor{AdminID: idfixture.Admin(1), Action: "/test/Decide"}, Decision: model.DecisionViolation,
+		CaseID: ids.New[ids.CaseID](uuid.NewV7), Version: 1, Actor: adminaudit.Actor{AdminID: idfixture.Admin(1), Action: "/test/Decide"}, Decision: model.DecisionViolation,
 		Action: model.ActionTakedown, Category: policy.Counterfeit, Severity: string(sanction.SeverityValues()[0]), Text: "理由",
-		Submission: &model.SubmissionRef{ReportID: uuid.NewV7()},
+		Submission: &model.SubmissionRef{ReportID: ids.New[ids.ReportID](uuid.NewV7)},
 	}
 	if _, err := Validate(in); err != nil {
 		t.Fatal(err)

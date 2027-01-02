@@ -42,7 +42,7 @@ func TestPostImagesAreHandedOverWithTheirSnapshot(t *testing.T) {
 	t.Parallel()
 	database := pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "social", Dir: os.DirFS("../../db/migrations")}))
 	assetID := ids.New[ids.AssetID](uuid.NewV7)
-	rootMeasureID, derivedMeasureID, postID, snapshotID := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	rootMeasureID, derivedMeasureID, postID, snapshotID := ids.New[ids.MeasureID](uuid.NewV7), ids.New[ids.MeasureID](uuid.NewV7), uuid.NewV7(), uuid.NewV7()
 	at := time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)
 	quality := int16(80)
 	hash := pdq.Hash{1}

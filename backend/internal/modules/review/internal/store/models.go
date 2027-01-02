@@ -34,7 +34,7 @@ type BuyerPubInactiveBuyer struct {
 }
 
 type ReviewContentTakedown struct {
-	MeasureID   uuid.UUID
+	MeasureID   ids.MeasureID
 	ReviewID    uuid.UUID
 	ContentKind string
 }

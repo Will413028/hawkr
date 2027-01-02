@@ -107,16 +107,16 @@ func TestOwnerContentsRejectsAnUnknownOwnerKind(t *testing.T) {
 }
 
 func TestOwnerContentsUsesExcerptsForListsAndSnapshotsForDetail(t *testing.T) {
-	id, snapshotID := uuid.NewV7(), uuid.NewV7()
+	id, snapshotID := ids.New[ids.MeasureID](uuid.NewV7), uuid.NewV7()
 	calls := []*evidenceCalls{{}, {}, {}}
 	body := string(make([]rune, moderation.ExcerptRunes+2))
-	src := NewContentSource(socialSourceFake{c: calls[0], rows: []social.EvidenceSnapshot{{ID: snapshotID, Kind: contentkind.Kind("POST"), ContentID: id, Content: social.EvidenceContent{Body: body, AuthoredAt: time.Now(), Images: []social.EvidenceImage{{}}}}}}, imSourceFake{calls[1]}, reviewSourceFake{calls[2]}, catalogSourceFake{})
-	m := moderation.Measure{ID: id, Contents: []moderation.MeasureContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Post, ID: id}, EvidenceRef: &contentkind.EvidenceSnapshotRef{OwnerKind: contentkind.EvidenceOwnerSocial, SnapshotID: snapshotID}}}}
+	src := NewContentSource(socialSourceFake{c: calls[0], rows: []social.EvidenceSnapshot{{ID: snapshotID, Kind: contentkind.Kind("POST"), ContentID: id.UUID(), Content: social.EvidenceContent{Body: body, AuthoredAt: time.Now(), Images: []social.EvidenceImage{{}}}}}}, imSourceFake{calls[1]}, reviewSourceFake{calls[2]}, catalogSourceFake{})
+	m := moderation.Measure{ID: id, Contents: []moderation.MeasureContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Post, ID: id.UUID()}, EvidenceRef: &contentkind.EvidenceSnapshotRef{OwnerKind: contentkind.EvidenceOwnerSocial, SnapshotID: snapshotID}}}}
 	got, err := src.MeasureEvidence(context.Background(), []moderation.Measure{m}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	e := got[EvidenceKey{MeasureID: id, Kind: contentkind.Post, ID: id}]
+	e := got[EvidenceKey{MeasureID: id, Kind: contentkind.Post, ID: id.UUID()}]
 	if e.Body != moderation.Excerpt(body) || len(e.Images) != 1 {
 		t.Fatalf("mapped evidence=%+v", e)
 	}
@@ -130,7 +130,7 @@ func TestOwnerContentsUsesExcerptsForListsAndSnapshotsForDetail(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := detail[EvidenceKey{MeasureID: id, Kind: contentkind.Post, ID: id}].Body; got != body {
+	if got := detail[EvidenceKey{MeasureID: id, Kind: contentkind.Post, ID: id.UUID()}].Body; got != body {
 		t.Fatalf("detail evidence body = %q, want full snapshot", got)
 	}
 	if calls[0].snapshots != 1 || calls[1].snapshots != 0 || calls[2].snapshots != 0 {
@@ -139,7 +139,7 @@ func TestOwnerContentsUsesExcerptsForListsAndSnapshotsForDetail(t *testing.T) {
 }
 
 func TestOwnerContentsQueriesOnlyInvolvedOwners(t *testing.T) {
-	id := uuid.NewV7()
+	id := ids.New[ids.MeasureID](uuid.NewV7)
 	calls := []*evidenceCalls{{}, {}, {}}
 	src := NewContentSource(socialSourceFake{c: calls[0]}, imSourceFake{calls[1]}, reviewSourceFake{calls[2]}, catalogSourceFake{})
 	for _, tc := range []struct {
@@ -154,7 +154,7 @@ func TestOwnerContentsQueriesOnlyInvolvedOwners(t *testing.T) {
 						*c = evidenceCalls{}
 					}
 					owner := []contentkind.EvidenceOwnerKind{contentkind.EvidenceOwnerSocial, contentkind.EvidenceOwnerIM, contentkind.EvidenceOwnerReview}[tc.want]
-					m := moderation.Measure{ID: id, Contents: []moderation.MeasureContent{{ContentRef: contentkind.ContentRef{Kind: tc.kind, ID: id}, EvidenceRef: &contentkind.EvidenceSnapshotRef{OwnerKind: owner, SnapshotID: id}}}}
+					m := moderation.Measure{ID: id, Contents: []moderation.MeasureContent{{ContentRef: contentkind.ContentRef{Kind: tc.kind, ID: id.UUID()}, EvidenceRef: &contentkind.EvidenceSnapshotRef{OwnerKind: owner, SnapshotID: id.UUID()}}}}
 					if _, err := src.MeasureEvidence(context.Background(), []moderation.Measure{m}, full); err != nil {
 						t.Fatal(err)
 					}

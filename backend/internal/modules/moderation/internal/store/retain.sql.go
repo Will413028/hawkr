@@ -29,8 +29,8 @@ type AppealCaseLinksParams struct {
 }
 
 type AppealCaseLinksRow struct {
-	CaseID    uuid.UUID
-	MeasureID uuid.UUID
+	CaseID    ids.CaseID
+	MeasureID ids.MeasureID
 }
 
 func (q *Queries) AppealCaseLinks(ctx context.Context, arg AppealCaseLinksParams) ([]AppealCaseLinksRow, error) {
@@ -62,7 +62,7 @@ ORDER BY cm.case_id, m.created_at
 `
 
 type CaseAppealableActionsRow struct {
-	CaseID    uuid.UUID
+	CaseID    ids.CaseID
 	Kind      string
 	CreatedAt time.Time
 	StartsAt  time.Time
@@ -101,7 +101,7 @@ ORDER BY id
 `
 
 type CaseClocksOfRow struct {
-	ID       uuid.UUID
+	ID       ids.CaseID
 	ClosedAt *time.Time
 }
 
@@ -160,15 +160,15 @@ WHERE tm.account_id = $1 AND tm.kind = 'TERMINATION' AND tm.status = 'ENFORCED'
 ORDER BY r.id
 `
 
-func (q *Queries) PendingAppealsCoveringAccount(ctx context.Context, accountID ids.AccountID) ([]uuid.UUID, error) {
+func (q *Queries) PendingAppealsCoveringAccount(ctx context.Context, accountID ids.AccountID) ([]ids.MeasureRequestID, error) {
 	rows, err := q.db.Query(ctx, pendingAppealsCoveringAccount, accountID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.MeasureRequestID{}
 	for rows.Next() {
-		var id uuid.UUID
+		var id ids.MeasureRequestID
 		if err := rows.Scan(&id); err != nil {
 			return nil, err
 		}
@@ -188,15 +188,15 @@ WHERE r.measure_id = $1::uuid AND r.kind = 'APPEAL' AND r.state = 'PENDING' AND 
 ORDER BY r.id
 `
 
-func (q *Queries) PendingAppealsOfMeasure(ctx context.Context, measureID uuid.UUID) ([]uuid.UUID, error) {
+func (q *Queries) PendingAppealsOfMeasure(ctx context.Context, measureID uuid.UUID) ([]ids.MeasureRequestID, error) {
 	rows, err := q.db.Query(ctx, pendingAppealsOfMeasure, measureID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.MeasureRequestID{}
 	for rows.Next() {
-		var id uuid.UUID
+		var id ids.MeasureRequestID
 		if err := rows.Scan(&id); err != nil {
 			return nil, err
 		}

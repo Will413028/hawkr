@@ -983,7 +983,7 @@ func TestARestrictedBuyerReplaysAPlacedCheckoutAndCannotPlaceAnother(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := f.buyers.RestrictBuyer(ctx, buyer.RestrictInput{MeasureID: uuid.New(), BuyerID: owner.BuyerID, At: time.Now()}); err != nil {
+	if err := f.buyers.RestrictBuyer(ctx, buyer.RestrictInput{MeasureID: ids.New[ids.MeasureID](uuid.New), BuyerID: owner.BuyerID, At: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	replay, err := f.ordering.ConfirmCheckout(ctx, req)

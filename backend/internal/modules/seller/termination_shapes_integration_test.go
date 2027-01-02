@@ -48,9 +48,9 @@ func TestTerminationRestrictionsAgreeAcrossTheRestrictionQueries(t *testing.T) {
 		{"停權：晚 1µs 才開始", "SUSPENSION", "", now.Add(us), at(time.Hour), false, false},
 		{"停權：剛好開始", "SUSPENSION", "", now, at(time.Hour), false, true},
 	}
-	measureIDs := make([]uuid.UUID, len(shapes))
+	measureIDs := make([]ids.MeasureID, len(shapes))
 	for i, sh := range shapes {
-		measureIDs[i] = uuid.NewV7()
+		measureIDs[i] = ids.New[ids.MeasureID](uuid.NewV7)
 		account := idfixture.Account(int64(200000 + i))
 		_, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO seller.stores (store_id, store_code, account_id, store_name, currency, created_at, updated_at) VALUES (uuidv7(), $1, $2, 'x', 'TWD', $3, $3)`,
 			3100000000+int64(i), account, now)
@@ -83,7 +83,7 @@ func TestTerminationRestrictionsAgreeAcrossTheRestrictionQueries(t *testing.T) {
 	for i := range shapes {
 		accounts = append(accounts, idfixture.Account(int64(200000+i)))
 	}
-	perAccount := map[uuid.UUID]bool{}
+	perAccount := map[ids.MeasureID]bool{}
 	byAccount, err := stint.EffectiveMany(ctx, q, accounts, now)
 	must(t, err)
 	for _, s := range byAccount {
@@ -91,11 +91,11 @@ func TestTerminationRestrictionsAgreeAcrossTheRestrictionQueries(t *testing.T) {
 			perAccount[id] = true
 		}
 	}
-	all := map[uuid.UUID]bool{}
+	all := map[ids.MeasureID]bool{}
 	rows, err := q.EffectiveRestrictionsAll(ctx, now)
 	must(t, err)
 	for _, r := range rows {
-		all[r.MeasureID] = true
+		all[ids.From[ids.MeasureID](r.MeasureID)] = true
 	}
 	for i, sh := range shapes {
 		if perAccount[measureIDs[i]] != sh.want || all[measureIDs[i]] != sh.want {

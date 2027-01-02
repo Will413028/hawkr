@@ -21,7 +21,7 @@ import (
 func correctionInput(field string, msg *adminpb.LiftCorrection) (moderation.CorrectionInput, error) {
 	out := moderation.CorrectionInput{Reason: rpc.EnumFromProto[moderation.CorrectionReason](msg.GetReason())}
 	for i, value := range msg.GetSeenSampleIds() {
-		id, err := rpc.ParseUUID(apperr.IndexedField(field+".seen_sample_ids", i), value)
+		id, err := rpc.ParseEntityUUID[ids.BankEntryID](apperr.IndexedField(field+".seen_sample_ids", i), value)
 		if err != nil {
 			return out, err
 		}
@@ -35,9 +35,9 @@ func (h *Admin) ListSameImageSamples(ctx context.Context, req *connect.Request[a
 	var err error
 	switch value := req.Msg.GetSubject().(type) {
 	case *adminpb.ListSameImageSamplesRequest_MeasureId:
-		subject.MeasureID, err = rpc.ParseUUID("measure_id", value.MeasureId)
+		subject.MeasureID, err = rpc.ParseEntityUUID[ids.MeasureID]("measure_id", value.MeasureId)
 	case *adminpb.ListSameImageSamplesRequest_MatchReviewId:
-		subject.ReviewID, err = rpc.ParseUUID("match_review_id", value.MatchReviewId)
+		subject.ReviewID, err = rpc.ParseEntityUUID[ids.MatchReviewID]("match_review_id", value.MatchReviewId)
 	}
 	if err != nil {
 		return nil, err
@@ -85,7 +85,7 @@ func (h *Admin) ReactivateSamples(ctx context.Context, req *connect.Request[admi
 	if err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseUUID("correction_id", req.Msg.GetCorrectionId())
+	id, err := rpc.ParseEntityUUID[ids.MatchCorrectionID]("correction_id", req.Msg.GetCorrectionId())
 	if err != nil {
 		return nil, err
 	}

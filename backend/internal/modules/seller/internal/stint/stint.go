@@ -110,7 +110,7 @@ func EffectiveAll(ctx context.Context, q *store.Queries, now time.Time) (map[ids
 }
 
 func add(out map[ids.AccountID]*model.Sanctions, r store.EffectiveRestrictionsAllRow) {
-	entry := model.EffectiveRestriction{SourceID: r.MeasureID, Kind: model.RestrictionKind(r.Kind)}
+	entry := model.EffectiveRestriction{SourceID: ids.From[ids.MeasureID](r.MeasureID), Kind: model.RestrictionKind(r.Kind)}
 	if r.Basis != nil {
 		entry.Basis = model.Basis(*r.Basis)
 	}

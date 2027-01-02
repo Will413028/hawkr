@@ -18,7 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
-func (f *fixture) freezeReport(storeID ids.StoreID, reporter ids.AccountID, caseID uuid.UUID) (EvidenceSnapshot, error) {
+func (f *fixture) freezeReport(storeID ids.StoreID, reporter ids.AccountID, caseID ids.CaseID) (EvidenceSnapshot, error) {
 	var snapshot EvidenceSnapshot
 	err := f.db.InTx(context.Background(), func(ctx context.Context) error {
 		target, err := f.module.LockReportEvidenceTarget(ctx, EvidenceFreezeInput{StoreID: storeID, AccountID: reporter, CapturedAt: f.now})
@@ -68,7 +68,7 @@ func TestStoreReportEvidenceKeepsOnlyThePublicProfile(t *testing.T) {
 	_, s := f.describedStore(t)
 	assets := f.storeAssets(t, s.StoreID)
 	reporter := f.account(t)
-	caseID := uuid.NewV7()
+	caseID := ids.New[ids.CaseID](uuid.NewV7)
 
 	snapshot, err := f.freezeReport(s.StoreID, reporter, caseID)
 	must(t, err)
@@ -108,7 +108,7 @@ func TestStoreReportEvidenceIsSavedOncePerContent(t *testing.T) {
 	f := setup(t)
 	accountID, s := f.describedStore(t)
 	reporter := f.account(t)
-	caseID := uuid.NewV7()
+	caseID := ids.New[ids.CaseID](uuid.NewV7)
 	first, err := f.freezeReport(s.StoreID, reporter, caseID)
 	must(t, err)
 	copies := f.copyCount(t)
@@ -133,21 +133,21 @@ func TestStoreReportEvidenceNeedsAStoreThatWasPublic(t *testing.T) {
 	reporter := f.account(t)
 
 	_, hidden := f.open(t)
-	_, err := f.freezeReport(hidden.StoreID, reporter, uuid.NewV7())
+	_, err := f.freezeReport(hidden.StoreID, reporter, ids.New[ids.CaseID](uuid.NewV7))
 	wantNotFound(t, err)
-	_, err = f.freezeReport(ids.New[ids.StoreID](uuid.NewV7), reporter, uuid.NewV7())
+	_, err = f.freezeReport(ids.New[ids.StoreID](uuid.NewV7), reporter, ids.New[ids.CaseID](uuid.NewV7))
 	wantNotFound(t, err)
 
 	accountID, s := f.exposable(t)
 	_, err = f.db.Conn(context.Background()).Exec(context.Background(), "UPDATE seller.stores SET first_exposed_at = NULL WHERE store_id = $1", s.StoreID)
 	must(t, err)
-	if _, err := f.freezeReport(s.StoreID, reporter, uuid.NewV7()); err != nil {
+	if _, err := f.freezeReport(s.StoreID, reporter, ids.New[ids.CaseID](uuid.NewV7)); err != nil {
 		t.Fatalf("公開中但還沒記下公開時間的店家：%v", err)
 	}
 	f.stampFirstExposed(t)
 	_, err = sellerfixture.Close(context.Background(), f.db, f.module, accountID)
 	must(t, err)
-	if _, err := f.freezeReport(s.StoreID, reporter, uuid.NewV7()); err != nil {
+	if _, err := f.freezeReport(s.StoreID, reporter, ids.New[ids.CaseID](uuid.NewV7)); err != nil {
 		t.Fatalf("剛關閉的公開店家：%v", err)
 	}
 
@@ -157,7 +157,7 @@ func TestStoreReportEvidenceNeedsAStoreThatWasPublic(t *testing.T) {
 	if !f.purged(t, s.StoreID) {
 		t.Fatal("測試前提：店家要已清除")
 	}
-	_, err = f.freezeReport(s.StoreID, reporter, uuid.NewV7())
+	_, err = f.freezeReport(s.StoreID, reporter, ids.New[ids.CaseID](uuid.NewV7))
 	wantNotFound(t, err)
 }
 
@@ -165,7 +165,7 @@ func TestStoreReportEvidenceCleanupKeepsHeldSnapshots(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	_, s := f.describedStore(t)
-	snapshot, err := f.freezeReport(s.StoreID, f.account(t), uuid.NewV7())
+	snapshot, err := f.freezeReport(s.StoreID, f.account(t), ids.New[ids.CaseID](uuid.NewV7))
 	must(t, err)
 
 	n, err := f.module.CleanupEvidence(context.Background())

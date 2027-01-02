@@ -150,7 +150,7 @@ func TestSharedBankAccountLeavesTheQueueOnlyWhenMarkedReviewedOrNoLongerApplicab
 	}
 	for name, in := range map[string]MarkLinkedAccountReviewedInput{
 		"帳號沒有命中":   {Action: "test", MeasureID: m.ID, AccountID: accountN, AdminID: idfixture.Admin(9)},
-		"措施不存在":    {Action: "test", MeasureID: uuid.NewV7(), AccountID: accountO, AdminID: idfixture.Admin(9)},
+		"措施不存在":    {Action: "test", MeasureID: ids.New[ids.MeasureID](uuid.NewV7), AccountID: accountO, AdminID: idfixture.Admin(9)},
 		"被處分的帳號本身": {Action: "test", MeasureID: m.ID, AccountID: m.AccountID, AdminID: idfixture.Admin(9)},
 	} {
 		if err := f.module.MarkLinkedAccountReviewed(ctx, in); apperr.KindOf(err) != apperr.KindNotFound {

@@ -92,7 +92,7 @@ func TestConcurrentResendsOfOneRequestIDYieldOneReport(t *testing.T) {
 	reporter, _ := f.newBuyer(t)
 	rid := uuid.New()
 	const n = 8
-	ids := make([]uuid.UUID, n)
+	ids := make([]ids.ReportID, n)
 	errs := make([]error, n)
 	var wg sync.WaitGroup
 	for i := range n {

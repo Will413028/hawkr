@@ -38,26 +38,26 @@ func (f *fixture) watchEnforcements() *enforcementEvents {
 	return out
 }
 
-func (f *fixture) submitEnforcementAppeal(buyerID ids.BuyerID, accountID ids.AccountID, id uuid.UUID, reason string, requestID uuid.UUID) (Enforcement, error) {
+func (f *fixture) submitEnforcementAppeal(buyerID ids.BuyerID, accountID ids.AccountID, id ids.MeasureID, reason string, requestID ids.MeasureRequestID) (Enforcement, error) {
 	return f.module.SubmitEnforcementAppeal(context.Background(), SubmitEnforcementAppeal{
-		AccountID: accountID, BuyerID: buyerID, EnforcementID: id, Reason: reason, RequestID: requestID,
+		AccountID: accountID, BuyerID: buyerID, EnforcementID: id, Reason: reason, RequestID: requestID.UUID(),
 	})
 }
 
-func (f *fixture) enforcementAppeal(t *testing.T, buyerID ids.BuyerID, accountID ids.AccountID, id uuid.UUID) Enforcement {
+func (f *fixture) enforcementAppeal(t *testing.T, buyerID ids.BuyerID, accountID ids.AccountID, id ids.MeasureID) Enforcement {
 	t.Helper()
-	return mustV[Enforcement](t)(f.submitEnforcementAppeal(buyerID, accountID, id, "我不同意", uuid.New()))
+	return mustV[Enforcement](t)(f.submitEnforcementAppeal(buyerID, accountID, id, "我不同意", ids.New[ids.MeasureRequestID](uuid.New)))
 }
 
-func (f *fixture) enforcement(t *testing.T, buyerID ids.BuyerID, id uuid.UUID) Enforcement {
+func (f *fixture) enforcement(t *testing.T, buyerID ids.BuyerID, id ids.MeasureID) Enforcement {
 	t.Helper()
 	return mustV[Enforcement](t)(f.module.Enforcement(context.Background(), buyerID, id))
 }
 
-func (f *fixture) pendingAppealID(t *testing.T, enforcementID uuid.UUID) uuid.UUID {
+func (f *fixture) pendingAppealID(t *testing.T, enforcementID ids.MeasureID) ids.MeasureRequestID {
 	t.Helper()
 	ctx := context.Background()
-	var id uuid.UUID
+	var id ids.MeasureRequestID
 	if err := f.db.Conn(ctx).QueryRow(ctx, `SELECT id FROM moderation.measure_requests
 		WHERE measure_id = $1 AND kind = 'APPEAL' AND state = 'PENDING'`, enforcementID).Scan(&id); err != nil {
 		t.Fatal(err)
@@ -65,7 +65,7 @@ func (f *fixture) pendingAppealID(t *testing.T, enforcementID uuid.UUID) uuid.UU
 	return id
 }
 
-func (f *fixture) ruleOnAppeal(t *testing.T, enforcementID uuid.UUID, outcome RequestState) {
+func (f *fixture) ruleOnAppeal(t *testing.T, enforcementID ids.MeasureID, outcome RequestState) {
 	t.Helper()
 	version := int64(f.count(t, "SELECT COALESCE((SELECT version FROM moderation.measures WHERE id = $1), 0)", enforcementID))
 	mustV[DecideAppealResult](t)(f.module.DecideAppeal(context.Background(), DecideAppealInput{
@@ -73,7 +73,7 @@ func (f *fixture) ruleOnAppeal(t *testing.T, enforcementID uuid.UUID, outcome Re
 	}))
 }
 
-func (f *fixture) hiddenComment(t *testing.T) (w world, caseID, measureID uuid.UUID) {
+func (f *fixture) hiddenComment(t *testing.T) (w world, caseID ids.CaseID, measureID ids.MeasureID) {
 	t.Helper()
 	w = f.world(t)
 	c := f.openCase(t, commentTarget(w.comment))
@@ -81,12 +81,12 @@ func (f *fixture) hiddenComment(t *testing.T) (w world, caseID, measureID uuid.U
 	return w, c.ID, f.takedownOf(t, w.comment.ID)
 }
 
-func (f *fixture) indefiniteCaseHolds(t *testing.T, caseID uuid.UUID) int {
+func (f *fixture) indefiniteCaseHolds(t *testing.T, caseID ids.CaseID) int {
 	t.Helper()
 	return f.count(t, "SELECT count(*) FROM preservation.holds WHERE holder_kind = 'REPORT_CASE' AND holder_id = $1 AND until IS NULL", caseID)
 }
 
-func (f *fixture) caseHoldsUntil(t *testing.T, caseID uuid.UUID, until time.Time) int {
+func (f *fixture) caseHoldsUntil(t *testing.T, caseID ids.CaseID, until time.Time) int {
 	t.Helper()
 	return f.count(t, "SELECT count(*) FROM preservation.holds WHERE holder_kind = 'REPORT_CASE' AND holder_id = $1 AND until = $2", caseID, until)
 }
@@ -187,13 +187,13 @@ func TestAccountDeletionEndsBuyerMeasuresAndClosesTheirAppeals(t *testing.T) {
 	must(t, f.module.Sanctions().CloseDeletedAccount(ctx, w.authorAccount))
 	must(t, f.module.Sanctions().CloseDeletedAccount(ctx, w.authorAccount))
 
-	if n := f.count(t, "SELECT count(*) FROM moderation.measures WHERE id = ANY($1) AND ends_at = $2", []uuid.UUID{restriction.ID, suspension.ID}, f.clock()); n != 2 {
+	if n := f.count(t, "SELECT count(*) FROM moderation.measures WHERE id = ANY($1) AND ends_at = $2", []ids.MeasureID{restriction.ID, suspension.ID}, f.clock()); n != 2 {
 		t.Fatalf("限制與停權要結束：%d", n)
 	}
-	if n := f.count(t, "SELECT count(*) FROM moderation.measure_revisions WHERE measure_id = ANY($1) AND system_cause = 'ACCOUNT_DELETED'", []uuid.UUID{restriction.ID, suspension.ID}); n != 2 {
+	if n := f.count(t, "SELECT count(*) FROM moderation.measure_revisions WHERE measure_id = ANY($1) AND system_cause = 'ACCOUNT_DELETED'", []ids.MeasureID{restriction.ID, suspension.ID}); n != 2 {
 		t.Fatalf("結束的版本要記系統原因：%d", n)
 	}
-	for _, id := range []uuid.UUID{restriction.ID, suspension.ID} {
+	for _, id := range []ids.MeasureID{restriction.ID, suspension.ID} {
 		view := mustV[Measure](t)(f.module.Measure(ctx, id))
 		last := view.Revisions[len(view.Revisions)-1]
 		if last.Author.AdminID != nil || last.Author.SystemCause == nil || *last.Author.SystemCause != MeasureSystemCauseAccountDeleted {
@@ -227,20 +227,20 @@ func TestAnAppealIsAllowedOncePerEnforcementWithin184Days(t *testing.T) {
 
 	_, err := f.module.Enforcement(context.Background(), otherBuyer, early.ID)
 	wantFailure(t, "讀別人的處分", err, apperr.KindNotFound)
-	_, err = f.submitEnforcementAppeal(otherBuyer, otherAccount, early.ID, "不是我的", uuid.New())
+	_, err = f.submitEnforcementAppeal(otherBuyer, otherAccount, early.ID, "不是我的", ids.New[ids.MeasureRequestID](uuid.New))
 	wantFailure(t, "申覆別人的處分", err, apperr.KindNotFound)
 
 	f.advance(appealPeriod - time.Second)
-	requestID := uuid.New()
+	requestID := ids.New[ids.MeasureRequestID](uuid.New)
 	got := mustV[Enforcement](t)(f.submitEnforcementAppeal(buyerID, accountID, early.ID, "受限與停權中也能申覆", requestID))
 	if got.Appeal == nil || got.Appeal.State != RequestPending || got.CanAppeal || !got.AppealDeadline.Equal(issued.Add(appealPeriod)) {
 		t.Fatalf("申覆後 %+v", got)
 	}
-	_, err = f.submitEnforcementAppeal(buyerID, accountID, early.ID, "再一次", uuid.New())
+	_, err = f.submitEnforcementAppeal(buyerID, accountID, early.ID, "再一次", ids.New[ids.MeasureRequestID](uuid.New))
 	wantFailure(t, "第二次申覆", err, apperr.KindFailedPrecondition)
 
 	f.advance(time.Second)
-	_, err = f.submitEnforcementAppeal(buyerID, accountID, late.ID, "太晚", uuid.New())
+	_, err = f.submitEnforcementAppeal(buyerID, accountID, late.ID, "太晚", ids.New[ids.MeasureRequestID](uuid.New))
 	wantFailure(t, "滿 184 天", err, apperr.KindFailedPrecondition)
 	if e := f.enforcement(t, buyerID, late.ID); e.CanAppeal {
 		t.Fatalf("期限過了不能申覆：%+v", e)

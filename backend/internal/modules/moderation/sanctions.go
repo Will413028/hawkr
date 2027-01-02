@@ -4,7 +4,6 @@ import (
 	"context"
 	"log/slog"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/retention"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
@@ -156,7 +155,7 @@ func (s *Sanctions) OnStoreRetired(ctx context.Context, e seller.StoreRetired) e
 	return s.measure.OnStoreRetired(ctx, e)
 }
 
-func (s *Sanctions) EffectTermination(ctx context.Context, measureID uuid.UUID) error {
+func (s *Sanctions) EffectTermination(ctx context.Context, measureID ids.MeasureID) error {
 	return s.measure.EffectTermination(ctx, measureID)
 }
 
@@ -172,7 +171,7 @@ func (s *Sanctions) CloseDeletedAccount(ctx context.Context, accountID ids.Accou
 	return s.buyers.CloseDeletedAccount(ctx, accountID)
 }
 
-func (s *Sanctions) NotifyMeasureEnd(ctx context.Context, measureID uuid.UUID, endsAt time.Time) error {
+func (s *Sanctions) NotifyMeasureEnd(ctx context.Context, measureID ids.MeasureID, endsAt time.Time) error {
 	return s.ends.Notify(ctx, endnotice.Args{MeasureID: measureID, EndsAt: endsAt})
 }
 

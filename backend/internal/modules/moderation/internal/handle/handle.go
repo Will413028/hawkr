@@ -80,7 +80,7 @@ func New(d Deps) *Service { return &Service{d: d} }
 
 func Validate(in model.DecideInput) (model.DecideInput, error) {
 	switch {
-	case in.CaseID == uuid.UUID{}:
+	case in.CaseID.IsZero():
 		return in, apperr.ForUser(apperr.KindInvalidInput, text.DecideCaseRequired()).On("CaseID")
 	case in.Version < 1:
 		return in, apperr.ForUser(apperr.KindInvalidInput, text.DecideVersionRequired()).On("Version")
@@ -201,7 +201,7 @@ func (s *Service) Decide(ctx context.Context, in model.DecideInput) (model.CaseD
 		if err := s.audit(ctx, c, in, res); err != nil {
 			return err
 		}
-		if err := s.d.Retain.CasesSettled(ctx, []uuid.UUID{c.ID}); err != nil {
+		if err := s.d.Retain.CasesSettled(ctx, []ids.CaseID{c.ID}); err != nil {
 			return err
 		}
 		if out, err = view.Detail(ctx, q, in.CaseID); err != nil {
@@ -329,7 +329,7 @@ func errCaseModified() error {
 type applied struct {
 	lockCase  func(context.Context) error
 	storeID   ids.StoreID
-	measureID *uuid.UUID
+	measureID *ids.MeasureID
 	evidence  *caseEvidence
 }
 
@@ -539,7 +539,7 @@ func (s *Service) caseEvidence(ctx context.Context, q *store.Queries, c model.Ca
 	return e, nil
 }
 
-func (s *Service) evidenceRef(ctx context.Context, q *store.Queries, caseID uuid.UUID, missing uitext.Message, picked *model.SubmissionRef) (string, uuid.UUID, error) {
+func (s *Service) evidenceRef(ctx context.Context, q *store.Queries, caseID ids.CaseID, missing uitext.Message, picked *model.SubmissionRef) (string, uuid.UUID, error) {
 	if picked != nil {
 		row, err := q.SubmissionOfCase(ctx, store.SubmissionOfCaseParams{CaseID: caseID, ReportID: picked.ReportID, Seq: int16(picked.Seq)}) //nolint:gosec // 超出範圍的序號查不到
 		if errors.Is(err, pgx.ErrNoRows) || (err == nil && (row.EvidenceOwnerKind == nil || row.EvidenceSnapshotID == nil)) {
@@ -550,7 +550,7 @@ func (s *Service) evidenceRef(ctx context.Context, q *store.Queries, caseID uuid
 		}
 		return *row.EvidenceOwnerKind, *row.EvidenceSnapshotID, nil
 	}
-	latest, err := q.LatestEvidenceReportsOfCases(ctx, []uuid.UUID{caseID})
+	latest, err := q.LatestEvidenceReportsOfCases(ctx, []uuid.UUID{caseID.UUID()})
 	if err != nil {
 		return "", uuid.Nil(), err
 	}
@@ -625,7 +625,7 @@ func (s *Service) takedown(ctx context.Context, q *store.Queries, c model.Case, 
 	return nil
 }
 
-func (s *Service) CaseSubject(ctx context.Context, caseID uuid.UUID) (social.Actor, error) {
+func (s *Service) CaseSubject(ctx context.Context, caseID ids.CaseID) (social.Actor, error) {
 	q := store.New(s.d.DB.Conn(ctx))
 	row, err := q.GetCase(ctx, caseID)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -638,7 +638,7 @@ func (s *Service) CaseSubject(ctx context.Context, caseID uuid.UUID) (social.Act
 	return author, err
 }
 
-func (s *Service) LockCaseForMeasure(caseID uuid.UUID) func(context.Context) error {
+func (s *Service) LockCaseForMeasure(caseID ids.CaseID) func(context.Context) error {
 	return func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
 		closedAt, err := q.LockCaseForMeasure(ctx, caseID)

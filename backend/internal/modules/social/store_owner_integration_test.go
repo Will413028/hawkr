@@ -130,7 +130,7 @@ func TestStoreReadsFollowTheContractCapability(t *testing.T) {
 	p := f.publishedPost(t, storeID, "貼文")
 	live := f.store(t, storeID)
 	suspended := live
-	suspended.Sanctions = seller.SanctionedBy(seller.EffectiveRestriction{SourceID: uuid.NewV7()})
+	suspended.Sanctions = seller.SanctionedBy(seller.EffectiveRestriction{SourceID: ids.New[ids.MeasureID](uuid.NewV7)})
 	if _, err := f.module.ListStoreComments(ctx, suspended, nil, false, nil, 10); err != nil {
 		t.Errorf("停權讀留言：%v", err)
 	}

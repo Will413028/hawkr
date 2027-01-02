@@ -17,11 +17,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 )
 
-func (s *Service) View(ctx context.Context, measureID uuid.UUID) (sanction.Measure, bool, error) {
+func (s *Service) View(ctx context.Context, measureID ids.MeasureID) (sanction.Measure, bool, error) {
 	var out sanction.Measure
 	var found bool
 	err := s.d.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
@@ -33,7 +34,7 @@ func (s *Service) View(ctx context.Context, measureID uuid.UUID) (sanction.Measu
 		if err != nil {
 			return err
 		}
-		findings, err := q.BuyerMeasureViolations(ctx, measureID)
+		findings, err := q.BuyerMeasureViolations(ctx, measureID.UUID())
 		if err != nil {
 			return err
 		}
@@ -43,7 +44,7 @@ func (s *Service) View(ctx context.Context, measureID uuid.UUID) (sanction.Measu
 		}
 		out, found = viewOf(row, s.now()), true
 		if Kind(row.Kind) == Takedown {
-			contents, err := q.MeasureContents(ctx, []uuid.UUID{measureID})
+			contents, err := q.MeasureContents(ctx, []uuid.UUID{measureID.UUID()})
 			if err != nil {
 				return fmt.Errorf("moderation：讀下架的內容：%w", err)
 			}
@@ -55,11 +56,11 @@ func (s *Service) View(ctx context.Context, measureID uuid.UUID) (sanction.Measu
 				out.Contents = append(out.Contents, content)
 			}
 		}
-		requests, err := q.RequestsByMeasures(ctx, []uuid.UUID{measureID})
+		requests, err := q.RequestsByMeasures(ctx, []uuid.UUID{measureID.UUID()})
 		if err != nil {
 			return fmt.Errorf("moderation：讀買家措施的申覆：%w", err)
 		}
-		var pending []uuid.UUID
+		var pending []ids.MeasureRequestID
 		for _, r := range requests {
 			out.Requests = append(out.Requests, view.Request(r))
 			if r.State == string(sanction.RequestPending) {
@@ -67,13 +68,13 @@ func (s *Service) View(ctx context.Context, measureID uuid.UUID) (sanction.Measu
 			}
 		}
 		if len(pending) > 0 {
-			due, err := q.ReviewMeasureAppealByIDs(ctx, store.ReviewMeasureAppealByIDsParams{At: s.now(), Ids: pending})
+			due, err := q.ReviewMeasureAppealByIDs(ctx, store.ReviewMeasureAppealByIDsParams{At: s.now(), Ids: ids.UUIDs(pending)})
 			if err != nil {
 				return fmt.Errorf("moderation：讀申覆的裁定期限：%w", err)
 			}
 			for _, d := range due {
 				for i := range out.Requests {
-					if out.Requests[i].ID == d.RequestID {
+					if out.Requests[i].ID.UUID() == d.RequestID {
 						out.Requests[i].DecideDeadline = &seller.Deadline{Start: d.StartAt, Due: d.DueAt}
 					}
 				}

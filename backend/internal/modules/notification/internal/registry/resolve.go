@@ -44,12 +44,12 @@ type Resolver interface {
 
 	StoreFollowers(ctx context.Context, storeID ids.StoreID, afterBuyerID ids.BuyerID, limit int, followedBy time.Time) ([]FollowerRef, error)
 
-	CaseReporters(ctx context.Context, caseID uuid.UUID, audience model.Audience, afterID uuid.UUID, limit int) ([]ReporterRef, error)
+	CaseReporters(ctx context.Context, caseID ids.CaseID, audience model.Audience, afterID uuid.UUID, limit int) ([]ReporterRef, error)
 }
 
 type ReporterRef struct {
 	Principal
-	ReportID uuid.UUID
+	ReportID ids.ReportID
 	Mark     string
 }
 

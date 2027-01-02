@@ -23,7 +23,7 @@ func (f *productFixture) reportTarget(productID ids.ProductID) ReportEvidenceInp
 	return ReportEvidenceInput{ProductID: productID, AccountID: idfixture.Account(9001), CapturedAt: f.clock()}
 }
 
-func (f *productFixture) freezeReport(productID ids.ProductID, caseID uuid.UUID) (EvidenceSnapshot, error) {
+func (f *productFixture) freezeReport(productID ids.ProductID, caseID ids.CaseID) (EvidenceSnapshot, error) {
 	var snapshot EvidenceSnapshot
 	err := f.d.InTx(f.ct, func(ctx context.Context) error {
 		target, err := f.m.LockReportEvidenceTarget(ctx, f.reportTarget(productID))
@@ -52,7 +52,7 @@ func TestReportEvidenceStaysAsCapturedAfterTheSellerEditsTheProduct(t *testing.T
 	storeID, acct := f.store()
 	p := f.active(storeID, acct, f.input("檢舉當下的標題"))
 	original := p.Gallery[0].AssetID
-	caseID := uuid.New()
+	caseID := ids.New[ids.CaseID](uuid.New)
 	frozen, err := f.freezeReport(p.ID, caseID)
 	if err != nil {
 		t.Fatal(err)
@@ -95,7 +95,7 @@ func TestReportEvidenceResendOfOneCaptureKeepsOneSnapshot(t *testing.T) {
 	f := newProductFixture(t)
 	storeID, acct := f.store()
 	p := f.active(storeID, acct, f.input("重送"))
-	caseID := uuid.New()
+	caseID := ids.New[ids.CaseID](uuid.New)
 	first, err := f.freezeReport(p.ID, caseID)
 	if err != nil {
 		t.Fatal(err)
@@ -121,7 +121,7 @@ func TestReportEvidenceKeepsOneSnapshotUntilTheContentChanges(t *testing.T) {
 	f := newProductFixture(t)
 	storeID, acct := f.store()
 	p := f.active(storeID, acct, f.input("原標題"))
-	caseID := uuid.New()
+	caseID := ids.New[ids.CaseID](uuid.New)
 	first, err := f.freezeReport(p.ID, caseID)
 	if err != nil {
 		t.Fatal(err)
@@ -162,14 +162,14 @@ func TestReportEvidenceCoversAProductTheSellerDeleted(t *testing.T) {
 	in.Axes = colorSize()
 	in.Skus = []SkuInput{{Currency: "TWD", Option1: "紅", Option2: "S", Price: 100}, {Currency: "TWD", Option1: "藍", Option2: "M", Price: 200}}
 	p := f.active(storeID, acct, in)
-	before, err := f.freezeReport(p.ID, uuid.New())
+	before, err := f.freezeReport(p.ID, ids.New[ids.CaseID](uuid.New))
 	if err != nil {
 		t.Fatal(err)
 	}
 	f.advance(time.Minute)
 	f.must(f.m.DeleteProduct(f.ct, storeID, p.ID, f.mustProduct(storeID, p.ID).Version, nil))
 
-	after, err := f.freezeReport(p.ID, uuid.New())
+	after, err := f.freezeReport(p.ID, ids.New[ids.CaseID](uuid.New))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -185,7 +185,7 @@ func TestReportEvidenceCoversAProductTheSellerDeleted(t *testing.T) {
 	}
 
 	err = f.d.InTx(f.ct, func(ctx context.Context) error {
-		return f.m.CaptureOrderEvidence(ctx, contentaction.OrderCapture{AuthorityOrderID: uuid.New(), ProductIDs: []ids.ProductID{p.ID}, StoreID: &storeID, AccountID: acct, HoldUntil: f.clock().Add(time.Hour)})
+		return f.m.CaptureOrderEvidence(ctx, contentaction.OrderCapture{AuthorityOrderID: ids.New[ids.AuthorityOrderID](uuid.New), ProductIDs: []ids.ProductID{p.ID}, StoreID: &storeID, AccountID: acct, HoldUntil: f.clock().Add(time.Hour)})
 	})
 	var takedown *TakedownContentError
 	if !errors.As(err, &takedown) {
@@ -204,7 +204,7 @@ func TestReportEvidenceOfAPurgedRetiredStoreProductHasNoImages(t *testing.T) {
 	if !f.media.IsDeleted(p.Gallery[0].AssetID) {
 		t.Fatal("the purge should have retired the image")
 	}
-	_, err := f.freezeReport(p.ID, uuid.New())
+	_, err := f.freezeReport(p.ID, ids.New[ids.CaseID](uuid.New))
 	var image *EvidenceImageUnavailableError
 	if !errors.As(err, &image) || image.ContentID != p.ID.UUID() {
 		t.Fatalf("err = %v, want the evidence image to be unavailable", err)
@@ -228,7 +228,7 @@ func TestReportEvidenceCoversProductsThatWereOncePublic(t *testing.T) {
 		storeID, acct := f.store()
 		p := f.active(storeID, acct, f.input(c.name))
 		c.hide(storeID, p)
-		snapshot, err := f.freezeReport(p.ID, uuid.New())
+		snapshot, err := f.freezeReport(p.ID, ids.New[ids.CaseID](uuid.New))
 		if err != nil {
 			t.Fatalf("%s: %v", c.name, err)
 		}
@@ -249,7 +249,7 @@ func TestReportEvidenceDoesNotFindProductsThatWereNeverPublicOrDoNotExist(t *tes
 	f.must(f.m.DeleteProduct(f.ct, storeID, deleted.ID, deleted.Version, nil))
 
 	for name, id := range map[string]ids.ProductID{"draft": draft.ID, "archived before publishing": shelved.ID, "deleted before publishing": deleted.ID, "unknown": ids.New[ids.ProductID](uuid.New)} {
-		_, err := f.freezeReport(id, uuid.New())
+		_, err := f.freezeReport(id, ids.New[ids.CaseID](uuid.New))
 		if !errors.Is(err, ErrProductNotFound) || apperr.KindOf(err) != apperr.KindNotFound {
 			t.Errorf("%s: err = %v (kind %v), want product not found", name, err, apperr.KindOf(err))
 		}
@@ -284,11 +284,11 @@ func TestReportEvidenceRunsInTheTransactionThatLockedTheProduct(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := f.m.FreezeReportEvidence(f.ct, target, uuid.New()); err == nil {
+	if _, err := f.m.FreezeReportEvidence(f.ct, target, ids.New[ids.CaseID](uuid.New)); err == nil {
 		t.Fatal("freezing without a transaction must fail")
 	}
 	if err := f.d.InTx(f.ct, func(ctx context.Context) error {
-		_, err := f.m.FreezeReportEvidence(ctx, target, uuid.New())
+		_, err := f.m.FreezeReportEvidence(ctx, target, ids.New[ids.CaseID](uuid.New))
 		return err
 	}); err == nil {
 		t.Fatal("freezing in another transaction must fail")

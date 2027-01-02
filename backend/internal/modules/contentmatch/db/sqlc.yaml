@@ -15,15 +15,32 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AssetID"
+          - column: "contentmatch.bank_entries.disabled_by_correction_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "MatchCorrectionID"
+              pointer: true
+          - column: "contentmatch.bank_entries.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "BankEntryID"
           - column: "contentmatch.bank_entries.linked_account_ids"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AccountID"
               slice: true
+          - column: "contentmatch.bank_entries.measure_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "MeasureID"
           - column: "contentmatch.bank_entries.owner_account_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AccountID"
+          - column: "contentmatch.bank_entries.root_measure_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "MeasureID"
           - column: "contentmatch.image_clearances.account_ids"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -33,23 +50,48 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AdminID"
+          - column: "contentmatch.image_clearances.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ImageClearanceID"
           - column: "contentmatch.image_clearances.withdrawn_by_admin_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AdminID"
               pointer: true
+          - column: "contentmatch.match_events.bank_entry_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "BankEntryID"
           - column: "contentmatch.match_events.content_asset_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AssetID"
+          - column: "contentmatch.match_events.entry_measure_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "MeasureID"
+          - column: "contentmatch.match_events.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "MatchEventID"
           - column: "contentmatch.match_events.owner_account_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AccountID"
+          - column: "contentmatch.match_events.root_measure_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "MeasureID"
           - column: "contentmatch.match_releases.owner_account_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AccountID"
+          - column: "contentmatch.match_releases.sample_ids"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "BankEntryID"
+              slice: true
           - db_type: "uuid"
             go_type:
               import: "uuid"

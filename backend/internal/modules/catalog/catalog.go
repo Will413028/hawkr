@@ -489,32 +489,48 @@ func (m *Module) AddEvidenceWorkers(workers *river.Workers) { evidence.AddWorker
 
 func (m *Module) EvidencePeriodicJobs() []*river.PeriodicJob { return evidence.PeriodicJobs() }
 
-func (m *Module) MatchContent(ctx context.Context, contentID uuid.UUID, onlyMeasureID uuid.UUID, excluded ...uuid.UUID) (contentmatch.ContentHit, error) {
-	return m.product.MatchContent(ctx, productContent(contentID), onlyMeasureID, excluded...)
+func (m *Module) MatchContent(ctx context.Context, ref contentkind.ContentRef, onlyMeasureID ids.MeasureID, excluded ...ids.BankEntryID) (contentmatch.ContentHit, error) {
+	productID, err := productContent(ref)
+	if err != nil {
+		return contentmatch.ContentHit{}, err
+	}
+	return m.product.MatchContent(ctx, productID, onlyMeasureID, excluded...)
 }
 
 func (m *Module) CurrentImages(ctx context.Context, productID ids.ProductID) (contentaction.CurrentContent, bool, error) {
 	return m.product.CurrentImages(ctx, productID)
 }
 
-func (m *Module) SnapshotPrints(ctx context.Context, ref contentkind.EvidenceSnapshotRef, contentID uuid.UUID, storeID ids.StoreID) ([]contentaction.ImagePrint, error) {
-	return m.evidence.SnapshotPrints(ctx, ref, productContent(contentID), storeID)
+func (m *Module) SnapshotPrints(ctx context.Context, snapshot contentkind.EvidenceSnapshotRef, ref contentkind.ContentRef, storeID ids.StoreID) ([]contentaction.ImagePrint, error) {
+	productID, err := productContent(ref)
+	if err != nil {
+		return nil, err
+	}
+	return m.evidence.SnapshotPrints(ctx, snapshot, productID, storeID)
 }
 
 func (m *Module) RegisterViolatingImages(ctx context.Context, in contentaction.SampleRegistration) (int, error) {
 	return m.evidence.RegisterViolatingImages(ctx, in)
 }
 
-func (m *Module) ReleaseHold(ctx context.Context, contentID uuid.UUID, identity string) error {
-	return m.product.ReleaseHold(ctx, productContent(contentID), identity)
+func (m *Module) ReleaseHold(ctx context.Context, ref contentkind.ContentRef, identity string) error {
+	productID, err := productContent(ref)
+	if err != nil {
+		return err
+	}
+	return m.product.ReleaseHold(ctx, productID, identity)
 }
 
 func (m *Module) ListScreenable(ctx context.Context, accountIDs []ids.AccountID, after uuid.UUID, limit int32) ([]uuid.UUID, error) {
 	return m.product.ListScreenable(ctx, accountIDs, after, limit)
 }
 
-func (m *Module) FreezeMatched(ctx context.Context, contentID uuid.UUID, identity string) (contentkind.EvidenceSnapshotRef, bool, error) {
-	return m.evidence.FreezeMatched(ctx, productContent(contentID), identity)
+func (m *Module) FreezeMatched(ctx context.Context, ref contentkind.ContentRef, identity string) (contentkind.EvidenceSnapshotRef, bool, error) {
+	productID, err := productContent(ref)
+	if err != nil {
+		return contentkind.EvidenceSnapshotRef{}, false, err
+	}
+	return m.evidence.FreezeMatched(ctx, productID, identity)
 }
 
 func (m *Module) CloseMatchReview(ctx context.Context, closing contentaction.ReviewClosing) error {
@@ -591,7 +607,7 @@ func (m *Module) ExtendOrderEvidence(ctx context.Context, hold contentaction.Ord
 	return m.evidence.OnAuthorityOrderHoldExtended(ctx, hold)
 }
 
-func (m *Module) ReleaseOrderEvidence(ctx context.Context, authorityOrderID uuid.UUID) error {
+func (m *Module) ReleaseOrderEvidence(ctx context.Context, authorityOrderID ids.AuthorityOrderID) error {
 	return m.evidence.OnAuthorityOrderRevoked(ctx, authorityOrderID)
 }
 
@@ -610,9 +626,12 @@ func productMeasureContentIDs(refs []contentkind.ContentRef) []ids.ProductID {
 	return slices.Compact(productIDs)
 }
 
-func productContent(contentID uuid.UUID) ids.ProductID {
-	productID, _ := contentkind.ContentRef{Kind: contentkind.Product, ID: contentID}.Product()
-	return productID
+func productContent(ref contentkind.ContentRef) (ids.ProductID, error) {
+	productID, ok := ref.Product()
+	if !ok {
+		return ids.ProductID{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "catalog: content is not a product")
+	}
+	return productID, nil
 }
 
 func (m *Module) LockReportEvidenceTarget(ctx context.Context, in ReportEvidenceInput) (EvidenceTarget, error) {
@@ -623,7 +642,7 @@ func (m *Module) LockReportEvidenceTarget(ctx context.Context, in ReportEvidence
 	return target, err
 }
 
-func (m *Module) FreezeReportEvidence(ctx context.Context, target EvidenceTarget, caseID uuid.UUID) (EvidenceSnapshot, error) {
+func (m *Module) FreezeReportEvidence(ctx context.Context, target EvidenceTarget, caseID ids.CaseID) (EvidenceSnapshot, error) {
 	return m.evidence.FreezeReport(ctx, target, caseID)
 }
 

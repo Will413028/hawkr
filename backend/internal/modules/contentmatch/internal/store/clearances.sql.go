@@ -51,7 +51,7 @@ VALUES ($1, $2, $3, $4, $5)
 `
 
 type InsertImageClearanceParams struct {
-	ID         uuid.UUID
+	ID         ids.ImageClearanceID
 	PdqHash    []byte
 	AccountIds []ids.AccountID
 	AdminID    ids.AdminID
@@ -78,7 +78,7 @@ WHERE id = $3 AND withdrawn_at IS NULL
 type WithdrawImageClearanceParams struct {
 	At      time.Time
 	AdminID uuid.UUID
-	ID      uuid.UUID
+	ID      ids.ImageClearanceID
 }
 
 func (q *Queries) WithdrawImageClearance(ctx context.Context, arg WithdrawImageClearanceParams) (int64, error) {

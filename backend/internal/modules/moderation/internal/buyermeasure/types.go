@@ -27,7 +27,7 @@ func (k Kind) HasPeriod() bool { return k == Restriction || k == Suspension }
 
 func (k Kind) recordOnly() bool { return k == Warning || k == Takedown }
 
-func (k Kind) creatable(content *sanction.TakedownContent, caseID *uuid.UUID) bool {
+func (k Kind) creatable(content *sanction.TakedownContent, caseID *ids.CaseID) bool {
 	if k == Takedown {
 		return content != nil && caseID != nil
 	}
@@ -48,26 +48,26 @@ type CreateInput struct {
 	Severity  string
 	Statement string
 	Period    Period
-	CaseID    *uuid.UUID
+	CaseID    *ids.CaseID
 	Content   *sanction.TakedownContent
 }
 
 type UpdateInput struct {
 	Actor           adminaudit.Actor
-	MeasureID       uuid.UUID
+	MeasureID       ids.MeasureID
 	ExpectedVersion int64
 	Period          Period
 }
 
 type RevokeInput struct {
 	Actor           adminaudit.Actor
-	MeasureID       uuid.UUID
+	MeasureID       ids.MeasureID
 	ExpectedVersion int64
 	Reason          sanction.RevokeReason
 }
 
 type Measure struct {
-	ID        uuid.UUID
+	ID        ids.MeasureID
 	BuyerID   ids.BuyerID
 	AccountID ids.AccountID
 	Kind      Kind
@@ -96,7 +96,7 @@ const (
 type BuyerMeasureCreated struct {
 	EventID        uuid.UUID
 	OccurredAt     time.Time
-	MeasureID      uuid.UUID
+	MeasureID      ids.MeasureID
 	BuyerID        ids.BuyerID
 	AccountID      ids.AccountID
 	Kind           Kind
@@ -110,7 +110,7 @@ type BuyerMeasureCreated struct {
 type BuyerMeasureRevised struct {
 	EventID        uuid.UUID
 	OccurredAt     time.Time
-	MeasureID      uuid.UUID
+	MeasureID      ids.MeasureID
 	BuyerID        ids.BuyerID
 	AccountID      ids.AccountID
 	Kind           Kind
@@ -123,7 +123,7 @@ type BuyerMeasureRevised struct {
 type BuyerMeasureEnded struct {
 	EventID        uuid.UUID
 	OccurredAt     time.Time
-	MeasureID      uuid.UUID
+	MeasureID      ids.MeasureID
 	BuyerID        ids.BuyerID
 	AccountID      ids.AccountID
 	Kind           Kind
@@ -137,8 +137,8 @@ type BuyerMeasureEnded struct {
 type EnforcementAppealDecided struct {
 	EventID       uuid.UUID
 	OccurredAt    time.Time
-	RequestID     uuid.UUID
-	EnforcementID uuid.UUID
+	RequestID     ids.MeasureRequestID
+	EnforcementID ids.MeasureID
 	BuyerID       ids.BuyerID
 	AccountID     ids.AccountID
 	Kind          EnforcementKind

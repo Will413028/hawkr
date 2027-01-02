@@ -266,7 +266,7 @@ func TestRevokingATerminationOfASuspendedAccountDoesNotReopen(t *testing.T) {
 	t.Parallel()
 	f := setupSanctions(t)
 	accountID, s, m := f.terminated(t, seller.GroundCeasedBusiness)
-	err := f.identity.SuspendAccount(context.Background(), identity.SuspendInput{MeasureID: uuid.New(), AccountID: accountID, At: time.Now()})
+	err := f.identity.SuspendAccount(context.Background(), identity.SuspendInput{MeasureID: ids.New[ids.MeasureID](uuid.New), AccountID: accountID, At: time.Now()})
 	must(t, err)
 	revoked := f.revoke(t, m)
 	if revoked.Status != MeasureStatusRevoked {
@@ -400,10 +400,10 @@ func TestLinkedAccountsListCreateAndCascade(t *testing.T) {
 			t.Fatalf("不列本帳號與未命中者：%+v", other)
 		}
 	}
-	linkedInput := func(storeID ids.StoreID, src uuid.UUID) func(*CreateMeasureInput) {
+	linkedInput := func(storeID ids.StoreID, src ids.MeasureID) func(*CreateMeasureInput) {
 		return func(in *CreateMeasureInput) { in.Termination.SourceMeasureID = &src }
 	}
-	if _, err := f.createTermination(sB.StoreID, seller.GroundLinkedAccount, linkedInput(sB.StoreID, uuid.NewV7())); apperr.KindOf(err) != apperr.KindInvalidInput {
+	if _, err := f.createTermination(sB.StoreID, seller.GroundLinkedAccount, linkedInput(sB.StoreID, ids.New[ids.MeasureID](uuid.NewV7))); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("不存在的來源：%v", err)
 	}
 	if _, err := f.createTermination(sA.StoreID, seller.GroundLinkedAccount, linkedInput(sA.StoreID, source.ID)); apperr.KindOf(err) != apperr.KindInvalidInput {
@@ -520,7 +520,7 @@ func TestSourceRevocationCascadesInTheSameTransactionOnEveryPath(t *testing.T) {
 					t.Fatalf("申覆期間內兩家店都重開：%+v", got)
 				}
 			}
-			reasons := map[uuid.UUID]RevokeReason{}
+			reasons := map[ids.MeasureID]RevokeReason{}
 			for _, e := range revoked.all() {
 				reasons[e.MeasureID] = e.Reason
 			}
@@ -626,22 +626,22 @@ func TestSchedulingAndEndingAreSeparatedInTheMeasureLists(t *testing.T) {
 	ctx := context.Background()
 	accountID, s := f.open(t)
 	notice := f.terminate(t, s.StoreID, seller.GroundNotice)
-	list := func(state MeasureState) []uuid.UUID {
+	list := func(state MeasureState) []ids.MeasureID {
 		page, err := f.module.AdminMeasures(ctx, AdminMeasureListInput{AccountID: accountID, State: &state, PageSize: 50})
 		must(t, err)
-		var out []uuid.UUID
+		var out []ids.MeasureID
 		for _, m := range page.Items {
 			out = append(out, m.ID)
 		}
 		return out
 	}
-	if got := list(StateScheduled); !slices.Equal(got, []uuid.UUID{notice.ID}) || len(list(StateEnded)) != 0 || len(list(StateActive)) != 0 {
+	if got := list(StateScheduled); !slices.Equal(got, []ids.MeasureID{notice.ID}) || len(list(StateEnded)) != 0 || len(list(StateActive)) != 0 {
 		t.Fatalf("scheduled=%v ended=%v active=%v", got, list(StateEnded), list(StateActive))
 	}
 	f.now = f.now.Add(24 * time.Hour)
 	_, err := sellerfixture.Close(ctx, f.db, f.seller, accountID)
 	must(t, err)
-	if len(list(StateScheduled)) != 0 || !slices.Equal(list(StateEnded), []uuid.UUID{notice.ID}) || len(list(StateActive)) != 0 {
+	if len(list(StateScheduled)) != 0 || !slices.Equal(list(StateEnded), []ids.MeasureID{notice.ID}) || len(list(StateActive)) != 0 {
 		t.Fatalf("關店之後：scheduled=%v ended=%v active=%v", list(StateScheduled), list(StateEnded), list(StateActive))
 	}
 	if page, err := f.module.AccountMeasures(ctx, AccountMeasureListInput{AccountID: accountID, State: ptr(StateEnded)}); err != nil || len(page.Items) != 1 {

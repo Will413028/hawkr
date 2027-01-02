@@ -104,14 +104,14 @@ const (
 )
 
 type SuspendInput struct {
-	MeasureID uuid.UUID
+	MeasureID ids.MeasureID
 	AccountID ids.AccountID
 	At        time.Time
 	EndsAt    *time.Time
 }
 
 type AccountSuspension struct {
-	MeasureID   uuid.UUID
+	MeasureID   ids.MeasureID
 	AccountID   ids.AccountID
 	SuspendedAt time.Time
 	EndsAt      *time.Time

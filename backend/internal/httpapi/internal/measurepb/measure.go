@@ -2,7 +2,6 @@ package measurepb
 
 import (
 	"strconv"
-	"uuid"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -11,6 +10,7 @@ import (
 	modsharedpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func toRevision(r moderation.MeasureRevision) *modpb.MeasureRevision {
@@ -186,7 +186,7 @@ func toAdminMeasures(items []moderation.Measure) []*modpb.Measure {
 	return out
 }
 
-func requestEvidenceURI(requestID uuid.UUID, position int) string {
+func requestEvidenceURI(requestID ids.MeasureRequestID, position int) string {
 	return "/api/files/admin/moderation/measure_requests/" + requestID.String() + "/evidence/" + strconv.Itoa(position)
 }
 

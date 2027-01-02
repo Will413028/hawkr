@@ -39,7 +39,7 @@ func (s *Service) ReadEvidence(ctx context.Context, in sanction.ReadEvidenceInpu
 		evidence = found.Evidence
 		if in.Kind == sanction.EvidenceInquiry {
 			return q.InsertInquiryEvidenceAccess(ctx, store.InsertInquiryEvidenceAccessParams{
-				AccessID: uuid.NewV7(), InquiryID: &in.RefID, Position: found.rowPosition, AdminID: in.AdminID, Now: s.d.Now().UTC(),
+				AccessID: uuid.NewV7(), InquiryID: ids.FromPtr[ids.CaseInquiryID](&in.RefID), Position: found.rowPosition, AdminID: in.AdminID, Now: s.d.Now().UTC(),
 			})
 		}
 		access := store.InsertEvidenceAccessParams{
@@ -47,9 +47,9 @@ func (s *Service) ReadEvidence(ctx context.Context, in sanction.ReadEvidenceInpu
 		}
 		if in.Kind == sanction.EvidenceReport {
 			seq := int16(in.SubmissionSeq) //nolint:gosec // 上限已檢查
-			access.ReportID, access.SubmissionSeq = &in.RefID, &seq
+			access.ReportID, access.SubmissionSeq = ids.FromPtr[ids.ReportID](&in.RefID), &seq
 		} else {
-			access.RequestID = &in.RefID
+			access.RequestID = ids.FromPtr[ids.MeasureRequestID](&in.RefID)
 		}
 		return q.InsertEvidenceAccess(ctx, access)
 	})
@@ -137,7 +137,7 @@ func evidenceAt(ctx context.Context, q *store.Queries, in sanction.ReadEvidenceI
 	n := in.Position
 	switch in.Kind {
 	case sanction.EvidenceReport:
-		r, err := q.SubmissionEvidenceAt(ctx, store.SubmissionEvidenceAtParams{ReportID: in.RefID, SubmissionSeq: int16(in.SubmissionSeq), Position: int16(n)}) //nolint:gosec // 上限已檢查
+		r, err := q.SubmissionEvidenceAt(ctx, store.SubmissionEvidenceAtParams{ReportID: ids.From[ids.ReportID](in.RefID), SubmissionSeq: int16(in.SubmissionSeq), Position: int16(n)}) //nolint:gosec // 上限已檢查
 		if errors.Is(err, pgx.ErrNoRows) {
 			break
 		}
@@ -148,7 +148,7 @@ func evidenceAt(ctx context.Context, q *store.Queries, in sanction.ReadEvidenceI
 			return evidenceRow{Evidence: sanction.Evidence{AssetID: *r.AssetID, ObjectKey: *r.ObjectKey}, rowPosition: int32(n)}, nil //nolint:gosec // 上限已檢查
 		}
 	case sanction.EvidenceRequest:
-		rows, err := q.RequestEvidence(ctx, in.RefID)
+		rows, err := q.RequestEvidence(ctx, ids.From[ids.MeasureRequestID](in.RefID))
 		if err != nil {
 			return evidenceRow{}, err
 		}

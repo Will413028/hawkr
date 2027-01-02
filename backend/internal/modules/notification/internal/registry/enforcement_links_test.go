@@ -4,16 +4,16 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestEveryNotificationIsClassifiedAndEnforcementOnesLinkToTheirDetail(t *testing.T) {
-	enforcement := uuid.MustParse("0190a000-0000-7000-8000-0000000000e1")
-	other := uuid.MustParse("0190a000-0000-7000-8000-0000000000e2")
+	enforcement := ids.MustParse[ids.MeasureID]("0190a000-0000-7000-8000-0000000000e1")
+	other := ids.MustParse[ids.MeasureRequestID]("0190a000-0000-7000-8000-0000000000e2")
 	deadline := exampleAt.AddDate(0, 0, 184)
 	enforcementNotices := map[string]any{
 		"buyer_measure_issued":       BuyerMeasureIssuedParams{AccountID: idfixture.Account(42), MeasureID: enforcement, Kind: BuyerMeasureWarning, Category: policy.Spam, OccurredAt: exampleAt},

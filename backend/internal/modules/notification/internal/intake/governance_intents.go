@@ -2,7 +2,6 @@ package intake
 
 import (
 	"fmt"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
@@ -40,7 +39,7 @@ func requestDecidedIntent(e moderation.MeasureRequestDecided) (name string, para
 }
 
 func measureRevokedNotified(e moderation.MeasureRevoked) bool {
-	return e.Reason != moderation.RevokeAppealAccepted && e.ReplacedByMeasureID == (uuid.UUID{})
+	return e.Reason != moderation.RevokeAppealAccepted && e.ReplacedByMeasureID.IsZero()
 }
 
 func buyerMeasureEndedNotified(e moderation.BuyerMeasureEnded) bool {
@@ -93,7 +92,7 @@ func contentSource(kind contentkind.Kind) (string, error) {
 }
 
 func measureEndedNotified(e moderation.MeasureEnded) bool {
-	return e.RequestID == uuid.UUID{}
+	return e.RequestID.IsZero()
 }
 
 func moderationReportReceivedIntent(e moderation.ReportReceived) (name string, params any, err error) {
@@ -106,7 +105,7 @@ func moderationReportReceivedIntent(e moderation.ReportReceived) (name string, p
 	}, nil
 }
 
-func reporterNotice(reportID uuid.UUID, buyerID ids.BuyerID, storeID ids.StoreID, buyerName, storeName string) (string, error) {
+func reporterNotice(reportID ids.ReportID, buyerID ids.BuyerID, storeID ids.StoreID, buyerName, storeName string) (string, error) {
 	switch {
 	case !buyerID.IsZero() && storeID.IsZero():
 		return buyerName, nil

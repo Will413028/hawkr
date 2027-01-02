@@ -59,7 +59,7 @@ func (*fakeStores) ActingStore(context.Context, ids.AccountID, sellermod.Capabil
 	return sellermod.Store{}, errors.New("this package resolves the current store, not an acting one")
 }
 
-func (f *fakeReports) MyReport(_ context.Context, b ids.BuyerID, _ uuid.UUID) (moderation.MyReport, error) {
+func (f *fakeReports) MyReport(_ context.Context, b ids.BuyerID, _ ids.ReportID) (moderation.MyReport, error) {
 	f.gotBuyer = b
 	return f.mine, f.mineErr
 }
@@ -213,7 +213,7 @@ func TestOnlyABuyerAccountCanCall(t *testing.T) {
 
 func TestSubmitReportSendsTheCallersBuyerAndRequestIDAndReturnsNoCaseID(t *testing.T) {
 	at := time.Date(2026, 11, 1, 3, 4, 5, 0, time.UTC)
-	reportID, caseID := uuid.New(), uuid.New()
+	reportID, caseID := ids.New[ids.ReportID](uuid.New), ids.New[ids.CaseID](uuid.New)
 	r := &fakeReports{result: moderation.SubmitResult{Report: moderation.Report{ID: reportID, CaseID: caseID, CreatedAt: at}, Case: moderation.Case{ID: caseID}, Created: true}}
 	e := newEnv(t, r)
 	commentID, rid := uuid.New(), uuid.New()
@@ -302,7 +302,7 @@ func TestSubmitReportRejectsMalformedTargetsAndRequestIDsBeforeTheModule(t *test
 func TestListMyReportsMapsItemsAndPages(t *testing.T) {
 	at := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
 	closed := at.Add(time.Hour)
-	id1, id2, target := uuid.UUID{1}, uuid.UUID{2}, uuid.UUID{3}
+	id1, id2, target := ids.From[ids.ReportID](uuid.UUID{1}), ids.From[ids.ReportID](uuid.UUID{2}), uuid.UUID{3}
 	r := &fakeReports{page: moderation.ReportPage{
 		Items: []moderation.ReportItem{
 			{Report: moderation.Report{ID: id1, Category: policy.Spam, Description: "廣告", CreatedAt: at, Outcome: moderation.OutcomeViolation}, Target: moderation.Target{Kind: moderation.TargetPost, ContentID: target}, ClosedAt: &closed},
@@ -479,7 +479,7 @@ func violatedFields(t *testing.T, err error) []string {
 
 func TestAddReportSupplementSendsTheReportsTargetAndCountsTheQuota(t *testing.T) {
 	at := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
-	reportID, product := uuid.UUID{1}, uuid.UUID{2}
+	reportID, product := ids.From[ids.ReportID](uuid.UUID{1}), uuid.UUID{2}
 	r := &fakeReports{open: true, mine: moderation.MyReport{
 		CanSupplement: true, EvidenceCounts: map[int32]int32{1: 2},
 		Item: moderation.ReportItem{
@@ -512,7 +512,7 @@ func TestAddReportSupplementSendsTheReportsTargetAndCountsTheQuota(t *testing.T)
 }
 
 func TestSubmitReportAndAddReportSupplementShareOneQuota(t *testing.T) {
-	reportID, product := uuid.New(), uuid.New()
+	reportID, product := ids.New[ids.ReportID](uuid.New), uuid.New()
 	r := &fakeReports{open: true}
 	r.mine.Item.Report.ID, r.mine.Item.Target = reportID, moderation.Target{Kind: moderation.TargetProduct, ContentID: product}
 	e := newEnv(t, r)

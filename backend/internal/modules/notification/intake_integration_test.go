@@ -438,18 +438,18 @@ func (f *fixture) inboxCount(t *testing.T, account ids.AccountID) int {
 	return f.count(t, `SELECT count(*) FROM notification.inbox_items WHERE account_id = $1`, account)
 }
 
-func buyerMeasureCreated(account ids.AccountID, id uuid.UUID, kind moderation.BuyerMeasureKind) moderation.BuyerMeasureCreated {
+func buyerMeasureCreated(account ids.AccountID, id ids.MeasureID, kind moderation.BuyerMeasureKind) moderation.BuyerMeasureCreated {
 	return moderation.BuyerMeasureCreated{EventID: uuid.NewV7(), OccurredAt: epoch, MeasureID: id, BuyerID: idfixture.Buyer(1), AccountID: account, Kind: kind, Category: policy.Spam}
 }
 
-func suspended(account ids.AccountID, id uuid.UUID) moderation.BuyerMeasureCreated {
+func suspended(account ids.AccountID, id ids.MeasureID) moderation.BuyerMeasureCreated {
 	return buyerMeasureCreated(account, id, moderation.AccountSuspension)
 }
 
 func TestSuspendedEventCreatesTheInboxRow(t *testing.T) {
 	f := setupIntake(t)
 	acct := f.newAccount(t)
-	sid := uuid.NewV7()
+	sid := ids.New[ids.MeasureID](uuid.NewV7)
 	f.publish(t, suspended(acct, sid))
 	if got := f.inboxCount(t, acct); got != 0 {
 		t.Fatalf("訂閱者只排意圖，不寫收件匣；現在有 %d 列", got)
@@ -494,7 +494,7 @@ func TestSuspendedEventCreatesTheInboxRow(t *testing.T) {
 func TestBuyerMeasureEventsReachOnlyTheBuyerAudience(t *testing.T) {
 	f := setupIntake(t)
 	acct := f.newAccount(t)
-	id := uuid.NewV7()
+	id := ids.New[ids.MeasureID](uuid.NewV7)
 	f.publish(t, buyerMeasureCreated(acct, id, moderation.BuyerRestriction))
 	f.publish(t, moderation.BuyerMeasureRevised{EventID: uuid.NewV7(), OccurredAt: epoch, MeasureID: id, BuyerID: idfixture.Buyer(1), AccountID: acct, Kind: moderation.BuyerRestriction, Revision: 2})
 	f.publish(t, moderation.BuyerMeasureEnded{EventID: uuid.NewV7(), OccurredAt: epoch, MeasureID: id, BuyerID: idfixture.Buyer(1), AccountID: acct, Kind: moderation.BuyerRestriction, Cause: moderation.BuyerMeasureRevokedEnd})
@@ -512,7 +512,7 @@ func TestBuyerMeasureEventsReachOnlyTheBuyerAudience(t *testing.T) {
 func TestAccountDeletionEndingAMeasureNotifiesNobody(t *testing.T) {
 	f := setupIntake(t)
 	acct := f.newAccount(t)
-	f.publish(t, moderation.BuyerMeasureEnded{EventID: uuid.NewV7(), OccurredAt: epoch, MeasureID: uuid.NewV7(), BuyerID: idfixture.Buyer(1), AccountID: acct, Kind: moderation.AccountSuspension, Cause: moderation.BuyerMeasureAccountClosed})
+	f.publish(t, moderation.BuyerMeasureEnded{EventID: uuid.NewV7(), OccurredAt: epoch, MeasureID: ids.New[ids.MeasureID](uuid.NewV7), BuyerID: idfixture.Buyer(1), AccountID: acct, Kind: moderation.AccountSuspension, Cause: moderation.BuyerMeasureAccountClosed})
 	if n := f.count(t, `SELECT count(*) FROM notification.intents`); n != 0 {
 		t.Fatalf("刪帳號造成的結束寫了 %d 個意圖", n)
 	}
@@ -684,7 +684,7 @@ func TestASkippingRunDoesNotScrubAnIntentAnotherRunDelivered(t *testing.T) {
 func TestSameEventTwiceMakesOneIntentAndOneInboxRow(t *testing.T) {
 	f := setupIntake(t)
 	acct := f.newAccount(t)
-	e := suspended(acct, uuid.NewV7())
+	e := suspended(acct, ids.New[ids.MeasureID](uuid.NewV7))
 	f.publish(t, e)
 	f.publish(t, e)
 	if n := f.count(t, `SELECT count(*) FROM notification.intents`); n != 1 {
@@ -714,7 +714,7 @@ func TestPreferencesDisableOnlyDisableableCategories(t *testing.T) {
 	f.mustExec(t, `INSERT INTO notification.preference_overrides (account_id, audience, category, channel, enabled, updated_at) VALUES ($1, 'BUYER', 'LIKE', 'INBOX', false, $2)`, acct, epoch)
 	f.mustExec(t, `INSERT INTO notification.preference_overrides (account_id, audience, category, channel, enabled, updated_at) VALUES ($1, 'BUYER', 'ACCOUNT', 'INBOX', false, $2)`, acct, epoch)
 	f.accept(t, "test_like", likeParams{AccountID: acct, EventID: "like-1", PostID: "p1", ActorID: idfixture.OffsetAccount(acct, 100)})
-	f.publish(t, suspended(acct, uuid.NewV7()))
+	f.publish(t, suspended(acct, ids.New[ids.MeasureID](uuid.NewV7)))
 	f.run(t)
 	if n := f.count(t, `SELECT count(*) FROM notification.inbox_items WHERE account_id = $1 AND type = 'test_like'`, acct); n != 0 {
 		t.Fatalf("關掉的互動分類仍寫了 %d 列收件匣", n)
@@ -778,7 +778,7 @@ func TestUnreadNotificationsWithTheSameAggregationKeyMerge(t *testing.T) {
 func TestIntentArrivingAfterAccountDeletionWritesNothing(t *testing.T) {
 	f := setupIntake(t)
 	acct := f.newAccount(t)
-	f.publish(t, suspended(acct, uuid.NewV7()))
+	f.publish(t, suspended(acct, ids.New[ids.MeasureID](uuid.NewV7)))
 	if err := f.identity.DeleteAccount(context.Background(), acct); err != nil {
 		t.Fatal(err)
 	}
@@ -922,7 +922,7 @@ func TestSkippedIntentsAreLogged(t *testing.T) {
 		t.Fatalf("自我略過沒有記錄：%q", f.logs.String())
 	}
 	gone := f.newAccount(t)
-	f.publish(t, suspended(gone, uuid.NewV7()))
+	f.publish(t, suspended(gone, ids.New[ids.MeasureID](uuid.NewV7)))
 	if err := f.identity.DeleteAccount(context.Background(), gone); err != nil {
 		t.Fatal(err)
 	}

@@ -43,6 +43,14 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AdminID"
+          - column: "moderation.authority_order_hold_extensions.order_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AuthorityOrderID"
+          - column: "moderation.authority_order_missing_evidence.order_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AuthorityOrderID"
           - column: "moderation.authority_order_missing_evidence.product_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -51,6 +59,14 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AccountID"
+          - column: "moderation.authority_order_prepurged_accounts.order_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AuthorityOrderID"
+          - column: "moderation.authority_order_prepurged_stores.order_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AuthorityOrderID"
           - column: "moderation.authority_order_prepurged_stores.store_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -64,6 +80,10 @@ sql:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AdminID"
               pointer: true
+          - column: "moderation.authority_order_targets.order_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AuthorityOrderID"
           - column: "moderation.authority_order_targets.product_ids"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -79,6 +99,10 @@ sql:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AdminID"
               pointer: true
+          - column: "moderation.authority_orders.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AuthorityOrderID"
           - column: "moderation.authority_orders.registered_by_admin_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -88,6 +112,10 @@ sql:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AdminID"
               pointer: true
+          - column: "moderation.authority_target_notice_history.order_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AuthorityOrderID"
           - column: "moderation.authority_target_notice_history.recorded_by_admin_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -96,10 +124,18 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AdminID"
+          - column: "moderation.case_inquiries.case_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "CaseID"
           - column: "moderation.case_inquiries.created_by_admin_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AdminID"
+          - column: "moderation.case_inquiries.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "CaseInquiryID"
           - column: "moderation.case_inquiries.replied_by_account_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -123,15 +159,31 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AssetID"
+          - column: "moderation.case_inquiry_reply_evidence.inquiry_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "CaseInquiryID"
+          - column: "moderation.case_measures.case_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "CaseID"
           - column: "moderation.case_measures.linked_by_admin_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AdminID"
+          - column: "moderation.case_measures.measure_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "MeasureID"
           - column: "moderation.cases.decided_by_admin_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AdminID"
               pointer: true
+          - column: "moderation.cases.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "CaseID"
           - column: "moderation.cases.subject_buyer_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -146,18 +198,79 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AdminID"
+          - column: "moderation.evidence_accesses.inquiry_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "CaseInquiryID"
+              pointer: true
+          - column: "moderation.evidence_accesses.report_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ReportID"
+              pointer: true
+          - column: "moderation.evidence_accesses.request_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "MeasureRequestID"
+              pointer: true
+          - column: "moderation.finding_authority_orders.order_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AuthorityOrderID"
           - column: "moderation.governance_notes.admin_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AdminID"
+          - column: "moderation.governance_notes.case_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "CaseID"
+              pointer: true
+          - column: "moderation.governance_notes.measure_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "MeasureID"
+              pointer: true
           - column: "moderation.match_correction_reactivations.admin_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AdminID"
+          - column: "moderation.match_correction_reactivations.correction_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "MatchCorrectionID"
           - column: "moderation.match_corrections.admin_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AdminID"
+          - column: "moderation.match_corrections.clearance_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ImageClearanceID"
+              pointer: true
+          - column: "moderation.match_corrections.disabled_sample_ids"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "BankEntryID"
+              slice: true
+          - column: "moderation.match_corrections.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "MatchCorrectionID"
+          - column: "moderation.match_corrections.match_event_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "MatchEventID"
+          - column: "moderation.match_corrections.match_review_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "MatchReviewID"
+              pointer: true
+          - column: "moderation.match_corrections.measure_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "MeasureID"
+              pointer: true
           - column: "moderation.match_reviews.account_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -167,19 +280,48 @@ sql:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AdminID"
               pointer: true
+          - column: "moderation.match_reviews.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "MatchReviewID"
+          - column: "moderation.match_reviews.match_event_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "MatchEventID"
+          - column: "moderation.match_reviews.measure_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "MeasureID"
+              pointer: true
+          - column: "moderation.match_reviews.source_measure_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "MeasureID"
           - column: "moderation.match_reviews.store_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "StoreID"
+          - column: "moderation.measure_contents.measure_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "MeasureID"
           - column: "moderation.measure_contents.violating_asset_ids"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AssetID"
               slice: true
+          - column: "moderation.measure_findings.measure_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "MeasureID"
           - column: "moderation.measure_linked_reviews.account_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AccountID"
+          - column: "moderation.measure_linked_reviews.measure_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "MeasureID"
           - column: "moderation.measure_linked_reviews.reviewed_by_admin_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -188,6 +330,10 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AssetID"
+          - column: "moderation.measure_request_evidence.request_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "MeasureRequestID"
           - column: "moderation.measure_requests.buyer_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -198,11 +344,23 @@ sql:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AdminID"
               pointer: true
+          - column: "moderation.measure_requests.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "MeasureRequestID"
+          - column: "moderation.measure_requests.measure_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "MeasureID"
           - column: "moderation.measure_revisions.admin_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AdminID"
               pointer: true
+          - column: "moderation.measure_revisions.measure_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "MeasureID"
           - column: "moderation.measures.account_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -217,16 +375,39 @@ sql:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AdminID"
               pointer: true
+          - column: "moderation.measures.derived_from_measure_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "MeasureID"
+              pointer: true
+          - column: "moderation.measures.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "MeasureID"
           - column: "moderation.measures.revoked_by_admin_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AdminID"
+              pointer: true
+          - column: "moderation.measures.revoked_cascade_from_measure_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "MeasureID"
+              pointer: true
+          - column: "moderation.measures.source_authority_order_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AuthorityOrderID"
               pointer: true
           - column: "moderation.measures.store_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "StoreID"
               pointer: true
+          - column: "moderation.report_requests.report_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ReportID"
           - column: "moderation.report_requests.reporter_buyer_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -237,6 +418,10 @@ sql:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "StoreID"
               pointer: true
+          - column: "moderation.report_submissions.report_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ReportID"
           - column: "moderation.reporter_daily_counts.reporter_buyer_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -247,6 +432,14 @@ sql:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "StoreID"
               pointer: true
+          - column: "moderation.reports.case_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "CaseID"
+          - column: "moderation.reports.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ReportID"
           - column: "moderation.reports.marked_by_admin_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -275,6 +468,10 @@ sql:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AssetID"
               pointer: true
+          - column: "moderation.submission_evidence.report_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ReportID"
           - column: "moderation.violations.account_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -284,14 +481,28 @@ sql:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "BuyerID"
               pointer: true
+          - column: "moderation.violations.case_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "CaseID"
+              pointer: true
           - column: "moderation.violations.created_by_admin_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AdminID"
+          - column: "moderation.violations.origin_measure_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "MeasureID"
           - column: "moderation.violations.revoked_by_admin_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AdminID"
+              pointer: true
+          - column: "moderation.violations.revoked_cascade_from_measure_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "MeasureID"
               pointer: true
           - column: "moderation.violations.store_id"
             go_type:
@@ -302,6 +513,10 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AccountID"
+          - column: "seller.pub_bank_account_hit.source_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "MeasureID"
           - column: "seller.pub_bank_account_hit.store_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -318,6 +533,41 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AccountID"
+              pointer: true
+          - column: "seller.pub_review_item.authority_order_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AuthorityOrderID"
+              pointer: true
+          - column: "seller.pub_review_item.case_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "CaseID"
+              pointer: true
+          - column: "seller.pub_review_item.inquiry_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "CaseInquiryID"
+              pointer: true
+          - column: "seller.pub_review_item.match_review_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "MatchReviewID"
+              pointer: true
+          - column: "seller.pub_review_item.measure_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "MeasureID"
+              pointer: true
+          - column: "seller.pub_review_item.report_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ReportID"
+              pointer: true
+          - column: "seller.pub_review_item.request_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "MeasureRequestID"
               pointer: true
           - column: "seller.pub_review_item.store_id"
             go_type:

@@ -572,7 +572,7 @@ func TestAppealAndGovernanceCommandsCarryTheMeasureEtag(t *testing.T) {
 	ctx := context.Background()
 	f.applyComplete(t, f.app)
 	id := f.createMeasure(t, moderation.MeasureSuspension)
-	measureID, err := uuid.Parse(id)
+	measureID, err := ids.Parse[ids.MeasureID](id)
 	if err != nil {
 		t.Fatal(err)
 	}

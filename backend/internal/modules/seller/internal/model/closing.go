@@ -4,12 +4,13 @@ import (
 	"cmp"
 	"slices"
 	"time"
-	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type ClosingReason struct {
 	Kind                  ClosedBy
-	SourceID              uuid.UUID
+	SourceID              ids.MeasureID
 	CancelUnshippedOrders bool
 }
 
@@ -17,14 +18,14 @@ func OwnerClosing() ClosingReason { return ClosingReason{Kind: ClosedByOwner} }
 
 func DeletionClosing() ClosingReason { return ClosingReason{Kind: ClosedByDeletion} }
 
-func TerminationClosing(measureID uuid.UUID) ClosingReason {
+func TerminationClosing(measureID ids.MeasureID) ClosingReason {
 	return ClosingReason{Kind: ClosedByTermination, SourceID: measureID}
 }
 
 type Closure struct {
 	ClosedAt              time.Time
 	Reasons               []ClosedBy
-	TerminationMeasureIDs []uuid.UUID
+	TerminationMeasureIDs []ids.MeasureID
 }
 
 func (c Closure) ReasonList() []ClosingReason {
@@ -45,7 +46,7 @@ func WithdrawableByOwner(status Status, reasons []ClosingReason) bool {
 	return status == Closing && len(reasons) == 1 && reasons[0].Kind == ClosedByOwner
 }
 
-func (c Closure) UndoneByRevoking(revoked []uuid.UUID) bool {
+func (c Closure) UndoneByRevoking(revoked []ids.MeasureID) bool {
 	for _, k := range c.Reasons {
 		if k != ClosedByTermination {
 			return false

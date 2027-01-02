@@ -11,6 +11,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
@@ -28,7 +29,7 @@ func (h *Admin) MarkReport(ctx context.Context, req *connect.Request[adminpb.Mar
 		return nil, err
 	}
 	msg := req.Msg
-	reportID, err := rpc.ParseUUID("report_id", msg.GetReportId())
+	reportID, err := rpc.ParseEntityUUID[ids.ReportID]("report_id", msg.GetReportId())
 	if err != nil {
 		return nil, err
 	}
@@ -54,7 +55,7 @@ func (h *Admin) ChangeCaseSeverity(ctx context.Context, req *connect.Request[adm
 		return nil, err
 	}
 	msg := req.Msg
-	id, err := rpc.ParseUUID("id", msg.GetId())
+	id, err := rpc.ParseEntityUUID[ids.CaseID]("id", msg.GetId())
 	if err != nil {
 		return nil, err
 	}
@@ -77,7 +78,7 @@ func (h *Admin) CreateCaseNote(ctx context.Context, req *connect.Request[adminpb
 	if err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseUUID("case_id", req.Msg.GetCaseId())
+	id, err := rpc.ParseEntityUUID[ids.CaseID]("case_id", req.Msg.GetCaseId())
 	if err != nil {
 		return nil, err
 	}
@@ -90,7 +91,7 @@ func (h *Admin) CreateCaseNote(ctx context.Context, req *connect.Request[adminpb
 
 func (h *Admin) ListCaseNotes(ctx context.Context, req *connect.Request[adminpb.ListCaseNotesRequest]) (*connect.Response[adminpb.ListCaseNotesResponse], error) {
 	msg := req.Msg
-	id, err := rpc.ParseUUID("case_id", msg.GetCaseId())
+	id, err := rpc.ParseEntityUUID[ids.CaseID]("case_id", msg.GetCaseId())
 	if err != nil {
 		return nil, err
 	}
@@ -119,7 +120,7 @@ func (h *Admin) CreateCaseInquiry(ctx context.Context, req *connect.Request[admi
 		return nil, err
 	}
 	msg := req.Msg
-	caseID, err := rpc.ParseUUID("case_id", msg.GetCaseId())
+	caseID, err := rpc.ParseEntityUUID[ids.CaseID]("case_id", msg.GetCaseId())
 	if err != nil {
 		return nil, err
 	}
@@ -139,7 +140,7 @@ func (h *Admin) CreateCaseInquiry(ctx context.Context, req *connect.Request[admi
 
 func (h *Admin) ListCaseInquiries(ctx context.Context, req *connect.Request[adminpb.ListCaseInquiriesRequest]) (*connect.Response[adminpb.ListCaseInquiriesResponse], error) {
 	msg := req.Msg
-	caseID, err := rpc.ParseUUID("case_id", msg.GetCaseId())
+	caseID, err := rpc.ParseEntityUUID[ids.CaseID]("case_id", msg.GetCaseId())
 	if err != nil {
 		return nil, err
 	}
@@ -168,7 +169,7 @@ func (h *Admin) RecordCaseInquiryReply(ctx context.Context, req *connect.Request
 		return nil, err
 	}
 	msg := req.Msg
-	id, err := rpc.ParseUUID("id", msg.GetId())
+	id, err := rpc.ParseEntityUUID[ids.CaseInquiryID]("id", msg.GetId())
 	if err != nil {
 		return nil, err
 	}
@@ -193,7 +194,7 @@ func (h *Admin) WithdrawCaseInquiry(ctx context.Context, req *connect.Request[ad
 	if err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseUUID("id", req.Msg.GetId())
+	id, err := rpc.ParseEntityUUID[ids.CaseInquiryID]("id", req.Msg.GetId())
 	if err != nil {
 		return nil, err
 	}

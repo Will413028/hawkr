@@ -18,7 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
-func (f *fixture) sellerReply(t *testing.T, accountID ids.AccountID, inquiryID uuid.UUID, body string, names ...string) (SellerInquiry, error) {
+func (f *fixture) sellerReply(t *testing.T, accountID ids.AccountID, inquiryID ids.CaseInquiryID, body string, names ...string) (SellerInquiry, error) {
 	t.Helper()
 	return f.module.ReplyToInquiry(context.Background(), ReplyToInquiryInput{
 		AccountID: accountID, InquiryID: inquiryID, Body: body, EvidenceTokens: f.secureFiles(t, sellerfixture.Uploader{AccountID: accountID}, names...),
@@ -52,7 +52,7 @@ func TestSellerCannotReadOrReplyToAnotherStoresInquiry(t *testing.T) {
 
 	_, err := f.module.AccountInquiry(ctx, stranger, i.ID)
 	wantKind(t, err, apperr.KindNotFound)
-	_, err = f.module.AccountInquiry(ctx, owner, uuid.NewV7())
+	_, err = f.module.AccountInquiry(ctx, owner, ids.New[ids.CaseInquiryID](uuid.NewV7))
 	wantKind(t, err, apperr.KindNotFound)
 	strangerToken := f.secureFiles(t, sellerfixture.Uploader{AccountID: stranger}, "doc")[0]
 	strangerAsset := sellerfixture.AssetIDOfToken(t, f.db, strangerToken)
@@ -223,33 +223,33 @@ func TestSellerInquiryListIsNewestFirstFilteredAndCounted(t *testing.T) {
 	mine := f.foodCase(t)
 	owner := mine.account
 	f.mustInquire(t, f.foodCase(t).ID)
-	var ids []uuid.UUID
+	var list []ids.CaseInquiryID
 	for n := range 4 {
 		f.advance(time.Hour)
 		id := mine.ID
 		if n > 0 {
 			id = f.reportTarget(t, productTarget(f.listedProduct(t, mine.storeID, fmt.Sprintf("商品%d", n))), policy.Counterfeit).Case.ID
 		}
-		ids = append(ids, f.mustInquire(t, id).Inquiry.ID)
+		list = append(list, f.mustInquire(t, id).Inquiry.ID)
 	}
-	_, err := f.sellerReply(t, owner, ids[0], "回覆")
+	_, err := f.sellerReply(t, owner, list[0], "回覆")
 	must(t, err)
-	_, err = f.withdraw(t, ids[1])
+	_, err = f.withdraw(t, list[1])
 	must(t, err)
 
 	all := f.sellerList(t, owner, nil)
-	got := make([]uuid.UUID, len(all.Items))
+	got := make([]ids.CaseInquiryID, len(all.Items))
 	for n, it := range all.Items {
 		got[n] = it.ID
 	}
-	if want := []uuid.UUID{ids[3], ids[2], ids[1], ids[0]}; !slices.Equal(got, want) || all.PendingReplyCount != 2 {
+	if want := []ids.CaseInquiryID{list[3], list[2], list[1], list[0]}; !slices.Equal(got, want) || all.PendingReplyCount != 2 {
 		t.Fatalf("got=%v pending=%d", got, all.PendingReplyCount)
 	}
-	for state, want := range map[InquiryState][]uuid.UUID{
-		InquiryStateOpen: {ids[3], ids[2]}, InquiryStateReplied: {ids[0]}, InquiryStateWithdrawn: {ids[1]},
+	for state, want := range map[InquiryState][]ids.CaseInquiryID{
+		InquiryStateOpen: {list[3], list[2]}, InquiryStateReplied: {list[0]}, InquiryStateWithdrawn: {list[1]},
 	} {
 		page := f.sellerList(t, owner, &state)
-		var have []uuid.UUID
+		var have []ids.CaseInquiryID
 		for _, it := range page.Items {
 			have = append(have, it.ID)
 		}

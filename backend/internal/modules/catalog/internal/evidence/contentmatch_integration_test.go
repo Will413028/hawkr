@@ -42,7 +42,7 @@ func TestSnapshotImagesAreHandedOverWithTheirSnapshot(t *testing.T) {
 	t.Parallel()
 	database := pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "catalog", Dir: os.DirFS("../../db/migrations")}))
 	chosen, skipped, blurry := ids.New[ids.AssetID](uuid.NewV7), ids.New[ids.AssetID](uuid.NewV7), ids.New[ids.AssetID](uuid.NewV7)
-	rootMeasureID, derivedMeasureID, productID, snapshotID := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	rootMeasureID, derivedMeasureID, productID, snapshotID := ids.New[ids.MeasureID](uuid.NewV7), ids.New[ids.MeasureID](uuid.NewV7), uuid.NewV7(), uuid.NewV7()
 	at := time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)
 	sharp, poor := int16(80), int16(49)
 	hash := func(first byte) []byte { h := pdq.Hash{first}; return h[:] }

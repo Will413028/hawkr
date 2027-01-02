@@ -43,7 +43,7 @@ func TestReleasingOneOfTwoOverlappingHoldsKeepsTheStore(t *testing.T) {
 	closedAt := f.now
 	byAccount := f.holdOrderAt(t, accountID, nil, 0)
 	byStore := f.holdOrderAt(t, accountID, &s.StoreID, 0)
-	if f.holdsOfHolder(t, byAccount.ID) != 1 || f.holdsOfHolder(t, byStore.ID) != 1 || f.storeHold(t, s.StoreID, "AUTHORITY_ORDER", byStore.ID) != 1 {
+	if f.holdsOfHolder(t, byAccount.ID.UUID()) != 1 || f.holdsOfHolder(t, byStore.ID.UUID()) != 1 || f.storeHold(t, s.StoreID, "AUTHORITY_ORDER", byStore.ID.UUID()) != 1 {
 		t.Fatal("指名帳號寫帳號一列、指名店家寫店家一列")
 	}
 	f.revokeOrder(t, byAccount)
@@ -54,7 +54,7 @@ func TestReleasingOneOfTwoOverlappingHoldsKeepsTheStore(t *testing.T) {
 		t.Fatal("還有店家的保存")
 	}
 	f.revokeOrder(t, f.orderOf(t, byStore.ID))
-	if f.holdsOfHolder(t, byStore.ID) != 0 {
+	if f.holdsOfHolder(t, byStore.ID.UUID()) != 0 {
 		t.Fatal("撤銷來函要刪掉它的保留列")
 	}
 	_, err = f.seller.PurgePII(ctx)
@@ -93,7 +93,7 @@ func TestSelfClosedStoreRetiresAtThirtyDaysDespiteATerminationOfTheAccount(t *te
 	must(t, err)
 	m := f.terminate(t, second.StoreID, seller.GroundOtherSerious)
 	f.effect(t, m)
-	if f.storeHold(t, old.StoreID, "MEASURE", m.ID) != 0 || f.storeHold(t, second.StoreID, "MEASURE", m.ID) != 1 {
+	if f.storeHold(t, old.StoreID, "MEASURE", m.ID.UUID()) != 0 || f.storeHold(t, second.StoreID, "MEASURE", m.ID.UUID()) != 1 {
 		t.Fatal("只有因終止關閉的店寫處分的保留")
 	}
 	f.now = closedAt.Add(seller.StoreRetireAfter + 11*24*time.Hour)
@@ -113,11 +113,11 @@ func TestASecondTerminationOfATerminationClosedStoreAddsItsOwnHold(t *testing.T)
 	}
 	f.now = f.now.Add(24 * time.Hour)
 	second := f.terminate(t, s.StoreID, seller.GroundOtherSerious)
-	if f.storeHold(t, s.StoreID, "MEASURE", second.ID) != 1 {
+	if f.storeHold(t, s.StoreID, "MEASURE", second.ID.UUID()) != 1 {
 		t.Fatal("已因終止關閉的店再成立終止要補一列")
 	}
 	f.revoke(t, first)
-	if f.holdsOfHolder(t, first.ID) != 0 || f.storeHold(t, s.StoreID, "MEASURE", second.ID) != 1 {
+	if f.holdsOfHolder(t, first.ID.UUID()) != 0 || f.storeHold(t, s.StoreID, "MEASURE", second.ID.UUID()) != 1 {
 		t.Fatal("撤銷只刪自己的保留")
 	}
 }
@@ -133,8 +133,8 @@ func TestEndingANoticeAtCloseLeavesNoHoldForIt(t *testing.T) {
 	if f.storeRow(t, s.StoreID).Status != seller.Closed {
 		t.Fatal("要已關店")
 	}
-	if f.holdsOfHolder(t, notice.ID) != 0 || f.storeHold(t, s.StoreID, "MEASURE", immediate.ID) != 1 {
-		t.Fatalf("notice=%d immediate=%d", f.holdsOfHolder(t, notice.ID), f.holdsOfHolder(t, immediate.ID))
+	if f.holdsOfHolder(t, notice.ID.UUID()) != 0 || f.storeHold(t, s.StoreID, "MEASURE", immediate.ID.UUID()) != 1 {
+		t.Fatalf("notice=%d immediate=%d", f.holdsOfHolder(t, notice.ID.UUID()), f.holdsOfHolder(t, immediate.ID.UUID()))
 	}
 }
 
@@ -167,7 +167,7 @@ func TestASourceAppealHoldsBothAccountsWithoutAnEnd(t *testing.T) {
 	f.effect(t, source)
 	f.now = f.now.Add(24 * time.Hour)
 	request := f.appeal(t, accountA, f.measureOf(t, source.ID), "異議").Appeal().ID
-	if f.storeHold(t, sA.StoreID, "APPEAL", request) != 1 || f.storeHold(t, sB.StoreID, "APPEAL", request) != 1 {
+	if f.storeHold(t, sA.StoreID, "APPEAL", request.UUID()) != 1 || f.storeHold(t, sB.StoreID, "APPEAL", request.UUID()) != 1 {
 		t.Fatal("申覆要保留本帳號與關聯帳號的店")
 	}
 	if f.countRows(t, "SELECT count(*) FROM preservation.holds WHERE holder_id = $1 AND until IS NULL", request) != 2 {
@@ -185,7 +185,7 @@ func TestACascadedRevocationReleasesTheClosedAppealsHold(t *testing.T) {
 	must(t, err)
 	f.now = f.now.Add(24 * time.Hour)
 	request := f.appeal(t, accountB, f.measureOf(t, linked.Measure.ID), "異議").Appeal().ID
-	if f.storeHold(t, sB.StoreID, "APPEAL", request) != 1 {
+	if f.storeHold(t, sB.StoreID, "APPEAL", request.UUID()) != 1 {
 		t.Fatal("申覆要保留關聯帳號的店")
 	}
 	f.revoke(t, source)
@@ -201,13 +201,13 @@ func TestDecidingAnAppealReleasesItsHold(t *testing.T) {
 	f.now = f.now.Add(24 * time.Hour)
 	appealed := f.appeal(t, accountID, f.measureOf(t, m.ID), "異議")
 	request := appealed.Appeal().ID
-	if f.storeHold(t, s.StoreID, "APPEAL", request) != 1 {
+	if f.storeHold(t, s.StoreID, "APPEAL", request.UUID()) != 1 {
 		t.Fatal("要有申覆的保留")
 	}
 	cur := f.measureOf(t, m.ID)
 	_, err := decideMeasureAppeal(context.Background(), f.module, m.ID, DecideAppealInput{Action: "test", AdminID: idfixture.Admin(9), ExpectedVersion: cur.Version, Outcome: RequestRejected, Reason: "不成立"})
 	must(t, err)
-	if f.holdsOfHolder(t, request) != 0 {
+	if f.holdsOfHolder(t, request.UUID()) != 0 {
 		t.Fatal("裁定之後刪掉申覆的保留")
 	}
 }
@@ -223,7 +223,7 @@ func TestALinkedTerminationAddedDuringAnAppealIsHeldToo(t *testing.T) {
 	appealed := f.appeal(t, accountA, f.measureOf(t, source.ID), "異議")
 	_, err := f.createTermination(sB.StoreID, seller.GroundLinkedAccount, func(in *CreateMeasureInput) { in.Termination.SourceMeasureID = &source.ID })
 	must(t, err)
-	if f.storeHold(t, sB.StoreID, "APPEAL", appealed.Appeal().ID) != 1 {
+	if f.storeHold(t, sB.StoreID, "APPEAL", appealed.Appeal().ID.UUID()) != 1 {
 		t.Fatal("申覆期間新增的關聯終止要補上來源申覆的保留")
 	}
 }
@@ -279,7 +279,7 @@ func TestRevokingALinkedTerminationWaitsForTheSourceAppealAndLeavesNoHold(t *tes
 	must(t, appealErr)
 	must(t, revokeErr)
 	request := submitted.Appeal().ID
-	if a, b := f.storeHold(t, sA.StoreID, "APPEAL", request), f.storeHold(t, sB.StoreID, "APPEAL", request); a != 1 || b != 0 {
+	if a, b := f.storeHold(t, sA.StoreID, "APPEAL", request.UUID()), f.storeHold(t, sB.StoreID, "APPEAL", request.UUID()); a != 1 || b != 0 {
 		t.Fatalf("撤銷後只留來源帳號的申覆保留：來源 %d、被關聯 %d", a, b)
 	}
 }
@@ -348,13 +348,13 @@ func TestEndingANoticeReleasesItsHoldOnAnEarlierTerminationClosedStore(t *testin
 	second, err := f.seller.Apply(ctx, validApply(accountID))
 	must(t, err)
 	notice := f.terminate(t, second.StoreID, seller.GroundNotice)
-	if f.storeHold(t, old.StoreID, "MEASURE", notice.ID) != 1 {
+	if f.storeHold(t, old.StoreID, "MEASURE", notice.ID.UUID()) != 1 {
 		t.Fatal("已因終止關閉的店要有新終止的保留")
 	}
 	f.now = f.now.Add(time.Hour)
 	_, err = sellerfixture.Close(ctx, f.db, f.seller, accountID)
 	must(t, err)
-	if f.holdsOfHolder(t, notice.ID) != 0 {
+	if f.holdsOfHolder(t, notice.ID.UUID()) != 0 {
 		t.Fatal("預告終止隨關店結束要刪掉它的保留")
 	}
 }
@@ -438,7 +438,7 @@ func TestAStoreOpenedWhileAnAppealIsPendingIsHeldUntilTheDecision(t *testing.T) 
 	must(t, err)
 	second, err := f.seller.Apply(ctx, validApply(accountID))
 	must(t, err)
-	if f.storeHold(t, second.StoreID, "APPEAL", request) != 1 {
+	if f.storeHold(t, second.StoreID, "APPEAL", request.UUID()) != 1 {
 		t.Fatal("申覆待處理時開的新店要有申覆的保留")
 	}
 	_, err = sellerfixture.Close(ctx, f.db, f.seller, accountID)
@@ -470,7 +470,7 @@ func TestAStoreClosedByANoticeTerminationIsHeldThroughTheAppealWindow(t *testing
 	if f.storeRow(t, s.StoreID).Status != seller.Closed || f.measureOf(t, notice.ID).EndsAt == nil {
 		t.Fatal("預告終止生效要關店並結束預告")
 	}
-	if f.storeHold(t, s.StoreID, "MEASURE", notice.ID) != 1 {
+	if f.storeHold(t, s.StoreID, "MEASURE", notice.ID.UUID()) != 1 {
 		t.Fatal("因預告終止而關的店要有處分的保留")
 	}
 	f.now = f.now.Add(seller.StoreRetireAfter + time.Hour)
@@ -496,14 +496,14 @@ func TestRevokingOnlyTheLinkedTerminationReleasesTheSourceAppealHold(t *testing.
 	res, err := f.createTermination(sB.StoreID, seller.GroundLinkedAccount, func(in *CreateMeasureInput) { in.Termination.SourceMeasureID = &source.ID })
 	must(t, err)
 	request := f.appeal(t, accountA, f.measureOf(t, source.ID), "異議").Appeal().ID
-	if f.storeHold(t, sA.StoreID, "APPEAL", request) != 1 || f.storeHold(t, sB.StoreID, "APPEAL", request) != 1 {
+	if f.storeHold(t, sA.StoreID, "APPEAL", request.UUID()) != 1 || f.storeHold(t, sB.StoreID, "APPEAL", request.UUID()) != 1 {
 		t.Fatal("來源申覆要保留兩個帳號的店")
 	}
 	f.revoke(t, f.measureOf(t, res.Measure.ID))
-	if f.storeHold(t, sB.StoreID, "APPEAL", request) != 0 {
+	if f.storeHold(t, sB.StoreID, "APPEAL", request.UUID()) != 0 {
 		t.Fatal("關聯終止撤銷後，不再保留關聯帳號的店")
 	}
-	if f.storeHold(t, sA.StoreID, "APPEAL", request) != 1 {
+	if f.storeHold(t, sA.StoreID, "APPEAL", request.UUID()) != 1 {
 		t.Fatal("來源申覆仍待處理，本帳號的店要繼續保留")
 	}
 }

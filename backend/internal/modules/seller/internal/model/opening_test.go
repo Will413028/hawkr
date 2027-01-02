@@ -9,6 +9,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -56,8 +57,8 @@ func TestOpeningBlockerMessagesAreTheApprovedSentences(t *testing.T) {
 }
 
 func TestOpeningBlockSeparatesTerminationFromSuspension(t *testing.T) {
-	suspension := EffectiveRestriction{SourceID: uuid.NewV7(), Kind: RestrictionSuspended}
-	termination := EffectiveRestriction{SourceID: uuid.NewV7(), Kind: RestrictionTerminated}
+	suspension := EffectiveRestriction{SourceID: ids.New[ids.MeasureID](uuid.NewV7), Kind: RestrictionSuspended}
+	termination := EffectiveRestriction{SourceID: ids.New[ids.MeasureID](uuid.NewV7), Kind: RestrictionTerminated}
 	if OpeningBlock(uitext.ZhTW, OpeningState{AccountActive: true, Sanctions: NoSanctions()}) != nil {
 		t.Fatal("沒有措施可以開店")
 	}
@@ -81,8 +82,8 @@ func TestOpeningBlockSeparatesTerminationFromSuspension(t *testing.T) {
 }
 
 func TestOpeningBlockersAreOrderedAndExact(t *testing.T) {
-	suspension := EffectiveRestriction{SourceID: uuid.NewV7(), Kind: RestrictionSuspended}
-	termination := EffectiveRestriction{SourceID: uuid.NewV7(), Kind: RestrictionTerminated}
+	suspension := EffectiveRestriction{SourceID: ids.New[ids.MeasureID](uuid.NewV7), Kind: RestrictionSuspended}
+	termination := EffectiveRestriction{SourceID: ids.New[ids.MeasureID](uuid.NewV7), Kind: RestrictionTerminated}
 	for name, tc := range map[string]struct {
 		in   OpeningState
 		want []OpeningBlocker

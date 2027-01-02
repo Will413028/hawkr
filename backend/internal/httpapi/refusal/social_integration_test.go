@@ -411,7 +411,7 @@ func (w *world) forumStage(t *testing.T) forumStage {
 	s.shown, s.gone = w.forumEntry(t, s.author, s.a.store), w.forumEntry(t, s.author, s.a.store)
 	err := w.d.InTx(context.Background(), func(ctx context.Context) error {
 		_, err := w.stack.Social.ApplyTakedown(ctx, contentaction.Takedown{
-			MeasureID: uuid.NewV7(), BuyerID: s.author.buyer, OccurredAt: time.Now(),
+			MeasureID: ids.New[ids.MeasureID](uuid.NewV7), BuyerID: s.author.buyer, OccurredAt: time.Now(),
 			Contents: []contentkind.ContentRef{{Kind: contentkind.ForumEntry, ID: parsed(t, s.gone.id)}},
 		})
 		return err

@@ -9,7 +9,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
-func ActiveMeasureIDs(ctx context.Context, q *store.Queries, accountID ids.AccountID, now time.Time) ([]uuid.UUID, error) {
+func ActiveMeasureIDs(ctx context.Context, q *store.Queries, accountID ids.AccountID, now time.Time) ([]ids.MeasureID, error) {
 	var account *ids.AccountID
 	if !accountID.IsZero() {
 		account = &accountID
@@ -18,10 +18,10 @@ func ActiveMeasureIDs(ctx context.Context, q *store.Queries, accountID ids.Accou
 	if idList == nil {
 		idList = []uuid.UUID{}
 	}
-	return idList, err
+	return ids.FromSlice[ids.MeasureID](idList), err
 }
 
-func ScheduledMeasureIDs(ctx context.Context, q *store.Queries, accountID ids.AccountID, now time.Time) ([]uuid.UUID, error) {
+func ScheduledMeasureIDs(ctx context.Context, q *store.Queries, accountID ids.AccountID, now time.Time) ([]ids.MeasureID, error) {
 	var account *ids.AccountID
 	if !accountID.IsZero() {
 		account = &accountID
@@ -30,5 +30,5 @@ func ScheduledMeasureIDs(ctx context.Context, q *store.Queries, accountID ids.Ac
 	if idList == nil {
 		idList = []uuid.UUID{}
 	}
-	return idList, err
+	return ids.FromSlice[ids.MeasureID](idList), err
 }

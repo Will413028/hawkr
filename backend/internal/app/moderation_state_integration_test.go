@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
@@ -32,7 +33,7 @@ func TestSecondProductTakedownIsRejectedAndTheFirstStillHides(t *testing.T) {
 	measure := f.takedown(storeID, p.ID)
 	err := f.d.InTx(ctx, func(ctx context.Context) error {
 		_, err := f.catalog.ApplyTakedown(ctx, contentaction.Takedown{
-			MeasureID: uuid.NewV7(), StoreID: storeID, AccountID: accountID, OccurredAt: f.now,
+			MeasureID: ids.New[ids.MeasureID](uuid.NewV7), StoreID: storeID, AccountID: accountID, OccurredAt: f.now,
 			Contents: []contentkind.ContentRef{{Kind: contentkind.Product, ID: p.ID.UUID()}}, EvidenceSnapshots: make(map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef),
 		})
 		return err

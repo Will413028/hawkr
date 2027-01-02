@@ -132,7 +132,7 @@ func TestConcurrentChatReportsShareOneSnapshotAndMediaCopy(t *testing.T) {
 func (f *fixture) cloneCase(t *testing.T, src Case) Case {
 	t.Helper()
 	ctx := context.Background()
-	id, reportID := uuid.NewV7(), uuid.NewV7()
+	id, reportID := ids.New[ids.CaseID](uuid.NewV7), uuid.NewV7()
 	now := f.clock()
 	f.exec(t, `INSERT INTO moderation.cases (id, target_kind, content_id, subject_buyer_id, subject_store_id, severity, due_at, opened_at)
 		SELECT $2, target_kind, content_id, subject_buyer_id, subject_store_id, severity, due_at, $3 FROM moderation.cases WHERE id = $1`, src.ID, id, now)
@@ -144,7 +144,7 @@ func (f *fixture) cloneCase(t *testing.T, src Case) Case {
 	return mustV[CaseDetail](t)(f.module.Case(ctx, id)).Case
 }
 
-func (f *fixture) revokedFindings(t *testing.T, caseID uuid.UUID) int {
+func (f *fixture) revokedFindings(t *testing.T, caseID ids.CaseID) int {
 	t.Helper()
 	return f.count(t, "SELECT count(*) FROM moderation.violations WHERE case_id = $1 AND status = 'REVOKED' AND revoked_reason = 'ADMIN_CORRECTION' AND revoked_by_admin_id = '00000000-0000-7000-8000-000000000009'", caseID)
 }

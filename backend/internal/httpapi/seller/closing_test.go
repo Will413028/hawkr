@@ -40,7 +40,7 @@ func closingApp(t *testing.T, payments *paymentModule, orders *closingOrders) *A
 }
 
 func TestGetMyStoreTellsWhyTheStoreIsClosingAndWhatIsStillOpen(t *testing.T) {
-	first, second := uuid.New(), uuid.New()
+	first, second := ids.New[ids.MeasureID](uuid.New), ids.New[ids.MeasureID](uuid.New)
 	owner, termination := model.ClosingReason{Kind: model.ClosedByOwner}, pb.StoreClosingKind_STORE_CLOSING_KIND_TERMINATION
 	for name, tc := range map[string]struct {
 		status  model.Status
@@ -98,7 +98,7 @@ func TestCancelMyStoreClosingWithdrawsForTheCallersAccount(t *testing.T) {
 }
 
 func TestAdminStoreListsEveryClosingReason(t *testing.T) {
-	measure := uuid.New()
+	measure := ids.New[ids.MeasureID](uuid.New)
 	out, err := newTestAdmin(&fakeAdminModule{}).toStore(model.Store{Status: model.Closing, ClosingReasons: []model.ClosingReason{
 		{Kind: model.ClosedByDeletion}, {Kind: model.ClosedByTermination, SourceID: measure},
 	}})

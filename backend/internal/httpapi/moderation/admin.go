@@ -40,13 +40,13 @@ import (
 
 type Cases interface {
 	Cases(ctx context.Context, f moderation.CaseFilter, after *moderation.CaseCursor, size int32) (moderation.CasePage, error)
-	Case(ctx context.Context, id uuid.UUID) (moderation.CaseDetail, error)
+	Case(ctx context.Context, id ids.CaseID) (moderation.CaseDetail, error)
 	CaseReports(ctx context.Context, in moderation.CaseReportListInput) (moderation.CaseReportPage, error)
 	DecideCase(ctx context.Context, in moderation.DecideInput) (moderation.CaseDetail, error)
 	ReportEntries(ctx context.Context, f moderation.ReportEntryFilter, after *moderation.ReportCursor, size int32) (moderation.ReportEntryPage, error)
 	CreatableMeasureKinds(ctx context.Context, c moderation.Case) ([]moderation.MeasureKind, error)
 	LiveBuyerAccountID(ctx context.Context, buyerID ids.BuyerID) (ids.AccountID, error)
-	ActiveTakedownOfContent(context.Context, contentkind.ContentRef) (*uuid.UUID, error)
+	ActiveTakedownOfContent(context.Context, contentkind.ContentRef) (*ids.MeasureID, error)
 }
 
 type Accounts interface {
@@ -229,7 +229,7 @@ func caseFilter(msg *adminpb.ListCasesRequest) (moderation.CaseFilter, string, e
 }
 
 func (h *Admin) GetCase(ctx context.Context, req *connect.Request[adminpb.GetCaseRequest]) (*connect.Response[adminpb.GetCaseResponse], error) {
-	id, err := rpc.ParseUUID("id", req.Msg.GetId())
+	id, err := rpc.ParseEntityUUID[ids.CaseID]("id", req.Msg.GetId())
 	if err != nil {
 		return nil, err
 	}
@@ -281,7 +281,7 @@ func (h *Admin) GetCase(ctx context.Context, req *connect.Request[adminpb.GetCas
 
 func (h *Admin) ListCaseReports(ctx context.Context, req *connect.Request[adminpb.ListCaseReportsRequest]) (*connect.Response[adminpb.ListCaseReportsResponse], error) {
 	msg := req.Msg
-	id, err := rpc.ParseUUID("case_id", msg.GetCaseId())
+	id, err := rpc.ParseEntityUUID[ids.CaseID]("case_id", msg.GetCaseId())
 	if err != nil {
 		return nil, err
 	}
@@ -307,7 +307,7 @@ func (h *Admin) DecideCase(ctx context.Context, req *connect.Request[adminpb.Dec
 		return nil, err
 	}
 	msg := req.Msg
-	id, err := rpc.ParseUUID("id", msg.GetId())
+	id, err := rpc.ParseEntityUUID[ids.CaseID]("id", msg.GetId())
 	if err != nil {
 		return nil, err
 	}
@@ -321,7 +321,7 @@ func (h *Admin) DecideCase(ctx context.Context, req *connect.Request[adminpb.Dec
 	}
 	paths := decideAction(msg, &in)
 	if ref := msg.GetMeasure().GetContentTakedown().GetSubmission(); ref != nil {
-		reportID, err := rpc.ParseUUID("measure.content_takedown.submission.report_id", ref.GetReportId())
+		reportID, err := rpc.ParseEntityUUID[ids.ReportID]("measure.content_takedown.submission.report_id", ref.GetReportId())
 		if err != nil {
 			return nil, err
 		}
@@ -502,7 +502,7 @@ func reportsPB(c moderation.Case, reports []moderation.Report) []*adminpb.CaseRe
 	return out
 }
 
-func reportAttachmentURI(reportID uuid.UUID, seq, position int32) string {
+func reportAttachmentURI(reportID ids.ReportID, seq, position int32) string {
 	return fmt.Sprintf("/api/files/admin/moderation/reports/%s/submissions/%d/evidence/%d", reportID, seq, position)
 }
 

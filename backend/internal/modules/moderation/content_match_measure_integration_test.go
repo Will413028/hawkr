@@ -10,6 +10,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
@@ -21,7 +22,7 @@ func TestContentMatchMeasureUsesContractBasisAndDerivesFromSource(t *testing.T) 
 	root := f.takedownTargetsWithCategory(t, s.StoreID, targetsOf([]contentkind.ContentRef{{Kind: contentkind.Post, ID: uuid.NewV7()}}), policy.Harassment)
 	created := record[MeasureCreated](f)
 	content := contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}
-	matchEventID := uuid.NewV7()
+	matchEventID := ids.New[ids.MatchEventID](uuid.NewV7)
 	in := CreateContentMatchMeasureInput{
 		MatchEventID: matchEventID, StoreID: s.StoreID, Statement: "內容比對命中",
 		DerivedFromMeasureID: root.ID, Takedown: ContentTakedown{Contents: targetsOf([]contentkind.ContentRef{content})},
@@ -70,7 +71,7 @@ func TestMeasuresLinkedSourceIndexExcludesContentMatchDerivations(t *testing.T) 
 	source := f.takedown(t, s.StoreID, []contentkind.ContentRef{{Kind: contentkind.Post, ID: uuid.NewV7()}})
 	create := func() Measure {
 		input := CreateContentMatchMeasureInput{
-			MatchEventID: uuid.NewV7(), StoreID: s.StoreID, Statement: "比對命中",
+			MatchEventID: ids.New[ids.MatchEventID](uuid.NewV7), StoreID: s.StoreID, Statement: "比對命中",
 			DerivedFromMeasureID: source.ID,
 			Takedown:             ContentTakedown{Contents: targetsOf([]contentkind.ContentRef{{Kind: contentkind.Post, ID: uuid.NewV7()}})},
 		}
@@ -100,7 +101,7 @@ func TestContentMatchReplayWithDifferentContentsReturnsRequestIDInvalidInput(t *
 	_, s := f.open(t)
 	root := f.takedownTargetsWithCategory(t, s.StoreID, targetsOf([]contentkind.ContentRef{{Kind: contentkind.Post, ID: uuid.NewV7()}}), policy.Harassment)
 	base := CreateContentMatchMeasureInput{
-		MatchEventID: uuid.NewV7(), StoreID: s.StoreID, Statement: "內容比對命中",
+		MatchEventID: ids.New[ids.MatchEventID](uuid.NewV7), StoreID: s.StoreID, Statement: "內容比對命中",
 		DerivedFromMeasureID: root.ID, Takedown: ContentTakedown{Contents: targetsOf([]contentkind.ContentRef{{Kind: contentkind.Post, ID: uuid.NewV7()}})},
 	}
 	create := func(in CreateContentMatchMeasureInput) error {
@@ -125,7 +126,7 @@ func TestConcurrentContentMatchMeasureUsesMatchEventIDAsGlobalIdempotencyKey(t *
 	_, secondStore := f.open(t)
 	root := f.takedown(t, firstStore.StoreID, []contentkind.ContentRef{{Kind: contentkind.Post, ID: uuid.NewV7()}})
 	created := record[MeasureCreated](f)
-	matchEventID := uuid.NewV7()
+	matchEventID := ids.New[ids.MatchEventID](uuid.NewV7)
 	inputs := []CreateContentMatchMeasureInput{
 		{MatchEventID: matchEventID, StoreID: firstStore.StoreID, Statement: "比對命中", DerivedFromMeasureID: root.ID, Takedown: ContentTakedown{Contents: targetsOf(takedownContents(1))}},
 		{MatchEventID: matchEventID, StoreID: secondStore.StoreID, Statement: "比對命中", DerivedFromMeasureID: root.ID, Takedown: ContentTakedown{Contents: targetsOf(takedownContents(1))}},

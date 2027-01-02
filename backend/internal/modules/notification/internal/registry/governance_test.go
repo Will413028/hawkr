@@ -41,7 +41,7 @@ func TestCaseClosedFanoutTellsMarkedReportersApartAndKeepsTheCaseResult(t *testi
 	for i, mark := range []string{"", ReportOutcomeInsufficient, ReportOutcomeDuplicate, ReportOutcomeAbusive} {
 		refs = append(refs, ReporterRef{Principal: BuyerPrincipal(idfixture.Buyer(int64(i + 1))), ReportID: exampleReportID, Mark: mark})
 	}
-	r := fakeResolver{reporters: map[uuid.UUID]map[model.Audience][]ReporterRef{caseID: {model.AudienceBuyer: refs}}}
+	r := fakeResolver{reporters: map[ids.CaseID]map[model.Audience][]ReporterRef{caseID: {model.AudienceBuyer: refs}}}
 	for decision, result := range map[string]string{ModerationOutcomeViolation: ReportOutcomeActionTaken, ModerationOutcomeNoViolation: ReportOutcomeNoViolation} {
 		page, err := entryOf(t, "moderation_case_closed_buyers").Spawn(context.Background(), r,
 			mustJSON(t, ModerationCaseClosedParams{CaseID: caseID, Outcome: decision, OccurredAt: exampleAt}), PageRequest{Limit: 10, OccurredAt: exampleAt})
@@ -59,7 +59,7 @@ func TestCaseClosedFanoutTellsMarkedReportersApartAndKeepsTheCaseResult(t *testi
 			}
 		}
 	}
-	bad := fakeResolver{reporters: map[uuid.UUID]map[model.Audience][]ReporterRef{caseID: {model.AudienceBuyer: {{Principal: BuyerPrincipal(idfixture.Buyer(1)), ReportID: exampleReportID, Mark: "OTHER"}}}}}
+	bad := fakeResolver{reporters: map[ids.CaseID]map[model.Audience][]ReporterRef{caseID: {model.AudienceBuyer: {{Principal: BuyerPrincipal(idfixture.Buyer(1)), ReportID: exampleReportID, Mark: "OTHER"}}}}}
 	if _, err := entryOf(t, "moderation_case_closed_buyers").Spawn(context.Background(), bad,
 		mustJSON(t, ModerationCaseClosedParams{CaseID: caseID, Outcome: ModerationOutcomeViolation, OccurredAt: exampleAt}), PageRequest{Limit: 10, OccurredAt: exampleAt}); err == nil {
 		t.Error("不認得的標記要失敗")
@@ -68,15 +68,15 @@ func TestCaseClosedFanoutTellsMarkedReportersApartAndKeepsTheCaseResult(t *testi
 
 func TestCaseClosedFanoutReadsOnlyItsSideAndPagesFromTheCursor(t *testing.T) {
 	caseID := exampleCaseID
-	r := fakeResolver{reporters: map[uuid.UUID]map[model.Audience][]ReporterRef{caseID: {
+	r := fakeResolver{reporters: map[ids.CaseID]map[model.Audience][]ReporterRef{caseID: {
 		model.AudienceBuyer: {
-			{Principal: BuyerPrincipal(idfixture.Buyer(7)), ReportID: uuid.MustParse("0190a000-0000-7000-8000-0000000000a1")},
-			{Principal: BuyerPrincipal(idfixture.Buyer(8)), ReportID: uuid.MustParse("0190a000-0000-7000-8000-0000000000a4")},
-			{Principal: BuyerPrincipal(idfixture.Buyer(12)), ReportID: uuid.MustParse("0190a000-0000-7000-8000-0000000000a6")},
+			{Principal: BuyerPrincipal(idfixture.Buyer(7)), ReportID: ids.MustParse[ids.ReportID]("0190a000-0000-7000-8000-0000000000a1")},
+			{Principal: BuyerPrincipal(idfixture.Buyer(8)), ReportID: ids.MustParse[ids.ReportID]("0190a000-0000-7000-8000-0000000000a4")},
+			{Principal: BuyerPrincipal(idfixture.Buyer(12)), ReportID: ids.MustParse[ids.ReportID]("0190a000-0000-7000-8000-0000000000a6")},
 		},
 		model.AudienceStore: {
-			{Principal: StorePrincipal(idfixture.Store(21)), ReportID: uuid.MustParse("0190a000-0000-7000-8000-0000000000a2")},
-			{Principal: StorePrincipal(idfixture.Store(22)), ReportID: uuid.MustParse("0190a000-0000-7000-8000-0000000000a3")},
+			{Principal: StorePrincipal(idfixture.Store(21)), ReportID: ids.MustParse[ids.ReportID]("0190a000-0000-7000-8000-0000000000a2")},
+			{Principal: StorePrincipal(idfixture.Store(22)), ReportID: ids.MustParse[ids.ReportID]("0190a000-0000-7000-8000-0000000000a3")},
 		},
 	}}}
 	params := mustJSON(t, ModerationCaseClosedParams{CaseID: caseID, Outcome: ModerationOutcomeViolation, OccurredAt: exampleAt})
@@ -115,7 +115,7 @@ func TestCaseClosedFanoutReadsOnlyItsSideAndPagesFromTheCursor(t *testing.T) {
 
 func TestCaseClosedFanoutRejectsAnUnknownOutcomeAndANonIncreasingReporter(t *testing.T) {
 	caseID := exampleCaseID
-	r := fakeResolver{reporters: map[uuid.UUID]map[model.Audience][]ReporterRef{caseID: {model.AudienceBuyer: {{Principal: BuyerPrincipal(idfixture.Buyer(7)), ReportID: exampleReportID}}}}}
+	r := fakeResolver{reporters: map[ids.CaseID]map[model.Audience][]ReporterRef{caseID: {model.AudienceBuyer: {{Principal: BuyerPrincipal(idfixture.Buyer(7)), ReportID: exampleReportID}}}}}
 	e := entryOf(t, "moderation_case_closed_buyers")
 	bad := mustJSON(t, ModerationCaseClosedParams{CaseID: caseID, Outcome: "OTHER", OccurredAt: exampleAt})
 	if _, err := e.Spawn(context.Background(), r, bad, PageRequest{Limit: 10}); !errors.Is(err, ErrBadParams) {
@@ -132,13 +132,13 @@ func TestCaseClosedFanoutRejectsAnUnknownOutcomeAndANonIncreasingReporter(t *tes
 
 type staleReporters struct{ fakeResolver }
 
-func (s staleReporters) CaseReporters(ctx context.Context, caseID uuid.UUID, audience model.Audience, _ uuid.UUID, limit int) ([]ReporterRef, error) {
+func (s staleReporters) CaseReporters(ctx context.Context, caseID ids.CaseID, audience model.Audience, _ uuid.UUID, limit int) ([]ReporterRef, error) {
 	return s.fakeResolver.CaseReporters(ctx, caseID, audience, uuid.Nil(), limit)
 }
 
 func TestModerationOutcomesMapToTheReportOutcomeCategories(t *testing.T) {
 	caseID := exampleCaseID
-	r := fakeResolver{reporters: map[uuid.UUID]map[model.Audience][]ReporterRef{caseID: {model.AudienceBuyer: {{Principal: BuyerPrincipal(idfixture.Buyer(7)), ReportID: exampleReportID}}}}}
+	r := fakeResolver{reporters: map[ids.CaseID]map[model.Audience][]ReporterRef{caseID: {model.AudienceBuyer: {{Principal: BuyerPrincipal(idfixture.Buyer(7)), ReportID: exampleReportID}}}}}
 	e := entryOf(t, "moderation_case_closed_buyers")
 	for outcome, want := range map[string]string{ModerationOutcomeViolation: ReportOutcomeActionTaken, ModerationOutcomeNoViolation: ReportOutcomeNoViolation} {
 		page, err := e.Spawn(context.Background(), r, mustJSON(t, ModerationCaseClosedParams{CaseID: caseID, Outcome: outcome, OccurredAt: exampleAt}), PageRequest{Limit: 10})
@@ -186,8 +186,8 @@ func TestExpandRejectsValuesThatHaveNoText(t *testing.T) {
 		params any
 	}{
 		"措施種類":        {"store_measure_issued", StoreMeasureIssuedParams{StoreID: idfixture.Store(11), MeasureID: exampleMeasureID, Kind: MeasureKindSuspension, OccurredAt: exampleAt}},
-		"請求種類":        {"store_measure_request_decided", StoreMeasureRequestDecidedParams{StoreID: idfixture.Store(11), MeasureID: exampleMeasureID, RequestID: exampleRequestID, RequestKind: "OTHER", OccurredAt: exampleAt}},
-		"詢問種類":        {"store_case_inquiry", StoreCaseInquiryParams{StoreID: idfixture.Store(11), InquiryID: exampleRequestID, Kind: "OTHER", DueAt: exampleDueAt, OccurredAt: exampleAt}},
+		"請求種類":        {"store_measure_request_decided", StoreMeasureRequestDecidedParams{StoreID: idfixture.Store(11), MeasureID: exampleMeasureID, RequestID: exampleMeasureRequestID, RequestKind: "OTHER", OccurredAt: exampleAt}},
+		"詢問種類":        {"store_case_inquiry", StoreCaseInquiryParams{StoreID: idfixture.Store(11), InquiryID: exampleInquiryID, Kind: "OTHER", DueAt: exampleDueAt, OccurredAt: exampleAt}},
 		"補件檔位":        {"payout_account_deadline", PayoutAccountDeadlineParams{StoreID: idfixture.Store(11), Deadline: exampleDueAt, Tier: "OTHER", OccurredAt: exampleAt}},
 		"重複沒有案件結果":    {"report_resolved", ReportResolvedParams{ReportID: exampleReportID, BuyerID: idfixture.Buyer(42), Outcome: ReportOutcomeDuplicate, OccurredAt: exampleAt}},
 		"濫用的案件結果不認得":  {"report_resolved", ReportResolvedParams{ReportID: exampleReportID, BuyerID: idfixture.Buyer(42), Outcome: ReportOutcomeAbusive, CaseOutcome: "OTHER", OccurredAt: exampleAt}},
@@ -213,7 +213,7 @@ func TestHiddenNoticeNeedsItsEnforcementAndDeadline(t *testing.T) {
 		t.Fatal(err)
 	}
 	noID, noDeadline := good, good
-	noID.EnforcementID, noDeadline.AppealDeadline = uuid.UUID{}, time.Time{}
+	noID.EnforcementID, noDeadline.AppealDeadline = ids.MeasureID{}, time.Time{}
 	for name, p := range map[string]ContentHiddenParams{"缺認定 ID": noID, "缺期限": noDeadline} {
 		if _, err := hidden.Render(uitext.EN, mustJSON(t, p)); err == nil {
 			t.Errorf("%s 應該組字失敗", name)

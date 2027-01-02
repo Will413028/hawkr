@@ -48,11 +48,11 @@ func TestTerminationShapesAgreeAcrossStateOfAndTheStateQueries(t *testing.T) {
 		{"停權：晚 1µs 才開始", "SUSPENSION", "", now.Add(us), at(time.Hour), false, StateScheduled},
 		{"停權：剛好開始", "SUSPENSION", "", now, at(time.Hour), false, StateActive},
 	}
-	measureIDs := make([]uuid.UUID, len(shapes))
+	measureIDs := make([]ids.MeasureID, len(shapes))
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
 		c := f.db.Conn(ctx)
 		for i, sh := range shapes {
-			measureIDs[i] = uuid.NewV7()
+			measureIDs[i] = ids.New[ids.MeasureID](uuid.NewV7)
 			account := idfixture.Account(int64(200000 + i))
 			var storeID ids.StoreID
 			if err := c.QueryRow(ctx, `INSERT INTO seller.stores (store_id, store_code, account_id, store_name, currency, created_at, updated_at) VALUES (uuidv7(), $1, $2, 'x', 'TWD', $3, $3) RETURNING store_id`,
@@ -90,7 +90,7 @@ func TestTerminationShapesAgreeAcrossStateOfAndTheStateQueries(t *testing.T) {
 	q := store.New(f.db.Conn(ctx))
 	effective, err := f.seller.EffectiveSanctions(ctx, now)
 	must(t, err)
-	restricted := map[uuid.UUID]bool{}
+	restricted := map[ids.MeasureID]bool{}
 	for _, sanctions := range effective {
 		for _, id := range sanctions.IDs() {
 			restricted[id] = true
@@ -98,7 +98,7 @@ func TestTerminationShapesAgreeAcrossStateOfAndTheStateQueries(t *testing.T) {
 	}
 	scheduledIDs, err := measure.ScheduledMeasureIDs(ctx, q, idfixture.Account(0), now)
 	must(t, err)
-	scheduled := map[uuid.UUID]bool{}
+	scheduled := map[ids.MeasureID]bool{}
 	for _, id := range scheduledIDs {
 		scheduled[id] = true
 	}
@@ -122,13 +122,13 @@ func TestTerminationShapesAgreeAcrossStateOfAndTheStateQueries(t *testing.T) {
 	state := StateEnded
 	page, err := f.module.AdminMeasures(ctx, AdminMeasureListInput{State: &state, PageSize: 100})
 	must(t, err)
-	endedWant := map[uuid.UUID]bool{}
+	endedWant := map[ids.MeasureID]bool{}
 	for i, sh := range shapes {
 		if sh.want == StateEnded {
 			endedWant[measureIDs[i]] = true
 		}
 	}
-	endedGot := map[uuid.UUID]bool{}
+	endedGot := map[ids.MeasureID]bool{}
 	for _, m := range page.Items {
 		endedGot[m.ID] = true
 	}

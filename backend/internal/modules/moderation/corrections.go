@@ -3,7 +3,6 @@ package moderation
 import (
 	"context"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -44,15 +43,15 @@ func (m *Module) SameImageSamples(ctx context.Context, subject SameImageSubject)
 	return m.measure.SameImageSamples(ctx, subject)
 }
 
-func (m *Module) ReviewSampleCorrections(ctx context.Context, reviewID uuid.UUID) ([]SampleCorrection, error) {
+func (m *Module) ReviewSampleCorrections(ctx context.Context, reviewID ids.MatchReviewID) ([]SampleCorrection, error) {
 	return m.measure.ReviewCorrections(ctx, reviewID)
 }
 
-func (m *Module) SampleCorrections(ctx context.Context, measureID uuid.UUID) ([]SampleCorrection, error) {
+func (m *Module) SampleCorrections(ctx context.Context, measureID ids.MeasureID) ([]SampleCorrection, error) {
 	return m.measure.Corrections(ctx, measureID)
 }
 
-func (m *Module) ViolatingImagesCleared(ctx context.Context, measureID uuid.UUID) (bool, error) {
+func (m *Module) ViolatingImagesCleared(ctx context.Context, measureID ids.MeasureID) (bool, error) {
 	return m.measure.ViolatingImagesCleared(ctx, measureID)
 }
 

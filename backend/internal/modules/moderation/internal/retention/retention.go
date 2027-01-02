@@ -60,7 +60,8 @@ var expiredReportHolds = platformretention.Policy[purgeRow]{
 var eraseReporterHolds = platformretention.Policy[ids.AccountID]{Job: "moderation.erase_reporter", Accounts: platformretention.Self[ids.AccountID]}
 
 type purgeRow struct {
-	id, caseID    uuid.UUID
+	id            ids.ReportID
+	caseID        ids.CaseID
 	reporterBuyer *ids.BuyerID
 	reporterStore *ids.StoreID
 	subjectBuyer  *ids.BuyerID
@@ -73,7 +74,7 @@ func (s *Service) PurgeExpiredReports(ctx context.Context) error {
 		func(ctx context.Context, after uuid.UUID) ([]purgeRow, error) {
 			return s.lockPurgeRows(ctx, closedBy, after)
 		},
-		func(r purgeRow) uuid.UUID { return r.id },
+		func(r purgeRow) uuid.UUID { return r.id.UUID() },
 		s.purgeClearable)
 	if err != nil {
 		return fmt.Errorf("moderation：清除過期的檢舉資料：%w", err)
@@ -87,14 +88,14 @@ func (s *Service) lockPurgeRows(ctx context.Context, closedBy time.Time, after u
 	if err != nil || len(candidates) == 0 {
 		return nil, err
 	}
-	idList, caseIDs := make([]uuid.UUID, len(candidates)), make([]uuid.UUID, len(candidates))
+	idList, caseIDs := make([]ids.ReportID, len(candidates)), make([]ids.CaseID, len(candidates))
 	for i, c := range candidates {
 		idList[i], caseIDs[i] = c.ID, c.CaseID
 	}
-	if _, err := q.LockCasesByID(ctx, caseIDs); err != nil {
+	if _, err := q.LockCasesByID(ctx, ids.UUIDs(caseIDs)); err != nil {
 		return nil, err
 	}
-	locked, err := q.LockPurgeReports(ctx, idList)
+	locked, err := q.LockPurgeReports(ctx, ids.UUIDs(idList))
 	if err != nil {
 		return nil, err
 	}
@@ -106,7 +107,7 @@ func (s *Service) lockPurgeRows(ctx context.Context, closedBy time.Time, after u
 }
 
 func (s *Service) purgeClearable(ctx context.Context, free, held []purgeRow) (int64, error) {
-	var caseIDs []uuid.UUID
+	var caseIDs []ids.CaseID
 	for _, r := range slices.Concat(free, held) {
 		caseIDs = append(caseIDs, r.caseID)
 	}
@@ -118,7 +119,7 @@ func (s *Service) purgeClearable(ctx context.Context, free, held []purgeRow) (in
 		return 0, err
 	}
 	now := s.d.Now().UTC()
-	var idList []uuid.UUID
+	var idList []ids.ReportID
 	for i, r := range slices.Concat(free, held) {
 		clock := clocks[r.caseID]
 		clock.LegalHold = i >= len(free)
@@ -130,17 +131,17 @@ func (s *Service) purgeClearable(ctx context.Context, free, held []purgeRow) (in
 		return 0, nil
 	}
 	q := store.New(s.d.DB.Conn(ctx))
-	if _, err := q.ClearDescriptionsByID(ctx, store.ClearDescriptionsByIDParams{Now: now, Ids: idList}); err != nil {
+	if _, err := q.ClearDescriptionsByID(ctx, store.ClearDescriptionsByIDParams{Now: now, Ids: ids.UUIDs(idList)}); err != nil {
 		return 0, err
 	}
-	assets, err := q.ClearEvidenceByID(ctx, store.ClearEvidenceByIDParams{Now: now, Ids: idList})
+	assets, err := q.ClearEvidenceByID(ctx, store.ClearEvidenceByIDParams{Now: now, Ids: ids.UUIDs(idList)})
 	if err != nil {
 		return 0, err
 	}
 	if err := s.d.Media.MarkDeleted(ctx, ids.FromSlice[ids.AssetID](assets)); err != nil {
 		return 0, err
 	}
-	if _, err := q.DeleteReportRequestsByReport(ctx, idList); err != nil {
+	if _, err := q.DeleteReportRequestsByReport(ctx, ids.UUIDs(idList)); err != nil {
 		return 0, err
 	}
 	return int64(len(idList)), nil

@@ -97,7 +97,7 @@ func TestReportListEntriesCarryNoReporter(t *testing.T) {
 }
 
 func TestListCasesPageTokensDoNotCrossCategoryOrSeverityFilters(t *testing.T) {
-	f := &fakeCases{page: moderation.CasePage{Next: &moderation.CaseCursor{At: time.Date(2026, 11, 1, 3, 0, 0, 0, time.UTC), ID: uuid.New()}}}
+	f := &fakeCases{page: moderation.CasePage{Next: &moderation.CaseCursor{At: time.Date(2026, 11, 1, 3, 0, 0, 0, time.UTC), ID: ids.New[ids.CaseID](uuid.New)}}}
 	c := newAdminEnv(t, f)
 	first, err := c.ListCases(context.Background(), connect.NewRequest(&adminpb.ListCasesRequest{}))
 	if err != nil {
@@ -125,7 +125,7 @@ func TestGetCaseCarriesTheAccountOfABuyerSubjectOnly(t *testing.T) {
 		"買家對不到帳號":  {idfixture.Buyer(5), idfixture.Account(0), "", 1},
 		"店家案件沒有買家": {ids.BuyerID{}, idfixture.Account(77), "", 0},
 	} {
-		f := &fakeCases{accountID: tc.account, detail: moderation.CaseDetail{Case: moderation.Case{ID: uuid.New(), SubjectBuyerID: tc.subject}}}
+		f := &fakeCases{accountID: tc.account, detail: moderation.CaseDetail{Case: moderation.Case{ID: ids.New[ids.CaseID](uuid.New), SubjectBuyerID: tc.subject}}}
 		got, err := newAdminEnv(t, f).GetCase(context.Background(), connect.NewRequest(&adminpb.GetCaseRequest{Id: f.detail.Case.ID.String()}))
 		if err != nil {
 			t.Fatalf("%s：%v", name, err)
@@ -161,7 +161,7 @@ func TestListMeasuresPassesTheSubjectKindAndBindsItToThePageToken(t *testing.T) 
 		return rpc.FilterScope(moderationv1connect.ModerationAdminServiceListMeasuresProcedure, "", "", "MEASURE_STATE_UNSPECIFIED",
 			"MEASURE_BASIS_UNSPECIFIED", "MEASURE_REQUEST_STATE_UNSPECIFIED", "MEASURE_REQUEST_KIND_UNSPECIFIED", "false", "", "", kind.String())
 	}
-	token := rpc.TokenFor(scope(socialpb.ActorKind_ACTOR_KIND_STORE), &moderation.MeasureCursor{SortAt: governanceNow, ID: uuid.New()})
+	token := rpc.TokenFor(scope(socialpb.ActorKind_ACTOR_KIND_STORE), &moderation.MeasureCursor{SortAt: governanceNow, ID: ids.New[ids.MeasureID](uuid.New)})
 	if err := list(&adminpb.ListMeasuresRequest{PageToken: token, SubjectKind: socialpb.ActorKind_ACTOR_KIND_STORE}); err != nil {
 		t.Fatal(err)
 	}

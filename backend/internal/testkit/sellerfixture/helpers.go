@@ -162,7 +162,7 @@ func AssetIDOfToken(t testing.TB, d *db.DB, token string) ids.AssetID {
 	return assetID
 }
 
-func ActiveEvidenceAssets(t testing.TB, d *db.DB, query string, inquiryID uuid.UUID) int {
+func ActiveEvidenceAssets(t testing.TB, d *db.DB, query string, inquiryID ids.CaseInquiryID) int {
 	t.Helper()
 	rows, err := d.Conn(context.Background()).Query(context.Background(), query, inquiryID)
 	if err != nil {

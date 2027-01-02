@@ -33,17 +33,17 @@ func CorrectionEntryValues() []CorrectionEntry {
 
 type CorrectionInput struct {
 	Reason        CorrectionReason
-	SeenSampleIDs []uuid.UUID
+	SeenSampleIDs []ids.BankEntryID
 }
 
 type SameImageSubject struct {
-	MeasureID uuid.UUID
-	ReviewID  uuid.UUID
+	MeasureID ids.MeasureID
+	ReviewID  ids.MatchReviewID
 }
 
 type SameImageSample struct {
-	SampleID        uuid.UUID
-	SourceMeasureID uuid.UUID
+	SampleID        ids.BankEntryID
+	SourceMeasureID ids.MeasureID
 	StoreID         ids.StoreID
 	StoreName       string
 	Snapshot        contentkind.EvidenceSnapshotRef
@@ -54,10 +54,10 @@ type SameImageSample struct {
 }
 
 type SampleCorrection struct {
-	ID                   uuid.UUID
+	ID                   ids.MatchCorrectionID
 	Entry                CorrectionEntry
 	Reason               CorrectionReason
-	DisabledSampleIDs    []uuid.UUID
+	DisabledSampleIDs    []ids.BankEntryID
 	ReactivatableSamples int
 	AdminID              ids.AdminID
 	CreatedAt            time.Time
@@ -71,7 +71,7 @@ func (c SampleCorrection) CanReactivate() bool {
 
 type ReactivateSamplesInput struct {
 	Action       string
-	CorrectionID uuid.UUID
+	CorrectionID ids.MatchCorrectionID
 	AdminID      ids.AdminID
 }
 
@@ -83,17 +83,17 @@ type CorrectionStats struct {
 }
 
 type ContentRematchArgs struct {
-	CorrectionID uuid.UUID        `json:"correction_id"`
-	AfterKind    contentkind.Kind `json:"after_kind,omitempty"`
-	AfterID      uuid.UUID        `json:"after_id,omitzero"`
+	CorrectionID ids.MatchCorrectionID `json:"correction_id"`
+	AfterKind    contentkind.Kind      `json:"after_kind,omitempty"`
+	AfterID      uuid.UUID             `json:"after_id,omitzero"`
 }
 
 func (ContentRematchArgs) Kind() string { return "moderation.rematch_content" }
 
 type ContentReassessArgs struct {
-	CorrectionID uuid.UUID        `json:"correction_id"`
-	ContentKind  contentkind.Kind `json:"content_kind"`
-	ContentID    uuid.UUID        `json:"content_id"`
+	CorrectionID ids.MatchCorrectionID `json:"correction_id"`
+	ContentKind  contentkind.Kind      `json:"content_kind"`
+	ContentID    uuid.UUID             `json:"content_id"`
 }
 
 func (ContentReassessArgs) Kind() string { return "moderation.reassess_content" }

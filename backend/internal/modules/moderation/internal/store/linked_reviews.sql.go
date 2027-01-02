@@ -20,7 +20,7 @@ ON CONFLICT DO NOTHING
 `
 
 type MarkLinkedAccountReviewedParams struct {
-	MeasureID uuid.UUID
+	MeasureID ids.MeasureID
 	AccountID ids.AccountID
 	Now       time.Time
 	AdminID   ids.AdminID
@@ -51,7 +51,7 @@ type MeasureLinkedReviewsRow struct {
 	ReviewedAt time.Time
 }
 
-func (q *Queries) MeasureLinkedReviews(ctx context.Context, measureID uuid.UUID) ([]MeasureLinkedReviewsRow, error) {
+func (q *Queries) MeasureLinkedReviews(ctx context.Context, measureID ids.MeasureID) ([]MeasureLinkedReviewsRow, error) {
 	rows, err := q.db.Query(ctx, measureLinkedReviews, measureID)
 	if err != nil {
 		return nil, err

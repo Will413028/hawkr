@@ -125,11 +125,11 @@ func (s *Service) LockTarget(ctx context.Context, in FreezeInput) (Target, error
 	return Target{tx: tx, row: row, accountID: in.AccountID, capturedAt: in.CapturedAt}, nil
 }
 
-func (s *Service) FreezeReport(ctx context.Context, current Target, caseID uuid.UUID) (Snapshot, error) {
+func (s *Service) FreezeReport(ctx context.Context, current Target, caseID ids.CaseID) (Snapshot, error) {
 	if tx, ok := db.TxFrom(ctx); !ok || current.tx != tx {
 		return Snapshot{}, errors.New("seller: evidence freeze requires the transaction that locked the target")
 	}
-	if caseID == uuid.Nil() {
+	if caseID.IsZero() {
 		return Snapshot{}, errors.New("seller: report capture returned an empty case id")
 	}
 	row := current.row
@@ -143,8 +143,8 @@ func (s *Service) FreezeReport(ctx context.Context, current Target, caseID uuid.
 		return Snapshot{}, err
 	}
 	hash := sha256.Sum256(hashInput)
-	holder := preservation.Holder{Kind: preservation.HolderReportCase, ID: caseID}
-	key := store.LockEvidenceSnapshotByHashParams{CaptureID: caseID, StoreID: row.StoreID.UUID(), ContentSha256: hash[:]}
+	holder := preservation.Holder{Kind: preservation.HolderReportCase, ID: caseID.UUID()}
+	key := store.LockEvidenceSnapshotByHashParams{CaptureID: caseID.UUID(), StoreID: row.StoreID.UUID(), ContentSha256: hash[:]}
 	q := s.q(ctx)
 	existing, err := q.LockEvidenceSnapshotByHash(ctx, key)
 	if err == nil {
@@ -177,7 +177,7 @@ func (s *Service) FreezeReport(ctx context.Context, current Target, caseID uuid.
 	}
 	id := s.newID()
 	inserted, err := q.InsertEvidenceSnapshot(ctx, store.InsertEvidenceSnapshotParams{
-		ID: id, CaptureID: caseID, StoreID: row.StoreID.UUID(), CapturedAt: current.capturedAt.UTC(),
+		ID: id, CaptureID: caseID.UUID(), StoreID: row.StoreID.UUID(), CapturedAt: current.capturedAt.UTC(),
 		Content: encoded, ContentSha256: hash[:], CreatedAt: s.now().UTC(),
 	})
 	if err != nil {

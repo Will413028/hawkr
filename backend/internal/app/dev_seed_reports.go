@@ -65,7 +65,7 @@ func seedDevReports(ctx context.Context, c *sellerCommand, out io.Writer) error 
 	if err := seedDevReport(ctx, shared, serve.Moderation, devSeedBuyerAccountA, moderation.Target{Kind: moderation.TargetProduct, ContentID: productID.UUID()}, policy.MisleadingInfo, "商品標示與實物不符。", nil); err != nil {
 		return fmt.Errorf("寫入種子商品檢舉：%w", err)
 	}
-	var caseID uuid.UUID
+	var caseID ids.CaseID
 	if err := seedDevReport(ctx, shared, serve.Moderation, devSeedBuyerAccountB, moderation.Target{Kind: moderation.TargetStore, StoreID: devSeedStoreA}, policy.Fraud, "店家要求場外匯款。", &caseID); err != nil {
 		return fmt.Errorf("寫入種子店家檢舉：%w", err)
 	}
@@ -80,7 +80,7 @@ func seedDevReports(ctx context.Context, c *sellerCommand, out io.Writer) error 
 	return err
 }
 
-func seedDevReport(ctx context.Context, shared *assembly.Modules, reports *moderation.Module, account ids.AccountID, target moderation.Target, category policy.Category, description string, caseID *uuid.UUID) error {
+func seedDevReport(ctx context.Context, shared *assembly.Modules, reports *moderation.Module, account ids.AccountID, target moderation.Target, category policy.Category, description string, caseID *ids.CaseID) error {
 	profile, err := shared.Buyer.Profile(ctx, account)
 	if err != nil {
 		return err

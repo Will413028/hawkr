@@ -25,7 +25,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-func (f *fixture) measureSnapshotID(t *testing.T, measureID uuid.UUID, kind string) uuid.UUID {
+func (f *fixture) measureSnapshotID(t *testing.T, measureID ids.MeasureID, kind string) uuid.UUID {
 	t.Helper()
 	for content, ref := range f.takedownEvidence[measureID] {
 		if content.Kind == contentkind.Kind(kind) && ref.OwnerKind == contentkind.EvidenceOwnerSocial {
@@ -44,7 +44,7 @@ func (f *fixture) retainUntil(t *testing.T, snapshotID uuid.UUID, holderKind pre
 	return got
 }
 
-func (f *fixture) registerPostImages(t *testing.T, storeID ids.StoreID, measureID uuid.UUID, posts ...uuid.UUID) {
+func (f *fixture) registerPostImages(t *testing.T, storeID ids.StoreID, measureID ids.MeasureID, posts ...uuid.UUID) {
 	t.Helper()
 	ctx := context.Background()
 	for _, postID := range posts {
@@ -67,15 +67,15 @@ func (f *fixture) registerPostImages(t *testing.T, storeID ids.StoreID, measureI
 	}
 }
 
-func (f *fixture) snapshotBodies(t *testing.T, measureID uuid.UUID) map[string]string {
+func (f *fixture) snapshotBodies(t *testing.T, measureID ids.MeasureID) map[string]string {
 	t.Helper()
-	ids := []uuid.UUID{}
+	list := []uuid.UUID{}
 	for _, ref := range f.takedownEvidence[measureID] {
 		if ref.OwnerKind == contentkind.EvidenceOwnerSocial {
-			ids = append(ids, ref.SnapshotID)
+			list = append(list, ref.SnapshotID)
 		}
 	}
-	snapshots := mustV[[]social.EvidenceSnapshot](t)(f.module.EvidenceSnapshotsByIDs(context.Background(), ids))
+	snapshots := mustV[[]social.EvidenceSnapshot](t)(f.module.EvidenceSnapshotsByIDs(context.Background(), list))
 	out := map[string]string{}
 	for _, r := range snapshots {
 		out[string(r.Kind)] = r.Content.Body
@@ -115,7 +115,7 @@ func TestSocialTakedownSnapshotWrittenByOwnerInMeasureTransaction(t *testing.T) 
 	}
 	for _, kind := range []string{"POST", "COMMENT", "FORUM_ENTRY"} {
 		snapshotID := f.measureSnapshotID(t, id, kind)
-		if f.retainUntil(t, snapshotID, preservation.HolderMeasure, id) != nil {
+		if f.retainUntil(t, snapshotID, preservation.HolderMeasure, id.UUID()) != nil {
 			t.Errorf("%s：措施生效中的快照應有 indefinite MEASURE hold", kind)
 		}
 	}
@@ -213,7 +213,7 @@ func TestRetentionUsesLatestApplicableReason(t *testing.T) {
 	snapshotID := f.measureSnapshotID(t, first, "POST")
 	registry := preservation.New(preservation.Deps{DB: f.db, Now: f.clock})
 	must(t, f.db.InTx(context.Background(), func(ctx context.Context) error {
-		return registry.Release(ctx, preservation.OwnerSocial, preservation.Holder{Kind: preservation.HolderMeasure, ID: first})
+		return registry.Release(ctx, preservation.OwnerSocial, preservation.Holder{Kind: preservation.HolderMeasure, ID: first.UUID()})
 	}))
 	measureOne, measureTwo := uuid.NewV7(), uuid.NewV7()
 	firstUntil := f.clock().Add(retention.Period(retention.Appeal))
@@ -262,7 +262,7 @@ func TestStoreRetirementQueuesContentPurgeWithoutChangingEvidenceHold(t *testing
 	if got := f.jobs.kinds(); len(got) != 1 || got[0] != "social.purge_store_content" {
 		t.Fatalf("退場事件仍要排社群內容清除 job：%v", got)
 	}
-	if got := f.retainUntil(t, snapshotID, preservation.HolderMeasure, held); got != nil {
+	if got := f.retainUntil(t, snapshotID, preservation.HolderMeasure, held.UUID()); got != nil {
 		t.Fatalf("social StoreRetired 不更新 owner evidence hold：%v", got)
 	}
 	must(t, f.module.PurgeStoreContent(ctx, w.storeID))

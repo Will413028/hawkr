@@ -1165,7 +1165,7 @@ func sanctionsOf(suspended bool) *seller.Sanctions {
 		return seller.NoSanctions()
 	}
 	ground := seller.RiskFraud
-	return seller.SanctionedBy(seller.EffectiveRestriction{Kind: seller.RestrictionSuspended, SourceID: uuid.NewV7(), Basis: "RISK", RiskGround: &ground})
+	return seller.SanctionedBy(seller.EffectiveRestriction{Kind: seller.RestrictionSuspended, SourceID: ids.New[ids.MeasureID](uuid.NewV7), Basis: "RISK", RiskGround: &ground})
 }
 
 func TestIncompleteCapabilitySetsAreRejectedAtGrantUpdateAndStart(t *testing.T) {

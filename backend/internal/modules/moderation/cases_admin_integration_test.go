@@ -33,7 +33,7 @@ func (f *fixture) allUnifiedCases(t *testing.T, filter CaseFilter, size int32) [
 	}
 }
 
-func (f *fixture) markReport(t *testing.T, c Case, reportID uuid.UUID, mark ReportMark) (CaseDetail, error) {
+func (f *fixture) markReport(t *testing.T, c Case, reportID ids.ReportID, mark ReportMark) (CaseDetail, error) {
 	t.Helper()
 	in := MarkReportInput{ReportID: reportID, Version: c.Version, Actor: adminaudit.Actor{AdminID: idfixture.Admin(31), Action: "/test/Mark"}}
 	if mark != "" {
@@ -42,7 +42,7 @@ func (f *fixture) markReport(t *testing.T, c Case, reportID uuid.UUID, mark Repo
 	return f.module.MarkReport(context.Background(), in)
 }
 
-func (f *fixture) mustMark(t *testing.T, c Case, reportID uuid.UUID, mark ReportMark) reportedCase {
+func (f *fixture) mustMark(t *testing.T, c Case, reportID ids.ReportID, mark ReportMark) reportedCase {
 	t.Helper()
 	d, err := f.markReport(t, c, reportID, mark)
 	must(t, err)
@@ -76,7 +76,7 @@ func (f *fixture) changeSeverity(t *testing.T, c Case, severity policy.Severity,
 	})
 }
 
-func reportOfCase(t *testing.T, d reportedCase, reportID uuid.UUID) int {
+func reportOfCase(t *testing.T, d reportedCase, reportID ids.ReportID) int {
 	t.Helper()
 	i := slices.IndexFunc(d.Reports, func(r Report) bool { return r.ID == reportID })
 	if i < 0 {
@@ -85,14 +85,14 @@ func reportOfCase(t *testing.T, d reportedCase, reportID uuid.UUID) int {
 	return i
 }
 
-func (f *fixture) caseDetail(t *testing.T, id uuid.UUID) reportedCase {
+func (f *fixture) caseDetail(t *testing.T, id ids.CaseID) reportedCase {
 	t.Helper()
 	d, err := f.module.Case(context.Background(), id)
 	must(t, err)
 	return f.withReports(t, d)
 }
 
-func (f *fixture) reporterOutcome(t *testing.T, reporter ids.BuyerID, reportID uuid.UUID) Outcome {
+func (f *fixture) reporterOutcome(t *testing.T, reporter ids.BuyerID, reportID ids.ReportID) Outcome {
 	t.Helper()
 	r, err := f.module.MyReport(context.Background(), reporter, reportID)
 	must(t, err)
@@ -103,7 +103,7 @@ type markedCase struct {
 	Case
 	storeID  ids.StoreID
 	reporter ids.BuyerID
-	report   uuid.UUID
+	report   ids.ReportID
 }
 
 func (f *fixture) markedCase(t *testing.T) markedCase {
@@ -143,7 +143,7 @@ func TestMarkReportIsAuditedVersionedAndClearable(t *testing.T) {
 	}
 	_, err = f.markReport(t, cleared.Case, c.report, ReportMark("SPAM"))
 	wantKind(t, err, apperr.KindInvalidInput)
-	_, err = f.markReport(t, cleared.Case, uuid.NewV7(), MarkAbusive)
+	_, err = f.markReport(t, cleared.Case, ids.New[ids.ReportID](uuid.NewV7), MarkAbusive)
 	wantKind(t, err, apperr.KindNotFound)
 	decided, err := f.decideNone(t, cleared.Case)
 	must(t, err)
@@ -248,10 +248,10 @@ func TestMyReportsKeepTheNamesFrozenAtSubmissionAndHideTheNoteUntilDecided(t *te
 	f.exec(t, "UPDATE seller.stores SET store_name = '新店名' WHERE store_id = $1", storeID)
 	f.exec(t, "UPDATE catalog.products SET title = '新商品名' WHERE id = $1", product)
 
-	items := func() map[uuid.UUID]ReportItem {
+	items := func() map[ids.ReportID]ReportItem {
 		page, err := f.module.MyReports(ctx, reporter, nil, 10)
 		must(t, err)
-		out := map[uuid.UUID]ReportItem{}
+		out := map[ids.ReportID]ReportItem{}
 		for _, it := range page.Items {
 			out[it.Report.ID] = it
 		}
@@ -362,8 +362,8 @@ func TestCaseNotesAreAppendOnlyAndDoNotBumpTheCase(t *testing.T) {
 		}
 		cursor = page.Next
 	}
-	sorted := func(ids []uuid.UUID) []uuid.UUID {
-		out := slices.Clone(ids)
+	sorted := func(list []uuid.UUID) []uuid.UUID {
+		out := slices.Clone(list)
 		slices.SortFunc(out, uuid.UUID.Compare)
 		return out
 	}
@@ -374,9 +374,9 @@ func TestCaseNotesAreAppendOnlyAndDoNotBumpTheCase(t *testing.T) {
 		_, err := f.module.CreateCaseNote(ctx, CreateCaseNoteInput{CaseID: c.ID, AdminID: idfixture.Admin(1), Action: "/test/Note", Body: body})
 		wantKind(t, err, apperr.KindInvalidInput)
 	}
-	_, err := f.module.CreateCaseNote(ctx, CreateCaseNoteInput{CaseID: uuid.NewV7(), AdminID: idfixture.Admin(1), Action: "/test/Note", Body: "x"})
+	_, err := f.module.CreateCaseNote(ctx, CreateCaseNoteInput{CaseID: ids.New[ids.CaseID](uuid.NewV7), AdminID: idfixture.Admin(1), Action: "/test/Note", Body: "x"})
 	wantKind(t, err, apperr.KindNotFound)
-	_, err = f.module.CaseNotes(ctx, CaseNoteListInput{CaseID: uuid.NewV7()})
+	_, err = f.module.CaseNotes(ctx, CaseNoteListInput{CaseID: ids.New[ids.CaseID](uuid.NewV7)})
 	wantKind(t, err, apperr.KindNotFound)
 }
 
@@ -384,7 +384,7 @@ func TestCaseListPagesByDeadlineAndByOpeningWithoutGapsOrRepeats(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	var stores []ids.StoreID
-	want := map[uuid.UUID]Case{}
+	want := map[ids.CaseID]Case{}
 	for i := range 7 {
 		if i%3 != 0 {
 			f.advance(time.Hour)
@@ -396,7 +396,7 @@ func TestCaseListPagesByDeadlineAndByOpeningWithoutGapsOrRepeats(t *testing.T) {
 	}
 	for _, order := range []CaseOrder{CaseOrderCreateTime, CaseOrderDueTime} {
 		got := f.allUnifiedCases(t, CaseFilter{State: CaseOpen, Order: order}, 2)
-		seen := map[uuid.UUID]bool{}
+		seen := map[ids.CaseID]bool{}
 		for i, c := range got {
 			if seen[c.ID] {
 				t.Fatalf("%s：重複 %s", order, c.ID)
@@ -436,7 +436,7 @@ func TestReadingAReportAttachmentLeavesARecordAndClearedOnesAreNotFound(t *testi
 		RequestID: new(uuid.New()), ReporterBuyerID: reporter, Target: storeTarget(storeID), Category: policy.Fraud, Description: "附圖",
 		EvidenceTokens: f.secureFiles(t, sellerfixture.Uploader{AccountID: account}, "a0"),
 	}))
-	read, err := f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: idfixture.Admin(9), Kind: EvidenceReport, RefID: r.Report.ID, SubmissionSeq: 0, Position: 0})
+	read, err := f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: idfixture.Admin(9), Kind: EvidenceReport, RefID: r.Report.ID.UUID(), SubmissionSeq: 0, Position: 0})
 	must(t, err)
 	if read.ContentType != "application/pdf" {
 		t.Fatalf("read=%s", read.ContentType)
@@ -445,8 +445,8 @@ func TestReadingAReportAttachmentLeavesARecordAndClearedOnesAreNotFound(t *testi
 		t.Fatalf("讀取紀錄=%d", n)
 	}
 	for name, in := range map[string]ReadEvidenceInput{
-		"沒有這次送出": {AdminID: idfixture.Admin(9), Kind: EvidenceReport, RefID: r.Report.ID, SubmissionSeq: 1, Position: 0},
-		"沒有這個位置": {AdminID: idfixture.Admin(9), Kind: EvidenceReport, RefID: r.Report.ID, SubmissionSeq: 0, Position: 1},
+		"沒有這次送出": {AdminID: idfixture.Admin(9), Kind: EvidenceReport, RefID: r.Report.ID.UUID(), SubmissionSeq: 1, Position: 0},
+		"沒有這個位置": {AdminID: idfixture.Admin(9), Kind: EvidenceReport, RefID: r.Report.ID.UUID(), SubmissionSeq: 0, Position: 1},
 		"沒有這筆檢舉": {AdminID: idfixture.Admin(9), Kind: EvidenceReport, RefID: uuid.NewV7(), SubmissionSeq: 0, Position: 0},
 	} {
 		if _, err := f.module.ReadEvidence(ctx, in); apperr.KindOf(err) != apperr.KindNotFound {
@@ -457,7 +457,7 @@ func TestReadingAReportAttachmentLeavesARecordAndClearedOnesAreNotFound(t *testi
 		t.Fatalf("找不到的附件不留紀錄：%d", n)
 	}
 	f.exec(t, "ALTER TABLE moderation.evidence_accesses ADD CONSTRAINT test_no_writes CHECK (false) NOT VALID")
-	read, err = f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: idfixture.Admin(9), Kind: EvidenceReport, RefID: r.Report.ID})
+	read, err = f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: idfixture.Admin(9), Kind: EvidenceReport, RefID: r.Report.ID.UUID()})
 	if err == nil || read.Body != nil {
 		t.Fatalf("紀錄寫不進去就不能讀：%v", err)
 	}

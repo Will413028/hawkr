@@ -13,6 +13,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type failingOwner struct {
@@ -20,7 +21,7 @@ type failingOwner struct {
 	err error
 }
 
-func (o failingOwner) MatchContent(context.Context, uuid.UUID, uuid.UUID, ...uuid.UUID) (contentmatch.ContentHit, error) {
+func (o failingOwner) MatchContent(context.Context, contentkind.ContentRef, ids.MeasureID, ...ids.BankEntryID) (contentmatch.ContentHit, error) {
 	return contentmatch.ContentHit{}, o.err
 }
 

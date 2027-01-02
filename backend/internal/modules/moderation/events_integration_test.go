@@ -168,7 +168,7 @@ func TestCaseReportersPagesEveryReporterOnce(t *testing.T) {
 	f := setup(t)
 	w := f.world(t)
 	ctx := context.Background()
-	want := map[ids.BuyerID]uuid.UUID{}
+	want := map[ids.BuyerID]ids.ReportID{}
 	var c Case
 	for range 5 {
 		reporter, _ := f.newBuyer(t)
@@ -199,7 +199,7 @@ func TestCaseReportersPagesEveryReporterOnce(t *testing.T) {
 	if stores := mustV[ReporterPage](t)(f.module.CaseReporters(ctx, c.ID, ReporterSideStore, uuid.Nil(), 10)); len(stores.Items) != 0 || stores.Next != uuid.Nil() {
 		t.Fatalf("這個案件沒有店家檢舉人：%+v", stores)
 	}
-	if empty := mustV[ReporterPage](t)(f.module.CaseReporters(ctx, uuid.NewV4(), ReporterSideBuyer, uuid.Nil(), 10)); len(empty.Items) != 0 || empty.Next != uuid.Nil() {
+	if empty := mustV[ReporterPage](t)(f.module.CaseReporters(ctx, ids.New[ids.CaseID](uuid.NewV4), ReporterSideBuyer, uuid.Nil(), 10)); len(empty.Items) != 0 || empty.Next != uuid.Nil() {
 		t.Fatalf("不存在的案件回空頁：%+v", empty)
 	}
 }

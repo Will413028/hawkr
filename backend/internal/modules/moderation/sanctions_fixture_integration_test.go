@@ -52,10 +52,10 @@ type contentRecorder struct {
 	samples   []contentaction.SampleRegistration
 	hits      map[contentkind.ContentRef]contentmatch.ContentHit
 	prints    map[uuid.UUID][]contentaction.ImagePrint
-	excluded  [][]uuid.UUID
+	excluded  [][]ids.BankEntryID
 }
 
-func (r *contentRecorder) MatchContent(_ context.Context, ref contentkind.ContentRef, excluded []uuid.UUID) (contentmatch.ContentHit, error) {
+func (r *contentRecorder) MatchContent(_ context.Context, ref contentkind.ContentRef, excluded []ids.BankEntryID) (contentmatch.ContentHit, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.excluded = append(r.excluded, excluded)
@@ -160,7 +160,7 @@ func (orderRecorder) ExtendOrderEvidence(context.Context, contentaction.OrderHol
 	return nil, nil
 }
 
-func (orderRecorder) ReleaseOrderEvidence(context.Context, uuid.UUID) error { return nil }
+func (orderRecorder) ReleaseOrderEvidence(context.Context, ids.AuthorityOrderID) error { return nil }
 
 func setupSanctions(t *testing.T) *fixture {
 	t.Helper()
@@ -325,7 +325,7 @@ func (f *fixture) markAssetDeleted(t *testing.T, ctx context.Context, id ids.Ass
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error { return f.probe.MarkDeleted(ctx, []ids.AssetID{id}) }))
 }
 
-func (f *fixture) activeEvidenceAssets(t *testing.T, inquiryID uuid.UUID) int {
+func (f *fixture) activeEvidenceAssets(t *testing.T, inquiryID ids.CaseInquiryID) int {
 	t.Helper()
 	return sellerfixture.ActiveEvidenceAssets(t, f.db, "SELECT asset_id FROM moderation.case_inquiry_reply_evidence WHERE inquiry_id = $1", inquiryID)
 }

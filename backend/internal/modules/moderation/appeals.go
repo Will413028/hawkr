@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/buyermeasure"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
@@ -44,7 +43,7 @@ func (m *Module) Enforcements(ctx context.Context, buyerID ids.BuyerID, after *E
 	return m.buyers.Enforcements(ctx, buyerID, after, size)
 }
 
-func (m *Module) Enforcement(ctx context.Context, buyerID ids.BuyerID, id uuid.UUID) (Enforcement, error) {
+func (m *Module) Enforcement(ctx context.Context, buyerID ids.BuyerID, id ids.MeasureID) (Enforcement, error) {
 	return m.buyers.Enforcement(ctx, buyerID, id)
 }
 

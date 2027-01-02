@@ -87,7 +87,7 @@ func Clock(r store.ModerationCase) model.Clock {
 	return model.Clock{Severity: policy.Severity(r.Severity), SeveritySetAt: r.SeveritySetAt, DueAt: r.DueAt, PausedAt: r.PausedAt}
 }
 
-func ClockParams(id uuid.UUID, c model.Clock) store.SetCaseClockParams {
+func ClockParams(id ids.CaseID, c model.Clock) store.SetCaseClockParams {
 	return store.SetCaseClockParams{ID: id, Severity: string(c.Severity), SeveritySetAt: c.SeveritySetAt, DueAt: c.DueAt, PausedAt: c.PausedAt}
 }
 
@@ -99,7 +99,7 @@ func Note(r store.ModerationGovernanceNote) sanction.GovernanceNote {
 	return n
 }
 
-func Summary(ctx context.Context, q *store.Queries, id uuid.UUID) (model.Case, error) {
+func Summary(ctx context.Context, q *store.Queries, id ids.CaseID) (model.Case, error) {
 	row, err := q.GetCase(ctx, id)
 	if err != nil {
 		return model.Case{}, err
@@ -115,39 +115,39 @@ func Annotate(ctx context.Context, q *store.Queries, cases []model.Case) error {
 	if len(cases) == 0 {
 		return nil
 	}
-	ids := make([]uuid.UUID, len(cases))
+	caseIDs := make([]ids.CaseID, len(cases))
 	for i, c := range cases {
-		ids[i] = c.ID
+		caseIDs[i] = c.ID
 	}
-	counts, err := q.ReportCountsOfCases(ctx, ids)
+	counts, err := q.ReportCountsOfCases(ctx, ids.UUIDs(caseIDs))
 	if err != nil {
 		return fmt.Errorf("moderation：讀取案件的檢舉數：%w", err)
 	}
-	byCase := make(map[uuid.UUID]int64, len(counts))
+	byCase := make(map[ids.CaseID]int64, len(counts))
 	for _, c := range counts {
 		byCase[c.CaseID] = c.Reports
 	}
-	flags, err := q.CaseFlags(ctx, ids)
+	flags, err := q.CaseFlags(ctx, ids.UUIDs(caseIDs))
 	if err != nil {
 		return fmt.Errorf("moderation：讀取案件的詢問與店家狀態：%w", err)
 	}
-	flagged := make(map[uuid.UUID]store.CaseFlagsRow, len(flags))
+	flagged := make(map[ids.CaseID]store.CaseFlagsRow, len(flags))
 	for _, f := range flags {
 		flagged[f.ID] = f
 	}
-	summaries, err := q.SubmissionSummariesOfCases(ctx, ids)
+	summaries, err := q.SubmissionSummariesOfCases(ctx, ids.UUIDs(caseIDs))
 	if err != nil {
 		return fmt.Errorf("moderation：讀取案件的類別與補充數：%w", err)
 	}
-	summarised := make(map[uuid.UUID]store.SubmissionSummariesOfCasesRow, len(summaries))
+	summarised := make(map[ids.CaseID]store.SubmissionSummariesOfCasesRow, len(summaries))
 	for _, s := range summaries {
 		summarised[s.CaseID] = s
 	}
-	latest, err := q.LatestEvidenceReportsOfCases(ctx, ids)
+	latest, err := q.LatestEvidenceReportsOfCases(ctx, ids.UUIDs(caseIDs))
 	if err != nil {
 		return fmt.Errorf("moderation：讀取案件的快照：%w", err)
 	}
-	evidence := make(map[uuid.UUID]store.LatestEvidenceReportsOfCasesRow, len(latest))
+	evidence := make(map[ids.CaseID]store.LatestEvidenceReportsOfCasesRow, len(latest))
 	for _, row := range latest {
 		evidence[row.CaseID] = row
 	}
@@ -172,7 +172,7 @@ func categoriesOf(raw []string) []policy.Category {
 	return out
 }
 
-func Detail(ctx context.Context, q *store.Queries, id uuid.UUID) (model.CaseDetail, error) {
+func Detail(ctx context.Context, q *store.Queries, id ids.CaseID) (model.CaseDetail, error) {
 	summary, err := Summary(ctx, q, id)
 	if err != nil {
 		return model.CaseDetail{}, err
@@ -181,19 +181,19 @@ func Detail(ctx context.Context, q *store.Queries, id uuid.UUID) (model.CaseDeta
 }
 
 func reportsWithSubmissions(ctx context.Context, q *store.Queries, rows []store.ModerationReport, decision *string) ([]model.Report, error) {
-	ids := make([]uuid.UUID, len(rows))
+	reportIDs := make([]ids.ReportID, len(rows))
 	for i, r := range rows {
-		ids[i] = r.ID
+		reportIDs[i] = r.ID
 	}
-	submissions, err := q.SubmissionsOfReports(ctx, ids)
+	submissions, err := q.SubmissionsOfReports(ctx, ids.UUIDs(reportIDs))
 	if err != nil {
 		return nil, err
 	}
-	files, err := q.EvidenceOfReports(ctx, ids)
+	files, err := q.EvidenceOfReports(ctx, ids.UUIDs(reportIDs))
 	if err != nil {
 		return nil, err
 	}
-	byReport := make(map[uuid.UUID][]store.ModerationReportSubmission, len(rows))
+	byReport := make(map[ids.ReportID][]store.ModerationReportSubmission, len(rows))
 	for _, sub := range submissions {
 		byReport[sub.ReportID] = append(byReport[sub.ReportID], sub)
 	}
@@ -213,7 +213,7 @@ func reportsWithSubmissions(ctx context.Context, q *store.Queries, rows []store.
 	return out, nil
 }
 
-func snapshotsOfCase(ctx context.Context, q *store.Queries, caseID uuid.UUID) ([]model.CaseSnapshot, error) {
+func snapshotsOfCase(ctx context.Context, q *store.Queries, caseID ids.CaseID) ([]model.CaseSnapshot, error) {
 	rows, err := q.LatestSubmissionsOfCaseSnapshots(ctx, caseID)
 	if err != nil {
 		return nil, fmt.Errorf("moderation：讀取案件的快照清單：%w", err)
@@ -237,8 +237,8 @@ func Evidence(r store.LatestEvidenceReportsOfCasesRow) (string, uuid.UUID) {
 	return *r.EvidenceOwnerKind, *r.EvidenceSnapshotID
 }
 
-func Records(ctx context.Context, q *store.Queries, caseID uuid.UUID, now time.Time) ([]model.CaseFinding, []model.CaseMeasure, error) {
-	violations, err := q.CaseFindings(ctx, caseID)
+func Records(ctx context.Context, q *store.Queries, caseID ids.CaseID, now time.Time) ([]model.CaseFinding, []model.CaseMeasure, error) {
+	violations, err := q.CaseFindings(ctx, caseID.UUID())
 	if err != nil {
 		return nil, nil, fmt.Errorf("moderation：讀取案件 %s 的認定：%w", caseID, err)
 	}
@@ -305,7 +305,7 @@ type Reader struct {
 	Now func() time.Time
 }
 
-func (r Reader) Case(ctx context.Context, id uuid.UUID) (model.CaseDetail, error) {
+func (r Reader) Case(ctx context.Context, id ids.CaseID) (model.CaseDetail, error) {
 	var d model.CaseDetail
 	err := r.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
 		q := store.New(r.DB.Conn(ctx))
@@ -332,7 +332,7 @@ func (r Reader) CaseReports(ctx context.Context, in model.CaseReportListInput) (
 	}
 	params := store.CaseReportsPageParams{CaseID: in.CaseID, MaxRows: size + 1}
 	if in.After != nil {
-		params.AfterCreatedAt, params.AfterID = &in.After.CreatedAt, &in.After.ID
+		params.AfterCreatedAt, params.AfterID = &in.After.CreatedAt, ids.UUIDPtr(&in.After.ID)
 	}
 	var page model.CaseReportPage
 	err = r.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
@@ -451,9 +451,10 @@ func caseListParams(f model.CaseFilter, after *model.CaseCursor) (store.ListCase
 	p.State, p.StoreID, p.BuyerID, p.AwaitingSeller = string(f.State), ids.UUIDPtr(db.NullID(f.StoreID)), db.NullID(f.BuyerID.UUID()), f.AwaitingSeller
 	switch {
 	case after != nil:
-		p.AfterAt, p.AfterID = after.At, after.ID
+		p.AfterAt, p.AfterID = after.At, after.ID.UUID()
 	case order == model.CaseOrderCreateTime:
-		p.AfterAt, p.AfterID = (*model.ReportCursor)(nil).Key()
+		afterAt, afterID := (*model.ReportCursor)(nil).Key()
+		p.AfterAt, p.AfterID = afterAt, afterID.UUID()
 	}
 	return p, order, nil
 }
@@ -524,7 +525,8 @@ func reportEntryParams(f model.ReportEntryFilter, after *model.ReportCursor) (st
 		return p, err
 	}
 	p.Categories = categories
-	p.AfterAt, p.AfterID = after.Key()
+	afterAt, afterID := after.Key()
+	p.AfterAt, p.AfterID = afterAt, afterID.UUID()
 	return p, nil
 }
 
@@ -533,25 +535,25 @@ func reportEntries(ctx context.Context, q *store.Queries, rows []store.ListRepor
 	if len(rows) == 0 {
 		return out, nil
 	}
-	ids, caseIDs := make([]uuid.UUID, len(rows)), make([]uuid.UUID, len(rows))
+	reportIDs, caseIDs := make([]ids.ReportID, len(rows)), make([]ids.CaseID, len(rows))
 	for i, row := range rows {
-		ids[i], caseIDs[i] = row.ID, row.CaseID
+		reportIDs[i], caseIDs[i] = row.ID, row.CaseID
 	}
-	submissions, err := q.SubmissionsOfReports(ctx, ids)
+	submissions, err := q.SubmissionsOfReports(ctx, ids.UUIDs(reportIDs))
 	if err != nil {
 		return nil, fmt.Errorf("moderation：讀取檢舉的送出：%w", err)
 	}
-	categories := make(map[uuid.UUID][]policy.Category, len(rows))
+	categories := make(map[ids.ReportID][]policy.Category, len(rows))
 	for _, s := range submissions {
 		if c := policy.Category(s.Category); !slices.Contains(categories[s.ReportID], c) {
 			categories[s.ReportID] = append(categories[s.ReportID], c)
 		}
 	}
-	latest, err := q.LatestEvidenceReportsOfCases(ctx, caseIDs)
+	latest, err := q.LatestEvidenceReportsOfCases(ctx, ids.UUIDs(caseIDs))
 	if err != nil {
 		return nil, fmt.Errorf("moderation：讀取案件的快照：%w", err)
 	}
-	evidence := make(map[uuid.UUID]store.LatestEvidenceReportsOfCasesRow, len(latest))
+	evidence := make(map[ids.CaseID]store.LatestEvidenceReportsOfCasesRow, len(latest))
 	for _, row := range latest {
 		evidence[row.CaseID] = row
 	}
@@ -594,7 +596,7 @@ func deref[T any](p *T) T {
 	return *p
 }
 
-func (r Reader) CaseReporters(ctx context.Context, caseID uuid.UUID, side model.ReporterSide, afterID uuid.UUID, size int32) (model.ReporterPage, error) {
+func (r Reader) CaseReporters(ctx context.Context, caseID ids.CaseID, side model.ReporterSide, afterID uuid.UUID, size int32) (model.ReporterPage, error) {
 	size, err := pagination.PageSize(size, model.DefaultPageSize, model.MaxPageSize)
 	if err != nil {
 		return model.ReporterPage{}, err

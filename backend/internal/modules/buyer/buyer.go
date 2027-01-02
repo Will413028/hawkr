@@ -426,7 +426,7 @@ func (module *Module) LockReportEvidenceTarget(ctx context.Context, in EvidenceF
 	return module.evidence.LockTarget(ctx, in)
 }
 
-func (module *Module) FreezeReportEvidence(ctx context.Context, target EvidenceTarget, caseID uuid.UUID) (EvidenceSnapshot, error) {
+func (module *Module) FreezeReportEvidence(ctx context.Context, target EvidenceTarget, caseID ids.CaseID) (EvidenceSnapshot, error) {
 	return module.evidence.FreezeReport(ctx, target, caseID)
 }
 
@@ -463,11 +463,11 @@ func (module *Module) RestrictBuyer(ctx context.Context, in RestrictInput) error
 	return module.restriction.Restrict(ctx, in)
 }
 
-func (module *Module) RescheduleRestriction(ctx context.Context, buyerID ids.BuyerID, measureID uuid.UUID, endsAt *time.Time) error {
+func (module *Module) RescheduleRestriction(ctx context.Context, buyerID ids.BuyerID, measureID ids.MeasureID, endsAt *time.Time) error {
 	return module.restriction.Reschedule(ctx, buyerID, measureID, endsAt)
 }
 
-func (module *Module) LiftRestriction(ctx context.Context, buyerID ids.BuyerID, measureID uuid.UUID, at time.Time) error {
+func (module *Module) LiftRestriction(ctx context.Context, buyerID ids.BuyerID, measureID ids.MeasureID, at time.Time) error {
 	return module.restriction.Lift(ctx, buyerID, measureID, at)
 }
 

@@ -199,7 +199,7 @@ func (s *Service) OnMeasureCreated(ctx context.Context, event contentaction.Take
 		if seen, ok := event.SeenIdentities[contentkind.ContentRef{Kind: contentkind.Product, ID: p.ID.UUID()}]; ok && seen != model.ProductIdentity(p) {
 			return &contentaction.ContentChangedError{Content: contentkind.ContentRef{Kind: contentkind.Product, ID: p.ID.UUID()}}
 		}
-		snapshotID, err := s.freezeCurrent(ctx, p, preservation.Holder{Kind: preservation.HolderMeasure, ID: event.MeasureID}, event.AccountID, event.OccurredAt.UTC())
+		snapshotID, err := s.freezeCurrent(ctx, p, preservation.Holder{Kind: preservation.HolderMeasure, ID: event.MeasureID.UUID()}, event.AccountID, event.OccurredAt.UTC())
 		if err != nil {
 			return err
 		}
@@ -305,7 +305,7 @@ func (s *Service) reuseSnapshot(ctx context.Context, event contentaction.Takedow
 	if err != nil {
 		return err
 	}
-	return s.holds.Place(ctx, row.ID, preservation.Holder{Kind: preservation.HolderMeasure, ID: event.MeasureID})
+	return s.holds.Place(ctx, row.ID, preservation.Holder{Kind: preservation.HolderMeasure, ID: event.MeasureID.UUID()})
 }
 
 func (s *Service) RegisterViolatingImages(ctx context.Context, in contentaction.SampleRegistration) (int, error) {
@@ -374,7 +374,7 @@ func (s *Service) OnMatchReviewOpened(ctx context.Context, event contentaction.R
 	if err != nil {
 		return err
 	}
-	return s.holds.Place(ctx, row.ID, preservation.Holder{Kind: preservation.HolderMatchReview, ID: event.ReviewID})
+	return s.holds.Place(ctx, row.ID, preservation.Holder{Kind: preservation.HolderMatchReview, ID: event.ReviewID.UUID()})
 }
 
 func (s *Service) freezeScreened(ctx context.Context, p model.Product, prints map[ids.AssetID]media.ImageFingerprint, accountID ids.AccountID) (contentkind.EvidenceSnapshotRef, error) {
@@ -421,7 +421,7 @@ func (s *Service) OnAuthorityOrderTargetsRecorded(ctx context.Context, event con
 	}
 	productIDs := slices.Clone(event.ProductIDs)
 	slices.SortFunc(productIDs, ids.ProductID.Compare)
-	holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: event.AuthorityOrderID}
+	holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: event.AuthorityOrderID.UUID()}
 	for i, productID := range productIDs {
 		if i > 0 && productIDs[i-1] == productID {
 			continue
@@ -466,18 +466,18 @@ func (s *Service) OnAuthorityOrderHoldExtended(ctx context.Context, event conten
 		return nil, err
 	}
 	if err := db.BeforeCommit(ctx, func(ctx context.Context) error {
-		return s.pres.SetUntil(ctx, preservation.OwnerCatalog, preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: event.AuthorityOrderID}, event.HoldUntil)
+		return s.pres.SetUntil(ctx, preservation.OwnerCatalog, preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: event.AuthorityOrderID.UUID()}, event.HoldUntil)
 	}); err != nil {
 		return nil, err
 	}
 	return missing, nil
 }
 
-func (s *Service) lockOrderEvidence(ctx context.Context, authorityOrderID uuid.UUID, productIDs []ids.ProductID) ([]ids.ProductID, error) {
+func (s *Service) lockOrderEvidence(ctx context.Context, authorityOrderID ids.AuthorityOrderID, productIDs []ids.ProductID) ([]ids.ProductID, error) {
 	if len(productIDs) == 0 {
 		return nil, nil
 	}
-	rows, err := s.q(ctx).LockEvidenceSnapshotsOfCapture(ctx, store.LockEvidenceSnapshotsOfCaptureParams{CaptureID: authorityOrderID, ProductIds: ids.UUIDs(productIDs)})
+	rows, err := s.q(ctx).LockEvidenceSnapshotsOfCapture(ctx, store.LockEvidenceSnapshotsOfCaptureParams{CaptureID: authorityOrderID.UUID(), ProductIds: ids.UUIDs(productIDs)})
 	if err != nil {
 		return nil, err
 	}
@@ -494,12 +494,12 @@ func (s *Service) lockOrderEvidence(ctx context.Context, authorityOrderID uuid.U
 	return missing, nil
 }
 
-func (s *Service) OnAuthorityOrderRevoked(ctx context.Context, authorityOrderID uuid.UUID) error {
+func (s *Service) OnAuthorityOrderRevoked(ctx context.Context, authorityOrderID ids.AuthorityOrderID) error {
 	if _, ok := db.TxFrom(ctx); !ok {
 		return errors.New("catalog: AuthorityOrderRevoked requires the caller's transaction")
 	}
 	return db.BeforeCommit(ctx, func(ctx context.Context) error {
-		return s.pres.Release(ctx, preservation.OwnerCatalog, preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: authorityOrderID})
+		return s.pres.Release(ctx, preservation.OwnerCatalog, preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: authorityOrderID.UUID()})
 	})
 }
 

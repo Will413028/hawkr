@@ -20,18 +20,18 @@ import (
 )
 
 type TerminationEffectArgs struct {
-	MeasureID uuid.UUID `json:"measure_id" river:"unique"`
+	MeasureID ids.MeasureID `json:"measure_id" river:"unique"`
 }
 
 func (TerminationEffectArgs) Kind() string { return "moderation.termination_effect" }
 
-func scheduleTermination(ctx context.Context, enqueuer jobs.Enqueuer, measureID uuid.UUID, startsAt time.Time) error {
+func scheduleTermination(ctx context.Context, enqueuer jobs.Enqueuer, measureID ids.MeasureID, startsAt time.Time) error {
 	opts := jobs.UniqueByArgs(0)
 	opts.ScheduledAt = startsAt
 	return enqueuer.Enqueue(ctx, TerminationEffectArgs{MeasureID: measureID}, &opts)
 }
 
-func (s *Service) EffectTermination(ctx context.Context, measureID uuid.UUID) error {
+func (s *Service) EffectTermination(ctx context.Context, measureID ids.MeasureID) error {
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
 		m, err := q.MeasureByID(ctx, measureID)
@@ -84,7 +84,7 @@ func (s *Service) EffectTermination(ctx context.Context, measureID uuid.UUID) er
 }
 
 func (s *Service) openAppealDeadline(ctx context.Context, m store.ModerationMeasure) (*time.Time, error) {
-	requests, err := store.New(s.d.DB.Conn(ctx)).RequestsByMeasures(ctx, []uuid.UUID{m.ID})
+	requests, err := store.New(s.d.DB.Conn(ctx)).RequestsByMeasures(ctx, []uuid.UUID{m.ID.UUID()})
 	if err != nil {
 		return nil, fmt.Errorf("moderation：讀取措施 %s 的申覆：%w", m.ID, err)
 	}

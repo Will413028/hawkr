@@ -129,7 +129,7 @@ func TestGetCaseGivesEveryReportedImageItsViewURI(t *testing.T) {
 			},
 		},
 	} {
-		f := &fakeCases{detail: moderation.CaseDetail{Case: moderation.Case{ID: uuid.NewV7(), Version: 1, OpenedAt: time.Now()}, Snapshots: []moderation.CaseSnapshot{{OwnerKind: tc.owner, SnapshotID: id}}}}
+		f := &fakeCases{detail: moderation.CaseDetail{Case: moderation.Case{ID: ids.New[ids.CaseID](uuid.NewV7), Version: 1, OpenedAt: time.Now()}, Snapshots: []moderation.CaseSnapshot{{OwnerKind: tc.owner, SnapshotID: id}}}}
 		resp, err := newAdminEnv(t, f, tc.readers).GetCase(t.Context(), connect.NewRequest(&adminpb.GetCaseRequest{Id: uuid.NewV7().String()}))
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
@@ -171,7 +171,7 @@ func TestGetMatchReviewCarriesTheContentAndEntrySnapshotsSeparately(t *testing.T
 		found[ref] = e
 	}
 	h := &Admin{
-		sanctions: &governanceModule{matchReview: moderation.MatchReview{ID: uuid.NewV7(), EvidenceRef: &content, EntryEvidenceRef: &entry}},
+		sanctions: &governanceModule{matchReview: moderation.MatchReview{ID: ids.New[ids.MatchReviewID](uuid.NewV7), EvidenceRef: &content, EntryEvidenceRef: &entry}},
 		links:     snapshotLinks{found: found, asked: &asked},
 	}
 	got, err := h.GetMatchReview(context.Background(), connect.NewRequest(&adminpb.GetMatchReviewRequest{Id: uuid.NewV7().String()}))
@@ -197,7 +197,7 @@ func TestResolveMatchReviewDoesNotReadSnapshotsAfterCommitting(t *testing.T) {
 	ref := contentkind.EvidenceSnapshotRef{OwnerKind: contentkind.EvidenceOwnerSocial, SnapshotID: uuid.NewV7()}
 	var asked []contentkind.EvidenceSnapshotRef
 	h := &Admin{
-		sanctions: &governanceModule{resolveMatchResult: moderation.ResolveMatchReviewResult{Review: moderation.MatchReview{ID: uuid.NewV7(), EvidenceRef: &ref, EntryEvidenceRef: &ref}}},
+		sanctions: &governanceModule{resolveMatchResult: moderation.ResolveMatchReviewResult{Review: moderation.MatchReview{ID: ids.New[ids.MatchReviewID](uuid.NewV7), EvidenceRef: &ref, EntryEvidenceRef: &ref}}},
 		links:     snapshotLinks{asked: &asked},
 	}
 	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(77)})

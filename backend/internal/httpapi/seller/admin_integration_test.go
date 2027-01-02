@@ -658,7 +658,7 @@ func TestDeleteAccountValidatesItsInput(t *testing.T) {
 	}
 }
 
-func (f *adminFixture) suspendWithRisk(t *testing.T, storeID ids.StoreID) uuid.UUID {
+func (f *adminFixture) suspendWithRisk(t *testing.T, storeID ids.StoreID) ids.MeasureID {
 	t.Helper()
 	res, err := f.moderation.CreateMeasure(context.Background(), moderation.CreateMeasureInput{Action: "test",
 		AdminID: f.adminID, StoreID: storeID, Kind: moderation.MeasureSuspension, Statement: "風險處置", ReviewBy: ptr(f.now().Add(7 * 24 * time.Hour)), Note: "內部",

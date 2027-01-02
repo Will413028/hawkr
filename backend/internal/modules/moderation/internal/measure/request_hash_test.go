@@ -147,7 +147,7 @@ func TestRequestHashStillSeparatesEveryOtherField(t *testing.T) {
 	}
 	end := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
 	changes := map[string]func(in *sanction.CreateMeasureInput){
-		"案件":     func(in *sanction.CreateMeasureInput) { in.CaseID = &numberedIDs(1)[0] },
+		"案件":     func(in *sanction.CreateMeasureInput) { in.CaseID = new(ids.From[ids.CaseID](numberedIDs(1)[0])) },
 		"店家":     func(in *sanction.CreateMeasureInput) { in.StoreID = idfixture.Store(101) },
 		"種類":     func(in *sanction.CreateMeasureInput) { in.Kind = sanction.MeasureSuspension },
 		"給賣家的理由": func(in *sanction.CreateMeasureInput) { in.Statement = "別的理由" },

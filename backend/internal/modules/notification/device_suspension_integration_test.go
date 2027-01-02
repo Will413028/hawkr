@@ -10,7 +10,6 @@ import (
 	"slices"
 	"testing"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/purge"
@@ -22,10 +21,10 @@ func (f *fixture) suspendAccount(ctx context.Context, account ids.AccountID) err
 	return f.identity.SuspendAccount(ctx, identity.SuspendInput{MeasureID: suspensionOf(account), AccountID: account, At: time.Now()})
 }
 
-func suspensionOf(account ids.AccountID) uuid.UUID {
+func suspensionOf(account ids.AccountID) ids.MeasureID {
 	measure := account.UUID()
 	measure[0] ^= 0xff
-	return measure
+	return ids.From[ids.MeasureID](measure)
 }
 
 func (f *fixture) suspensionPurge(t *testing.T, account ids.AccountID) purge.SuspendedTokensArgs {

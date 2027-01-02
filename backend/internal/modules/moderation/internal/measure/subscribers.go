@@ -97,7 +97,7 @@ func (s *Service) OnStoreRetired(ctx context.Context, e seller.StoreRetired) err
 		if !ok {
 			return errors.New("seller/measure: unknown evidence owner")
 		}
-		hold := preservationUpdate{owner: owner, holder: preservation.Holder{Kind: preservation.HolderMeasure, ID: ref.MeasureID}, until: until}
+		hold := preservationUpdate{owner: owner, holder: preservation.Holder{Kind: preservation.HolderMeasure, ID: ref.MeasureID.UUID()}, until: until}
 		if !slices.Contains(measureHolds, hold) {
 			measureHolds = append(measureHolds, hold)
 		}
@@ -136,5 +136,5 @@ func reviewHold(review store.ModerationMatchReview) (preservationUpdate, bool, e
 	if !ok {
 		return preservationUpdate{}, false, errors.New("seller/measure: unknown match review evidence owner")
 	}
-	return preservationUpdate{owner: owner, holder: preservation.Holder{Kind: preservation.HolderMatchReview, ID: review.ID}}, true, nil
+	return preservationUpdate{owner: owner, holder: preservation.Holder{Kind: preservation.HolderMatchReview, ID: review.ID.UUID()}}, true, nil
 }

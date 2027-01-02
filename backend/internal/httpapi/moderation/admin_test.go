@@ -44,7 +44,7 @@ type fakeCases struct {
 	gotFilter moderation.CaseFilter
 	gotAfter  *moderation.CaseCursor
 	gotSize   int32
-	gotID     uuid.UUID
+	gotID     ids.CaseID
 	decided   []moderation.DecideInput
 	calls     map[string]int
 	entries   moderation.ReportEntryPage
@@ -68,7 +68,7 @@ func (f *fakeCases) CreatableMeasureKinds(context.Context, moderation.Case) ([]m
 	return f.kinds, nil
 }
 
-func (f *fakeCases) ActiveTakedownOfContent(context.Context, contentkind.ContentRef) (*uuid.UUID, error) {
+func (f *fakeCases) ActiveTakedownOfContent(context.Context, contentkind.ContentRef) (*ids.MeasureID, error) {
 	return nil, nil
 }
 
@@ -90,7 +90,7 @@ func (f *fakeCases) Cases(_ context.Context, fl moderation.CaseFilter, after *mo
 	return f.page, f.err
 }
 
-func (f *fakeCases) Case(_ context.Context, id uuid.UUID) (moderation.CaseDetail, error) {
+func (f *fakeCases) Case(_ context.Context, id ids.CaseID) (moderation.CaseDetail, error) {
 	f.called("Case")
 	f.gotID = id
 	return f.detail, f.err
@@ -122,7 +122,7 @@ func newAdminEnv(t *testing.T, f *fakeCases, ownerSets ...EvidenceOwners) modera
 func TestListCasesPassesFiltersAndMapsTheCasesAndTheNextToken(t *testing.T) {
 	open := time.Date(2026, 11, 1, 3, 0, 0, 0, time.UTC)
 	closed := open.Add(time.Hour)
-	id1, id2 := uuid.New(), uuid.New()
+	id1, id2 := ids.New[ids.CaseID](uuid.New), ids.New[ids.CaseID](uuid.New)
 	dec := moderation.DecisionViolation
 	admin, store := idfixture.Admin(9), idfixture.Store(12)
 	f := &fakeCases{page: moderation.CasePage{
@@ -201,7 +201,7 @@ func TestListCasesInvalidFilterErrorPointsAtTheRequestField(t *testing.T) {
 }
 
 func TestGetCaseReturnsTheCaseWithItsReports(t *testing.T) {
-	caseID, reportID := uuid.New(), uuid.New()
+	caseID, reportID := ids.New[ids.CaseID](uuid.New), ids.New[ids.ReportID](uuid.New)
 	at := time.Date(2026, 11, 1, 3, 0, 0, 0, time.UTC)
 	f := &fakeCases{detail: moderation.CaseDetail{
 		Case: moderation.Case{ID: caseID, Target: moderation.Target{Kind: moderation.TargetPost, ContentID: uuid.New()}, Version: 4, OpenedAt: at, ReportCount: 1, SubjectBuyerID: idfixture.Buyer(12)},
@@ -255,7 +255,7 @@ func TestGetCaseNotFoundIsNotFound(t *testing.T) {
 }
 
 func TestDecideCaseSendsTheAdminProcedureAndTheFieldsToTheModule(t *testing.T) {
-	caseID := uuid.New()
+	caseID := ids.New[ids.CaseID](uuid.New)
 	ends := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	base := moderation.DecideInput{
 		CaseID: caseID, Version: 4, Actor: adminaudit.Actor{AdminID: idfixture.Admin(42), Action: moderationv1connect.ModerationAdminServiceDecideCaseProcedure},
@@ -326,7 +326,7 @@ func TestDecideCaseFieldPathsExistInTheRequest(t *testing.T) {
 }
 
 func TestGetCaseMapsTheFindingsAndMeasures(t *testing.T) {
-	caseID, findingID, measureID := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	caseID, findingID, measureID := ids.New[ids.CaseID](uuid.NewV7), uuid.NewV7(), ids.New[ids.MeasureID](uuid.NewV7)
 	at := time.Date(2026, 11, 21, 1, 2, 3, 0, time.UTC)
 	f := &fakeCases{detail: moderation.CaseDetail{
 		Case:     moderation.Case{ID: caseID, Target: moderation.Target{Kind: moderation.TargetBuyer, BuyerID: idfixture.Buyer(5)}, Version: 1, OpenedAt: at},
@@ -576,7 +576,7 @@ func TestGetCaseReadsTheReferencedOwnerSnapshot(t *testing.T) {
 			},
 		},
 	} {
-		f := &fakeCases{detail: moderation.CaseDetail{Case: moderation.Case{ID: uuid.NewV7(), Version: 1, OpenedAt: at}, Snapshots: []moderation.CaseSnapshot{tc.owner}}}
+		f := &fakeCases{detail: moderation.CaseDetail{Case: moderation.Case{ID: ids.New[ids.CaseID](uuid.NewV7), Version: 1, OpenedAt: at}, Snapshots: []moderation.CaseSnapshot{tc.owner}}}
 		c := newAdminEnv(t, f, tc.readers)
 		resp, err := c.GetCase(t.Context(), connect.NewRequest(&adminpb.GetCaseRequest{Id: uuid.NewV7().String()}))
 		if err != nil {
@@ -586,7 +586,7 @@ func TestGetCaseReadsTheReferencedOwnerSnapshot(t *testing.T) {
 			t.Errorf("%s：%+v", name, resp.Msg.GetSnapshots())
 		}
 	}
-	f := &fakeCases{detail: moderation.CaseDetail{Case: moderation.Case{ID: uuid.NewV7(), Version: 1, OpenedAt: at}}}
+	f := &fakeCases{detail: moderation.CaseDetail{Case: moderation.Case{ID: ids.New[ids.CaseID](uuid.NewV7), Version: 1, OpenedAt: at}}}
 	resp, err := newAdminEnv(t, f).GetCase(t.Context(), connect.NewRequest(&adminpb.GetCaseRequest{Id: uuid.NewV7().String()}))
 	if err != nil || len(resp.Msg.GetSnapshots()) != 0 {
 		t.Fatalf("沒有報告參照不設內容：%v %+v", err, resp.Msg.GetSnapshots())
@@ -594,7 +594,7 @@ func TestGetCaseReadsTheReferencedOwnerSnapshot(t *testing.T) {
 }
 
 func TestGetCaseReadsEachOwnerOnceForItsSnapshots(t *testing.T) {
-	id, other, caseID := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	id, other, caseID := uuid.NewV7(), uuid.NewV7(), ids.New[ids.CaseID](uuid.NewV7)
 	reader := &countedSocialEvidence{row: social.EvidenceSnapshot{ID: id, Kind: "COMMENT", AuthorKind: "BUYER", AuthorID: idfixture.Buyer(8).UUID()}}
 	f := &fakeCases{detail: moderation.CaseDetail{
 		Case:      moderation.Case{ID: caseID, Version: 1, OpenedAt: time.Now()},
@@ -616,7 +616,7 @@ func TestGetCaseReadsEachOwnerOnceForItsSnapshots(t *testing.T) {
 func TestGetCaseOmitsMismatchedOwnerSnapshot(t *testing.T) {
 	expectedID, returnedID := uuid.NewV7(), uuid.NewV7()
 	f := &fakeCases{detail: moderation.CaseDetail{
-		Case:      moderation.Case{ID: uuid.NewV7(), Version: 1, OpenedAt: time.Now()},
+		Case:      moderation.Case{ID: ids.New[ids.CaseID](uuid.NewV7), Version: 1, OpenedAt: time.Now()},
 		Snapshots: []moderation.CaseSnapshot{{OwnerKind: "SOCIAL", SnapshotID: expectedID}},
 	}}
 	owners := EvidenceOwners{Social: socialEvidenceFake{expectedID: {ID: returnedID, Kind: "COMMENT", AuthorKind: "STORE", AuthorID: idfixture.Store(8).UUID(), StoreID: idfixture.Store(8)}}}
@@ -631,8 +631,8 @@ func TestGetCaseOmitsMismatchedOwnerSnapshot(t *testing.T) {
 
 func TestReportsPBCarriesTheReporterKind(t *testing.T) {
 	got := reportsPB(moderation.Case{}, []moderation.Report{
-		{ID: uuid.NewV7(), ReporterBuyerID: idfixture.Buyer(5)},
-		{ID: uuid.NewV7(), ReporterStoreID: idfixture.Store(7)},
+		{ID: ids.New[ids.ReportID](uuid.NewV7), ReporterBuyerID: idfixture.Buyer(5)},
+		{ID: ids.New[ids.ReportID](uuid.NewV7), ReporterStoreID: idfixture.Store(7)},
 	})
 	if got[0].GetReporterBuyerId() != idfixture.Buyer(5).String() || got[0].GetReporterStoreId() != "" {
 		t.Errorf("買家檢舉人：%+v", got[0])
@@ -643,7 +643,7 @@ func TestReportsPBCarriesTheReporterKind(t *testing.T) {
 }
 
 func TestEveryCaseReturningRPCCarriesTheCaseSubject(t *testing.T) {
-	caseID := uuid.NewV7()
+	caseID := ids.New[ids.CaseID](uuid.NewV7)
 	value := moderation.Case{ID: caseID, Version: 1, OpenedAt: time.Now(), SubjectStoreID: idfixture.Store(7)}
 	c := newAdminEnv(t, &fakeCases{detail: moderation.CaseDetail{Case: value}, page: moderation.CasePage{Cases: []moderation.Case{value}}})
 	get, err := c.GetCase(t.Context(), connect.NewRequest(&adminpb.GetCaseRequest{Id: caseID.String()}))
@@ -667,7 +667,7 @@ func TestEveryCaseReturningRPCCarriesTheCaseSubject(t *testing.T) {
 
 func TestReportsPBCarriesEverySubmissionWithItsAttachments(t *testing.T) {
 	at := time.Date(2026, 11, 1, 3, 0, 0, 0, time.UTC)
-	reportID := uuid.NewV7()
+	reportID := ids.New[ids.ReportID](uuid.NewV7)
 	closed := time.Date(2026, 11, 2, 0, 0, 0, 0, time.UTC)
 	got := reportsPB(moderation.Case{ClosedAt: &closed}, []moderation.Report{{ID: reportID, ReporterBuyerID: idfixture.Buyer(5), Mark: moderation.MarkDuplicate, MarkedAt: &at, MarkedByAdmin: idfixture.Admin(3), Submissions: []moderation.Submission{
 		{Seq: 0, Category: policy.Spam, Description: "第一次", CreatedAt: at},

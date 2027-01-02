@@ -5,7 +5,6 @@ import (
 	"errors"
 	"slices"
 	"time"
-	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
@@ -37,11 +36,11 @@ func (s *Service) linkedAccounts(ctx context.Context, q *store.Queries, m store.
 	if err != nil {
 		return nil, err
 	}
-	linkedMeasure := make(map[ids.AccountID]uuid.UUID, len(linked))
+	linkedMeasure := make(map[ids.AccountID]ids.MeasureID, len(linked))
 	for _, l := range linked {
 		linkedMeasure[l.AccountID] = l.ID
 	}
-	pendingRows, err := q.SharedBankAccountPendingAccounts(ctx, store.SharedBankAccountPendingAccountsParams{At: s.now(), MeasureID: m.ID})
+	pendingRows, err := q.SharedBankAccountPendingAccounts(ctx, store.SharedBankAccountPendingAccountsParams{At: s.now(), MeasureID: m.ID.UUID()})
 	if err != nil {
 		return nil, err
 	}

@@ -11,6 +11,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1/sellerv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 var (
@@ -73,7 +74,7 @@ func (h *App) GetMyInquiry(ctx context.Context, req *connect.Request[pb.GetMyInq
 	if err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseUUID("inquiry_id", req.Msg.GetInquiryId())
+	id, err := rpc.ParseEntityUUID[ids.CaseInquiryID]("inquiry_id", req.Msg.GetInquiryId())
 	if err != nil {
 		return nil, err
 	}
@@ -89,7 +90,7 @@ func (h *App) ReplyToInquiry(ctx context.Context, req *connect.Request[pb.ReplyT
 	if err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseUUID("inquiry_id", req.Msg.GetInquiryId())
+	id, err := rpc.ParseEntityUUID[ids.CaseInquiryID]("inquiry_id", req.Msg.GetInquiryId())
 	if err != nil {
 		return nil, err
 	}

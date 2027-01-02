@@ -22,7 +22,7 @@ type fakeResolver struct {
 	stores    map[ids.StoreID]ids.AccountID
 	followers []FollowerRef
 	suspended map[ids.StoreID]bool
-	reporters map[uuid.UUID]map[model.Audience][]ReporterRef
+	reporters map[ids.CaseID]map[model.Audience][]ReporterRef
 }
 
 func (f fakeResolver) BuyerAccounts(_ context.Context, buyerIDs []ids.BuyerID) (map[ids.BuyerID]ids.AccountID, error) {
@@ -61,7 +61,7 @@ func (fakeResolver) StoreBlocksBuyer(context.Context, ids.StoreID, ids.BuyerID) 
 	return false, nil
 }
 
-func (f fakeResolver) CaseReporters(_ context.Context, caseID uuid.UUID, audience model.Audience, afterID uuid.UUID, limit int) ([]ReporterRef, error) {
+func (f fakeResolver) CaseReporters(_ context.Context, caseID ids.CaseID, audience model.Audience, afterID uuid.UUID, limit int) ([]ReporterRef, error) {
 	var out []ReporterRef
 	for _, r := range f.reporters[caseID][audience] {
 		if r.ID().Compare(afterID) > 0 && len(out) < limit {

@@ -31,7 +31,7 @@ func Revise(ctx context.Context, q *store.Queries, p store.AdvanceMeasureRevisio
 
 type Finding struct {
 	Violation         store.InsertViolationParams
-	AuthorityOrderIDs []uuid.UUID
+	AuthorityOrderIDs []ids.AuthorityOrderID
 }
 
 func AddFinding(ctx context.Context, q *store.Queries, f Finding) (store.ModerationViolation, error) {
@@ -40,12 +40,12 @@ func AddFinding(ctx context.Context, q *store.Queries, f Finding) (store.Moderat
 		return row, err
 	}
 	if len(f.AuthorityOrderIDs) > 0 {
-		err = q.InsertFindingAuthorityOrders(ctx, store.InsertFindingAuthorityOrdersParams{ViolationID: row.ID, OrderIds: f.AuthorityOrderIDs})
+		err = q.InsertFindingAuthorityOrders(ctx, store.InsertFindingAuthorityOrdersParams{ViolationID: row.ID, OrderIds: ids.UUIDs(f.AuthorityOrderIDs)})
 	}
 	return row, err
 }
 
-func Cite(ctx context.Context, q *store.Queries, measureID uuid.UUID, violationIDs ...uuid.UUID) error {
+func Cite(ctx context.Context, q *store.Queries, measureID ids.MeasureID, violationIDs ...uuid.UUID) error {
 	for _, id := range violationIDs {
 		if err := q.InsertMeasureFinding(ctx, store.InsertMeasureFindingParams{MeasureID: measureID, ViolationID: id}); err != nil {
 			return err
@@ -55,8 +55,8 @@ func Cite(ctx context.Context, q *store.Queries, measureID uuid.UUID, violationI
 }
 
 type CaseLink struct {
-	CaseID    uuid.UUID
-	MeasureID uuid.UUID
+	CaseID    ids.CaseID
+	MeasureID ids.MeasureID
 	Relation  model.CaseRelation
 	AdminID   ids.AdminID
 	At        time.Time
@@ -89,7 +89,7 @@ func AddRequest(ctx context.Context, q *store.Queries, r Request) (store.Moderat
 
 func measureOf(row store.InsertMeasureRow) store.ModerationMeasure {
 	return store.ModerationMeasure{
-		ID:                          row.ID,
+		ID:                          ids.From[ids.MeasureID](row.ID),
 		AccountID:                   ids.From[ids.AccountID](row.AccountID),
 		StoreID:                     ids.FromPtr[ids.StoreID](row.StoreID),
 		BuyerID:                     ids.FromPtr[ids.BuyerID](row.BuyerID),
@@ -102,7 +102,7 @@ func measureOf(row store.InsertMeasureRow) store.ModerationMeasure {
 		StartsAt:                    row.StartsAt,
 		EndsAt:                      row.EndsAt,
 		TerminationGround:           row.TerminationGround,
-		DerivedFromMeasureID:        row.DerivedFromMeasureID,
+		DerivedFromMeasureID:        ids.FromPtr[ids.MeasureID](row.DerivedFromMeasureID),
 		Derivation:                  row.Derivation,
 		Status:                      row.Status,
 		Version:                     row.Version,
@@ -119,8 +119,8 @@ func measureOf(row store.InsertMeasureRow) store.ModerationMeasure {
 		RevokedByAdminID:            ids.FromPtr[ids.AdminID](row.RevokedByAdminID),
 		RevokedBySystemCause:        row.RevokedBySystemCause,
 		RevokedAt:                   row.RevokedAt,
-		RevokedCascadeFromMeasureID: row.RevokedCascadeFromMeasureID,
-		SourceAuthorityOrderID:      row.SourceAuthorityOrderID,
+		RevokedCascadeFromMeasureID: ids.FromPtr[ids.MeasureID](row.RevokedCascadeFromMeasureID),
+		SourceAuthorityOrderID:      ids.FromPtr[ids.AuthorityOrderID](row.SourceAuthorityOrderID),
 		CancelUnshippedOrders:       row.CancelUnshippedOrders,
 		EndNotifiedAt:               row.EndNotifiedAt,
 	}

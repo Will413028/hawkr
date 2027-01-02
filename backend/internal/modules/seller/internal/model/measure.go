@@ -3,8 +3,6 @@ package model
 import (
 	"time"
 
-	"uuid"
-
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
@@ -107,7 +105,7 @@ func RiskGroundValues() []RiskGround {
 }
 
 type EffectiveRestriction struct {
-	SourceID          uuid.UUID
+	SourceID          ids.MeasureID
 	Kind              RestrictionKind
 	TerminationGround *TerminationGround
 	Basis             Basis

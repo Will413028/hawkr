@@ -22,7 +22,7 @@ func (f *fixture) resubmit(t *testing.T, reporter ids.BuyerID, target Target, ca
 	})
 }
 
-func (f *fixture) submissions(t *testing.T, reportID uuid.UUID) int {
+func (f *fixture) submissions(t *testing.T, reportID ids.ReportID) int {
 	t.Helper()
 	return f.count(t, "SELECT count(*) FROM moderation.report_submissions WHERE report_id = $1", reportID)
 }
@@ -98,7 +98,7 @@ func TestCaseReportsArePagedAndEachSnapshotNamesItsLatestSubmission(t *testing.T
 	if len(rest.Items) != 1 || rest.Items[0].ID != b.Report.ID || rest.Next != nil {
 		t.Fatalf("第二頁：%+v", rest)
 	}
-	if _, err := f.module.CaseReports(ctx, CaseReportListInput{CaseID: uuid.NewV7()}); kindOf(err) != apperr.KindNotFound {
+	if _, err := f.module.CaseReports(ctx, CaseReportListInput{CaseID: ids.New[ids.CaseID](uuid.NewV7)}); kindOf(err) != apperr.KindNotFound {
 		t.Errorf("不存在的案件：%v", err)
 	}
 	if _, err := f.module.CaseReports(ctx, CaseReportListInput{CaseID: a.Case.ID, PageSize: -1}); kindOf(err) != apperr.KindInvalidInput {

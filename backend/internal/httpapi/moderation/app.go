@@ -29,7 +29,7 @@ import (
 type Reports interface {
 	SubmitReport(ctx context.Context, in moderation.SubmitInput) (moderation.SubmitResult, error)
 	CountsTowardReportLimit(ctx context.Context, in moderation.SubmitInput) (bool, error)
-	MyReport(ctx context.Context, buyerID ids.BuyerID, id uuid.UUID) (moderation.MyReport, error)
+	MyReport(ctx context.Context, buyerID ids.BuyerID, id ids.ReportID) (moderation.MyReport, error)
 	MyReports(ctx context.Context, buyerID ids.BuyerID, after *moderation.ReportCursor, size int32) (moderation.ReportPage, error)
 	MyStoreReports(ctx context.Context, storeID ids.StoreID, after *moderation.ReportCursor, size int32) (moderation.ReportPage, error)
 }
@@ -174,7 +174,7 @@ func (h *App) GetMyReport(ctx context.Context, req *connect.Request[pb.GetMyRepo
 	if err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseUUID("report_id", req.Msg.GetReportId())
+	id, err := rpc.ParseEntityUUID[ids.ReportID]("report_id", req.Msg.GetReportId())
 	if err != nil {
 		return nil, err
 	}
@@ -196,7 +196,7 @@ func (h *App) AddReportSupplement(ctx context.Context, req *connect.Request[pb.A
 	if err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseUUID("report_id", req.Msg.GetReportId())
+	id, err := rpc.ParseEntityUUID[ids.ReportID]("report_id", req.Msg.GetReportId())
 	if err != nil {
 		return nil, err
 	}

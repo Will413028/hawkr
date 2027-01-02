@@ -129,7 +129,7 @@ func (r *repostPosts) publication(id uuid.UUID, publish bool) {
 
 func (r *repostPosts) release(id uuid.UUID) {
 	r.t.Helper()
-	var reviewID uuid.UUID
+	var reviewID ids.MatchReviewID
 	var version int64
 	if err := r.d.Pool().QueryRow(context.Background(), `SELECT id, version FROM moderation.match_reviews WHERE content_id = $1 AND status = 'OPEN'`, id).Scan(&reviewID, &version); err != nil {
 		r.t.Fatal(err)
@@ -147,7 +147,7 @@ func (r *repostPosts) freeze(id uuid.UUID) contentkind.EvidenceSnapshotRef {
 	if err := r.d.InTx(context.Background(), func(ctx context.Context) error {
 		var err error
 		frozen, err = r.m.Social.FreezeEvidenceSnapshots(ctx, social.EvidenceFreezeInput{
-			CaptureID: uuid.NewV7(), Holder: preservation.Holder{Kind: preservation.HolderMeasure, ID: r.measure.ID},
+			CaptureID: uuid.NewV7(), Holder: preservation.Holder{Kind: preservation.HolderMeasure, ID: r.measure.ID.UUID()},
 			AccountID: r.accountID, CapturedAt: r.now, Refs: []social.EvidenceRef{{Kind: contentkind.Post, ID: id}},
 		})
 		return err
@@ -369,7 +369,7 @@ func TestLiftingAPostTakedownThatCascadesAProductKeepsTheLockOrderOnRematch(t *t
 	p := r.repost(10)
 	r.screen(r.args(p))
 	sanctions := moderationOf(r.m)
-	var reviewID uuid.UUID
+	var reviewID ids.MatchReviewID
 	var version int64
 	if err := r.d.Pool().QueryRow(ctx, `SELECT id, version FROM moderation.match_reviews WHERE content_id = $1 AND status = 'OPEN'`, p).Scan(&reviewID, &version); err != nil {
 		t.Fatal(err)
@@ -379,7 +379,8 @@ func TestLiftingAPostTakedownThatCascadesAProductKeepsTheLockOrderOnRematch(t *t
 	})); err != nil {
 		t.Fatal(err)
 	}
-	var measureID, findingID uuid.UUID
+	var measureID ids.MeasureID
+	var findingID uuid.UUID
 	if err := r.d.Pool().QueryRow(ctx, `SELECT m.id, m.lead_finding_id FROM moderation.measures m JOIN moderation.measure_contents c ON c.measure_id = m.id WHERE c.content_id = $1 AND m.status = 'ENFORCED'`, p).Scan(&measureID, &findingID); err != nil {
 		t.Fatal(err)
 	}

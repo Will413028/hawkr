@@ -2,14 +2,13 @@ package model
 
 import (
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type RestrictInput struct {
-	MeasureID uuid.UUID
+	MeasureID ids.MeasureID
 	BuyerID   ids.BuyerID
 	At        time.Time
 	EndsAt    *time.Time
@@ -20,6 +19,6 @@ func RestrictedError() error {
 }
 
 type CurrentRestriction struct {
-	MeasureID    uuid.UUID
+	MeasureID    ids.MeasureID
 	RestrictedAt time.Time
 }

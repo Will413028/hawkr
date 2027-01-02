@@ -17,7 +17,7 @@ import (
 )
 
 type Matcher interface {
-	Match(context.Context, contentmatch.Content, uuid.UUID, ...uuid.UUID) (contentmatch.MatchHit, bool, error)
+	Match(context.Context, contentmatch.Content, ids.MeasureID, ...ids.BankEntryID) (contentmatch.MatchHit, bool, error)
 	MatchesHigh(context.Context, contentmatch.Content) (bool, error)
 }
 
@@ -25,7 +25,7 @@ type FingerprintReader interface {
 	ImageFingerprints(context.Context, db.DBTX, []ids.AssetID) (map[ids.AssetID]media.ImageFingerprint, error)
 }
 
-func (s *Service) MatchContent(ctx context.Context, productID ids.ProductID, onlyMeasureID uuid.UUID, excluded ...uuid.UUID) (contentmatch.ContentHit, error) {
+func (s *Service) MatchContent(ctx context.Context, productID ids.ProductID, onlyMeasureID ids.MeasureID, excluded ...ids.BankEntryID) (contentmatch.ContentHit, error) {
 	content, storeID, err := s.matchable(ctx, productID)
 	out := contentmatch.ContentHit{StoreID: storeID, Identity: content.Identity}
 	if err != nil || content.Identity == "" {
@@ -111,11 +111,11 @@ func (s *Service) ClearStoreHolds(ctx context.Context, storeID ids.StoreID) erro
 func (s *Service) ListScreenable(ctx context.Context, accountIDs []ids.AccountID, after uuid.UUID, limit int32) ([]uuid.UUID, error) {
 	var storeIDs []ids.StoreID
 	for _, accountID := range accountIDs {
-		ids, err := s.d.StoreIDsByAccount(ctx, accountID)
+		list, err := s.d.StoreIDsByAccount(ctx, accountID)
 		if err != nil {
 			return nil, err
 		}
-		storeIDs = append(storeIDs, ids...)
+		storeIDs = append(storeIDs, list...)
 	}
 	slices.SortFunc(storeIDs, ids.StoreID.Compare)
 	storeIDs = slices.Compact(storeIDs)

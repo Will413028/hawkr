@@ -51,7 +51,7 @@ ON CONFLICT (store_id, kind, source_id) DO NOTHING
 type AddClosingReasonParams struct {
 	StoreID               ids.StoreID
 	Kind                  string
-	SourceID              uuid.UUID
+	SourceID              ids.MeasureID
 	Now                   time.Time
 	CancelUnshippedOrders bool
 }
@@ -537,7 +537,7 @@ WHERE store_id = $1 AND kind = $2 AND source_id = $3
 type DeleteClosingReasonParams struct {
 	StoreID  ids.StoreID
 	Kind     string
-	SourceID uuid.UUID
+	SourceID ids.MeasureID
 }
 
 func (q *Queries) DeleteClosingReason(ctx context.Context, arg DeleteClosingReasonParams) error {

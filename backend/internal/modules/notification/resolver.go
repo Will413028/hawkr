@@ -23,7 +23,7 @@ type resolver struct {
 }
 
 type caseReporters interface {
-	CaseReporters(ctx context.Context, caseID uuid.UUID, side moderation.ReporterSide, afterID uuid.UUID, size int32) (moderation.ReporterPage, error)
+	CaseReporters(ctx context.Context, caseID ids.CaseID, side moderation.ReporterSide, afterID uuid.UUID, size int32) (moderation.ReporterPage, error)
 }
 
 func newResolver(b *buyer.Module, s *seller.Module, reporters caseReporters) registry.Resolver {
@@ -137,7 +137,7 @@ func (c storeCodes) StoreCodes(ctx context.Context, storeIDs []ids.StoreID) (map
 	return out, nil
 }
 
-func (r resolver) CaseReporters(ctx context.Context, caseID uuid.UUID, audience model.Audience, afterID uuid.UUID, limit int) ([]registry.ReporterRef, error) {
+func (r resolver) CaseReporters(ctx context.Context, caseID ids.CaseID, audience model.Audience, afterID uuid.UUID, limit int) ([]registry.ReporterRef, error) {
 	side := moderation.ReporterSideBuyer
 	if audience == model.AudienceStore {
 		side = moderation.ReporterSideStore

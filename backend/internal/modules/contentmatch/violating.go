@@ -26,11 +26,11 @@ type ViolatingImages struct {
 }
 
 func (m *Module) RegisterViolating(ctx context.Context, in ViolatingImages) (int, error) {
-	ids := make([]ids.AssetID, len(in.Images))
+	assetIDs := make([]ids.AssetID, len(in.Images))
 	for i, image := range in.Images {
-		ids[i] = image.AssetID
+		assetIDs[i] = image.AssetID
 	}
-	chosen, err := in.Choice.Select(ids)
+	chosen, err := in.Choice.Select(assetIDs)
 	if err != nil {
 		return 0, err
 	}
@@ -62,7 +62,7 @@ func (m *Module) RegisterViolating(ctx context.Context, in ViolatingImages) (int
 	}
 	for _, image := range picked {
 		if err := m.Register(ctx, Registration{
-			ID: uuid.NewV7(), MeasureID: in.MeasureID, RootMeasureID: in.RootMeasureID(), ApplicableKinds: applicable, ContentKind: in.Content.Kind, ContentID: in.Content.ID,
+			ID: ids.New[ids.BankEntryID](uuid.NewV7), MeasureID: in.MeasureID, RootMeasureID: in.RootMeasureID(), ApplicableKinds: applicable, ContentKind: in.Content.Kind, ContentID: in.Content.ID,
 			OwnerAccountID: in.AccountID, LinkedAccountIDs: in.LinkedAccountIDs, Fingerprint: image.Fingerprint,
 			Quality: image.Quality, Title: in.Title, EndsAt: in.EndsAt, CreatedAt: in.OccurredAt,
 			SnapshotID: in.SnapshotID, AssetID: image.AssetID,

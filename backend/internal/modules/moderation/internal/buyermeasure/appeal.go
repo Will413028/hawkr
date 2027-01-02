@@ -25,7 +25,7 @@ import (
 type SubmitAppealInput struct {
 	AccountID     ids.AccountID
 	BuyerID       ids.BuyerID
-	EnforcementID uuid.UUID
+	EnforcementID ids.MeasureID
 	Reason        string
 	RequestID     uuid.UUID
 }
@@ -34,10 +34,10 @@ const appealReasonMaxRunes = 2000
 
 type AppealSubject struct {
 	Buyer     bool
-	MeasureID uuid.UUID
+	MeasureID ids.MeasureID
 }
 
-func (s *Service) AppealSubject(ctx context.Context, requestID uuid.UUID) (AppealSubject, error) {
+func (s *Service) AppealSubject(ctx context.Context, requestID ids.MeasureRequestID) (AppealSubject, error) {
 	var out AppealSubject
 	err := s.d.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
 		request, err := s.q(ctx).RequestByID(ctx, requestID)
@@ -60,18 +60,18 @@ func ErrRevokeFindingsFixed() error {
 	return apperr.ForUser(apperr.KindInvalidInput, text.MeasureBuyerRevokeFindingsFixed()).On("RevokeFindings")
 }
 
-func (s *Service) lockAppealCases(ctx context.Context, measureIDs []uuid.UUID) ([]uuid.UUID, error) {
+func (s *Service) lockAppealCases(ctx context.Context, measureIDs []ids.MeasureID) ([]ids.CaseID, error) {
 	if len(measureIDs) == 0 {
 		return nil, nil
 	}
-	ids, err := s.d.Retain.CasesAffectedByAppealOf(ctx, measureIDs)
+	caseIDs, err := s.d.Retain.CasesAffectedByAppealOf(ctx, measureIDs)
 	if err != nil {
 		return nil, err
 	}
-	if len(ids) == 0 {
+	if len(caseIDs) == 0 {
 		return nil, nil
 	}
-	locked, err := s.q(ctx).LockCasesByID(ctx, ids)
+	locked, err := s.q(ctx).LockCasesByID(ctx, ids.UUIDs(caseIDs))
 	if err != nil {
 		return nil, fmt.Errorf("moderation：鎖申覆相關的案件：%w", err)
 	}
@@ -117,7 +117,7 @@ func (s *Service) SubmitAppeal(ctx context.Context, in SubmitAppealInput) (Enfor
 		if err != nil {
 			return err
 		}
-		cases, err := s.lockAppealCases(ctx, []uuid.UUID{target.ID})
+		cases, err := s.lockAppealCases(ctx, []ids.MeasureID{target.ID})
 		if err != nil {
 			return err
 		}
@@ -153,7 +153,7 @@ func (s *Service) SubmitAppeal(ctx context.Context, in SubmitAppealInput) (Enfor
 	return out, err
 }
 
-func requestTargets(r store.ModerationMeasureRequest, enforcementID uuid.UUID) bool {
+func requestTargets(r store.ModerationMeasureRequest, enforcementID ids.MeasureID) bool {
 	return r.MeasureID == enforcementID
 }
 
@@ -172,7 +172,7 @@ func appealRefusal(l uitext.Locale, e Enforcement) error {
 	return apperr.ForUser(apperr.KindFailedPrecondition, message)
 }
 
-func (s *Service) pendingAppeal(ctx context.Context, requestID uuid.UUID) (store.ModerationMeasureRequest, error) {
+func (s *Service) pendingAppeal(ctx context.Context, requestID ids.MeasureRequestID) (store.ModerationMeasureRequest, error) {
 	request, err := s.q(ctx).RequestByID(ctx, requestID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return request, errNoPendingAppeal()
@@ -229,7 +229,7 @@ func (s *Service) DecideAppeal(ctx context.Context, in sanction.DecideAppealInpu
 				return err
 			}
 		} else {
-			cases, err := s.lockAppealCases(ctx, []uuid.UUID{row.ID})
+			cases, err := s.lockAppealCases(ctx, []ids.MeasureID{row.ID})
 			if err != nil {
 				return err
 			}
@@ -268,8 +268,8 @@ func appealDeadline(createdAt, now time.Time, appealed bool) *time.Time {
 	return &deadline
 }
 
-func (s *Service) openAppealDeadline(ctx context.Context, measureID uuid.UUID, createdAt, now time.Time) (*time.Time, error) {
-	requests, err := s.q(ctx).RequestsByMeasures(ctx, []uuid.UUID{measureID})
+func (s *Service) openAppealDeadline(ctx context.Context, measureID ids.MeasureID, createdAt, now time.Time) (*time.Time, error) {
+	requests, err := s.q(ctx).RequestsByMeasures(ctx, []uuid.UUID{measureID.UUID()})
 	if err != nil {
 		return nil, fmt.Errorf("moderation：讀取措施 %s 的申覆：%w", measureID, err)
 	}

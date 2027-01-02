@@ -73,8 +73,8 @@ func usableFingerprints(fingerprints []ImageFingerprint) []ImageFingerprint {
 
 func SameImage(a, b pdq.Hash) bool { return pdq.Hamming(a, b) <= maxHighDistance }
 
-func withoutReleased(candidates []Candidate, released []uuid.UUID) []Candidate {
-	covered := make(map[uuid.UUID]bool, len(released))
+func withoutReleased(candidates []Candidate, released []ids.BankEntryID) []Candidate {
+	covered := make(map[ids.BankEntryID]bool, len(released))
 	for _, id := range released {
 		covered[id] = true
 	}

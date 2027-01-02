@@ -31,7 +31,7 @@ func riskMeasureFixture() moderation.Measure {
 	ends := governanceNow.Add(72 * time.Hour)
 	review := governanceNow.Add(7 * 24 * time.Hour)
 	ground := model.RiskFraud
-	id := uuid.NewV7()
+	id := ids.New[ids.MeasureID](uuid.NewV7)
 	return moderation.Measure{
 		ID: id, AccountID: idfixture.Account(3), StoreID: idfixture.Store(12), Kind: moderation.MeasureSuspension, Basis: moderation.BasisRisk, RiskGround: &ground, ReviewBy: &review,
 		Status: moderation.MeasureStatusEnforced, Version: 3, CurrentRevision: 2, Creator: moderation.MeasureActor{AdminID: adminIDOf(idfixture.Admin(7))}, CreatedAt: governanceNow, StartsAt: governanceNow, UpdatedAt: governanceNow,
@@ -42,7 +42,7 @@ func riskMeasureFixture() moderation.Measure {
 			{Revision: 2, Statement: "給賣家", EndsAt: &ends, Author: moderation.MeasureActor{AdminID: adminIDOf(idfixture.Admin(8))}, CreatedAt: governanceNow},
 		},
 		Requests: []moderation.MeasureRequest{{
-			ID: uuid.NewV7(), Kind: moderation.RequestKindAppeal, State: moderation.RequestPending, Reason: "已改善", SubmittedAt: governanceNow, Revision: 1,
+			ID: ids.New[ids.MeasureRequestID](uuid.NewV7), Kind: moderation.RequestKindAppeal, State: moderation.RequestPending, Reason: "已改善", SubmittedAt: governanceNow, Revision: 1,
 			Evidence: []moderation.Evidence{{AssetID: secretAssets[2], ObjectKey: "secure/governance/k3"}},
 		}},
 	}
@@ -165,15 +165,15 @@ func TestAdminMeasureCarriesTheRemediationRequests(t *testing.T) {
 	rejectedAt := governanceNow.Add(-time.Hour)
 	reason := "佐證不足"
 	m.Requests = []moderation.MeasureRequest{
-		{ID: uuid.NewV7(), Kind: moderation.RequestKindRemediation, State: moderation.RequestPending, Reason: "第四次", SubmittedAt: governanceNow, Revision: 2,
+		{ID: ids.New[ids.MeasureRequestID](uuid.NewV7), Kind: moderation.RequestKindRemediation, State: moderation.RequestPending, Reason: "第四次", SubmittedAt: governanceNow, Revision: 2,
 			Evidence: []moderation.Evidence{{AssetID: secretAssets[3], ObjectKey: "secure/governance/k4"}}},
-		{ID: uuid.NewV7(), Kind: moderation.RequestKindRemediation, State: moderation.RequestClosed, Reason: "第三次", SubmittedAt: governanceNow.Add(-2 * time.Hour), CloseCause: &ended,
+		{ID: ids.New[ids.MeasureRequestID](uuid.NewV7), Kind: moderation.RequestKindRemediation, State: moderation.RequestClosed, Reason: "第三次", SubmittedAt: governanceNow.Add(-2 * time.Hour), CloseCause: &ended,
 			DecidedAt: &rejectedAt, Decider: &moderation.MeasureActor{SystemCause: &endedBySystem}},
-		{ID: uuid.NewV7(), Kind: moderation.RequestKindRemediation, State: moderation.RequestClosed, Reason: "第二次", SubmittedAt: governanceNow.Add(-3 * time.Hour), CloseCause: &revoked,
+		{ID: ids.New[ids.MeasureRequestID](uuid.NewV7), Kind: moderation.RequestKindRemediation, State: moderation.RequestClosed, Reason: "第二次", SubmittedAt: governanceNow.Add(-3 * time.Hour), CloseCause: &revoked,
 			DecidedAt: &rejectedAt, Decider: &moderation.MeasureActor{AdminID: &admin}},
-		{ID: uuid.NewV7(), Kind: moderation.RequestKindRemediation, State: moderation.RequestRejected, Reason: "第一次", SubmittedAt: governanceNow.Add(-4 * time.Hour), DecisionReason: &reason,
+		{ID: ids.New[ids.MeasureRequestID](uuid.NewV7), Kind: moderation.RequestKindRemediation, State: moderation.RequestRejected, Reason: "第一次", SubmittedAt: governanceNow.Add(-4 * time.Hour), DecisionReason: &reason,
 			DecidedAt: &rejectedAt, Decider: &moderation.MeasureActor{AdminID: &admin}},
-		{ID: uuid.NewV7(), Kind: moderation.RequestKindAppeal, State: moderation.RequestRejected, Reason: "申訴", SubmittedAt: governanceNow.Add(-5 * time.Hour), DecisionReason: &reason,
+		{ID: ids.New[ids.MeasureRequestID](uuid.NewV7), Kind: moderation.RequestKindAppeal, State: moderation.RequestRejected, Reason: "申訴", SubmittedAt: governanceNow.Add(-5 * time.Hour), DecisionReason: &reason,
 			DecidedAt: &rejectedAt, Decider: &moderation.MeasureActor{AdminID: &admin}},
 	}
 	out := ToAdminMeasure(m)
@@ -211,7 +211,7 @@ func TestAdminMeasureCarriesTheRemediationRequests(t *testing.T) {
 
 func TestAdminTerminationCarriesGroundDeadlineSourceAndLinkedAccounts(t *testing.T) {
 	m := terminationFixture(model.GroundLinkedAccount, moderation.BasisContract)
-	source, linked := uuid.NewV7(), uuid.NewV7()
+	source, linked := ids.New[ids.MeasureID](uuid.NewV7), ids.New[ids.MeasureID](uuid.NewV7)
 	derivation := moderation.MeasureDerivationLinkedAccount
 	m.DerivedFromMeasureID = &source
 	m.Derivation = &derivation
@@ -256,7 +256,7 @@ func TestAdminMeasureOutputsContentMatchSystemActors(t *testing.T) {
 	m.AutomatedDetection = true
 	m.AutomatedDecision = moderation.AutomatedDecisionFully
 	m.RevokedBy = moderation.MeasureActor{SystemCause: &cause}
-	root := uuid.NewV7()
+	root := ids.New[ids.MeasureID](uuid.NewV7)
 	m.RevokedCascadeFromMeasureID = &root
 	revokedAt := governanceNow
 	m.RevokedAt = &revokedAt

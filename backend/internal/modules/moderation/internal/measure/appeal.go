@@ -105,7 +105,7 @@ func (s *Service) submitRequest(ctx context.Context, spec requestSpec, in sancti
 			if err != nil {
 				return err
 			}
-			var cases []uuid.UUID
+			var cases []ids.CaseID
 			if spec.kind == sanction.RequestKindAppeal {
 				if cases, err = s.lockCasesOfMeasure(ctx, q, row.ID); err != nil {
 					return err
@@ -154,12 +154,12 @@ func (s *Service) submitRequest(ctx context.Context, spec requestSpec, in sancti
 	return result, nil
 }
 
-func (s *Service) lockCasesOfMeasure(ctx context.Context, q *store.Queries, measureID uuid.UUID) ([]uuid.UUID, error) {
-	idList, err := s.retain.CasesAffectedByAppealOf(ctx, []uuid.UUID{measureID})
+func (s *Service) lockCasesOfMeasure(ctx context.Context, q *store.Queries, measureID ids.MeasureID) ([]ids.CaseID, error) {
+	idList, err := s.retain.CasesAffectedByAppealOf(ctx, []ids.MeasureID{measureID})
 	if err != nil || len(idList) == 0 {
 		return nil, err
 	}
-	locked, err := q.LockCasesByID(ctx, idList)
+	locked, err := q.LockCasesByID(ctx, ids.UUIDs(idList))
 	if err != nil {
 		return nil, fmt.Errorf("moderation：鎖措施 %s 的案件：%w", measureID, err)
 	}
@@ -173,7 +173,7 @@ func (s *Service) closedByTermination(ctx context.Context, m store.ModerationMea
 	return s.d.Stores.ClosedByTermination(ctx, *m.StoreID, m.ID)
 }
 
-func (s *Service) lockForRequest(ctx context.Context, q *store.Queries, measureID uuid.UUID) (seller.StoreStanding, store.ModerationMeasure, error) {
+func (s *Service) lockForRequest(ctx context.Context, q *store.Queries, measureID ids.MeasureID) (seller.StoreStanding, store.ModerationMeasure, error) {
 	current, err := q.MeasureByID(ctx, measureID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return seller.StoreStanding{}, current, errMeasureNotFound(ctx)
@@ -183,7 +183,7 @@ func (s *Service) lockForRequest(ctx context.Context, q *store.Queries, measureI
 	}
 	accounts := []ids.AccountID{current.AccountID}
 	if current.Kind == string(sanction.MeasureTermination) {
-		linked, err := q.LinkedMeasureAccounts(ctx, []uuid.UUID{measureID})
+		linked, err := q.LinkedMeasureAccounts(ctx, []uuid.UUID{measureID.UUID()})
 		if err != nil {
 			return seller.StoreStanding{}, current, err
 		}
@@ -205,7 +205,7 @@ func (s *Service) lockForRequest(ctx context.Context, q *store.Queries, measureI
 		return seller.StoreStanding{}, row, err
 	}
 	if row.Kind == string(sanction.MeasureTermination) {
-		linked, err := q.LinkedMeasureAccounts(ctx, []uuid.UUID{measureID})
+		linked, err := q.LinkedMeasureAccounts(ctx, []uuid.UUID{measureID.UUID()})
 		if err != nil {
 			return seller.StoreStanding{}, row, err
 		}
@@ -223,7 +223,7 @@ func (s *Service) lockForRequest(ctx context.Context, q *store.Queries, measureI
 	return locked, row, nil
 }
 
-func (s *Service) DecideAppeal(ctx context.Context, measureID uuid.UUID, in sanction.DecideAppealInput) (sanction.Measure, error) {
+func (s *Service) DecideAppeal(ctx context.Context, measureID ids.MeasureID, in sanction.DecideAppealInput) (sanction.Measure, error) {
 	in, err := sanction.ValidateDecideAppeal(in)
 	if err != nil {
 		return sanction.Measure{}, err
@@ -303,7 +303,7 @@ func (s *Service) DecideAppeal(ctx context.Context, measureID uuid.UUID, in sanc
 				if err := s.recordCorrection(ctx, q, lift, now); err != nil {
 					return err
 				}
-				if suspension, err = suspensionAfter(ctx, q, row.AccountID, wasInForce, []uuid.UUID{row.ID}, row.ID, now); err != nil {
+				if suspension, err = suspensionAfter(ctx, q, row.AccountID, wasInForce, []ids.MeasureID{row.ID}, row.ID, now); err != nil {
 					return err
 				}
 			} else {

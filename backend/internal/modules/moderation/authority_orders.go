@@ -3,9 +3,9 @@ package moderation
 import (
 	"context"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type (
@@ -99,7 +99,7 @@ func (m *Module) RevokeAuthorityOrder(ctx context.Context, in RevokeAuthorityOrd
 	return m.governance.RevokeAuthorityOrder(ctx, in)
 }
 
-func (m *Module) AuthorityOrder(ctx context.Context, id uuid.UUID) (AdminAuthorityOrder, error) {
+func (m *Module) AuthorityOrder(ctx context.Context, id ids.AuthorityOrderID) (AdminAuthorityOrder, error) {
 	return m.governance.AuthorityOrder(ctx, id)
 }
 

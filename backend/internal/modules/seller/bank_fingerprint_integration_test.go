@@ -137,7 +137,7 @@ func TestLinkedAccountLookupUsesTheFingerprintHashIndex(t *testing.T) {
 		must(t, err)
 	}
 	rec := &recorder{inner: f.db.Conn(ctx)}
-	hits, err := store.New(rec).LinkedAccountHits(ctx, store.LinkedAccountHitsParams{At: f.now, MeasureID: source.ID, ExceptAccountID: sS.AccountID.UUID()})
+	hits, err := store.New(rec).LinkedAccountHits(ctx, store.LinkedAccountHitsParams{At: f.now, MeasureID: source.ID.UUID(), ExceptAccountID: sS.AccountID.UUID()})
 	must(t, err)
 	if len(hits) != 1 || hits[0].AccountID != accountO.UUID() || hits[0].Field != "BANK_FINGERPRINT" {
 		t.Fatalf("hits=%+v", hits)

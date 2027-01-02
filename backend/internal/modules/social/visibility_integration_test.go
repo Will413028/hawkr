@@ -236,7 +236,7 @@ func TestABuyerTakedownRefusesDeletedContent(t *testing.T) {
 	c := mustV[social.Comment](t)(f.module.CreateComment(ctx, f.asBuyer(buyerP), social.CommentInput{PostID: p.ID, Body: "買家留言"}))
 	must(t, f.module.DeleteComment(ctx, f.asBuyer(buyerP), c.ID, 0))
 	err := f.db.InTx(ctx, func(ctx context.Context) error {
-		_, err := f.module.ApplyTakedown(ctx, contentaction.Takedown{MeasureID: uuid.NewV7(), BuyerID: buyerP.BuyerID, OccurredAt: f.clock(), Contents: []contentkind.ContentRef{{Kind: contentkind.Comment, ID: c.ID}}})
+		_, err := f.module.ApplyTakedown(ctx, contentaction.Takedown{MeasureID: ids.New[ids.MeasureID](uuid.NewV7), BuyerID: buyerP.BuyerID, OccurredAt: f.clock(), Contents: []contentkind.ContentRef{{Kind: contentkind.Comment, ID: c.ID}}})
 		return err
 	})
 	if kindOf(err) != apperr.KindNotFound {
@@ -263,7 +263,7 @@ func TestABuyerTakedownRefusesContentTheBuyerDidNotWrite(t *testing.T) {
 			buyerID = f.newBuyer(t).BuyerID
 		}
 		err := f.db.InTx(ctx, func(ctx context.Context) error {
-			_, err := f.module.ApplyTakedown(ctx, contentaction.Takedown{MeasureID: uuid.NewV7(), BuyerID: buyerID, OccurredAt: f.clock(), Contents: []contentkind.ContentRef{ref}})
+			_, err := f.module.ApplyTakedown(ctx, contentaction.Takedown{MeasureID: ids.New[ids.MeasureID](uuid.NewV7), BuyerID: buyerID, OccurredAt: f.clock(), Contents: []contentkind.ContentRef{ref}})
 			return err
 		})
 		var refused *social.TakedownContentError
@@ -359,12 +359,12 @@ func TestReleasingAnotherMeasureLeavesContentTakenDown(t *testing.T) {
 	c := mustV[social.Comment](t)(f.module.CreateComment(ctx, f.asBuyer(author), social.CommentInput{PostID: p.ID, Body: "留言"}))
 	e := mustV[social.ForumEntry](t)(f.module.CreateForumEntry(ctx, f.asBuyer(author), social.ForumInput{StoreID: storeID, Body: "討論"}))
 	for _, target := range []social.Target{{Kind: social.TargetComment, ID: c.ID}, {Kind: social.TargetForumEntry, ID: e.ID}} {
-		measure := uuid.NewV7()
+		measure := ids.New[ids.MeasureID](uuid.NewV7)
 		must(t, f.takedown(ctx, measure, target))
 		taken := func() int64 {
 			return f.scalar(t, "SELECT count(*) FROM social.content_takedowns WHERE comment_id = $1 OR forum_entry_id = $1", target.ID)
 		}
-		must(t, f.release(ctx, uuid.NewV7(), target))
+		must(t, f.release(ctx, ids.New[ids.MeasureID](uuid.NewV7), target))
 		if n := taken(); n != 1 {
 			t.Fatalf("%v 解除別的措施時下架仍在：%d", target.Kind, n)
 		}

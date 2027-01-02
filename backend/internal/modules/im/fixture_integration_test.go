@@ -401,7 +401,7 @@ func (f *fixture) conversation(t *testing.T, buyerID ids.BuyerID, storeID ids.St
 	return id
 }
 
-func (f *fixture) takedown(ctx context.Context, measure, id uuid.UUID) error {
+func (f *fixture) takedown(ctx context.Context, measure ids.MeasureID, id uuid.UUID) error {
 	var buyerID ids.BuyerID
 	if err := f.db.Conn(ctx).QueryRow(ctx, "SELECT c.buyer_id FROM im.messages AS m JOIN im.conversations AS c ON c.id = m.conversation_id WHERE m.id = $1", id).Scan(&buyerID); err != nil {
 		return err
@@ -414,12 +414,12 @@ func (f *fixture) takedown(ctx context.Context, measure, id uuid.UUID) error {
 	})
 }
 
-func (f *fixture) hide(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
-	measure := uuid.NewV7()
+func (f *fixture) hide(ctx context.Context, id uuid.UUID) (ids.MeasureID, error) {
+	measure := ids.New[ids.MeasureID](uuid.NewV7)
 	return measure, f.takedown(ctx, measure, id)
 }
 
-func (f *fixture) release(ctx context.Context, measure, id uuid.UUID) error {
+func (f *fixture) release(ctx context.Context, measure ids.MeasureID, id uuid.UUID) error {
 	return f.db.InTx(ctx, func(ctx context.Context) error {
 		return f.m.ReleaseTakedown(ctx, contentaction.Release{MeasureID: measure, Contents: []contentkind.ContentRef{{Kind: contentkind.ChatMessage, ID: id}}})
 	})

@@ -45,10 +45,10 @@ type fakeReporters struct {
 	sides  []moderation.ReporterSide
 }
 
-func (f *fakeReporters) CaseReporters(_ context.Context, _ uuid.UUID, side moderation.ReporterSide, after uuid.UUID, size int32) (moderation.ReporterPage, error) {
+func (f *fakeReporters) CaseReporters(_ context.Context, _ ids.CaseID, side moderation.ReporterSide, after uuid.UUID, size int32) (moderation.ReporterPage, error) {
 	f.afters = append(f.afters, after)
 	f.sides = append(f.sides, side)
-	var ids []uuid.UUID
+	var list []uuid.UUID
 	byID := map[uuid.UUID]moderation.Reporter{}
 	for _, r := range f.items {
 		id := r.BuyerID.UUID()
@@ -56,15 +56,15 @@ func (f *fakeReporters) CaseReporters(_ context.Context, _ uuid.UUID, side moder
 			id = r.StoreID.UUID()
 		}
 		if id.Compare(after) > 0 {
-			ids = append(ids, id)
+			list = append(list, id)
 			byID[id] = r
 		}
 	}
-	slices.SortFunc(ids, uuid.UUID.Compare)
+	slices.SortFunc(list, uuid.UUID.Compare)
 	var page moderation.ReporterPage
-	for i, id := range ids {
+	for i, id := range list {
 		if i == int(size) {
-			page.Next = ids[i-1]
+			page.Next = list[i-1]
 			break
 		}
 		page.Items = append(page.Items, byID[id])
@@ -179,7 +179,7 @@ var governanceAt = time.Date(2026, 11, 23, 4, 30, 0, 0, time.UTC)
 func TestStoreSideEventsCreateOneInboxRowForTheStoreOwner(t *testing.T) {
 	f := setupGovernance(t, nil)
 	owner, storeID := f.storeOwner(t)
-	measure, other := uuid.NewV7(), uuid.NewV7()
+	measure, other := ids.New[ids.MeasureID](uuid.NewV7), ids.New[ids.MeasureID](uuid.NewV7)
 	for _, c := range []struct {
 		name     string
 		emit     func()
@@ -187,7 +187,7 @@ func TestStoreSideEventsCreateOneInboxRowForTheStoreOwner(t *testing.T) {
 		channels []string
 	}{
 		{"停權", func() {
-			emit(t, f, moderation.MeasureCreated{StoreID: storeID, AccountID: owner, MeasureID: uuid.NewV7(), Kind: moderation.MeasureSuspension, OccurredAt: governanceAt, AppealDeadline: governanceAt.Add(moderation.AppealWindow)})
+			emit(t, f, moderation.MeasureCreated{StoreID: storeID, AccountID: owner, MeasureID: ids.New[ids.MeasureID](uuid.NewV7), Kind: moderation.MeasureSuspension, OccurredAt: governanceAt, AppealDeadline: governanceAt.Add(moderation.AppealWindow)})
 		}, "store_suspended", []string{"EMAIL", "PUSH"}},
 		{"商店關閉", func() {
 			emit(t, f, seller.StoreClosed{StoreID: storeID, StoreCode: 7, AccountID: owner, EventID: uuid.NewV7(), OccurredAt: governanceAt})
@@ -196,7 +196,7 @@ func TestStoreSideEventsCreateOneInboxRowForTheStoreOwner(t *testing.T) {
 			emit(t, f, seller.StoreResumed{StoreID: storeID, StoreCode: 7, AccountID: owner, EventID: uuid.NewV7(), OccurredAt: governanceAt})
 		}, "store_resumed", []string{"EMAIL", "PUSH"}},
 		{"內容下架", func() {
-			emit(t, f, moderation.MeasureCreated{StoreID: storeID, AccountID: owner, MeasureID: uuid.NewV7(), Kind: moderation.MeasureContentTakedown, Contents: make([]contentkind.ContentRef, 2), OccurredAt: governanceAt, AppealDeadline: governanceAt.Add(moderation.AppealWindow)})
+			emit(t, f, moderation.MeasureCreated{StoreID: storeID, AccountID: owner, MeasureID: ids.New[ids.MeasureID](uuid.NewV7), Kind: moderation.MeasureContentTakedown, Contents: make([]contentkind.ContentRef, 2), OccurredAt: governanceAt, AppealDeadline: governanceAt.Add(moderation.AppealWindow)})
 		}, "store_content_taken_down", []string{"EMAIL", "PUSH"}},
 		{"警告", func() {
 			emit(t, f, moderation.MeasureCreated{StoreID: storeID, AccountID: owner, MeasureID: measure, Kind: moderation.MeasureWarning, OccurredAt: governanceAt, AppealDeadline: governanceAt.Add(moderation.AppealWindow)})
@@ -205,13 +205,13 @@ func TestStoreSideEventsCreateOneInboxRowForTheStoreOwner(t *testing.T) {
 			emit(t, f, moderation.MeasureRevised{StoreID: storeID, AccountID: owner, MeasureID: measure, Revision: 2, OccurredAt: governanceAt})
 		}, "store_measure_revised", []string{"PUSH"}},
 		{"措施結束", func() {
-			emit(t, f, moderation.MeasureEnded{StoreID: storeID, AccountID: owner, MeasureID: uuid.NewV7(), OccurredAt: governanceAt})
+			emit(t, f, moderation.MeasureEnded{StoreID: storeID, AccountID: owner, MeasureID: ids.New[ids.MeasureID](uuid.NewV7), OccurredAt: governanceAt})
 		}, "store_measure_ended", []string{"EMAIL", "PUSH"}},
 		{"措施撤銷", func() {
-			emit(t, f, moderation.MeasureRevoked{StoreID: storeID, AccountID: owner, MeasureID: uuid.NewV7(), OccurredAt: governanceAt})
+			emit(t, f, moderation.MeasureRevoked{StoreID: storeID, AccountID: owner, MeasureID: ids.New[ids.MeasureID](uuid.NewV7), OccurredAt: governanceAt})
 		}, "store_measure_revoked", []string{"EMAIL", "PUSH"}},
 		{"請求被駁回", func() {
-			emit(t, f, moderation.MeasureRequestDecided{StoreID: storeID, AccountID: owner, MeasureID: other, RequestID: uuid.NewV7(), Kind: moderation.RequestKindAppeal, Outcome: moderation.RequestRejected, OccurredAt: governanceAt})
+			emit(t, f, moderation.MeasureRequestDecided{StoreID: storeID, AccountID: owner, MeasureID: other, RequestID: ids.New[ids.MeasureRequestID](uuid.NewV7), Kind: moderation.RequestKindAppeal, Outcome: moderation.RequestRejected, OccurredAt: governanceAt})
 		}, "store_measure_request_decided", []string{"EMAIL", "PUSH"}},
 		{"KYC 核准", func() {
 			emit(t, f, seller.KYCApproved{StoreID: storeID, AccountID: owner, ApplicationID: uuid.NewV7(), OccurredAt: governanceAt})
@@ -220,7 +220,7 @@ func TestStoreSideEventsCreateOneInboxRowForTheStoreOwner(t *testing.T) {
 			emit(t, f, seller.KYCRejected{StoreID: storeID, AccountID: owner, ApplicationID: uuid.NewV7(), Reason: "自由文字理由", OccurredAt: governanceAt})
 		}, "kyc_rejected", []string{"EMAIL", "PUSH"}},
 		{"案件詢問", func() {
-			emit(t, f, moderation.CaseInquiryCreated{StoreID: storeID, AccountID: owner, InquiryID: uuid.NewV7(), CaseID: uuid.NewV7(), Kind: moderation.InquiryKindRecords, DueAt: governanceAt.Add(72 * time.Hour), OccurredAt: governanceAt})
+			emit(t, f, moderation.CaseInquiryCreated{StoreID: storeID, AccountID: owner, InquiryID: ids.New[ids.CaseInquiryID](uuid.NewV7), CaseID: ids.New[ids.CaseID](uuid.NewV7), Kind: moderation.InquiryKindRecords, DueAt: governanceAt.Add(72 * time.Hour), OccurredAt: governanceAt})
 		}, "store_case_inquiry", []string{"EMAIL", "PUSH"}},
 	} {
 		before := f.inboxTypes(t, owner)
@@ -250,7 +250,7 @@ func TestStoreSideEventsCreateOneInboxRowForTheStoreOwner(t *testing.T) {
 	if _, err := sellerfixture.Close(context.Background(), f.db, f.sellerMod, closedOwner); err != nil {
 		t.Fatal(err)
 	}
-	emit(t, f, moderation.MeasureCreated{StoreID: closedStore, AccountID: closedOwner, MeasureID: uuid.NewV7(), Kind: moderation.MeasureSuspension, OccurredAt: governanceAt, AppealDeadline: governanceAt.Add(moderation.AppealWindow)})
+	emit(t, f, moderation.MeasureCreated{StoreID: closedStore, AccountID: closedOwner, MeasureID: ids.New[ids.MeasureID](uuid.NewV7), Kind: moderation.MeasureSuspension, OccurredAt: governanceAt, AppealDeadline: governanceAt.Add(moderation.AppealWindow)})
 	if got := f.inboxTypes(t, closedOwner); !slices.Equal(got, []string{"store_closed"}) {
 		t.Errorf("已關閉的店只收關閉通知，之後的店家通知不寫收件匣：%v", got)
 	}
@@ -289,8 +289,8 @@ func TestAcceptedDecisionIsTheOnlyNoticeForTheDisposition(t *testing.T) {
 	f := setupGovernance(t, nil)
 	ctx := context.Background()
 	owner, storeID := f.storeOwner(t)
-	appealed, lifted := uuid.NewV7(), uuid.NewV7()
-	appealReq, liftReq := uuid.NewV7(), uuid.NewV7()
+	appealed, lifted := ids.New[ids.MeasureID](uuid.NewV7), ids.New[ids.MeasureID](uuid.NewV7)
+	appealReq, liftReq := ids.New[ids.MeasureRequestID](uuid.NewV7), ids.New[ids.MeasureRequestID](uuid.NewV7)
 	emit(t, f, moderation.MeasureRevoked{StoreID: storeID, AccountID: owner, MeasureID: appealed, Reason: moderation.RevokeAppealAccepted, OccurredAt: governanceAt})
 	emit(t, f, moderation.MeasureRequestDecided{StoreID: storeID, AccountID: owner, MeasureID: appealed, RequestID: appealReq, Kind: moderation.RequestKindAppeal, Outcome: moderation.RequestAccepted, OccurredAt: governanceAt})
 	emit(t, f, moderation.MeasureEnded{StoreID: storeID, AccountID: owner, MeasureID: lifted, RequestID: liftReq, OccurredAt: governanceAt})
@@ -314,8 +314,8 @@ func TestAcceptedDecisionIsTheOnlyNoticeForTheDisposition(t *testing.T) {
 	if !slices.Equal(outcomes, []string{"ACCEPTED", "ACCEPTED"}) {
 		t.Fatalf("裁定要帶進參數：%v", outcomes)
 	}
-	emit(t, f, moderation.MeasureRevoked{StoreID: storeID, AccountID: owner, MeasureID: uuid.NewV7(), Reason: moderation.RevokeAdminCorrection, OccurredAt: governanceAt})
-	emit(t, f, moderation.MeasureEnded{StoreID: storeID, AccountID: owner, MeasureID: uuid.NewV7(), OccurredAt: governanceAt})
+	emit(t, f, moderation.MeasureRevoked{StoreID: storeID, AccountID: owner, MeasureID: ids.New[ids.MeasureID](uuid.NewV7), Reason: moderation.RevokeAdminCorrection, OccurredAt: governanceAt})
+	emit(t, f, moderation.MeasureEnded{StoreID: storeID, AccountID: owner, MeasureID: ids.New[ids.MeasureID](uuid.NewV7), OccurredAt: governanceAt})
 	if got := f.inboxTypes(t, owner); len(got) != 4 || !slices.Contains(got, "store_measure_revoked") || !slices.Contains(got, "store_measure_ended") {
 		t.Fatalf("管理員直接撤銷與結束各一則：%v", got)
 	}
@@ -390,8 +390,8 @@ func TestReportReceivedConfirmationEmailsReadTheAddressAtDelivery(t *testing.T) 
 	f.contacts.set(storeAccount, storeAddress, identity.ContactEmailVerified)
 	f.contacts.set(buyerAccount, buyerAddr, identity.ContactEmailVerified)
 
-	emit(t, f, moderation.ReportReceived{EventID: uuid.NewV7(), OccurredAt: governanceAt, ReportID: uuid.NewV7(), CaseID: uuid.NewV7(), ReporterBuyerID: buyerID, Category: policy.Spam})
-	emit(t, f, moderation.ReportReceived{EventID: uuid.NewV7(), OccurredAt: governanceAt, ReportID: uuid.NewV7(), CaseID: uuid.NewV7(), ReporterStoreID: storeID, Category: policy.Spam})
+	emit(t, f, moderation.ReportReceived{EventID: uuid.NewV7(), OccurredAt: governanceAt, ReportID: ids.New[ids.ReportID](uuid.NewV7), CaseID: ids.New[ids.CaseID](uuid.NewV7), ReporterBuyerID: buyerID, Category: policy.Spam})
+	emit(t, f, moderation.ReportReceived{EventID: uuid.NewV7(), OccurredAt: governanceAt, ReportID: ids.New[ids.ReportID](uuid.NewV7), CaseID: ids.New[ids.CaseID](uuid.NewV7), ReporterStoreID: storeID, Category: policy.Spam})
 
 	for _, account := range []ids.AccountID{storeAccount, buyerAccount} {
 		if got := f.channels(t, account); !slices.Contains(got, "EMAIL") {
@@ -443,11 +443,11 @@ func TestBuyerContentTakedownsNotifyTheAuthorAsHiddenAndLifted(t *testing.T) {
 	account, buyerID := f.newBuyer(t)
 	deadline := governanceAt.AddDate(0, 0, 184)
 	for _, kind := range []contentkind.Kind{contentkind.Comment, contentkind.Review, contentkind.ChatMessage} {
-		measure := uuid.NewV7()
+		measure := ids.New[ids.MeasureID](uuid.NewV7)
 		emit(t, f, moderation.BuyerMeasureCreated{EventID: uuid.NewV7(), OccurredAt: governanceAt, MeasureID: measure, BuyerID: buyerID, AccountID: account, Kind: moderation.BuyerContentTakedown, ContentKind: kind, Category: policy.Spam, AppealDeadline: &deadline})
 		emit(t, f, moderation.BuyerMeasureEnded{EventID: uuid.NewV7(), OccurredAt: governanceAt, MeasureID: measure, BuyerID: buyerID, AccountID: account, Kind: moderation.BuyerContentTakedown, ContentKind: kind, Cause: moderation.BuyerMeasureRevokedEnd, Reason: moderation.RevokeAdminCorrection})
 	}
-	accepted := uuid.NewV7()
+	accepted := ids.New[ids.MeasureID](uuid.NewV7)
 	emit(t, f, moderation.BuyerMeasureEnded{EventID: uuid.NewV7(), OccurredAt: governanceAt, MeasureID: accepted, BuyerID: buyerID, AccountID: account, Kind: moderation.BuyerContentTakedown, ContentKind: contentkind.Comment, Cause: moderation.BuyerMeasureRevokedEnd, Reason: moderation.RevokeAppealAccepted})
 	if got, want := f.inboxTypes(t, account), []string{"content_hidden", "content_hidden", "content_hidden", "content_hide_lifted", "content_hide_lifted", "content_hide_lifted"}; !slices.Equal(got, want) {
 		t.Fatalf("買家作者的收件匣 %v，預期 %v", got, want)
@@ -459,14 +459,14 @@ func TestReporterNoticesCoverBuyersAndStores(t *testing.T) {
 	buyerAccount, buyerID := f.newBuyer(t)
 	storeAccount, storeID := f.storeOwner(t)
 
-	report := uuid.NewV7()
+	report := ids.New[ids.ReportID](uuid.NewV7)
 	for seq := range int32(2) {
-		emit(t, f, moderation.ReportReceived{EventID: uuid.NewV7(), OccurredAt: governanceAt, ReportID: report, SubmissionSeq: seq, CaseID: uuid.NewV7(), ReporterBuyerID: buyerID, Category: policy.Spam})
+		emit(t, f, moderation.ReportReceived{EventID: uuid.NewV7(), OccurredAt: governanceAt, ReportID: report, SubmissionSeq: seq, CaseID: ids.New[ids.CaseID](uuid.NewV7), ReporterBuyerID: buyerID, Category: policy.Spam})
 	}
 	if got := f.inboxTypes(t, buyerAccount); !slices.Equal(got, []string{"report_received", "report_received"}) {
 		t.Fatalf("買家檢舉人的送出與補充各通知一次：%v", got)
 	}
-	emit(t, f, moderation.ReportReceived{EventID: uuid.NewV7(), OccurredAt: governanceAt, ReportID: uuid.NewV7(), CaseID: uuid.NewV7(), ReporterStoreID: storeID, Category: policy.Spam})
+	emit(t, f, moderation.ReportReceived{EventID: uuid.NewV7(), OccurredAt: governanceAt, ReportID: ids.New[ids.ReportID](uuid.NewV7), CaseID: ids.New[ids.CaseID](uuid.NewV7), ReporterStoreID: storeID, Category: policy.Spam})
 	if got := f.inboxTypes(t, storeAccount); !slices.Equal(got, []string{"store_report_received"}) {
 		t.Fatalf("店家檢舉人 %v", got)
 	}
@@ -479,8 +479,8 @@ func TestInsufficientReportersAreToldAtOnceAndAgainAfterASupplement(t *testing.T
 	f := setupGovernance(t, nil)
 	buyerAccount, buyerID := f.newBuyer(t)
 	storeAccount, storeID := f.storeOwner(t)
-	report, storeReport := uuid.NewV7(), uuid.NewV7()
-	marked := func(id uuid.UUID, seq int32, buyer ids.BuyerID, store ids.StoreID) moderation.ReportMarkedInsufficient {
+	report, storeReport := ids.New[ids.ReportID](uuid.NewV7), ids.New[ids.ReportID](uuid.NewV7)
+	marked := func(id ids.ReportID, seq int32, buyer ids.BuyerID, store ids.StoreID) moderation.ReportMarkedInsufficient {
 		return moderation.ReportMarkedInsufficient{EventID: uuid.NewV7(), OccurredAt: governanceAt, ReportID: id, SubmissionSeq: seq, ReporterBuyerID: buyer, ReporterStoreID: store}
 	}
 
@@ -522,7 +522,7 @@ func TestCaseClosedFansOutToBuyerAndStoreReportersAcrossPages(t *testing.T) {
 		mark    moderation.ReportMark
 	}{{false, 0, ""}, {true, 0, moderation.MarkAbusive}, {false, 1, moderation.MarkDuplicate}, {true, 1, ""}, {false, 2, moderation.MarkInsufficient}}
 	for _, o := range order {
-		r := moderation.Reporter{ReportID: uuid.NewV7(), Mark: o.mark}
+		r := moderation.Reporter{ReportID: ids.New[ids.ReportID](uuid.NewV7), Mark: o.mark}
 		if o.isStore {
 			r.StoreID = ids.From[ids.StoreID](stores[o.idx].id)
 		} else {
@@ -532,7 +532,7 @@ func TestCaseClosedFansOutToBuyerAndStoreReportersAcrossPages(t *testing.T) {
 	}
 	reporters.items = items
 
-	closed := moderation.CaseClosedEvent{EventID: uuid.NewV7(), OccurredAt: governanceAt, CaseID: uuid.NewV7(), TargetKind: moderation.TargetComment, Outcome: moderation.OutcomeViolation}
+	closed := moderation.CaseClosedEvent{EventID: uuid.NewV7(), OccurredAt: governanceAt, CaseID: ids.New[ids.CaseID](uuid.NewV7), TargetKind: moderation.TargetComment, Outcome: moderation.OutcomeViolation}
 	if err := f.db.InTx(context.Background(), func(ctx context.Context) error { return events.Publish(ctx, f.bus, closed) }); err != nil {
 		t.Fatal(err)
 	}
@@ -645,7 +645,7 @@ func TestRfqPublishedInvitesEachStoreOnce(t *testing.T) {
 func TestABuyerMeasureEndedByExpiryAndLaterRevokedSendsBothNotices(t *testing.T) {
 	f := setupGovernance(t, nil)
 	account, buyerID := f.newBuyer(t)
-	measure := uuid.NewV7()
+	measure := ids.New[ids.MeasureID](uuid.NewV7)
 	ended := moderation.BuyerMeasureEnded{
 		EventID: uuid.NewV7(), OccurredAt: governanceAt, MeasureID: measure, BuyerID: buyerID, AccountID: account, Kind: moderation.BuyerRestriction, Cause: moderation.BuyerMeasureExpired,
 	}
@@ -662,18 +662,18 @@ func TestAnAcceptedAppealSendsOnlyTheAppealResult(t *testing.T) {
 	account, buyerID := f.newBuyer(t)
 	decided := func(kind moderation.EnforcementKind) moderation.EnforcementAppealDecided {
 		return moderation.EnforcementAppealDecided{
-			EventID: uuid.NewV7(), OccurredAt: governanceAt, RequestID: uuid.NewV7(), EnforcementID: uuid.NewV7(), BuyerID: buyerID, AccountID: account, Kind: kind, Outcome: moderation.RequestAccepted,
+			EventID: uuid.NewV7(), OccurredAt: governanceAt, RequestID: ids.New[ids.MeasureRequestID](uuid.NewV7), EnforcementID: ids.New[ids.MeasureID](uuid.NewV7), BuyerID: buyerID, AccountID: account, Kind: kind, Outcome: moderation.RequestAccepted,
 		}
 	}
 	for _, kind := range []moderation.BuyerMeasureKind{moderation.BuyerWarning, moderation.BuyerRestriction, moderation.AccountSuspension} {
 		emit(t, f, moderation.BuyerMeasureEnded{
-			EventID: uuid.NewV7(), OccurredAt: governanceAt, MeasureID: uuid.NewV7(), BuyerID: buyerID, AccountID: account, Kind: kind,
+			EventID: uuid.NewV7(), OccurredAt: governanceAt, MeasureID: ids.New[ids.MeasureID](uuid.NewV7), BuyerID: buyerID, AccountID: account, Kind: kind,
 			Cause: moderation.BuyerMeasureRevokedEnd, Reason: moderation.RevokeAppealAccepted,
 		})
 		emit(t, f, decided(moderation.EnforcementKind(kind)))
 	}
 	emit(t, f, moderation.BuyerMeasureEnded{
-		EventID: uuid.NewV7(), OccurredAt: governanceAt, MeasureID: uuid.NewV7(), BuyerID: buyerID, AccountID: account, Kind: moderation.BuyerContentTakedown,
+		EventID: uuid.NewV7(), OccurredAt: governanceAt, MeasureID: ids.New[ids.MeasureID](uuid.NewV7), BuyerID: buyerID, AccountID: account, Kind: moderation.BuyerContentTakedown,
 		ContentKind: contentkind.Comment, Cause: moderation.BuyerMeasureRevokedEnd, Reason: moderation.RevokeAppealAccepted,
 	})
 	emit(t, f, decided(moderation.EnforcementHiddenContent))
@@ -686,11 +686,11 @@ func TestAnAcceptedAppealSendsOnlyTheAppealResult(t *testing.T) {
 func TestEverySuspensionMeasureIsAnnouncedOnce(t *testing.T) {
 	f := setupGovernance(t, nil)
 	owner, storeID := f.storeOwner(t)
-	suspension := func(measure uuid.UUID) moderation.MeasureCreated {
+	suspension := func(measure ids.MeasureID) moderation.MeasureCreated {
 		return moderation.MeasureCreated{StoreID: storeID, AccountID: owner, MeasureID: measure, Kind: moderation.MeasureSuspension, OccurredAt: governanceAt, AppealDeadline: governanceAt.Add(moderation.AppealWindow)}
 	}
-	first, second := uuid.NewV7(), uuid.NewV7()
-	for _, id := range []uuid.UUID{first, second, first} {
+	first, second := ids.New[ids.MeasureID](uuid.NewV7), ids.New[ids.MeasureID](uuid.NewV7)
+	for _, id := range []ids.MeasureID{first, second, first} {
 		emit(t, f, suspension(id))
 	}
 	if got := f.inboxTypes(t, owner); !slices.Equal(got, []string{"store_suspended", "store_suspended"}) {

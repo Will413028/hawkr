@@ -5,6 +5,7 @@ import (
 
 	modsharedpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/measurepb"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/durationpb"
@@ -59,7 +60,7 @@ func (h *App) GetMyMeasure(ctx context.Context, req *connect.Request[pb.GetMyMea
 	if err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseUUID("measure_id", req.Msg.GetMeasureId())
+	id, err := rpc.ParseEntityUUID[ids.MeasureID]("measure_id", req.Msg.GetMeasureId())
 	if err != nil {
 		return nil, err
 	}
@@ -79,7 +80,7 @@ func (h *App) SubmitAppeal(ctx context.Context, req *connect.Request[pb.SubmitAp
 	if err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseUUID("measure_id", req.Msg.GetMeasureId())
+	id, err := rpc.ParseEntityUUID[ids.MeasureID]("measure_id", req.Msg.GetMeasureId())
 	if err != nil {
 		return nil, err
 	}
@@ -105,7 +106,7 @@ func (h *App) RequestRemediation(ctx context.Context, req *connect.Request[pb.Re
 	if err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseUUID("measure_id", req.Msg.GetMeasureId())
+	id, err := rpc.ParseEntityUUID[ids.MeasureID]("measure_id", req.Msg.GetMeasureId())
 	if err != nil {
 		return nil, err
 	}

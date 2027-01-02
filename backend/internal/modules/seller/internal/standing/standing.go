@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"time"
-	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
@@ -95,11 +94,11 @@ func (s *Service) Impose(ctx context.Context, r model.Restriction) error {
 	return suspension.WriteRestriction(ctx, s.queries(ctx), r)
 }
 
-func (s *Service) RecordIdentities(ctx context.Context, restrictionID uuid.UUID, accountID ids.AccountID) error {
+func (s *Service) RecordIdentities(ctx context.Context, restrictionID ids.MeasureID, accountID ids.AccountID) error {
 	return suspension.RecordIdentities(ctx, s.queries(ctx), restrictionID, accountID)
 }
 
-func (s *Service) ScheduleExpiry(ctx context.Context, restrictionID uuid.UUID, endsAt time.Time) error {
+func (s *Service) ScheduleExpiry(ctx context.Context, restrictionID ids.MeasureID, endsAt time.Time) error {
 	return suspension.ScheduleExpiry(ctx, s.d.Jobs, restrictionID, endsAt)
 }
 
@@ -107,15 +106,15 @@ func (s *Service) Recompute(ctx context.Context, accountID ids.AccountID, now ti
 	return s.d.Suspensions.Recompute(ctx, accountID, now)
 }
 
-func (s *Service) RestrictionInForce(ctx context.Context, restrictionID uuid.UUID, at time.Time) (bool, error) {
-	return s.queries(ctx).MeasureRestrictionInForce(ctx, store.MeasureRestrictionInForceParams{MeasureID: restrictionID, Now: at})
+func (s *Service) RestrictionInForce(ctx context.Context, restrictionID ids.MeasureID, at time.Time) (bool, error) {
+	return s.queries(ctx).MeasureRestrictionInForce(ctx, store.MeasureRestrictionInForceParams{MeasureID: restrictionID.UUID(), Now: at})
 }
 
 func (s *Service) EffectiveSanctions(ctx context.Context, now time.Time) (map[ids.AccountID]*model.Sanctions, error) {
 	return stint.EffectiveAll(ctx, s.queries(ctx), now)
 }
 
-func (s *Service) EnterTermination(ctx context.Context, accountID ids.AccountID, restrictionID uuid.UUID, cancelUnshippedOrders bool) (bool, error) {
+func (s *Service) EnterTermination(ctx context.Context, accountID ids.AccountID, restrictionID ids.MeasureID, cancelUnshippedOrders bool) (bool, error) {
 	q := s.queries(ctx)
 	stores, err := q.LockAccountStores(ctx, accountID)
 	if err != nil {
@@ -129,11 +128,11 @@ func (s *Service) EnterTermination(ctx context.Context, accountID ids.AccountID,
 	return false, nil
 }
 
-func (s *Service) ReleaseTermination(ctx context.Context, accountID ids.AccountID, restrictionID uuid.UUID) error {
+func (s *Service) ReleaseTermination(ctx context.Context, accountID ids.AccountID, restrictionID ids.MeasureID) error {
 	return s.d.Closing.ReleaseTermination(ctx, s.queries(ctx), accountID, restrictionID)
 }
 
-func (s *Service) LockReopenPlan(ctx context.Context, accountID ids.AccountID, revoking []uuid.UUID, now time.Time) (ids.StoreID, error) {
+func (s *Service) LockReopenPlan(ctx context.Context, accountID ids.AccountID, revoking []ids.MeasureID, now time.Time) (ids.StoreID, error) {
 	return s.d.Closing.LockReopenPlan(ctx, s.queries(ctx), accountID, revoking, now)
 }
 
@@ -141,7 +140,7 @@ func (s *Service) Reopen(ctx context.Context, storeID ids.StoreID, now time.Time
 	return s.d.Closing.Reopen(ctx, s.queries(ctx), storeID, now)
 }
 
-func (s *Service) ClosedByTermination(ctx context.Context, storeID ids.StoreID, restrictionID uuid.UUID) (bool, error) {
+func (s *Service) ClosedByTermination(ctx context.Context, storeID ids.StoreID, restrictionID ids.MeasureID) (bool, error) {
 	reasons, err := s.queries(ctx).CurrentStoreClosureReasons(ctx, ids.UUIDs([]ids.StoreID{storeID}))
 	if err != nil {
 		return false, err
@@ -161,7 +160,7 @@ func (s *Service) TerminationClosedStores(ctx context.Context, accountID ids.Acc
 	}
 	out := make([]model.TerminationClosedStore, len(rows))
 	for i, row := range rows {
-		restrictionID, err := uuid.Parse(row.SourceID)
+		restrictionID, err := ids.Parse[ids.MeasureID](row.SourceID)
 		if err != nil {
 			return nil, fmt.Errorf("seller/standing: restriction source %q: %w", row.SourceID, err)
 		}

@@ -365,7 +365,7 @@ func (m *Module) AccountInquiries(ctx context.Context, in AccountInquiryListInpu
 	return m.governance.AccountInquiries(ctx, in)
 }
 
-func (m *Module) AccountInquiry(ctx context.Context, accountID ids.AccountID, inquiryID uuid.UUID) (SellerInquiry, error) {
+func (m *Module) AccountInquiry(ctx context.Context, accountID ids.AccountID, inquiryID ids.CaseInquiryID) (SellerInquiry, error) {
 	return m.governance.AccountInquiry(ctx, accountID, inquiryID)
 }
 
@@ -391,7 +391,7 @@ func (m *Module) CreateMeasure(ctx context.Context, in CreateMeasureInput) (Crea
 	return m.measure.CreateForCase(ctx, in, m.handle.LockCaseForMeasure(*in.CaseID))
 }
 
-func (m *Module) requireCaseSubject(ctx context.Context, caseID uuid.UUID, kind social.ActorKind, id uuid.UUID) error {
+func (m *Module) requireCaseSubject(ctx context.Context, caseID ids.CaseID, kind social.ActorKind, id uuid.UUID) error {
 	subject, err := m.handle.CaseSubject(ctx, caseID)
 	if err != nil {
 		return err
@@ -403,7 +403,7 @@ func (m *Module) CreateMeasureInTx(ctx context.Context, in CreateMeasureInput) (
 	return m.measure.CreateInTx(ctx, in, nil)
 }
 
-func (m *Module) ActiveTakedownOfContent(ctx context.Context, ref contentkind.ContentRef) (*uuid.UUID, error) {
+func (m *Module) ActiveTakedownOfContent(ctx context.Context, ref contentkind.ContentRef) (*ids.MeasureID, error) {
 	return m.measure.ActiveTakedownOfContent(ctx, ref)
 }
 
@@ -419,7 +419,7 @@ func (m *Module) MeasureNotes(ctx context.Context, in MeasureNoteListInput) (Not
 	return m.measure.Notes(ctx, in)
 }
 
-func (m *Module) CurrentMeasure(ctx context.Context, measureID uuid.UUID) (Measure, error) {
+func (m *Module) CurrentMeasure(ctx context.Context, measureID ids.MeasureID) (Measure, error) {
 	if out, ok, err := m.buyers.View(ctx, measureID); err != nil || ok {
 		return out, err
 	}
@@ -459,7 +459,7 @@ func (m *Module) AssessRepostInTx(ctx context.Context, in AssessRepostInput) (As
 	return m.measure.AssessRepostInTx(ctx, in)
 }
 
-func (m *Module) GetMatchReview(ctx context.Context, reviewID uuid.UUID) (MatchReview, error) {
+func (m *Module) GetMatchReview(ctx context.Context, reviewID ids.MatchReviewID) (MatchReview, error) {
 	return m.measure.GetMatchReview(ctx, reviewID)
 }
 
@@ -491,14 +491,14 @@ func (m *Module) DecideRemediation(ctx context.Context, in DecideRemediationInpu
 	return m.measure.DecideRemediation(ctx, in)
 }
 
-func (m *Module) Measure(ctx context.Context, measureID uuid.UUID) (Measure, error) {
+func (m *Module) Measure(ctx context.Context, measureID ids.MeasureID) (Measure, error) {
 	if out, ok, err := m.buyers.View(ctx, measureID); err != nil || ok {
 		return out, err
 	}
 	return m.measure.Measure(ctx, measureID)
 }
 
-func (m *Module) AccountMeasure(ctx context.Context, accountID ids.AccountID, measureID uuid.UUID) (Measure, error) {
+func (m *Module) AccountMeasure(ctx context.Context, accountID ids.AccountID, measureID ids.MeasureID) (Measure, error) {
 	return m.measure.AccountMeasure(ctx, accountID, measureID)
 }
 

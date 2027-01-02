@@ -158,10 +158,10 @@ func (f *suspensionFixture) hasStore(t *testing.T, id ids.AccountID) bool {
 	return err == nil
 }
 
-func (f *suspensionFixture) suspensionMeasure(t *testing.T, c moderation.Case) uuid.UUID {
+func (f *suspensionFixture) suspensionMeasure(t *testing.T, c moderation.Case) ids.MeasureID {
 	t.Helper()
 	ctx := context.Background()
-	var id uuid.UUID
+	var id ids.MeasureID
 	if err := f.db.Conn(ctx).QueryRow(ctx, "SELECT measure_id FROM moderation.case_measures WHERE case_id = $1", c.ID).Scan(&id); err != nil {
 		t.Fatal(err)
 	}
@@ -173,7 +173,7 @@ func TestEachModerationCaseIsItsOwnSuspensionMeasure(t *testing.T) {
 	f := newSuspensionFixture(t)
 	ctx := context.Background()
 	id := f.account(t)
-	var measures []uuid.UUID
+	var measures []ids.MeasureID
 	for range 2 {
 		c := f.buyerCase(t, id)
 		if err := f.suspend(ctx, c); err != nil {

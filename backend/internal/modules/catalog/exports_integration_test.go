@@ -271,7 +271,7 @@ func TestSkuSnapshotsSayWhetherTheProductPageIsReadable(t *testing.T) {
 	}
 	taken := f.active(storeID, acct, stocked(f.input("措施中"), 1))
 	if err := f.d.InTx(f.ct, func(ctx context.Context) error {
-		return f.m.product.ApplyTakedown(ctx, uuid.NewV7(), []ids.ProductID{taken.ID})
+		return f.m.product.ApplyTakedown(ctx, ids.New[ids.MeasureID](uuid.NewV7), []ids.ProductID{taken.ID})
 	}); err != nil {
 		t.Fatal(err)
 	}

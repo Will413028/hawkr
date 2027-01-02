@@ -38,7 +38,7 @@ func (s *Service) Backfill(ctx context.Context, args sanction.RepostBackfillArgs
 	}
 	var matched []uuid.UUID
 	for _, id := range ids {
-		hit, err := owner.MatchContent(ctx, id, args.MeasureID)
+		hit, err := owner.MatchContent(ctx, contentkind.ContentRef{Kind: kind, ID: id}, args.MeasureID)
 		if err != nil {
 			return err
 		}

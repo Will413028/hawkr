@@ -113,11 +113,11 @@ func (s *Service) LockTarget(ctx context.Context, in FreezeInput) (Target, error
 	return Target{tx: tx, buyerID: in.BuyerID, accountID: in.AccountID, capturedAt: in.CapturedAt, displayName: current.DisplayName, avatarAssetID: current.AvatarAssetID}, nil
 }
 
-func (s *Service) FreezeReport(ctx context.Context, current Target, caseID uuid.UUID) (Snapshot, error) {
+func (s *Service) FreezeReport(ctx context.Context, current Target, caseID ids.CaseID) (Snapshot, error) {
 	if tx, ok := db.TxFrom(ctx); !ok || current.tx != tx {
 		return Snapshot{}, errors.New("buyer: evidence freeze requires the transaction that locked the target")
 	}
-	if caseID == uuid.Nil() {
+	if caseID.IsZero() {
 		return Snapshot{}, errors.New("buyer: report capture returned an empty case id")
 	}
 	q := s.q(ctx)
@@ -133,13 +133,13 @@ func (s *Service) FreezeReport(ctx context.Context, current Target, caseID uuid.
 		return Snapshot{}, err
 	}
 	contentHash := sha256.Sum256(contentHashInput)
-	existing, err := q.LockEvidenceSnapshotByHash(ctx, store.LockEvidenceSnapshotByHashParams{CaptureID: caseID, BuyerID: current.buyerID.UUID(), ContentSha256: contentHash[:]})
+	existing, err := q.LockEvidenceSnapshotByHash(ctx, store.LockEvidenceSnapshotByHashParams{CaptureID: caseID.UUID(), BuyerID: current.buyerID.UUID(), ContentSha256: contentHash[:]})
 	if err == nil {
 		snapshot, err := s.reuseSnapshot(ctx, existing)
 		if err != nil {
 			return Snapshot{}, err
 		}
-		return snapshot, s.holds.Place(ctx, snapshot.ID, preservation.Holder{Kind: preservation.HolderReportCase, ID: caseID})
+		return snapshot, s.holds.Place(ctx, snapshot.ID, preservation.Holder{Kind: preservation.HolderReportCase, ID: caseID.UUID()})
 	}
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return Snapshot{}, err
@@ -164,7 +164,7 @@ func (s *Service) FreezeReport(ctx context.Context, current Target, caseID uuid.
 	}
 	id := s.newID()
 	inserted, err := q.InsertEvidenceSnapshot(ctx, store.InsertEvidenceSnapshotParams{
-		ID: id, CaptureID: caseID, BuyerID: current.buyerID.UUID(), CapturedAt: current.capturedAt.UTC(),
+		ID: id, CaptureID: caseID.UUID(), BuyerID: current.buyerID.UUID(), CapturedAt: current.capturedAt.UTC(),
 		Content: encoded, ContentSha256: contentHash[:], CreatedAt: s.now().UTC(),
 	})
 	if err != nil {
@@ -176,7 +176,7 @@ func (s *Service) FreezeReport(ctx context.Context, current Target, caseID uuid.
 				return Snapshot{}, err
 			}
 		}
-		existing, err := q.LockEvidenceSnapshotByHash(ctx, store.LockEvidenceSnapshotByHashParams{CaptureID: caseID, BuyerID: current.buyerID.UUID(), ContentSha256: contentHash[:]})
+		existing, err := q.LockEvidenceSnapshotByHash(ctx, store.LockEvidenceSnapshotByHashParams{CaptureID: caseID.UUID(), BuyerID: current.buyerID.UUID(), ContentSha256: contentHash[:]})
 		if err != nil {
 			return Snapshot{}, err
 		}
@@ -184,9 +184,9 @@ func (s *Service) FreezeReport(ctx context.Context, current Target, caseID uuid.
 		if err != nil {
 			return Snapshot{}, err
 		}
-		return snapshot, s.holds.Place(ctx, snapshot.ID, preservation.Holder{Kind: preservation.HolderReportCase, ID: caseID})
+		return snapshot, s.holds.Place(ctx, snapshot.ID, preservation.Holder{Kind: preservation.HolderReportCase, ID: caseID.UUID()})
 	}
-	if err := s.holds.Place(ctx, id, preservation.Holder{Kind: preservation.HolderReportCase, ID: caseID}); err != nil {
+	if err := s.holds.Place(ctx, id, preservation.Holder{Kind: preservation.HolderReportCase, ID: caseID.UUID()}); err != nil {
 		return Snapshot{}, err
 	}
 	return Snapshot{ID: id, BuyerID: current.buyerID, CapturedAt: current.capturedAt.UTC(), Content: content}, nil

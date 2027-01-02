@@ -68,7 +68,7 @@ func (f *fakeLister) List(_ context.Context, at time.Time, kinds []rq.Kind, afte
 }
 
 func caseItem(id string, due time.Time) rq.Item {
-	c := uuid.NewV7()
+	c := ids.New[ids.CaseID](uuid.NewV7)
 	return rq.Item{Kind: rq.ModerationCase, ItemID: id, CaseID: &c, Start: due.Add(-24 * time.Hour), Due: due}
 }
 
@@ -77,8 +77,8 @@ type fakeNames struct {
 	calls [][]ids.StoreID
 }
 
-func (f *fakeNames) StoreNames(_ context.Context, ids []ids.StoreID) (map[ids.StoreID]string, error) {
-	f.calls = append(f.calls, slices.Clone(ids))
+func (f *fakeNames) StoreNames(_ context.Context, list []ids.StoreID) (map[ids.StoreID]string, error) {
+	f.calls = append(f.calls, slices.Clone(list))
 	return f.names, nil
 }
 
@@ -457,7 +457,6 @@ func TestModuleErrorsAreMappedByTheirCategory(t *testing.T) {
 }
 
 func TestToProtoBuildsTheSubjectOfEachKind(t *testing.T) {
-	id := func() *uuid.UUID { u := uuid.NewV7(); return &u }
 	pos, acc, store := int16(2), idfixture.Account(901), idfixture.Store(42)
 	orderNo := "O-9"
 	start, due := now.Add(-time.Hour), now.Add(time.Hour)
@@ -466,29 +465,29 @@ func TestToProtoBuildsTheSubjectOfEachKind(t *testing.T) {
 		want func(*adminpb.ReviewQueueItem) string
 		with string
 	}{
-		{rq.Item{Kind: rq.CaseInquiryOverdue, CaseID: id(), InquiryID: id()}, func(p *adminpb.ReviewQueueItem) string {
+		{rq.Item{Kind: rq.CaseInquiryOverdue, CaseID: new(ids.New[ids.CaseID](uuid.NewV7)), InquiryID: new(ids.New[ids.CaseInquiryID](uuid.NewV7))}, func(p *adminpb.ReviewQueueItem) string {
 			return p.GetCaseInquiry().GetCaseId() + "/" + p.GetCaseInquiry().GetInquiryId()
 		}, "case_inquiry"},
-		{rq.Item{Kind: rq.AuthorityOrder, AuthorityOrderID: id()}, func(p *adminpb.ReviewQueueItem) string { return p.GetAuthorityOrderId() }, "order"},
-		{rq.Item{Kind: rq.AuthorityTargetNotice, AuthorityOrderID: id(), TargetPosition: &pos, AccountID: &acc}, func(p *adminpb.ReviewQueueItem) string {
+		{rq.Item{Kind: rq.AuthorityOrder, AuthorityOrderID: new(ids.New[ids.AuthorityOrderID](uuid.NewV7))}, func(p *adminpb.ReviewQueueItem) string { return p.GetAuthorityOrderId() }, "order"},
+		{rq.Item{Kind: rq.AuthorityTargetNotice, AuthorityOrderID: new(ids.New[ids.AuthorityOrderID](uuid.NewV7)), TargetPosition: &pos, AccountID: &acc}, func(p *adminpb.ReviewQueueItem) string {
 			r := p.GetAuthorityTarget()
 			return r.GetOrderId() + "/" + string(rune('0'+r.GetPosition())) + "/" + r.GetAccountId()
 		}, "target"},
-		{rq.Item{Kind: rq.MeasureAppeal, MeasureID: id(), RequestID: id()}, func(p *adminpb.ReviewQueueItem) string {
+		{rq.Item{Kind: rq.MeasureAppeal, MeasureID: new(ids.New[ids.MeasureID](uuid.NewV7)), RequestID: new(ids.New[ids.MeasureRequestID](uuid.NewV7))}, func(p *adminpb.ReviewQueueItem) string {
 			return p.GetMeasureRequest().GetMeasureId() + "/" + p.GetMeasureRequest().GetRequestId()
 		}, "measure_request"},
-		{rq.Item{Kind: rq.MeasureLiftRequest, MeasureID: id(), RequestID: id()}, func(p *adminpb.ReviewQueueItem) string {
+		{rq.Item{Kind: rq.MeasureLiftRequest, MeasureID: new(ids.New[ids.MeasureID](uuid.NewV7)), RequestID: new(ids.New[ids.MeasureRequestID](uuid.NewV7))}, func(p *adminpb.ReviewQueueItem) string {
 			return p.GetMeasureRequest().GetMeasureId() + "/" + p.GetMeasureRequest().GetRequestId()
 		}, "measure_request"},
-		{rq.Item{Kind: rq.MeasureReview, MeasureID: id()}, func(p *adminpb.ReviewQueueItem) string { return p.GetMeasureId() }, "measure"},
-		{rq.Item{Kind: rq.KYCApplication, KYCApplicationID: id(), StoreID: &store}, func(p *adminpb.ReviewQueueItem) string {
+		{rq.Item{Kind: rq.MeasureReview, MeasureID: new(ids.New[ids.MeasureID](uuid.NewV7))}, func(p *adminpb.ReviewQueueItem) string { return p.GetMeasureId() }, "measure"},
+		{rq.Item{Kind: rq.KYCApplication, KYCApplicationID: new(uuid.NewV7()), StoreID: &store}, func(p *adminpb.ReviewQueueItem) string {
 			return p.GetKycApplication().GetStoreId() + "/" + p.GetKycApplication().GetApplicationId()
 		}, "kyc"},
-		{rq.Item{Kind: rq.SharedBankAccount, MeasureID: id(), AccountID: &acc}, func(p *adminpb.ReviewQueueItem) string {
+		{rq.Item{Kind: rq.SharedBankAccount, MeasureID: new(ids.New[ids.MeasureID](uuid.NewV7)), AccountID: &acc}, func(p *adminpb.ReviewQueueItem) string {
 			return p.GetSharedBankAccount().GetMeasureId() + "/" + p.GetSharedBankAccount().GetAccountId()
 		}, "shared_bank_account"},
-		{rq.Item{Kind: rq.ModerationCase, CaseID: id()}, func(p *adminpb.ReviewQueueItem) string { return p.GetModerationCaseId() }, "moderation_case"},
-		{rq.Item{Kind: rq.ContentMatch, MatchReviewID: id()}, func(p *adminpb.ReviewQueueItem) string { return p.GetMatchReviewId() }, "match_review"},
+		{rq.Item{Kind: rq.ModerationCase, CaseID: new(ids.New[ids.CaseID](uuid.NewV7))}, func(p *adminpb.ReviewQueueItem) string { return p.GetModerationCaseId() }, "moderation_case"},
+		{rq.Item{Kind: rq.ContentMatch, MatchReviewID: new(ids.New[ids.MatchReviewID](uuid.NewV7))}, func(p *adminpb.ReviewQueueItem) string { return p.GetMatchReviewId() }, "match_review"},
 		{rq.Item{Kind: rq.PaymentAccountCreateFailed}, func(p *adminpb.ReviewQueueItem) string { return p.GetPaymentAccount().GetStoreId() }, "payment_account_create_failed"},
 		{rq.Item{Kind: rq.PaymentAccountPurgeStuck}, func(p *adminpb.ReviewQueueItem) string { return p.GetPaymentAccount().GetStoreId() }, "payment_account_purge_stuck"},
 		{rq.Item{Kind: rq.PaymentRefundNeedsAction, OrderNo: &orderNo}, func(p *adminpb.ReviewQueueItem) string {
@@ -518,17 +517,17 @@ func TestToProtoBuildsTheSubjectOfEachKind(t *testing.T) {
 			t.Errorf("%s：%v", it.Kind, err)
 			continue
 		}
-		var ids []string
-		for _, u := range []*uuid.UUID{it.CaseID, it.InquiryID, it.AuthorityOrderID, it.MeasureID, it.RequestID, it.KYCApplicationID, it.MatchReviewID} {
+		var shown []string
+		for _, u := range []*uuid.UUID{ids.UUIDPtr(it.CaseID), ids.UUIDPtr(it.InquiryID), ids.UUIDPtr(it.AuthorityOrderID), ids.UUIDPtr(it.MeasureID), ids.UUIDPtr(it.RequestID), it.KYCApplicationID, ids.UUIDPtr(it.MatchReviewID)} {
 			if u != nil {
-				ids = append(ids, u.String())
+				shown = append(shown, u.String())
 			}
 		}
 		got := tt.want(p)
 		if got == "" || got == "/" {
 			t.Errorf("%s：subject 是空的：%v", it.Kind, p)
 		}
-		for _, u := range ids {
+		for _, u := range shown {
 			if !strings.Contains(got, u) {
 				t.Errorf("%s：subject %q 少了 %s", it.Kind, got, u)
 			}
@@ -573,7 +572,7 @@ func TestToProtoBuildsTheSubjectOfEachKind(t *testing.T) {
 			}
 		}
 	}
-	o := rq.Item{Kind: rq.AuthorityOrder, ItemID: "x", AuthorityOrderID: func() *uuid.UUID { u := uuid.NewV7(); return &u }(), Start: start, Due: due}
+	o := rq.Item{Kind: rq.AuthorityOrder, ItemID: "x", AuthorityOrderID: new(ids.New[ids.AuthorityOrderID](uuid.NewV7)), Start: start, Due: due}
 	if p, err := toProto(o); err != nil || p.GetStoreId() != "" || p.GetStoreName() != "" {
 		t.Errorf("沒有店家的來函：%v %v", p, err)
 	}

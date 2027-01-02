@@ -75,30 +75,30 @@ func (m *Module) Register(ctx context.Context, in Registration) error {
 	return m.bank.Register(ctx, in)
 }
 
-func (m *Module) UpdateMeasureEndsAt(ctx context.Context, measureID uuid.UUID, revision int32, endsAt *time.Time) (int64, error) {
+func (m *Module) UpdateMeasureEndsAt(ctx context.Context, measureID ids.MeasureID, revision int32, endsAt *time.Time) (int64, error) {
 	return m.bank.UpdateMeasureEndsAt(ctx, measureID, revision, endsAt)
 }
 
-func (m *Module) EndMeasure(ctx context.Context, measureID uuid.UUID, occurredAt time.Time) (int64, error) {
+func (m *Module) EndMeasure(ctx context.Context, measureID ids.MeasureID, occurredAt time.Time) (int64, error) {
 	return m.bank.EndMeasure(ctx, measureID, occurredAt)
 }
 
-func (m *Module) RevokeMeasure(ctx context.Context, measureID uuid.UUID) (int64, error) {
+func (m *Module) RevokeMeasure(ctx context.Context, measureID ids.MeasureID) (int64, error) {
 	return m.bank.RevokeMeasure(ctx, measureID)
 }
 
 func (m *Module) MatchesHigh(ctx context.Context, content Content) (bool, error) {
-	near, err := m.near(ctx, content, uuid.Nil(), nil)
+	near, err := m.near(ctx, content, ids.MeasureID{}, nil)
 	return closest(near) <= maxHighDistance, err
 }
 
-func (m *Module) Match(ctx context.Context, content Content, onlyMeasureID uuid.UUID, excluded ...uuid.UUID) (MatchHit, bool, error) {
+func (m *Module) Match(ctx context.Context, content Content, onlyMeasureID ids.MeasureID, excluded ...ids.BankEntryID) (MatchHit, bool, error) {
 	near, err := m.near(ctx, content, onlyMeasureID, excluded)
 	if err != nil || len(near) == 0 {
 		return MatchHit{}, false, err
 	}
 	contenders := decidedByTitle(near)
-	ids := make([]uuid.UUID, len(contenders))
+	ids := make([]ids.BankEntryID, len(contenders))
 	for i, hit := range contenders {
 		ids[i] = hit.Candidate.ID
 	}
@@ -113,7 +113,7 @@ func (m *Module) Match(ctx context.Context, content Content, onlyMeasureID uuid.
 	return hit, ok, nil
 }
 
-func (m *Module) near(ctx context.Context, content Content, onlyMeasureID uuid.UUID, excluded []uuid.UUID) ([]MatchHit, error) {
+func (m *Module) near(ctx context.Context, content Content, onlyMeasureID ids.MeasureID, excluded []ids.BankEntryID) ([]MatchHit, error) {
 	if len(usableFingerprints(content.Fingerprints)) == 0 {
 		return nil, nil
 	}
@@ -128,15 +128,15 @@ func (m *Module) near(ctx context.Context, content Content, onlyMeasureID uuid.U
 	return withinReview(withoutReleased(candidates, slices.Concat(released, excluded)), content.Fingerprints), nil
 }
 
-func (m *Module) RecordRelease(ctx context.Context, matchEventID uuid.UUID) error {
+func (m *Module) RecordRelease(ctx context.Context, matchEventID ids.MatchEventID) error {
 	return m.bank.RecordRelease(ctx, matchEventID)
 }
 
-func (m *Module) AlignContentSamples(ctx context.Context, measureID uuid.UUID, kind contentkind.Kind, contentID uuid.UUID, keep []pdq.Hash, applicable []contentkind.Kind) (SampleAlignment, error) {
+func (m *Module) AlignContentSamples(ctx context.Context, measureID ids.MeasureID, kind contentkind.Kind, contentID uuid.UUID, keep []pdq.Hash, applicable []contentkind.Kind) (SampleAlignment, error) {
 	return m.bank.AlignContentSamples(ctx, measureID, kind, contentID, keep, applicable)
 }
 
-func (m *Module) SampleActive(ctx context.Context, entryID uuid.UUID) (bool, error) {
+func (m *Module) SampleActive(ctx context.Context, entryID ids.BankEntryID) (bool, error) {
 	return m.bank.SampleActive(ctx, entryID)
 }
 
@@ -153,19 +153,19 @@ func (m *Module) SameImageSamples(ctx context.Context, event MatchEvent, fallbac
 	return SameImageSamples{Basis: event.EntryFingerprint, AccountIDs: accounts, Samples: samples}, nil
 }
 
-func (m *Module) SamplesDisabledBy(ctx context.Context, correctionID uuid.UUID) ([]Sample, error) {
+func (m *Module) SamplesDisabledBy(ctx context.Context, correctionID ids.MatchCorrectionID) ([]Sample, error) {
 	return m.bank.SamplesDisabledBy(ctx, correctionID)
 }
 
-func (m *Module) SampleIDsOfMeasures(ctx context.Context, measureIDs []uuid.UUID) ([]uuid.UUID, error) {
+func (m *Module) SampleIDsOfMeasures(ctx context.Context, measureIDs []ids.MeasureID) ([]ids.BankEntryID, error) {
 	return m.bank.SampleIDsOfMeasures(ctx, measureIDs)
 }
 
-func (m *Module) DisableSamples(ctx context.Context, ids []uuid.UUID, correctionID uuid.UUID) (int64, error) {
+func (m *Module) DisableSamples(ctx context.Context, ids []ids.BankEntryID, correctionID ids.MatchCorrectionID) (int64, error) {
 	return m.bank.DisableSamples(ctx, ids, correctionID)
 }
 
-func (m *Module) EnableSamples(ctx context.Context, correctionID uuid.UUID) ([]uuid.UUID, error) {
+func (m *Module) EnableSamples(ctx context.Context, correctionID ids.MatchCorrectionID) ([]ids.MeasureID, error) {
 	return m.bank.EnableSamples(ctx, correctionID)
 }
 
@@ -173,7 +173,7 @@ func (m *Module) RecordClearance(ctx context.Context, in Clearance) error {
 	return m.bank.RecordClearance(ctx, in)
 }
 
-func (m *Module) WithdrawClearance(ctx context.Context, id uuid.UUID, adminID ids.AdminID) error {
+func (m *Module) WithdrawClearance(ctx context.Context, id ids.ImageClearanceID, adminID ids.AdminID) error {
 	return m.bank.WithdrawClearance(ctx, id, adminID)
 }
 
@@ -181,15 +181,15 @@ func (m *Module) PriorClearances(ctx context.Context, accountID ids.AccountID) (
 	return m.bank.PriorClearances(ctx, accountID)
 }
 
-func (m *Module) ContentsAffectedBy(ctx context.Context, entryIDs []uuid.UUID, after contentkind.ContentRef, limit int32) ([]contentkind.ContentRef, error) {
+func (m *Module) ContentsAffectedBy(ctx context.Context, entryIDs []ids.BankEntryID, after contentkind.ContentRef, limit int32) ([]contentkind.ContentRef, error) {
 	return m.bank.ContentsAffectedBy(ctx, entryIDs, after, limit)
 }
 
-func (m *Module) DisabledSamplesOfContent(ctx context.Context, measureID uuid.UUID, ref contentkind.ContentRef) ([]Sample, error) {
+func (m *Module) DisabledSamplesOfContent(ctx context.Context, measureID ids.MeasureID, ref contentkind.ContentRef) ([]Sample, error) {
 	return m.bank.DisabledSamplesOfContent(ctx, measureID, ref)
 }
 
-func (m *Module) SampleScope(ctx context.Context, measureID uuid.UUID) (SampleScope, error) {
+func (m *Module) SampleScope(ctx context.Context, measureID ids.MeasureID) (SampleScope, error) {
 	return m.bank.SampleScope(ctx, measureID)
 }
 
@@ -197,11 +197,11 @@ func (m *Module) RecordMatchEvent(ctx context.Context, in MatchEventInput) (Matc
 	return m.bank.RecordMatchEvent(ctx, in)
 }
 
-func (m *Module) MatchEventsByEntryMeasure(ctx context.Context, measureID uuid.UUID) ([]MatchEvent, error) {
+func (m *Module) MatchEventsByEntryMeasure(ctx context.Context, measureID ids.MeasureID) ([]MatchEvent, error) {
 	return m.bank.MatchEventsByEntryMeasure(ctx, measureID)
 }
 
-func (m *Module) MatchEventByID(ctx context.Context, id uuid.UUID) (MatchEvent, error) {
+func (m *Module) MatchEventByID(ctx context.Context, id ids.MatchEventID) (MatchEvent, error) {
 	return m.bank.MatchEventByID(ctx, id)
 }
 

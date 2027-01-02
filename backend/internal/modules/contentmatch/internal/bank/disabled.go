@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"slices"
-	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
@@ -14,7 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
-func (s *Service) HitScope(ctx context.Context, entryID uuid.UUID, fallback []ids.AccountID) ([]ids.AccountID, error) {
+func (s *Service) HitScope(ctx context.Context, entryID ids.BankEntryID, fallback []ids.AccountID) ([]ids.AccountID, error) {
 	row, err := s.queries(ctx).BankEntryByID(ctx, entryID)
 	var accounts []ids.AccountID
 	switch {
@@ -48,8 +47,8 @@ func (s *Service) EnabledSamplesOfAccounts(ctx context.Context, accountIDs []ids
 	return samples, nil
 }
 
-func (s *Service) SamplesDisabledBy(ctx context.Context, correctionID uuid.UUID) ([]model.Sample, error) {
-	rows, err := s.queries(ctx).EntriesDisabledByCorrection(ctx, correctionID)
+func (s *Service) SamplesDisabledBy(ctx context.Context, correctionID ids.MatchCorrectionID) ([]model.Sample, error) {
+	rows, err := s.queries(ctx).EntriesDisabledByCorrection(ctx, correctionID.UUID())
 	if err != nil {
 		return nil, err
 	}
@@ -60,26 +59,26 @@ func (s *Service) SamplesDisabledBy(ctx context.Context, correctionID uuid.UUID)
 	return samples, nil
 }
 
-func (s *Service) SampleIDsOfMeasures(ctx context.Context, measureIDs []uuid.UUID) ([]uuid.UUID, error) {
-	return s.queries(ctx).EntryIDsOfMeasures(ctx, measureIDs)
+func (s *Service) SampleIDsOfMeasures(ctx context.Context, measureIDs []ids.MeasureID) ([]ids.BankEntryID, error) {
+	return s.queries(ctx).EntryIDsOfMeasures(ctx, ids.UUIDs(measureIDs))
 }
 
-func (s *Service) DisableSamples(ctx context.Context, ids []uuid.UUID, correctionID uuid.UUID) (int64, error) {
+func (s *Service) DisableSamples(ctx context.Context, entryIDs []ids.BankEntryID, correctionID ids.MatchCorrectionID) (int64, error) {
 	if err := requireWrite(ctx); err != nil {
 		return 0, err
 	}
-	return s.queries(ctx).DisableBankEntries(ctx, store.DisableBankEntriesParams{At: s.now().UTC(), CorrectionID: correctionID, Ids: ids})
+	return s.queries(ctx).DisableBankEntries(ctx, store.DisableBankEntriesParams{At: s.now().UTC(), CorrectionID: correctionID.UUID(), Ids: ids.UUIDs(entryIDs)})
 }
 
-func (s *Service) EnableSamples(ctx context.Context, correctionID uuid.UUID) ([]uuid.UUID, error) {
+func (s *Service) EnableSamples(ctx context.Context, correctionID ids.MatchCorrectionID) ([]ids.MeasureID, error) {
 	if err := requireWrite(ctx); err != nil {
 		return nil, err
 	}
-	measureIDs, err := s.queries(ctx).EnableBankEntries(ctx, correctionID)
+	measureIDs, err := s.queries(ctx).EnableBankEntries(ctx, correctionID.UUID())
 	if err != nil {
 		return nil, err
 	}
-	slices.SortFunc(measureIDs, uuid.UUID.Compare)
+	slices.SortFunc(measureIDs, ids.MeasureID.Compare)
 	return slices.Compact(measureIDs), nil
 }
 
@@ -87,7 +86,7 @@ func (s *Service) RecordClearance(ctx context.Context, in model.Clearance) error
 	if err := requireWrite(ctx); err != nil {
 		return err
 	}
-	if in.ID == uuid.Nil() || len(in.AccountIDs) == 0 || in.AdminID.IsZero() {
+	if in.ID.IsZero() || len(in.AccountIDs) == 0 || in.AdminID.IsZero() {
 		return errors.New("contentmatch: invalid image clearance")
 	}
 	return s.queries(ctx).InsertImageClearance(ctx, store.InsertImageClearanceParams{
@@ -95,7 +94,7 @@ func (s *Service) RecordClearance(ctx context.Context, in model.Clearance) error
 	})
 }
 
-func (s *Service) WithdrawClearance(ctx context.Context, id uuid.UUID, adminID ids.AdminID) error {
+func (s *Service) WithdrawClearance(ctx context.Context, id ids.ImageClearanceID, adminID ids.AdminID) error {
 	if err := requireWrite(ctx); err != nil {
 		return err
 	}
@@ -115,8 +114,8 @@ func (s *Service) PriorClearances(ctx context.Context, accountID ids.AccountID) 
 	return out, nil
 }
 
-func (s *Service) ContentsAffectedBy(ctx context.Context, entryIDs []uuid.UUID, after contentkind.ContentRef, limit int32) ([]contentkind.ContentRef, error) {
-	rows, err := s.queries(ctx).ContentsAffectedByEntries(ctx, store.ContentsAffectedByEntriesParams{EntryIds: entryIDs, AfterKind: string(after.Kind), AfterID: after.ID, PageSize: limit})
+func (s *Service) ContentsAffectedBy(ctx context.Context, entryIDs []ids.BankEntryID, after contentkind.ContentRef, limit int32) ([]contentkind.ContentRef, error) {
+	rows, err := s.queries(ctx).ContentsAffectedByEntries(ctx, store.ContentsAffectedByEntriesParams{EntryIds: ids.UUIDs(entryIDs), AfterKind: string(after.Kind), AfterID: after.ID, PageSize: limit})
 	if err != nil {
 		return nil, err
 	}
@@ -127,7 +126,7 @@ func (s *Service) ContentsAffectedBy(ctx context.Context, entryIDs []uuid.UUID, 
 	return refs, nil
 }
 
-func (s *Service) DisabledSamplesOfContent(ctx context.Context, measureID uuid.UUID, ref contentkind.ContentRef) ([]model.Sample, error) {
+func (s *Service) DisabledSamplesOfContent(ctx context.Context, measureID ids.MeasureID, ref contentkind.ContentRef) ([]model.Sample, error) {
 	rows, err := s.queries(ctx).DisabledEntriesOfContent(ctx, store.DisabledEntriesOfContentParams{MeasureID: measureID, ContentKind: string(ref.Kind), ContentID: ref.ID})
 	if err != nil {
 		return nil, err

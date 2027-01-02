@@ -188,7 +188,7 @@ func (f *moderationDecideFixture) exposableStore(t *testing.T) ids.StoreID {
 	return storeID
 }
 
-func (f *moderationDecideFixture) takedownDecision(ctx context.Context, caseID uuid.UUID) error {
+func (f *moderationDecideFixture) takedownDecision(ctx context.Context, caseID ids.CaseID) error {
 	_, err := f.module.DecideCase(ctx, chosenDecision(f.module, moderation.DecideInput{
 		CaseID: caseID, Version: 1, Actor: adminaudit.Actor{AdminID: idfixture.Admin(9), Action: "/test/Decide"}, Decision: moderation.DecisionViolation, Category: policy.MisleadingInfo, Action: moderation.ActionTakedown,
 		Text: "不實", Severity: string(moderation.SeverityValues()[0]),
@@ -346,7 +346,7 @@ func TestBanAndRevocationOnTheSameBuyerKeepTheLockOrder(t *testing.T) {
 		if err := f.ban(ctx, first); err != nil {
 			t.Fatal(err)
 		}
-		var measureID uuid.UUID
+		var measureID ids.MeasureID
 		if err := f.db.Conn(ctx).QueryRow(ctx, "SELECT measure_id FROM moderation.case_measures WHERE case_id = $1", first.ID).Scan(&measureID); err != nil {
 			t.Fatal(err)
 		}

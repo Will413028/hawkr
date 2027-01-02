@@ -180,7 +180,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 		t.Fatal(err)
 	}
 	register := func(entry moderation.Measure, title string) contentmatch.Candidate {
-		id := uuid.NewV7()
+		id := ids.New[ids.BankEntryID](uuid.NewV7)
 		var hash pdq.Hash
 		hash[0] = 0x52
 		registration := contentmatch.Registration{
@@ -226,7 +226,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 		lowPostHash[8+i/8] ^= 1 << (i % 8)
 	}
 	repostID := screenPost(childCandidate.Title, lowPostHash)
-	var pendingID uuid.UUID
+	var pendingID ids.MatchReviewID
 	if err := d.Pool().QueryRow(ctx, `SELECT id FROM moderation.match_reviews WHERE content_kind = 'POST' AND content_id = $1 AND status = 'OPEN'`, repostID).Scan(&pendingID); err != nil {
 		t.Fatalf("social screen low confidence review: %v", err)
 	}
@@ -262,7 +262,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 		return contentMatch.Register(tx, contentmatch.Registration{
 			SnapshotID: uuid.NewV7(),
 			AssetID:    ids.New[ids.AssetID](uuid.NewV7),
-			ID:         uuid.NewV7(), MeasureID: matchRoot.Measure.ID, RootMeasureID: matchRoot.Measure.ID, ApplicableKinds: []contentkind.Kind{contentkind.Product},
+			ID:         ids.New[ids.BankEntryID](uuid.NewV7), MeasureID: matchRoot.Measure.ID, RootMeasureID: matchRoot.Measure.ID, ApplicableKinds: []contentkind.Kind{contentkind.Product},
 			ContentKind: contentkind.Product, ContentID: uuid.NewV7(), OwnerAccountID: sellerAccount, Fingerprint: productHash, Quality: 91, Title: "鎖順序來源商品", CreatedAt: now,
 		})
 	}); err != nil {

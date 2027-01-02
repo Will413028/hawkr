@@ -619,7 +619,7 @@ func insertViolationMeasure(t *testing.T, d *db.DB, storeID ids.StoreID, kind st
 			t.Fatal(err)
 		}
 	}
-	return created.Measure.ID
+	return created.Measure.ID.UUID()
 }
 
 func TestDevSeedRefusesLifecycleStateItWouldHaveToRevert(t *testing.T) {

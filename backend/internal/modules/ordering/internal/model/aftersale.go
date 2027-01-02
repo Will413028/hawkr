@@ -186,8 +186,8 @@ const (
 
 func ReturnRefundKey(returnID uuid.UUID) string { return refundKey(RefundBasisReturn, returnID) }
 
-func NotReceivedRefundKey(reportID uuid.UUID) string {
-	return refundKey(RefundBasisNotReceived, reportID)
+func NotReceivedRefundKey(notReceivedReportID uuid.UUID) string {
+	return refundKey(RefundBasisNotReceived, notReceivedReportID)
 }
 
 func SellerRefundKey(refundID uuid.UUID) string {

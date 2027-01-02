@@ -92,7 +92,7 @@ type Post struct {
 	Hashtags  []Hashtag
 	Stats     PostStats
 
-	TakedownMeasureID *uuid.UUID
+	TakedownMeasureID *ids.MeasureID
 
 	Readable bool
 

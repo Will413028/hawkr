@@ -255,7 +255,7 @@ func TestAFileClearedBetweenTheRecordAndTheReadIsNotFoundInsteadOfMissing(t *tes
 	f.advance(appealPeriod)
 	media := f.countImageReads()
 	media.beforeRead = func() { must(t, f.module.Retention().PurgeExpiredReports(ctx)) }
-	_, err := f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: idfixture.Admin(9), Kind: EvidenceReport, RefID: r.Report.ID})
+	_, err := f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: idfixture.Admin(9), Kind: EvidenceReport, RefID: r.Report.ID.UUID()})
 	if apperr.KindOf(err) != apperr.KindNotFound || errors.Is(err, ErrFileMissing) || media.reads != 1 {
 		t.Fatalf("attachment cleared before the read: err=%v reads=%d", err, media.reads)
 	}

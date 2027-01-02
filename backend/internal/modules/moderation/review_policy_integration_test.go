@@ -33,14 +33,20 @@ var reviewKinds = []struct{ kind, fn string }{
 }
 
 type reviewRow struct {
-	Kind, ItemID                                  string
-	ReportID, CaseID, InquiryID, AuthorityOrderID *uuid.UUID
-	Position                                      *int16
-	AccountID                                     *ids.AccountID
-	MeasureID, RequestID, KYCID, MatchReviewID    *uuid.UUID
-	StoreID                                       *ids.StoreID
-	StoreName                                     *string
-	Start, Due                                    *time.Time
+	Kind, ItemID     string
+	ReportID         *ids.ReportID
+	CaseID           *ids.CaseID
+	InquiryID        *ids.CaseInquiryID
+	AuthorityOrderID *ids.AuthorityOrderID
+	Position         *int16
+	AccountID        *ids.AccountID
+	MeasureID        *ids.MeasureID
+	RequestID        *ids.MeasureRequestID
+	KYCID            *uuid.UUID
+	MatchReviewID    *ids.MatchReviewID
+	StoreID          *ids.StoreID
+	StoreName        *string
+	Start, Due       *time.Time
 }
 
 func reviewSchema(fn string) string {
@@ -168,11 +174,11 @@ type reviewWorld struct {
 	at   time.Time
 	want map[string]map[string]span
 
-	openInquiry     uuid.UUID
+	openInquiry     ids.CaseInquiryID
 	openInquiryDue  time.Time
-	openInquiryCase uuid.UUID
+	openInquiryCase ids.CaseID
 	withheld        struct {
-		order    uuid.UUID
+		order    ids.AuthorityOrderID
 		position int
 		recheck  time.Time
 		store    ids.StoreID
@@ -180,14 +186,14 @@ type reviewWorld struct {
 	risks            []riskMember
 	reviewSoon       riskMember
 	reviewLater      riskMember
-	appealID, liftID uuid.UUID
-	appealMeasure    uuid.UUID
-	liftMeasure      uuid.UUID
-	mootMeasure      uuid.UUID
+	appealID, liftID ids.MeasureRequestID
+	appealMeasure    ids.MeasureID
+	liftMeasure      ids.MeasureID
+	mootMeasure      ids.MeasureID
 }
 
 type riskMember struct {
-	id       uuid.UUID
+	id       ids.MeasureID
 	store    ids.StoreID
 	reviewBy time.Time
 }
@@ -207,9 +213,9 @@ func newReviewWorld(t *testing.T, f *fixture) *reviewWorld {
 		day  = 24 * time.Hour
 	)
 
-	inquireAbout := func() (uuid.UUID, CreateInquiryResult) {
+	inquireAbout := func() (ids.CaseID, CreateInquiryResult) {
 		_, st := f.open(t)
-		id := uuid.NewV7()
+		id := ids.New[ids.CaseID](uuid.NewV7)
 		f.exec(t, `INSERT INTO moderation.cases (id, target_kind, subject_store_id, severity, due_at, opened_at) VALUES ($1, 'STORE', $2, 'HIGH', $3, $4)`, id, st.StoreID, f.now.Add(72*hour), f.now)
 		return id, f.mustInquire(t, id)
 	}

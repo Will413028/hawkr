@@ -2,7 +2,6 @@ package moderation
 
 import (
 	"strconv"
-	"uuid"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -27,7 +26,7 @@ func toNote(n moderation.GovernanceNote) *modpb.GovernanceNote {
 	return out
 }
 
-func caseInquiryEvidenceURI(inquiryID uuid.UUID, position int) string {
+func caseInquiryEvidenceURI(inquiryID ids.CaseInquiryID, position int) string {
 	return "/api/files/admin/moderation/case_inquiries/" + inquiryID.String() + "/evidence/" + strconv.Itoa(position)
 }
 

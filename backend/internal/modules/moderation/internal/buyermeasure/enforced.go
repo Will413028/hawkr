@@ -21,7 +21,7 @@ type EnforcedCursor struct {
 func (c EnforcedCursor) Valid() bool { return !c.BuyerID.IsZero() && !c.StartsAt.IsZero() }
 
 type EnforcedMeasure struct {
-	ID       uuid.UUID
+	ID       ids.MeasureID
 	Kind     Kind
 	StartsAt time.Time
 	EndsAt   *time.Time

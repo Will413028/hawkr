@@ -98,14 +98,14 @@ func readAuthorityOrders(ctx context.Context, q *store.Queries, rows []store.Mod
 	if len(rows) == 0 {
 		return out, nil
 	}
-	idList := make([]uuid.UUID, len(rows))
-	index := make(map[uuid.UUID]int, len(rows))
+	idList := make([]ids.AuthorityOrderID, len(rows))
+	index := make(map[ids.AuthorityOrderID]int, len(rows))
 	for i, r := range rows {
 		idList[i] = r.ID
 		index[r.ID] = i
 		out[i].AuthorityOrder = toAuthorityOrder(r)
 	}
-	targets, err := q.AuthorityOrderTargets(ctx, idList)
+	targets, err := q.AuthorityOrderTargets(ctx, ids.UUIDs(idList))
 	if err != nil {
 		return nil, err
 	}
@@ -113,7 +113,7 @@ func readAuthorityOrders(ctx context.Context, q *store.Queries, rows []store.Mod
 		o := &out[index[t.OrderID]]
 		o.Targets = append(o.Targets, toAuthorityTarget(t))
 	}
-	stores, err := q.AuthorityTargetStores(ctx, idList)
+	stores, err := q.AuthorityTargetStores(ctx, ids.UUIDs(idList))
 	if err != nil {
 		return nil, err
 	}
@@ -127,7 +127,7 @@ func readAuthorityOrders(ctx context.Context, q *store.Queries, rows []store.Mod
 		ts.CanCreateMeasure, ts.CanCreateTermination = o.CanCreateMeasureOn(ts), o.CanCreateTerminationOn(ts)
 		t.Stores = append(t.Stores, ts)
 	}
-	missing, err := q.AuthorityOrderMissingEvidence(ctx, idList)
+	missing, err := q.AuthorityOrderMissingEvidence(ctx, ids.UUIDs(idList))
 	if err != nil {
 		return nil, err
 	}
@@ -136,7 +136,7 @@ func readAuthorityOrders(ctx context.Context, q *store.Queries, rows []store.Mod
 		o.MissingEvidenceProductIDs = append(o.MissingEvidenceProductIDs, m.ProductID.String())
 	}
 	if withExtensions {
-		extensions, err := q.AuthorityHoldExtensions(ctx, idList)
+		extensions, err := q.AuthorityHoldExtensions(ctx, ids.UUIDs(idList))
 		if err != nil {
 			return nil, err
 		}
@@ -147,12 +147,12 @@ func readAuthorityOrders(ctx context.Context, q *store.Queries, rows []store.Mod
 			})
 		}
 	}
-	deadlines, err := q.ReviewAuthorityOrderByIDs(ctx, store.ReviewAuthorityOrderByIDsParams{At: now, Ids: idList})
+	deadlines, err := q.ReviewAuthorityOrderByIDs(ctx, store.ReviewAuthorityOrderByIDsParams{At: now, Ids: ids.UUIDs(idList)})
 	if err != nil {
 		return nil, err
 	}
 	for _, d := range deadlines {
-		out[index[d.AuthorityOrderID]].Deadline = &seller.Deadline{Start: d.StartAt, Due: d.DueAt}
+		out[index[ids.From[ids.AuthorityOrderID](d.AuthorityOrderID)]].Deadline = &seller.Deadline{Start: d.StartAt, Due: d.DueAt}
 	}
 	for i := range out {
 		o := &out[i]
@@ -165,7 +165,7 @@ func readAuthorityOrders(ctx context.Context, q *store.Queries, rows []store.Mod
 	return out, nil
 }
 
-func readAuthorityOrder(ctx context.Context, q *store.Queries, id uuid.UUID, now time.Time) (sanction.AdminAuthorityOrder, error) {
+func readAuthorityOrder(ctx context.Context, q *store.Queries, id ids.AuthorityOrderID, now time.Time) (sanction.AdminAuthorityOrder, error) {
 	row, err := q.AuthorityOrderByID(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return sanction.AdminAuthorityOrder{}, errAuthorityOrderNotFound()
@@ -353,7 +353,7 @@ func (s *Service) CreateAuthorityOrder(ctx context.Context, in sanction.CreateAu
 			}
 		}
 		row, err := q.InsertAuthorityOrder(ctx, store.InsertAuthorityOrderParams{
-			ID: uuid.NewV7(), Agency: agency, DocumentNo: documentNo, ReceivedAt: receivedAt, Kind: string(in.Kind), Summary: summary, DueAt: dueAt,
+			ID: ids.New[ids.AuthorityOrderID](uuid.NewV7), Agency: agency, DocumentNo: documentNo, ReceivedAt: receivedAt, Kind: string(in.Kind), Summary: summary, DueAt: dueAt,
 			HoldUntil: sanction.DefaultHoldUntil(receivedAt), Now: now, AdminID: in.AdminID, RequestID: in.RequestID, RequestHash: hash,
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -401,7 +401,7 @@ func (s *Service) CreateAuthorityOrder(ctx context.Context, in sanction.CreateAu
 				erased = append(erased, accountID)
 			}
 		}
-		if err := q.InsertAuthorityOrderPrepurgedAccounts(ctx, store.InsertAuthorityOrderPrepurgedAccountsParams{OrderID: row.ID, AccountIds: ids.UUIDs(erased)}); err != nil {
+		if err := q.InsertAuthorityOrderPrepurgedAccounts(ctx, store.InsertAuthorityOrderPrepurgedAccountsParams{OrderID: row.ID.UUID(), AccountIds: ids.UUIDs(erased)}); err != nil {
 			return err
 		}
 		held := make([]retain.OrderTarget, len(targets))
@@ -451,8 +451,8 @@ func (s *Service) replayAuthorityOrder(ctx context.Context, q *store.Queries, ad
 	return sanction.CreateAuthorityOrderResult{Order: view, Replayed: true}, true, err
 }
 
-func (s *Service) lockOrderParties(ctx context.Context, q *store.Queries, id uuid.UUID) error {
-	targets, err := q.AuthorityOrderTargets(ctx, []uuid.UUID{id})
+func (s *Service) lockOrderParties(ctx context.Context, q *store.Queries, id ids.AuthorityOrderID) error {
+	targets, err := q.AuthorityOrderTargets(ctx, []uuid.UUID{id.UUID()})
 	if err != nil {
 		return err
 	}
@@ -463,12 +463,12 @@ func (s *Service) lockOrderParties(ctx context.Context, q *store.Queries, id uui
 	return s.lockAccountsAndStores(ctx, q, accounts)
 }
 
-func (s *Service) lockedAuthorityOrder(ctx context.Context, q *store.Queries, id uuid.UUID, expected int64) (sanction.AuthorityOrder, error) {
+func (s *Service) lockedAuthorityOrder(ctx context.Context, q *store.Queries, id ids.AuthorityOrderID, expected int64) (sanction.AuthorityOrder, error) {
 	row, err := q.LockAuthorityOrder(ctx, id)
 	return authorityOrderAtVersion(ctx, q, row, err, expected)
 }
 
-func (s *Service) authorityOrderAt(ctx context.Context, q *store.Queries, id uuid.UUID, expected int64) (sanction.AuthorityOrder, error) {
+func (s *Service) authorityOrderAt(ctx context.Context, q *store.Queries, id ids.AuthorityOrderID, expected int64) (sanction.AuthorityOrder, error) {
 	row, err := q.AuthorityOrderByID(ctx, id)
 	return authorityOrderAtVersion(ctx, q, row, err, expected)
 }
@@ -483,7 +483,7 @@ func authorityOrderAtVersion(ctx context.Context, q *store.Queries, row store.Mo
 	if row.Version != expected {
 		return sanction.AuthorityOrder{}, errAuthorityOrderVersion()
 	}
-	targets, err := q.AuthorityOrderTargets(ctx, []uuid.UUID{row.ID})
+	targets, err := q.AuthorityOrderTargets(ctx, []uuid.UUID{row.ID.UUID()})
 	if err != nil {
 		return sanction.AuthorityOrder{}, err
 	}
@@ -634,7 +634,7 @@ func (s *Service) CompleteAuthorityOrder(ctx context.Context, in sanction.Comple
 		}
 		if extended {
 			if err := q.InsertAuthorityHoldExtension(ctx, store.InsertAuthorityHoldExtensionParams{
-				OrderID: in.ID, FromUntil: order.HoldUntil, ToUntil: hold, Cause: string(sanction.HoldExtensionDataProvided), AdminID: in.AdminID.UUID(), Now: now,
+				OrderID: in.ID.UUID(), FromUntil: order.HoldUntil, ToUntil: hold, Cause: string(sanction.HoldExtensionDataProvided), AdminID: in.AdminID.UUID(), Now: now,
 			}); err != nil {
 				return err
 			}
@@ -710,7 +710,7 @@ func (s *Service) ExtendAuthorityOrderHold(ctx context.Context, in sanction.Exte
 			return err
 		}
 		if err := q.InsertAuthorityHoldExtension(ctx, store.InsertAuthorityHoldExtensionParams{
-			OrderID: in.ID, FromUntil: order.HoldUntil, ToUntil: to, Cause: string(sanction.HoldExtensionAdmin), Reason: &reason, AdminID: in.AdminID.UUID(), Now: now,
+			OrderID: in.ID.UUID(), FromUntil: order.HoldUntil, ToUntil: to, Cause: string(sanction.HoldExtensionAdmin), Reason: &reason, AdminID: in.AdminID.UUID(), Now: now,
 		}); err != nil {
 			return err
 		}
@@ -832,20 +832,20 @@ func (s *Service) RevokeAuthorityOrder(ctx context.Context, in sanction.RevokeAu
 	return result, err
 }
 
-func (s *Service) auditOrder(ctx context.Context, adminID ids.AdminID, action string, authorityOrderID uuid.UUID, detail map[string]any) error {
+func (s *Service) auditOrder(ctx context.Context, adminID ids.AdminID, action string, authorityOrderID ids.AuthorityOrderID, detail map[string]any) error {
 	return s.d.Audit.Record(ctx, adminaudit.Entry{
 		Actor: adminaudit.Actor{AdminID: adminID, Action: action}, TargetType: "authority_order", TargetID: authorityOrderID.String(), Detail: detail,
 	})
 }
 
-func (s *Service) RecordAuthorityOrderMissingEvidence(ctx context.Context, authorityOrderID uuid.UUID, productIDs []ids.ProductID) error {
+func (s *Service) RecordAuthorityOrderMissingEvidence(ctx context.Context, authorityOrderID ids.AuthorityOrderID, productIDs []ids.ProductID) error {
 	if _, ok := db.TxFrom(ctx); !ok {
 		return errors.New("seller：RecordAuthorityOrderMissingEvidence 必須在 transaction 內呼叫")
 	}
-	return store.New(s.d.DB.Conn(ctx)).InsertAuthorityOrderMissingEvidence(ctx, store.InsertAuthorityOrderMissingEvidenceParams{OrderID: authorityOrderID, ProductIds: ids.UUIDs(productIDs)})
+	return store.New(s.d.DB.Conn(ctx)).InsertAuthorityOrderMissingEvidence(ctx, store.InsertAuthorityOrderMissingEvidenceParams{OrderID: authorityOrderID.UUID(), ProductIds: ids.UUIDs(productIDs)})
 }
 
-func (s *Service) AuthorityOrder(ctx context.Context, id uuid.UUID) (sanction.AdminAuthorityOrder, error) {
+func (s *Service) AuthorityOrder(ctx context.Context, id ids.AuthorityOrderID) (sanction.AdminAuthorityOrder, error) {
 	var out sanction.AdminAuthorityOrder
 	err := s.d.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
 		var err error
@@ -875,7 +875,7 @@ func (s *Service) AuthorityOrders(ctx context.Context, in sanction.AuthorityOrde
 		params.AccountID = ids.UUIDPtr(&in.AccountID)
 	}
 	if in.After != nil {
-		params.AfterAt, params.AfterID = &in.After.At, &in.After.ID
+		params.AfterAt, params.AfterID = &in.After.At, ids.UUIDPtr(&in.After.ID)
 	}
 	open := in.State != nil && *in.State == sanction.AuthorityStateOpen
 	var page sanction.AdminAuthorityOrderPage

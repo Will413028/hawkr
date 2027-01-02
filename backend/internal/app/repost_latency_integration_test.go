@@ -111,11 +111,11 @@ func TestSaveTimeMatchingStaysWithinItsLatencyBudget(t *testing.T) {
 
 			w.must(w.d.InTx(ctx, func(ctx context.Context) error {
 				for i := range samples {
-					measureID := uuid.NewV7()
+					measureID := ids.New[ids.MeasureID](uuid.NewV7)
 					if err := w.m.ContentMatch.Register(ctx, contentmatch.Registration{
 						SnapshotID: uuid.NewV7(),
 						AssetID:    ids.New[ids.AssetID](uuid.NewV7),
-						ID:         uuid.NewV7(), MeasureID: measureID, RootMeasureID: measureID, ApplicableKinds: []contentkind.Kind{contentkind.Product, contentkind.Post},
+						ID:         ids.New[ids.BankEntryID](uuid.NewV7), MeasureID: measureID, RootMeasureID: measureID, ApplicableKinds: []contentkind.Kind{contentkind.Product, contentkind.Post},
 						ContentKind: contentkind.Post, ContentID: uuid.NewV7(), OwnerAccountID: sampled, Fingerprint: near(i), Quality: 91,
 						Title: text(contentkind.Post, i), CreatedAt: w.now,
 					}); err != nil {

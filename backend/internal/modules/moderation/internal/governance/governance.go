@@ -40,7 +40,7 @@ type SnapshotImages interface {
 type OrderEvidence interface {
 	CaptureOrderEvidence(context.Context, contentaction.OrderCapture) error
 	ExtendOrderEvidence(context.Context, contentaction.OrderHold) ([]ids.ProductID, error)
-	ReleaseOrderEvidence(context.Context, uuid.UUID) error
+	ReleaseOrderEvidence(context.Context, ids.AuthorityOrderID) error
 }
 
 type Service struct {

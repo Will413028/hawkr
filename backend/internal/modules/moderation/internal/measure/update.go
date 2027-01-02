@@ -209,7 +209,7 @@ func (s *Service) End(ctx context.Context, in sanction.EndMeasureInput) (sanctio
 		if !current.CanEnd() {
 			return errActionUnavailable(current, sanction.MeasureActionEnd)
 		}
-		updated, err := s.endNow(ctx, q, locked, row, current.Statement, in.AdminID, uuid.UUID{}, now, ownRows{})
+		updated, err := s.endNow(ctx, q, locked, row, current.Statement, in.AdminID, ids.MeasureRequestID{}, now, ownRows{})
 		if err != nil {
 			return err
 		}
@@ -221,7 +221,7 @@ func (s *Service) End(ctx context.Context, in sanction.EndMeasureInput) (sanctio
 	return result, err
 }
 
-func (s *Service) endNow(ctx context.Context, q *store.Queries, locked seller.StoreStanding, row store.ModerationMeasure, statement string, adminID ids.AdminID, requestID uuid.UUID, now time.Time, rows ownRows) (store.ModerationMeasure, error) {
+func (s *Service) endNow(ctx context.Context, q *store.Queries, locked seller.StoreStanding, row store.ModerationMeasure, statement string, adminID ids.AdminID, requestID ids.MeasureRequestID, now time.Time, rows ownRows) (store.ModerationMeasure, error) {
 	if _, err := s.d.ContentMatch.EndMeasure(ctx, row.ID, now); err != nil {
 		return store.ModerationMeasure{}, err
 	}
@@ -242,7 +242,7 @@ func (s *Service) endNow(ctx context.Context, q *store.Queries, locked seller.St
 			return store.ModerationMeasure{}, err
 		}
 	}
-	suspension, err := suspensionAfter(ctx, q, locked.AccountID, wasInForce, []uuid.UUID{row.ID}, row.ID, now)
+	suspension, err := suspensionAfter(ctx, q, locked.AccountID, wasInForce, []ids.MeasureID{row.ID}, row.ID, now)
 	if err != nil {
 		return store.ModerationMeasure{}, err
 	}

@@ -61,7 +61,7 @@ type Party struct {
 	BuyerID ids.BuyerID
 }
 
-func (s *Service) ApplyTakedowns(ctx context.Context, measureID uuid.UUID, party Party, at time.Time, contents []Content) error {
+func (s *Service) ApplyTakedowns(ctx context.Context, measureID ids.MeasureID, party Party, at time.Time, contents []Content) error {
 	set, err := splitContents(contents)
 	if err != nil {
 		return err
@@ -87,7 +87,7 @@ func (s *Service) ApplyTakedowns(ctx context.Context, measureID uuid.UUID, party
 			return nil
 		}
 		returned, err := q.InsertTakedowns(ctx, store.InsertTakedownsParams{
-			MeasureID: measureID, PostIds: set.posts, CommentIds: set.comments, ForumEntryIds: set.entries,
+			MeasureID: measureID.UUID(), PostIds: set.posts, CommentIds: set.comments, ForumEntryIds: set.entries,
 		})
 		if db.ViolatesUniqueOn(err, "content_takedowns") {
 			return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "content already has an active takedown").WithReason(apperr.ReasonContentTakedownActive)
@@ -170,7 +170,7 @@ func liveIDs(ids []uuid.UUID, gone map[uuid.UUID]bool) []uuid.UUID {
 	return out
 }
 
-func (s *Service) ReleaseTakedowns(ctx context.Context, measureID uuid.UUID) error {
+func (s *Service) ReleaseTakedowns(ctx context.Context, measureID ids.MeasureID) error {
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
 		rows, err := q.TakedownsOfMeasure(ctx, measureID)

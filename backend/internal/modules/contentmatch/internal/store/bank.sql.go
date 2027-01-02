@@ -17,7 +17,7 @@ const bankEntryActive = `-- name: BankEntryActive :one
 SELECT EXISTS (SELECT 1 FROM contentmatch.bank_entries WHERE id = $1 AND disabled_at IS NULL)
 `
 
-func (q *Queries) BankEntryActive(ctx context.Context, id uuid.UUID) (bool, error) {
+func (q *Queries) BankEntryActive(ctx context.Context, id ids.BankEntryID) (bool, error) {
 	row := q.db.QueryRow(ctx, bankEntryActive, id)
 	var exists bool
 	err := row.Scan(&exists)
@@ -35,7 +35,7 @@ type BankEntryByIDRow struct {
 	LinkedAccountIds []ids.AccountID
 }
 
-func (q *Queries) BankEntryByID(ctx context.Context, id uuid.UUID) (BankEntryByIDRow, error) {
+func (q *Queries) BankEntryByID(ctx context.Context, id ids.BankEntryID) (BankEntryByIDRow, error) {
 	row := q.db.QueryRow(ctx, bankEntryByID, id)
 	var i BankEntryByIDRow
 	err := row.Scan(&i.OwnerAccountID, &i.LinkedAccountIds)
@@ -49,7 +49,7 @@ WHERE id = ANY($1::uuid[])
 `
 
 type BankEntryTitlesRow struct {
-	ID    uuid.UUID
+	ID    ids.BankEntryID
 	Title string
 }
 
@@ -103,9 +103,9 @@ type CandidateBankEntriesParams struct {
 }
 
 type CandidateBankEntriesRow struct {
-	ID             uuid.UUID
-	MeasureID      uuid.UUID
-	RootMeasureID  uuid.UUID
+	ID             ids.BankEntryID
+	MeasureID      ids.MeasureID
+	RootMeasureID  ids.MeasureID
 	ContentKind    string
 	ContentID      uuid.UUID
 	OwnerAccountID ids.AccountID
@@ -184,7 +184,7 @@ WHERE measure_id = $1 AND content_kind = $2 AND content_id = $3
 `
 
 type ContentEntriesParams struct {
-	MeasureID   uuid.UUID
+	MeasureID   ids.MeasureID
 	ContentKind string
 	ContentID   uuid.UUID
 }
@@ -270,14 +270,14 @@ ORDER BY id
 `
 
 type DisabledEntriesOfContentParams struct {
-	MeasureID   uuid.UUID
+	MeasureID   ids.MeasureID
 	ContentKind string
 	ContentID   uuid.UUID
 }
 
 type DisabledEntriesOfContentRow struct {
-	ID             uuid.UUID
-	MeasureID      uuid.UUID
+	ID             ids.BankEntryID
+	MeasureID      ids.MeasureID
 	ContentKind    string
 	ContentID      uuid.UUID
 	OwnerAccountID ids.AccountID
@@ -322,7 +322,7 @@ WHERE measure_id = $1 AND content_kind = $2 AND content_id = $3
 `
 
 type DropContentEntriesParams struct {
-	MeasureID   uuid.UUID
+	MeasureID   ids.MeasureID
 	ContentKind string
 	ContentID   uuid.UUID
 	KeptHashes  [][]byte
@@ -345,15 +345,15 @@ WHERE disabled_by_correction_id = $1::uuid
 RETURNING measure_id
 `
 
-func (q *Queries) EnableBankEntries(ctx context.Context, correctionID uuid.UUID) ([]uuid.UUID, error) {
+func (q *Queries) EnableBankEntries(ctx context.Context, correctionID uuid.UUID) ([]ids.MeasureID, error) {
 	rows, err := q.db.Query(ctx, enableBankEntries, correctionID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.MeasureID{}
 	for rows.Next() {
-		var measure_id uuid.UUID
+		var measure_id ids.MeasureID
 		if err := rows.Scan(&measure_id); err != nil {
 			return nil, err
 		}
@@ -373,8 +373,8 @@ ORDER BY id
 `
 
 type EnabledEntriesOfAccountsRow struct {
-	ID             uuid.UUID
-	MeasureID      uuid.UUID
+	ID             ids.BankEntryID
+	MeasureID      ids.MeasureID
 	ContentKind    string
 	ContentID      uuid.UUID
 	OwnerAccountID ids.AccountID
@@ -420,7 +420,7 @@ WHERE measure_id = $2 AND ends_at IS DISTINCT FROM $1::timestamptz
 
 type EndMeasureEntriesParams struct {
 	OccurredAt time.Time
-	MeasureID  uuid.UUID
+	MeasureID  ids.MeasureID
 }
 
 func (q *Queries) EndMeasureEntries(ctx context.Context, arg EndMeasureEntriesParams) (int64, error) {
@@ -439,8 +439,8 @@ ORDER BY id
 `
 
 type EntriesDisabledByCorrectionRow struct {
-	ID             uuid.UUID
-	MeasureID      uuid.UUID
+	ID             ids.BankEntryID
+	MeasureID      ids.MeasureID
 	ContentKind    string
 	ContentID      uuid.UUID
 	OwnerAccountID ids.AccountID
@@ -485,15 +485,15 @@ WHERE measure_id = ANY($1::uuid[])
 ORDER BY id
 `
 
-func (q *Queries) EntryIDsOfMeasures(ctx context.Context, measureIds []uuid.UUID) ([]uuid.UUID, error) {
+func (q *Queries) EntryIDsOfMeasures(ctx context.Context, measureIds []uuid.UUID) ([]ids.BankEntryID, error) {
 	rows, err := q.db.Query(ctx, entryIDsOfMeasures, measureIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.BankEntryID{}
 	for rows.Next() {
-		var id uuid.UUID
+		var id ids.BankEntryID
 		if err := rows.Scan(&id); err != nil {
 			return nil, err
 		}
@@ -517,7 +517,7 @@ type MeasureSamplesRow struct {
 	ApplicableKinds  []string
 }
 
-func (q *Queries) MeasureSamples(ctx context.Context, measureID uuid.UUID) ([]MeasureSamplesRow, error) {
+func (q *Queries) MeasureSamples(ctx context.Context, measureID ids.MeasureID) ([]MeasureSamplesRow, error) {
 	rows, err := q.db.Query(ctx, measureSamples, measureID)
 	if err != nil {
 		return nil, err
@@ -550,9 +550,9 @@ ON CONFLICT (measure_id, content_kind, content_id, pdq_hash) DO NOTHING
 `
 
 type RegisterBankEntryParams struct {
-	ID               uuid.UUID
-	MeasureID        uuid.UUID
-	RootMeasureID    uuid.UUID
+	ID               ids.BankEntryID
+	MeasureID        ids.MeasureID
+	RootMeasureID    ids.MeasureID
 	ApplicableKinds  []string
 	ContentKind      string
 	ContentID        uuid.UUID
@@ -592,7 +592,7 @@ const revokeMeasureEntries = `-- name: RevokeMeasureEntries :execrows
 DELETE FROM contentmatch.bank_entries WHERE measure_id = $1
 `
 
-func (q *Queries) RevokeMeasureEntries(ctx context.Context, measureID uuid.UUID) (int64, error) {
+func (q *Queries) RevokeMeasureEntries(ctx context.Context, measureID ids.MeasureID) (int64, error) {
 	result, err := q.db.Exec(ctx, revokeMeasureEntries, measureID)
 	if err != nil {
 		return 0, err
@@ -608,7 +608,7 @@ WHERE measure_id = $2 AND content_kind = $3 AND content_id = $4
 
 type SetContentEntryKindsParams struct {
 	ApplicableKinds []string
-	MeasureID       uuid.UUID
+	MeasureID       ids.MeasureID
 	ContentKind     string
 	ContentID       uuid.UUID
 }
@@ -632,7 +632,7 @@ WHERE measure_id = $3 AND measure_revision < $2::int
 type UpdateMeasureEndsAtParams struct {
 	EndsAt    *time.Time
 	Revision  int32
-	MeasureID uuid.UUID
+	MeasureID ids.MeasureID
 }
 
 func (q *Queries) UpdateMeasureEndsAt(ctx context.Context, arg UpdateMeasureEndsAtParams) (int64, error) {

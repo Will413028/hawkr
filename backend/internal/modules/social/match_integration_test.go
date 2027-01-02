@@ -68,18 +68,18 @@ func (w *repostWorld) repost(hash pdq.Hash) social.Post {
 	return p
 }
 
-func (w *repostWorld) openReview(postID uuid.UUID) (reviewID, snapshotID uuid.UUID) {
+func (w *repostWorld) openReview(postID uuid.UUID) (reviewID ids.MatchReviewID, snapshotID uuid.UUID) {
 	t := w.t()
 	t.Helper()
 	ctx := context.Background()
-	hit, err := w.module.MatchContent(ctx, postID, uuid.Nil())
+	hit, err := w.module.MatchContent(ctx, contentkind.ContentRef{Kind: contentkind.Post, ID: postID}, ids.MeasureID{})
 	must(t, err)
 	if !hit.Found {
 		t.Fatalf("重刊貼文 %s 沒有比中來源", postID)
 	}
-	reviewID = uuid.NewV7()
+	reviewID = ids.New[ids.MatchReviewID](uuid.NewV7)
 	must(t, w.db.InTx(ctx, func(ctx context.Context) error {
-		evidence, current, err := w.module.FreezeMatched(ctx, postID, hit.Identity)
+		evidence, current, err := w.module.FreezeMatched(ctx, contentkind.ContentRef{Kind: contentkind.Post, ID: postID}, hit.Identity)
 		if err != nil {
 			return err
 		}
@@ -96,7 +96,7 @@ func (w *repostWorld) openReview(postID uuid.UUID) (reviewID, snapshotID uuid.UU
 	return reviewID, snapshotID
 }
 
-func (w *repostWorld) release(reviewID, snapshotID, postID uuid.UUID) {
+func (w *repostWorld) release(reviewID ids.MatchReviewID, snapshotID, postID uuid.UUID) {
 	w.t().Helper()
 	must(w.t(), w.db.InTx(context.Background(), func(ctx context.Context) error {
 		return w.module.CloseMatchReview(ctx, contentaction.ReviewClosing{
@@ -206,13 +206,13 @@ func TestHighConfidencePostIsHeldUntilTheSameContentIsReleased(t *testing.T) {
 	if w.publiclyReadable(held.ID) {
 		t.Fatal("高信心重刊的貼文在背景工作前就讀得到")
 	}
-	hit, err := w.module.MatchContent(ctx, held.ID, uuid.Nil())
+	hit, err := w.module.MatchContent(ctx, contentkind.ContentRef{Kind: contentkind.Post, ID: held.ID}, ids.MeasureID{})
 	must(t, err)
-	must(t, w.module.ReleaseHold(ctx, held.ID, "another identity"))
+	must(t, w.module.ReleaseHold(ctx, contentkind.ContentRef{Kind: contentkind.Post, ID: held.ID}, "another identity"))
 	if w.publiclyReadable(held.ID) {
 		t.Fatal("識別值不同的解除放行了扣住的貼文")
 	}
-	must(t, w.module.ReleaseHold(ctx, held.ID, hit.Identity))
+	must(t, w.module.ReleaseHold(ctx, contentkind.ContentRef{Kind: contentkind.Post, ID: held.ID}, hit.Identity))
 	if !w.publiclyReadable(held.ID) {
 		t.Fatal("識別值相同的解除沒有放行貼文")
 	}
@@ -280,7 +280,7 @@ func TestClosingAReviewWithoutAReadableSnapshotTreatsThePostAsChanged(t *testing
 		before := w.changes(p.ID)
 		must(t, w.db.InTx(context.Background(), func(ctx context.Context) error {
 			return w.module.CloseMatchReview(ctx, contentaction.ReviewClosing{
-				ReviewID: uuid.NewV7(), StoreID: w.storeID, Content: ref(contentkind.Post, p.ID), EvidenceRef: snapshot, ContentAllowed: true,
+				ReviewID: ids.New[ids.MatchReviewID](uuid.NewV7), StoreID: w.storeID, Content: ref(contentkind.Post, p.ID), EvidenceRef: snapshot, ContentAllowed: true,
 			})
 		}))
 		if got := w.changes(p.ID) - before; got != 1 {

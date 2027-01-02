@@ -259,7 +259,7 @@ type fixture struct {
 	module           *social.Module
 	accounts         *sellerfixture.Identity
 	sellerMod        *seller.Module
-	takedownEvidence map[uuid.UUID]map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef
+	takedownEvidence map[ids.MeasureID]map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef
 	buyers           *buyer.Module
 	sellers          *seller.Reader
 	bus              *events.Bus
@@ -329,7 +329,7 @@ func setup(t *testing.T) *fixture {
 		migrate.Module{Name: viewerkey.Schema, Dir: viewerkey.Migrations()},
 	))
 	f := &fixture{
-		takedownEvidence: map[uuid.UUID]map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef{},
+		takedownEvidence: map[ids.MeasureID]map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef{},
 		db:               database, bus: events.NewBus(), jobs: &queue{},
 		products: &products{owner: map[ids.ProductID]ids.StoreID{}}, deleg: &scheduleAuth{}, events: &eventLog{},
 		now: time.Date(2026, 10, 23, 12, 0, 0, 0, time.UTC),
@@ -514,7 +514,7 @@ func (s storeBlocksFromTable) StoreBlocksBuyer(ctx context.Context, storeID ids.
 
 func ptr[T any](v T) *T { return &v }
 
-func (f *fixture) takedown(ctx context.Context, measure uuid.UUID, target social.Target) error {
+func (f *fixture) takedown(ctx context.Context, measure ids.MeasureID, target social.Target) error {
 	table := "comments"
 	if target.Kind == social.TargetForumEntry {
 		table = "forum_entries"
@@ -535,20 +535,20 @@ func (f *fixture) takedown(ctx context.Context, measure uuid.UUID, target social
 }
 
 func (f *fixture) hide(ctx context.Context, target social.Target) error {
-	return f.takedown(ctx, uuid.NewV7(), target)
+	return f.takedown(ctx, ids.New[ids.MeasureID](uuid.NewV7), target)
 }
 
-func (f *fixture) release(ctx context.Context, measure uuid.UUID, target social.Target) error {
+func (f *fixture) release(ctx context.Context, measure ids.MeasureID, target social.Target) error {
 	return f.db.InTx(ctx, func(ctx context.Context) error {
 		return f.module.ReleaseTakedown(ctx, contentaction.Release{MeasureID: measure, Contents: []contentkind.ContentRef{{Kind: contentkind.Kind(target.Kind), ID: target.ID}}})
 	})
 }
 
 func (f *fixture) unhide(ctx context.Context, target social.Target) error {
-	var measure uuid.UUID
+	var measure ids.MeasureID
 	err := f.db.Conn(ctx).QueryRow(ctx, "SELECT measure_id FROM social.content_takedowns WHERE comment_id = $1 OR forum_entry_id = $1", target.ID).Scan(&measure)
 	if errors.Is(err, pgx.ErrNoRows) {
-		measure = uuid.NewV7()
+		measure = ids.New[ids.MeasureID](uuid.NewV7)
 	} else if err != nil {
 		return err
 	}

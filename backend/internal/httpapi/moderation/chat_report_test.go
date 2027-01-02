@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	sellermod "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
@@ -126,7 +127,7 @@ func TestNonChatReportsStillRequireTheBuyerIdentity(t *testing.T) {
 
 func TestListMyStoreReportsReadsTheCurrentStoresReportsOnly(t *testing.T) {
 	at := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
-	id1, id2, msg := uuid.UUID{1}, uuid.UUID{2}, uuid.UUID{3}
+	id1, id2, msg := ids.From[ids.ReportID](uuid.UUID{1}), ids.From[ids.ReportID](uuid.UUID{2}), uuid.UUID{3}
 	r := &fakeReports{page: moderation.ReportPage{
 		Items: []moderation.ReportItem{{
 			Report: moderation.Report{ID: id1, Category: policy.Harassment, Description: "辱罵", CreatedAt: at, Outcome: moderation.OutcomeNone},

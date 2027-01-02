@@ -47,7 +47,7 @@ func (s *Service) TakedownCreated(ctx context.Context, e contentaction.Takedown)
 		required = len(ids)
 	}
 	return s.lockAndNotify(ctx, ids, required, owns, func(q *store.Queries) error {
-		err := q.InsertContentTakedowns(ctx, store.InsertContentTakedownsParams{MeasureID: e.MeasureID, Ids: ids})
+		err := q.InsertContentTakedowns(ctx, store.InsertContentTakedownsParams{MeasureID: e.MeasureID.UUID(), Ids: ids})
 		if db.ViolatesUniqueOn(err, "content_takedowns") {
 			return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "content already has an active takedown").WithReason(apperr.ReasonContentTakedownActive)
 		}

@@ -18,7 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-func (f *fixture) leadOf(t *testing.T, measureID uuid.UUID) uuid.UUID {
+func (f *fixture) leadOf(t *testing.T, measureID ids.MeasureID) uuid.UUID {
 	t.Helper()
 	var lead uuid.UUID
 	must(t, f.db.Conn(context.Background()).QueryRow(context.Background(), "SELECT lead_finding_id FROM moderation.measures WHERE id = $1", measureID).Scan(&lead))

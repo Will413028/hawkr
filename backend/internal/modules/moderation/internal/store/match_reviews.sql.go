@@ -92,7 +92,7 @@ type ConfirmContentMatchMeasureParams struct {
 	LeadFindingID   *uuid.UUID
 	Statement       string
 	Now             time.Time
-	ID              uuid.UUID
+	ID              ids.MeasureID
 	ExpectedVersion int64
 	AdminID         uuid.UUID
 }
@@ -202,11 +202,11 @@ type ConfirmedMatchReviewsToReopenByEventsParams struct {
 }
 
 type ConfirmedMatchReviewsToReopenByEventsRow struct {
-	ID               uuid.UUID
+	ID               ids.MatchReviewID
 	AccountID        ids.AccountID
 	StoreID          ids.StoreID
-	MeasureID        *uuid.UUID
-	SourceMeasureID  uuid.UUID
+	MeasureID        *ids.MeasureID
+	SourceMeasureID  ids.MeasureID
 	MeasureAccountID ids.AccountID
 	SourceAccountID  ids.AccountID
 }
@@ -253,16 +253,16 @@ RETURNING id, match_event_id, store_id, account_id, source_measure_id, content_k
 `
 
 type InsertMatchReviewParams struct {
-	ID                 uuid.UUID
-	MatchEventID       uuid.UUID
+	ID                 ids.MatchReviewID
+	MatchEventID       ids.MatchEventID
 	StoreID            ids.StoreID
 	AccountID          ids.AccountID
-	SourceMeasureID    uuid.UUID
+	SourceMeasureID    ids.MeasureID
 	ContentKind        string
 	ContentID          uuid.UUID
 	EvidenceOwnerKind  *string
 	EvidenceSnapshotID *uuid.UUID
-	MeasureID          *uuid.UUID
+	MeasureID          *ids.MeasureID
 	Status             string
 	OpenedAt           time.Time
 	DueAt              time.Time
@@ -373,15 +373,15 @@ ORDER BY id
 FOR UPDATE
 `
 
-func (q *Queries) LockMatchReviewsForReopen(ctx context.Context, argIds []uuid.UUID) ([]uuid.UUID, error) {
+func (q *Queries) LockMatchReviewsForReopen(ctx context.Context, argIds []uuid.UUID) ([]ids.MatchReviewID, error) {
 	rows, err := q.db.Query(ctx, lockMatchReviewsForReopen, argIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.MatchReviewID{}
 	for rows.Next() {
-		var id uuid.UUID
+		var id ids.MatchReviewID
 		if err := rows.Scan(&id); err != nil {
 			return nil, err
 		}

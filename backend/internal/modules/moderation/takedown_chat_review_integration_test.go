@@ -30,7 +30,7 @@ func (f *fixture) takedownInput(c Case) DecideInput {
 	})
 }
 
-func (f *fixture) revokeMeasure(t *testing.T, id uuid.UUID) {
+func (f *fixture) revokeMeasure(t *testing.T, id ids.MeasureID) {
 	t.Helper()
 	m := mustV[Measure](t)(f.module.CurrentMeasure(context.Background(), id))
 	mustV[Measure](t)(f.module.RevokeMeasure(context.Background(), RevokeMeasureInput{Action: "test", MeasureID: id, ExpectedVersion: m.Version, AdminID: idfixture.Admin(7), Reason: RevokeAdminCorrection}))
@@ -365,7 +365,7 @@ func TestReplyTakedownRacesWithReviewHideWithoutDeadlock(t *testing.T) {
 			func() error { _, err := f.module.DecideCase(ctx, f.takedownInput(res.Case)); return err },
 			func() error {
 				return f.db.InTx(ctx, func(ctx context.Context) error {
-					_, err := f.review.ApplyTakedown(ctx, contentaction.Takedown{MeasureID: uuid.NewV7(), BuyerID: r.BuyerID, OccurredAt: f.clock(), Contents: []contentkind.ContentRef{{Kind: contentkind.Review, ID: r.ID}}})
+					_, err := f.review.ApplyTakedown(ctx, contentaction.Takedown{MeasureID: ids.New[ids.MeasureID](uuid.NewV7), BuyerID: r.BuyerID, OccurredAt: f.clock(), Contents: []contentkind.ContentRef{{Kind: contentkind.Review, ID: r.ID}}})
 					return err
 				})
 			},

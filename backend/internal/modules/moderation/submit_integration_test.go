@@ -43,7 +43,7 @@ func (f *fixture) submit(t *testing.T, reporter ids.BuyerID, target Target, cate
 	return mustV[SubmitResult](t)(f.module.SubmitReport(context.Background(), SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: reporter, Target: target, Category: category}))
 }
 
-func (f *fixture) decideHide(t *testing.T, caseID uuid.UUID, version int64) (CaseDetail, error) {
+func (f *fixture) decideHide(t *testing.T, caseID ids.CaseID, version int64) (CaseDetail, error) {
 	t.Helper()
 	return f.module.DecideCase(context.Background(), f.chosen(DecideInput{
 		CaseID: caseID, Version: version, Actor: adminaudit.Actor{AdminID: idfixture.Admin(9), Action: "/test/Decide"}, Decision: DecisionViolation, Category: policy.Spam, Action: ActionBuyerTakedown, Severity: string(SeverityValues()[0]), Text: "垃圾訊息",
@@ -54,7 +54,7 @@ func TestThirtyReportsShareOneOpenCaseAndOutcomesFollowTheDecision(t *testing.T)
 	t.Parallel()
 	f := setup(t)
 	w := f.world(t)
-	var caseID uuid.UUID
+	var caseID ids.CaseID
 	var version int64
 	for i := range 30 {
 		reporter, _ := f.newBuyer(t)
@@ -296,7 +296,7 @@ func TestConcurrentReportsOfOneTargetShareExactlyOneOpenCase(t *testing.T) {
 	for i := range reporters {
 		reporters[i], _ = f.newBuyer(t)
 	}
-	caseIDs := make([]uuid.UUID, n)
+	caseIDs := make([]ids.CaseID, n)
 	var wg sync.WaitGroup
 	start := make(chan struct{})
 	for i, reporter := range reporters {

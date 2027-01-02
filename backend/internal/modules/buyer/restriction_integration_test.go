@@ -15,7 +15,7 @@ import (
 )
 
 func restrictInput(f *fixture, buyerID ids.BuyerID, endsAt *time.Time) RestrictInput {
-	return RestrictInput{MeasureID: uuid.New(), BuyerID: buyerID, At: f.now.Add(-2 * time.Hour), EndsAt: endsAt}
+	return RestrictInput{MeasureID: ids.New[ids.MeasureID](uuid.New), BuyerID: buyerID, At: f.now.Add(-2 * time.Hour), EndsAt: endsAt}
 }
 
 func wantRestricted(t *testing.T, f *fixture, b Profile, want bool) {

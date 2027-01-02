@@ -29,7 +29,7 @@ func (f *fakeEnforcements) Enforcements(_ context.Context, buyerID ids.BuyerID, 
 	return f.page, nil
 }
 
-func (f *fakeEnforcements) Enforcement(_ context.Context, buyerID ids.BuyerID, _ uuid.UUID) (moderation.Enforcement, error) {
+func (f *fakeEnforcements) Enforcement(_ context.Context, buyerID ids.BuyerID, _ ids.MeasureID) (moderation.Enforcement, error) {
 	f.gotBuyer = buyerID
 	return f.page.Items[0], nil
 }
@@ -47,7 +47,7 @@ func (f fakeSocialHidden) ContentPreviews(context.Context, []uuid.UUID) ([]socia
 
 func TestMyEnforcementsCarryTheHiddenContentAndItsReason(t *testing.T) {
 	at := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
-	comment, post, violation := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	comment, post, violation := uuid.NewV7(), uuid.NewV7(), ids.New[ids.MeasureID](uuid.NewV7)
 	f := &fakeEnforcements{page: moderation.EnforcementPage{
 		Items: []moderation.Enforcement{{
 			ID: violation, Kind: moderation.EnforcementHiddenContent, Category: "SPAM", CreatedAt: at, State: moderation.EnforcementActive,

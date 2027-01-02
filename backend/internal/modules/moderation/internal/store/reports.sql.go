@@ -20,9 +20,9 @@ VALUES ($1, $2, $3, $4, $5, $6, $7)
 
 type InsertEvidenceAccessParams struct {
 	AccessID      uuid.UUID
-	ReportID      *uuid.UUID
+	ReportID      *ids.ReportID
 	SubmissionSeq *int16
-	RequestID     *uuid.UUID
+	RequestID     *ids.MeasureRequestID
 	Position      int32
 	AdminID       ids.AdminID
 	Now           time.Time

@@ -29,7 +29,7 @@ func (f *fixture) openCase(t *testing.T, target Target) Case {
 	return f.submit(t, reporter, target, policy.Spam).Case
 }
 
-func (f *fixture) bumpVersion(t *testing.T, id uuid.UUID) {
+func (f *fixture) bumpVersion(t *testing.T, id ids.CaseID) {
 	t.Helper()
 	f.exec(t, "UPDATE moderation.cases SET version = version + 1 WHERE id = $1", id)
 }
@@ -41,7 +41,7 @@ func (f *fixture) decide(t *testing.T, c Case, action Action, category policy.Ca
 	}))
 }
 
-func decidedMeasure(d CaseDetail) *uuid.UUID {
+func decidedMeasure(d CaseDetail) *ids.MeasureID {
 	for _, m := range d.Measures {
 		if m.Relation != RelationLinked {
 			return &m.MeasureID
@@ -60,7 +60,7 @@ func (f *fixture) warnings(t *testing.T, buyerID ids.BuyerID) int {
 	return f.count(t, "SELECT count(*) FROM moderation.measures WHERE buyer_id = $1 AND kind = 'WARNING'", buyerID)
 }
 
-func (f *fixture) caseMeasures(t *testing.T, caseID uuid.UUID, kind BuyerMeasureKind) int {
+func (f *fixture) caseMeasures(t *testing.T, caseID ids.CaseID, kind BuyerMeasureKind) int {
 	t.Helper()
 	return f.count(t, `SELECT count(*) FROM moderation.case_measures c
 		JOIN moderation.measures m ON m.id = c.measure_id AND c.relation = 'CREATED'
@@ -173,7 +173,7 @@ func TestActionsThatDoNotFitTheTargetAreRejected(t *testing.T) {
 			t.Errorf("%s：%v，預期 InvalidInput", name, err)
 		}
 	}
-	if _, err := f.module.DecideCase(context.Background(), f.chosen(DecideInput{CaseID: uuid.NewV7(), Version: 1, Actor: adminaudit.Actor{AdminID: idfixture.Admin(9), Action: "/test/Decide"}, Decision: DecisionNoViolation})); kindOf(err) != apperr.KindNotFound {
+	if _, err := f.module.DecideCase(context.Background(), f.chosen(DecideInput{CaseID: ids.New[ids.CaseID](uuid.NewV7), Version: 1, Actor: adminaudit.Actor{AdminID: idfixture.Admin(9), Action: "/test/Decide"}, Decision: DecisionNoViolation})); kindOf(err) != apperr.KindNotFound {
 		t.Fatalf("不存在的案件：%v", err)
 	}
 	if n := f.count(t, "SELECT count(*) FROM moderation.cases WHERE closed_at IS NOT NULL"); n != 0 {

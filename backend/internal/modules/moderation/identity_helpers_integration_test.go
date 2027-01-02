@@ -7,13 +7,12 @@ import (
 	"slices"
 	"testing"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
-func (f *fixture) hitAccounts(t *testing.T, measureID uuid.UUID, exceptAccount ids.AccountID, at time.Time) []ids.AccountID {
+func (f *fixture) hitAccounts(t *testing.T, measureID ids.MeasureID, exceptAccount ids.AccountID, at time.Time) []ids.AccountID {
 	t.Helper()
 	return sellerfixture.HitAccounts(t, f.db, measureID, exceptAccount, at)
 }
@@ -75,7 +74,7 @@ func (f *fixture) restrictionsInForce(t *testing.T, accountID ids.AccountID) int
 	return f.countRows(t, "SELECT count(*) FROM seller.effective_restrictions($2::timestamptz) WHERE account_id = $1", accountID, f.now)
 }
 
-func (f *fixture) linkedAccountIDs(t *testing.T, measureID uuid.UUID) []ids.AccountID {
+func (f *fixture) linkedAccountIDs(t *testing.T, measureID ids.MeasureID) []ids.AccountID {
 	t.Helper()
 	var out []ids.AccountID
 	for _, l := range f.measureOf(t, measureID).LinkedAccounts {

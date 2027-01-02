@@ -23,6 +23,10 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AccountID"
+          - column: "identity.account_suspensions.measure_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "MeasureID"
           - column: "identity.accounts.id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"

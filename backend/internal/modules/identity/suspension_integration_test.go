@@ -27,16 +27,16 @@ func (f *fixture) suspensionRows(t *testing.T, id ids.AccountID) (all, unrelease
 		f.count(t, `SELECT count(*) FROM identity.account_suspensions WHERE account_id = $1 AND released_at IS NULL`, id)
 }
 
-func (f *fixture) suspend(t *testing.T, id ids.AccountID, endsAt *time.Time) uuid.UUID {
+func (f *fixture) suspend(t *testing.T, id ids.AccountID, endsAt *time.Time) ids.MeasureID {
 	t.Helper()
-	measureID := uuid.New()
+	measureID := ids.New[ids.MeasureID](uuid.New)
 	if err := f.m.SuspendAccount(context.Background(), SuspendInput{MeasureID: measureID, AccountID: id, At: f.now, EndsAt: endsAt}); err != nil {
 		t.Fatal(err)
 	}
 	return measureID
 }
 
-func (f *fixture) lift(t *testing.T, id ids.AccountID, measureID uuid.UUID) {
+func (f *fixture) lift(t *testing.T, id ids.AccountID, measureID ids.MeasureID) {
 	t.Helper()
 	if err := f.m.UnsuspendAccount(context.Background(), id, measureID, f.now); err != nil {
 		t.Fatal(err)
@@ -110,7 +110,7 @@ func TestReschedulingMovesTheEndOfTheSameSuspension(t *testing.T) {
 	f.now = later
 	f.wantSuspended(t, token, id, true)
 
-	if err := f.m.RescheduleSuspension(ctx, id, uuid.New(), &later); err == nil {
+	if err := f.m.RescheduleSuspension(ctx, id, ids.New[ids.MeasureID](uuid.New), &later); err == nil {
 		t.Fatal("沒有這筆停權卻改期成功")
 	}
 }
@@ -123,10 +123,10 @@ func TestEverySuspensionHoldsUntilItIsLiftedOrExpires(t *testing.T) {
 			f := setup(t)
 			id := f.account(t, "user_1")
 			began := f.now
-			measures := []uuid.UUID{f.suspend(t, id, nil)}
+			measures := []ids.MeasureID{f.suspend(t, id, nil)}
 			f.now = f.now.Add(time.Hour)
 			measures = append(measures, f.suspend(t, id, nil))
-			if len(f.suspended) != 1 || f.suspended[0].AccountID != id || f.suspended[0].SuspensionID != measures[0] || !f.suspended[0].SuspendedAt.Equal(began) {
+			if len(f.suspended) != 1 || f.suspended[0].AccountID != id || f.suspended[0].SuspensionID != measures[0].UUID() || !f.suspended[0].SuspendedAt.Equal(began) {
 				t.Fatalf("AccountSuspended = %+v", f.suspended)
 			}
 			token := f.sessionToken(t, id)
@@ -156,7 +156,7 @@ func TestSuspendingTheSameMeasureAgainKeepsOneRecord(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	id := f.account(t, "user_1")
-	in := SuspendInput{MeasureID: uuid.New(), AccountID: id, At: f.now}
+	in := SuspendInput{MeasureID: ids.New[ids.MeasureID](uuid.New), AccountID: id, At: f.now}
 	for range 2 {
 		if err := f.m.SuspendAccount(ctx, in); err != nil {
 			t.Fatal(err)
@@ -168,7 +168,7 @@ func TestSuspendingTheSameMeasureAgainKeepsOneRecord(t *testing.T) {
 	if len(f.suspended) != 1 {
 		t.Fatalf("AccountSuspended 事件 %d 個，預期 1", len(f.suspended))
 	}
-	wantKind(t, f.m.SuspendAccount(ctx, SuspendInput{MeasureID: uuid.New(), AccountID: idfixture.Account(999), At: f.now}), apperr.KindNotFound)
+	wantKind(t, f.m.SuspendAccount(ctx, SuspendInput{MeasureID: ids.New[ids.MeasureID](uuid.New), AccountID: idfixture.Account(999), At: f.now}), apperr.KindNotFound)
 }
 
 func TestFailedRecordWriteLeavesTheAccountNotSuspended(t *testing.T) {
@@ -180,7 +180,7 @@ func TestFailedRecordWriteLeavesTheAccountNotSuspended(t *testing.T) {
 	if _, err := f.db.Pool().Exec(ctx, `ALTER TABLE identity.account_suspensions ADD CONSTRAINT never_recorded CHECK (false) NOT VALID`); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.m.SuspendAccount(ctx, SuspendInput{MeasureID: uuid.New(), AccountID: id, At: f.now}); err == nil {
+	if err := f.m.SuspendAccount(ctx, SuspendInput{MeasureID: ids.New[ids.MeasureID](uuid.New), AccountID: id, At: f.now}); err == nil {
 		t.Fatal("紀錄寫入失敗時停權應該失敗")
 	}
 	f.wantSuspended(t, token, id, false)
@@ -201,7 +201,7 @@ func TestDeletingASuspendedAccountReleasesItsRecord(t *testing.T) {
 	if all, open := f.suspensionRows(t, id); all != 2 || open != 0 {
 		t.Fatalf("紀錄 %d 筆、未解除 %d 筆，預期 2 與 0", all, open)
 	}
-	wantKind(t, f.m.SuspendAccount(ctx, SuspendInput{MeasureID: uuid.New(), AccountID: id, At: f.now}), apperr.KindNotFound)
+	wantKind(t, f.m.SuspendAccount(ctx, SuspendInput{MeasureID: ids.New[ids.MeasureID](uuid.New), AccountID: id, At: f.now}), apperr.KindNotFound)
 	if kinds := f.jobKinds(t); !slices.Equal(kinds, []string{"identity.release_erasure"}) {
 		t.Fatalf("job = %v", kinds)
 	}
@@ -229,7 +229,7 @@ func TestSuspendAndUnsuspendRunInTheCallersTransaction(t *testing.T) {
 	ctx := context.Background()
 	id := f.account(t, "user_1")
 	boom := errors.New("呼叫方後面的步驟失敗")
-	in := SuspendInput{MeasureID: uuid.New(), AccountID: id, At: f.now}
+	in := SuspendInput{MeasureID: ids.New[ids.MeasureID](uuid.New), AccountID: id, At: f.now}
 	err := f.db.InTx(ctx, func(ctx context.Context) error {
 		if err := f.m.SuspendAccount(ctx, in); err != nil {
 			return err

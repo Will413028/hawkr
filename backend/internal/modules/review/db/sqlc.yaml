@@ -39,6 +39,10 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "BuyerID"
+          - column: "review.content_takedowns.measure_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "MeasureID"
           - column: "review.evidence_snapshots.store_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"

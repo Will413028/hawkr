@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -91,7 +92,7 @@ func (s *Service) DecideRemediation(ctx context.Context, in sanction.DecideRemed
 			if after, err = s.endNow(ctx, q, locked, row, current.Statement, in.AdminID, requestID, now, ownRows{request: decide}); err != nil {
 				return err
 			}
-			if suspension, err = suspensionAfter(ctx, q, locked.AccountID, wasInForce, []uuid.UUID{row.ID}, row.ID, now); err != nil {
+			if suspension, err = suspensionAfter(ctx, q, locked.AccountID, wasInForce, []ids.MeasureID{row.ID}, row.ID, now); err != nil {
 				return err
 			}
 		} else {

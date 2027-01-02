@@ -8,6 +8,7 @@ import (
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func wantWire(t *testing.T, label string, got *commonpb.Deadline, want *model.Deadline) {
@@ -38,7 +39,7 @@ func TestEveryDeadlineFieldIsEmittedOnlyWhileTheObligationExists(t *testing.T) {
 	wantWire(t, "Measure.review_deadline", ToAdminMeasure(m).GetReviewDeadline(), m.ReviewDeadline)
 	m.ReviewDeadline = nil
 	wantWire(t, "Measure.review_deadline（結束後）", ToAdminMeasure(m).GetReviewDeadline(), nil)
-	request := moderation.MeasureRequest{ID: uuid.NewV7(), Kind: moderation.RequestKindAppeal, State: moderation.RequestPending, SubmittedAt: start, DecideDeadline: dl(0, 7*24*time.Hour)}
+	request := moderation.MeasureRequest{ID: ids.New[ids.MeasureRequestID](uuid.NewV7), Kind: moderation.RequestKindAppeal, State: moderation.RequestPending, SubmittedAt: start, DecideDeadline: dl(0, 7*24*time.Hour)}
 	wantWire(t, "MeasureRequest.decide_deadline", ToAdminRequest(request).GetDecideDeadline(), request.DecideDeadline)
 	request.DecideDeadline = nil
 	wantWire(t, "MeasureRequest.decide_deadline（裁定後）", ToAdminRequest(request).GetDecideDeadline(), nil)

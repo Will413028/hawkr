@@ -36,10 +36,10 @@ func (s *Service) AssessRepostInTx(ctx context.Context, in sanction.AssessRepost
 	if err := s.checkTarget(ctx, q, sanction.CreateMeasureInput{StoreID: in.StoreID}, parties.owner); err != nil {
 		return sanction.AssessRepostResult{}, err
 	}
-	return s.disposeRepost(ctx, q, parties, in, uuid.NewV7())
+	return s.disposeRepost(ctx, q, parties, in, ids.New[ids.MeasureID](uuid.NewV7))
 }
 
-func (s *Service) replaceRepost(ctx context.Context, in sanction.AssessRepostInput, measureID uuid.UUID) (sanction.AssessRepostResult, error) {
+func (s *Service) replaceRepost(ctx context.Context, in sanction.AssessRepostInput, measureID ids.MeasureID) (sanction.AssessRepostResult, error) {
 	q := store.New(s.d.DB.Conn(ctx))
 	parties, found, err := s.lockRepostSources(ctx, q, in)
 	if err != nil || !found {
@@ -94,17 +94,17 @@ func (s *Service) lockRepostSources(ctx context.Context, q *store.Queries, in sa
 	if err := s.d.Stores.LockAccountStores(ctx, repostAccounts(owner, root, entry)); err != nil {
 		return none, false, err
 	}
-	idList := []uuid.UUID{root.ID, entry.ID}
-	slices.SortFunc(idList, func(a, b uuid.UUID) int { return a.Compare(b) })
+	idList := []ids.MeasureID{root.ID, entry.ID}
+	slices.SortFunc(idList, ids.MeasureID.Compare)
 	idList = slices.Compact(idList)
-	locked, err := q.MeasuresByIDs(ctx, idList)
+	locked, err := q.MeasuresByIDs(ctx, ids.UUIDs(idList))
 	if err != nil {
 		return none, false, err
 	}
 	if !sameMeasureIDs(idList, measureIDs(locked)) {
 		return none, false, nil
 	}
-	byID := make(map[uuid.UUID]store.ModerationMeasure, len(locked))
+	byID := make(map[ids.MeasureID]store.ModerationMeasure, len(locked))
 	for _, row := range locked {
 		byID[row.ID] = row
 	}
@@ -126,13 +126,13 @@ func (s *Service) lockRepostSources(ctx context.Context, q *store.Queries, in sa
 	return repostParties{owner: owner, root: root, entry: entry}, true, nil
 }
 
-func (s *Service) disposeRepost(ctx context.Context, q *store.Queries, parties repostParties, in sanction.AssessRepostInput, replacementID uuid.UUID) (sanction.AssessRepostResult, error) {
+func (s *Service) disposeRepost(ctx context.Context, q *store.Queries, parties repostParties, in sanction.AssessRepostInput, replacementID ids.MeasureID) (sanction.AssessRepostResult, error) {
 	owner, root := parties.owner, parties.root
 	activeMeasureID, err := q.ActiveTakedownOfContent(ctx, store.ActiveTakedownOfContentParams{
 		ContentKind: string(in.Content.Kind), ContentID: in.Content.ID,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
-		activeMeasureID = uuid.Nil()
+		activeMeasureID = ids.MeasureID{}
 	} else if err != nil {
 		return sanction.AssessRepostResult{}, err
 	}
@@ -145,7 +145,7 @@ func (s *Service) disposeRepost(ctx context.Context, q *store.Queries, parties r
 	}
 	confidence := contentmatch.Classify(in.PDQDistance, in.TitleJaccard)
 	takeDown := confidence == contentmatch.MatchConfidenceHigh && !in.ReviewOnly
-	if activeMeasureID != uuid.Nil() || hasOpen && (!takeDown || open.MeasureID != nil) {
+	if !activeMeasureID.IsZero() || hasOpen && (!takeDown || open.MeasureID != nil) {
 		return sanction.AssessRepostResult{Action: sanction.AssessActionNone}, nil
 	}
 	cal, err := s.d.Calendar.Load(ctx)
@@ -164,8 +164,8 @@ func (s *Service) disposeRepost(ctx context.Context, q *store.Queries, parties r
 	if err != nil {
 		return sanction.AssessRepostResult{}, err
 	}
-	var measureID *uuid.UUID
-	reviewID := uuid.NewV7()
+	var measureID *ids.MeasureID
+	reviewID := ids.New[ids.MatchReviewID](uuid.NewV7)
 	evidenceRef := in.EvidenceRef
 	if takeDown {
 		created, err := s.insertContentMatch(ctx, sanction.CreateContentMatchMeasureInput{
@@ -184,7 +184,7 @@ func (s *Service) disposeRepost(ctx context.Context, q *store.Queries, parties r
 	}
 	if hasOpen {
 		cause := string(sanction.MeasureSystemCauseContentMatch)
-		if _, err := q.CloseMatchReview(ctx, store.CloseMatchReviewParams{ID: open.ID, Status: string(sanction.MatchReviewVoided), SystemCause: &cause, Now: &now}); err != nil {
+		if _, err := q.CloseMatchReview(ctx, store.CloseMatchReviewParams{ID: open.ID.UUID(), Status: string(sanction.MatchReviewVoided), SystemCause: &cause, Now: &now}); err != nil {
 			return sanction.AssessRepostResult{}, err
 		}
 	}
@@ -313,13 +313,13 @@ func validateAssessRepost(in sanction.AssessRepostInput) error {
 	if (in.Content.Kind != contentkind.Product && in.Content.Kind != contentkind.Post) || in.Content.ID == uuid.Nil() {
 		return apperr.DeveloperOnly(apperr.KindInvalidInput, "content kind or id is invalid").On("Content")
 	}
-	if in.Candidate.ID == uuid.Nil() || in.Candidate.MeasureID == uuid.Nil() || in.Candidate.RootMeasureID == uuid.Nil() || in.Candidate.ContentID == uuid.Nil() || in.Candidate.OwnerAccountID.IsZero() || !in.Candidate.ContentKind.Valid() || in.Candidate.Quality < 50 || in.Candidate.Quality > 100 {
+	if in.Candidate.ID.IsZero() || in.Candidate.MeasureID.IsZero() || in.Candidate.RootMeasureID.IsZero() || in.Candidate.ContentID == uuid.Nil() || in.Candidate.OwnerAccountID.IsZero() || !in.Candidate.ContentKind.Valid() || in.Candidate.Quality < 50 || in.Candidate.Quality > 100 {
 		return apperr.DeveloperOnly(apperr.KindInvalidInput, "match candidate is invalid").On("Candidate")
 	}
 	return sanction.ValidateContentTargets("Content", []sanction.TakedownContent{{ContentRef: in.Content, EvidenceRef: in.EvidenceRef}})
 }
 
-func (s *Service) GetMatchReview(ctx context.Context, reviewID uuid.UUID) (sanction.MatchReview, error) {
+func (s *Service) GetMatchReview(ctx context.Context, reviewID ids.MatchReviewID) (sanction.MatchReview, error) {
 	if s.d.ContentMatch == nil {
 		return sanction.MatchReview{}, errors.New("seller: GetMatchReview requires ContentMatch")
 	}
@@ -340,8 +340,8 @@ func (s *Service) GetMatchReview(ctx context.Context, reviewID uuid.UUID) (sanct
 	return out, err
 }
 
-func (s *Service) getMatchReview(ctx context.Context, q *store.Queries, reviewID uuid.UUID) (sanction.MatchReview, error) {
-	row, err := q.MatchReviewByID(ctx, reviewID)
+func (s *Service) getMatchReview(ctx context.Context, q *store.Queries, reviewID ids.MatchReviewID) (sanction.MatchReview, error) {
+	row, err := q.MatchReviewByID(ctx, reviewID.UUID())
 	if errors.Is(err, pgx.ErrNoRows) {
 		return sanction.MatchReview{}, apperr.ForUser(apperr.KindNotFound, text.MeasureReviewItemNotFound())
 	}
@@ -364,7 +364,7 @@ func (s *Service) getMatchReview(ctx context.Context, q *store.Queries, reviewID
 	result.PDQDistance = event.PDQDistance
 	result.TitleJaccard = event.TitleJaccard
 	result.CanResolve = result.Status == sanction.MatchReviewOpen
-	entryContents, err := q.MeasureContents(ctx, []uuid.UUID{event.EntryMeasureID})
+	entryContents, err := q.MeasureContents(ctx, []uuid.UUID{event.EntryMeasureID.UUID()})
 	if err != nil {
 		return sanction.MatchReview{}, err
 	}
@@ -374,7 +374,7 @@ func (s *Service) getMatchReview(ctx context.Context, q *store.Queries, reviewID
 		}
 	}
 	if row.MeasureID != nil {
-		requests, err := q.RequestsByMeasures(ctx, []uuid.UUID{*row.MeasureID})
+		requests, err := q.RequestsByMeasures(ctx, []uuid.UUID{(*row.MeasureID).UUID()})
 		if err != nil {
 			return sanction.MatchReview{}, err
 		}
@@ -456,7 +456,7 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in sanction.ResolveMat
 		}
 		return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 			q := store.New(s.d.DB.Conn(ctx))
-			row, err := q.MatchReviewByID(ctx, in.ReviewID)
+			row, err := q.MatchReviewByID(ctx, in.ReviewID.UUID())
 			if errors.Is(err, pgx.ErrNoRows) {
 				return apperr.ForUser(apperr.KindNotFound, text.MeasureReviewItemNotFound())
 			}
@@ -498,7 +498,7 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in sanction.ResolveMat
 					identity = identity || m.Kind == string(sanction.MeasureTermination)
 				}
 				lockedAccounts = sortedUniqueAccounts(accounts)
-				byID, err := s.lockMeasureScope(ctx, q, lockedAccounts, identity, sortedUniqueUUIDs(measureIDs(measures)))
+				byID, err := s.lockMeasureScope(ctx, q, lockedAccounts, identity, sortedUniqueIDs(measureIDs(measures)))
 				if err != nil {
 					return err
 				}
@@ -507,7 +507,7 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in sanction.ResolveMat
 					target = byID[target.ID]
 				}
 			}
-			lockedReview, err := q.MatchReviewByID(ctx, in.ReviewID)
+			lockedReview, err := q.MatchReviewByID(ctx, in.ReviewID.UUID())
 			if errors.Is(err, pgx.ErrNoRows) {
 				return apperr.ForUser(apperr.KindNotFound, text.MeasureReviewItemNotFound())
 			}
@@ -522,7 +522,7 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in sanction.ResolveMat
 			}
 			evidenceOwner := lockedReview.EvidenceOwnerKind
 			if lockedReview.MeasureID != nil {
-				requests, err := q.RequestsByMeasures(ctx, []uuid.UUID{*lockedReview.MeasureID})
+				requests, err := q.RequestsByMeasures(ctx, []uuid.UUID{(*lockedReview.MeasureID).UUID()})
 				if err != nil {
 					return err
 				}
@@ -546,7 +546,7 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in sanction.ResolveMat
 							return err
 						}
 					}
-					updated, err := q.CloseMatchReview(ctx, store.CloseMatchReviewParams{ID: open.ID, Status: string(sanction.MatchReviewReleased), AdminID: ids.UUIDPtr(&adminID), Now: &now})
+					updated, err := q.CloseMatchReview(ctx, store.CloseMatchReviewParams{ID: open.ID.UUID(), Status: string(sanction.MatchReviewReleased), AdminID: ids.UUIDPtr(&adminID), Now: &now})
 					if err != nil {
 						return err
 					}
@@ -600,11 +600,11 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in sanction.ResolveMat
 					return err
 				}
 				resolvedMeasure = measure
-				var measureID *uuid.UUID
+				var measureID *ids.MeasureID
 				if measure != nil {
 					measureID = &measure.ID
 				}
-				updated, err := q.CloseMatchReview(ctx, store.CloseMatchReviewParams{ID: lockedReview.ID, MeasureID: measureID, Status: string(sanction.MatchReviewConfirmed), AdminID: ids.UUIDPtr(&adminID), Now: &now})
+				updated, err := q.CloseMatchReview(ctx, store.CloseMatchReviewParams{ID: lockedReview.ID.UUID(), MeasureID: ids.UUIDPtr(measureID), Status: string(sanction.MatchReviewConfirmed), AdminID: ids.UUIDPtr(&adminID), Now: &now})
 				if err != nil {
 					return err
 				}
@@ -622,7 +622,7 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in sanction.ResolveMat
 				if !ok {
 					return errors.New("seller/measure: unknown match review evidence owner")
 				}
-				if err := s.pres.Release(ctx, owner, preservation.Holder{Kind: preservation.HolderMatchReview, ID: lockedReview.ID}); err != nil {
+				if err := s.pres.Release(ctx, owner, preservation.Holder{Kind: preservation.HolderMatchReview, ID: lockedReview.ID.UUID()}); err != nil {
 					return err
 				}
 			}
@@ -695,7 +695,7 @@ func (s *Service) confirmMatchReview(ctx context.Context, q *store.Queries, revi
 		return &measure, nil
 	}
 
-	owned, err := q.OriginFindings(ctx, *review.MeasureID)
+	owned, err := q.OriginFindings(ctx, (*review.MeasureID).UUID())
 	if err != nil {
 		return nil, err
 	}
@@ -733,7 +733,7 @@ func (s *Service) confirmMatchReview(ctx context.Context, q *store.Queries, revi
 		}
 		finding, err := ledger.AddFinding(ctx, q, ledger.Finding{Violation: store.InsertViolationParams{
 			ID: uuid.NewV7(), StoreID: target.StoreID, AccountID: target.AccountID, Category: string(category), Severity: string(severity),
-			EscalatedFrom: (*string)(escalatedFrom), OriginMeasureID: target.ID, AdminID: adminID, Now: now,
+			EscalatedFrom: (*string)(escalatedFrom), OriginMeasureID: target.ID.UUID(), AdminID: adminID, Now: now,
 		}})
 		if err != nil {
 			return nil, err

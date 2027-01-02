@@ -574,7 +574,7 @@ func (m *Module) PurgePII(ctx context.Context) (int, error) {
 	return m.purge.Run(ctx)
 }
 
-func (m *Module) ExpireMeasure(ctx context.Context, measureID uuid.UUID, endsAt time.Time) error {
+func (m *Module) ExpireMeasure(ctx context.Context, measureID ids.MeasureID, endsAt time.Time) error {
 	return m.suspension.Expire(ctx, measureID, endsAt)
 }
 
@@ -626,7 +626,7 @@ func (m *Module) LockReportEvidenceTarget(ctx context.Context, in EvidenceFreeze
 	return m.evidence.LockTarget(ctx, in)
 }
 
-func (m *Module) FreezeReportEvidence(ctx context.Context, target EvidenceTarget, caseID uuid.UUID) (EvidenceSnapshot, error) {
+func (m *Module) FreezeReportEvidence(ctx context.Context, target EvidenceTarget, caseID ids.CaseID) (EvidenceSnapshot, error) {
 	return m.evidence.FreezeReport(ctx, target, caseID)
 }
 

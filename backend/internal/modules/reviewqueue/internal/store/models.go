@@ -12,7 +12,7 @@ import (
 )
 
 type ModerationPubPendingLinkedAccount struct {
-	MeasureID uuid.UUID
+	MeasureID ids.MeasureID
 	AccountID ids.AccountID
 	StartAt   time.Time
 	DueAt     time.Time
@@ -21,15 +21,15 @@ type ModerationPubPendingLinkedAccount struct {
 type ModerationPubReviewItem struct {
 	Kind             string
 	ItemID           string
-	ReportID         *uuid.UUID
-	CaseID           *uuid.UUID
-	InquiryID        *uuid.UUID
-	AuthorityOrderID *uuid.UUID
+	ReportID         *ids.ReportID
+	CaseID           *ids.CaseID
+	InquiryID        *ids.CaseInquiryID
+	AuthorityOrderID *ids.AuthorityOrderID
 	TargetPosition   *int16
 	AccountID        *ids.AccountID
-	MeasureID        *uuid.UUID
-	RequestID        *uuid.UUID
-	MatchReviewID    *uuid.UUID
+	MeasureID        *ids.MeasureID
+	RequestID        *ids.MeasureRequestID
+	MatchReviewID    *ids.MatchReviewID
 	StoreID          *ids.StoreID
 	StartAt          time.Time
 	DueAt            time.Time
@@ -45,7 +45,7 @@ type PaymentPubReviewItem struct {
 }
 
 type SellerPubBankAccountHit struct {
-	SourceID   uuid.UUID
+	SourceID   ids.MeasureID
 	AccountID  ids.AccountID
 	FirstHitAt time.Time
 	StoreID    ids.StoreID
@@ -63,16 +63,16 @@ type SellerPubRetiredStore struct {
 type SellerPubReviewItem struct {
 	Kind             string
 	ItemID           string
-	ReportID         *uuid.UUID
-	CaseID           *uuid.UUID
-	InquiryID        *uuid.UUID
-	AuthorityOrderID *uuid.UUID
+	ReportID         *ids.ReportID
+	CaseID           *ids.CaseID
+	InquiryID        *ids.CaseInquiryID
+	AuthorityOrderID *ids.AuthorityOrderID
 	TargetPosition   *int16
 	AccountID        *ids.AccountID
-	MeasureID        *uuid.UUID
-	RequestID        *uuid.UUID
+	MeasureID        *ids.MeasureID
+	RequestID        *ids.MeasureRequestID
 	KycApplicationID *uuid.UUID
-	MatchReviewID    *uuid.UUID
+	MatchReviewID    *ids.MatchReviewID
 	StoreID          *ids.StoreID
 	StoreName        *string
 	StartAt          time.Time

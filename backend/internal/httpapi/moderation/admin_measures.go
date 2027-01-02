@@ -39,7 +39,7 @@ func toMatchReview(review moderation.MatchReview) *adminpb.MatchReview {
 		OpenTime: timestamppb.New(review.OpenedAt), DueTime: timestamppb.New(review.DueAt),
 		CreateTime: timestamppb.New(review.CreatedAt), UpdateTime: timestamppb.New(review.UpdatedAt), CanResolve: review.CanResolve,
 	}
-	if review.EntryMeasureID != uuid.Nil() {
+	if !review.EntryMeasureID.IsZero() {
 		out.EntryMeasureId = review.EntryMeasureID.String()
 	}
 	if review.MeasureID != nil {
@@ -95,7 +95,7 @@ func violationBasisFrom(msg *adminpb.ViolationBasis, prefix string) (*moderation
 			Category: rpc.EnumFromProto[policy.Category](f.GetCategory()), Severity: rpc.EnumFromProto[moderation.Severity](f.GetSeverity()),
 		}
 		for i, raw := range f.GetSourceAuthorityOrderIds() {
-			source, err := rpc.ParseUUID(apperr.IndexedField(prefix+".finding.source_authority_order_ids", i), raw)
+			source, err := rpc.ParseEntityUUID[ids.AuthorityOrderID](apperr.IndexedField(prefix+".finding.source_authority_order_ids", i), raw)
 			if err != nil {
 				return nil, err
 			}
@@ -122,9 +122,9 @@ func (h *Admin) CreateMeasure(ctx context.Context, req *connect.Request[adminpb.
 	if err != nil {
 		return nil, err
 	}
-	var caseID *uuid.UUID
+	var caseID *ids.CaseID
 	if raw := msg.GetCaseId(); raw != "" {
-		parsed, err := rpc.ParseUUID("case_id", raw)
+		parsed, err := rpc.ParseEntityUUID[ids.CaseID]("case_id", raw)
 		if err != nil {
 			return nil, err
 		}
@@ -145,7 +145,7 @@ func (h *Admin) CreateMeasure(ctx context.Context, req *connect.Request[adminpb.
 		AdminID: adminID, RequestID: reqID, StoreID: storeID, Statement: msg.GetStatement(), Note: msg.GetNote(), CaseID: caseID,
 	}
 	if raw := msg.GetSourceAuthorityOrderId(); raw != "" {
-		source, err := rpc.ParseUUID("source_authority_order_id", raw)
+		source, err := rpc.ParseEntityUUID[ids.AuthorityOrderID]("source_authority_order_id", raw)
 		if err != nil {
 			return nil, err
 		}
@@ -180,7 +180,7 @@ func (h *Admin) CreateMeasure(ctx context.Context, req *connect.Request[adminpb.
 			}
 		}
 		if raw := input.Termination.GetSourceMeasureId(); raw != "" {
-			source, err := rpc.ParseUUID("termination.source_measure_id", raw)
+			source, err := rpc.ParseEntityUUID[ids.MeasureID]("termination.source_measure_id", raw)
 			if err != nil {
 				return nil, err
 			}
@@ -364,7 +364,7 @@ func evidenceImageUnavailableError(ctx context.Context, err error, contents []mo
 }
 
 func (h *Admin) GetMeasure(ctx context.Context, req *connect.Request[adminpb.GetMeasureRequest]) (*connect.Response[adminpb.GetMeasureResponse], error) {
-	id, err := rpc.ParseUUID("id", req.Msg.GetId())
+	id, err := rpc.ParseEntityUUID[ids.MeasureID]("id", req.Msg.GetId())
 	if err != nil {
 		return nil, err
 	}
@@ -427,7 +427,7 @@ func (h *Admin) ListMeasures(ctx context.Context, req *connect.Request[adminpb.L
 		in.RequestKind = &requestKind
 	}
 	if msg.GetSourceAuthorityOrderId() != "" {
-		id, err := rpc.ParseUUID("source_authority_order_id", msg.GetSourceAuthorityOrderId())
+		id, err := rpc.ParseEntityUUID[ids.AuthorityOrderID]("source_authority_order_id", msg.GetSourceAuthorityOrderId())
 		if err != nil {
 			return nil, err
 		}
@@ -465,7 +465,7 @@ func (h *Admin) UpdateMeasure(ctx context.Context, req *connect.Request[adminpb.
 	if msg == nil {
 		return nil, rpc.DeveloperFieldError("measure", "measure is required")
 	}
-	id, err := rpc.ParseUUID("measure.id", msg.GetId())
+	id, err := rpc.ParseEntityUUID[ids.MeasureID]("measure.id", msg.GetId())
 	if err != nil {
 		return nil, err
 	}
@@ -509,7 +509,7 @@ func (h *Admin) EndMeasure(ctx context.Context, req *connect.Request[adminpb.End
 	if err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseUUID("id", req.Msg.GetId())
+	id, err := rpc.ParseEntityUUID[ids.MeasureID]("id", req.Msg.GetId())
 	if err != nil {
 		return nil, err
 	}
@@ -533,7 +533,7 @@ func (h *Admin) RevokeMeasure(ctx context.Context, req *connect.Request[adminpb.
 	if err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseUUID("id", req.Msg.GetId())
+	id, err := rpc.ParseEntityUUID[ids.MeasureID]("id", req.Msg.GetId())
 	if err != nil {
 		return nil, err
 	}
@@ -566,7 +566,7 @@ func (h *Admin) ScheduleMeasureReview(ctx context.Context, req *connect.Request[
 	if err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseUUID("id", req.Msg.GetId())
+	id, err := rpc.ParseEntityUUID[ids.MeasureID]("id", req.Msg.GetId())
 	if err != nil {
 		return nil, err
 	}
@@ -596,7 +596,7 @@ func (h *Admin) DecideAppeal(ctx context.Context, req *connect.Request[adminpb.D
 	if err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseUUID("request_id", req.Msg.GetRequestId())
+	id, err := rpc.ParseEntityUUID[ids.MeasureRequestID]("request_id", req.Msg.GetRequestId())
 	if err != nil {
 		return nil, err
 	}
@@ -629,7 +629,7 @@ func (h *Admin) DecideRemediation(ctx context.Context, req *connect.Request[admi
 	if err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseUUID("measure_id", req.Msg.GetMeasureId())
+	id, err := rpc.ParseEntityUUID[ids.MeasureID]("measure_id", req.Msg.GetMeasureId())
 	if err != nil {
 		return nil, err
 	}
@@ -653,7 +653,7 @@ func (h *Admin) DecideRemediation(ctx context.Context, req *connect.Request[admi
 }
 
 func (h *Admin) GetMatchReview(ctx context.Context, req *connect.Request[adminpb.GetMatchReviewRequest]) (*connect.Response[adminpb.GetMatchReviewResponse], error) {
-	id, err := rpc.ParseUUID("id", req.Msg.GetId())
+	id, err := rpc.ParseEntityUUID[ids.MatchReviewID]("id", req.Msg.GetId())
 	if err != nil {
 		return nil, err
 	}
@@ -687,7 +687,7 @@ func (h *Admin) ResolveMatchReview(ctx context.Context, req *connect.Request[adm
 	if err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseUUID("id", req.Msg.GetId())
+	id, err := rpc.ParseEntityUUID[ids.MatchReviewID]("id", req.Msg.GetId())
 	if err != nil {
 		return nil, err
 	}
@@ -735,7 +735,7 @@ func (h *Admin) CreateMeasureNote(ctx context.Context, req *connect.Request[admi
 	if err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseUUID("measure_id", req.Msg.GetMeasureId())
+	id, err := rpc.ParseEntityUUID[ids.MeasureID]("measure_id", req.Msg.GetMeasureId())
 	if err != nil {
 		return nil, err
 	}
@@ -748,7 +748,7 @@ func (h *Admin) CreateMeasureNote(ctx context.Context, req *connect.Request[admi
 
 func (h *Admin) ListMeasureNotes(ctx context.Context, req *connect.Request[adminpb.ListMeasureNotesRequest]) (*connect.Response[adminpb.ListMeasureNotesResponse], error) {
 	msg := req.Msg
-	id, err := rpc.ParseUUID("measure_id", msg.GetMeasureId())
+	id, err := rpc.ParseEntityUUID[ids.MeasureID]("measure_id", msg.GetMeasureId())
 	if err != nil {
 		return nil, err
 	}
@@ -825,7 +825,7 @@ func (h *Admin) MarkLinkedAccountReviewed(ctx context.Context, req *connect.Requ
 	if err != nil {
 		return nil, err
 	}
-	measureID, err := rpc.ParseUUID("measure_id", req.Msg.GetMeasureId())
+	measureID, err := rpc.ParseEntityUUID[ids.MeasureID]("measure_id", req.Msg.GetMeasureId())
 	if err != nil {
 		return nil, err
 	}

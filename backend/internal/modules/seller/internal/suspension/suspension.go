@@ -66,8 +66,8 @@ func WriteRestriction(ctx context.Context, q *store.Queries, r model.Restriction
 	return nil
 }
 
-func RecordIdentities(ctx context.Context, q *store.Queries, measureID uuid.UUID, accountID ids.AccountID) error {
-	return q.SnapshotMeasureIdentities(ctx, store.SnapshotMeasureIdentitiesParams{MeasureID: measureID, AccountID: accountID})
+func RecordIdentities(ctx context.Context, q *store.Queries, measureID ids.MeasureID, accountID ids.AccountID) error {
+	return q.SnapshotMeasureIdentities(ctx, store.SnapshotMeasureIdentitiesParams{MeasureID: measureID.UUID(), AccountID: accountID})
 }
 
 type identitySnapshots struct {

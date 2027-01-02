@@ -53,7 +53,7 @@ func TestApplyTakedownsFiltersTheCallersContentsAgainOnEveryRun(t *testing.T) {
 		f.exec(t, "UPDATE social.posts SET deleted_at = NULL WHERE id = $1", w.other.ID)
 	})
 
-	must(t, svc.ApplyTakedowns(ctx, uuid.NewV7(), stats.Party{StoreID: w.storeID}, f.clock(), []stats.Content{
+	must(t, svc.ApplyTakedowns(ctx, ids.New[ids.MeasureID](uuid.NewV7), stats.Party{StoreID: w.storeID}, f.clock(), []stats.Content{
 		{Kind: contentkind.Post, ID: w.post.ID}, {Kind: contentkind.Post, ID: w.other.ID},
 	}))
 
@@ -81,11 +81,11 @@ func TestCancelScheduledReturnsOnlyWhatTheCommittedRunCanceled(t *testing.T) {
 				mustV[[]uuid.UUID](t)(cancel(f, storeID))
 			})
 
-			ids, err := cancel(f, storeID)
+			list, err := cancel(f, storeID)
 			must(t, err)
 
-			if len(ids) != 0 {
-				t.Fatalf("重跑時排程已被別人取消，仍回傳 %v", ids)
+			if len(list) != 0 {
+				t.Fatalf("重跑時排程已被別人取消，仍回傳 %v", list)
 			}
 		})
 	}

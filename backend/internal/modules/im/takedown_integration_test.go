@@ -11,6 +11,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
@@ -21,8 +22,8 @@ func TestContentTakedownHidesTheMessageUntilItIsRevokedAndRejectsASecondOne(t *t
 	msg := f.say(t, f.storeParty(t, f.s1), b1, "要下架的訊息")
 	conversation := f.conversation(t, b1, f.s1)
 	refs := []contentkind.ContentRef{{Kind: contentkind.ChatMessage, ID: msg.ID}}
-	evidence := map[uuid.UUID]map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef{}
-	apply := func(measureID uuid.UUID) error {
+	evidence := map[ids.MeasureID]map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef{}
+	apply := func(measureID ids.MeasureID) error {
 		return f.db.InTx(ctx, func(ctx context.Context) error {
 			frozen, err := f.m.ApplyTakedown(ctx, contentaction.Takedown{
 				MeasureID: measureID, StoreID: f.s1, AccountID: f.storeParty(t, f.s1).Store.AccountID, PrimaryCategory: policy.Spam, OccurredAt: f.clock(),
@@ -42,14 +43,14 @@ func TestContentTakedownHidesTheMessageUntilItIsRevokedAndRejectsASecondOne(t *t
 		return page.Items[0].Hidden
 	}
 
-	first := uuid.NewV7()
+	first := ids.New[ids.MeasureID](uuid.NewV7)
 	if err := apply(first); err != nil {
 		t.Fatal(err)
 	}
 	if !hidden() {
 		t.Fatal("下架中的訊息仍然可見")
 	}
-	err := apply(uuid.NewV7())
+	err := apply(ids.New[ids.MeasureID](uuid.NewV7))
 	var ae *apperr.Error
 	if !errors.As(err, &ae) || ae.Reason != apperr.ReasonContentTakedownActive {
 		t.Fatalf("同一訊息的第二個下架要回 CONTENT_TAKEDOWN_ACTIVE：%v", err)

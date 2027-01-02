@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"time"
-	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
@@ -53,7 +52,7 @@ func (s *Service) Restrict(ctx context.Context, in model.RestrictInput) error {
 	})
 }
 
-func (s *Service) Reschedule(ctx context.Context, buyerID ids.BuyerID, measureID uuid.UUID, endsAt *time.Time) error {
+func (s *Service) Reschedule(ctx context.Context, buyerID ids.BuyerID, measureID ids.MeasureID, endsAt *time.Time) error {
 	if err := model.Positive(buyerID); err != nil {
 		return err
 	}
@@ -73,7 +72,7 @@ func (s *Service) Reschedule(ctx context.Context, buyerID ids.BuyerID, measureID
 	})
 }
 
-func (s *Service) Lift(ctx context.Context, buyerID ids.BuyerID, measureID uuid.UUID, at time.Time) error {
+func (s *Service) Lift(ctx context.Context, buyerID ids.BuyerID, measureID ids.MeasureID, at time.Time) error {
 	if err := model.Positive(buyerID); err != nil {
 		return err
 	}

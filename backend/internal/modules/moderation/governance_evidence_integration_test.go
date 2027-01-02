@@ -77,13 +77,13 @@ func TestEvidenceReadIsRecordedBeforeTheBytesAreRead(t *testing.T) {
 	request := appealed.Appeal().ID
 
 	for name, in := range map[string]ReadEvidenceInput{
-		"位置沒有佐證":     {AdminID: idfixture.Admin(9), Kind: EvidenceRequest, RefID: request, Position: 2},
-		"負的位置":       {AdminID: idfixture.Admin(9), Kind: EvidenceRequest, RefID: request, Position: -1},
-		"位置超出上限":     {AdminID: idfixture.Admin(9), Kind: EvidenceRequest, RefID: request, Position: 5},
+		"位置沒有佐證":     {AdminID: idfixture.Admin(9), Kind: EvidenceRequest, RefID: request.UUID(), Position: 2},
+		"負的位置":       {AdminID: idfixture.Admin(9), Kind: EvidenceRequest, RefID: request.UUID(), Position: -1},
+		"位置超出上限":     {AdminID: idfixture.Admin(9), Kind: EvidenceRequest, RefID: request.UUID(), Position: 5},
 		"不存在的請求":     {AdminID: idfixture.Admin(9), Kind: EvidenceRequest, RefID: uuid.NewV7(), Position: 0},
-		"以請求 ID 讀通報": {AdminID: idfixture.Admin(9), Kind: EvidenceReport, RefID: request, Position: 0},
-		"以措施 ID 讀申訴": {AdminID: idfixture.Admin(9), Kind: EvidenceRequest, RefID: m.ID, Position: 0},
-		"不認得的種類":     {AdminID: idfixture.Admin(9), Kind: "OTHER", RefID: request, Position: 0},
+		"以請求 ID 讀通報": {AdminID: idfixture.Admin(9), Kind: EvidenceReport, RefID: request.UUID(), Position: 0},
+		"以措施 ID 讀申訴": {AdminID: idfixture.Admin(9), Kind: EvidenceRequest, RefID: m.ID.UUID(), Position: 0},
+		"不認得的種類":     {AdminID: idfixture.Admin(9), Kind: "OTHER", RefID: request.UUID(), Position: 0},
 	} {
 		if _, err := f.module.ReadEvidence(ctx, in); apperr.KindOf(err) != apperr.KindNotFound {
 			t.Fatalf("%s：%v", name, err)
@@ -93,7 +93,7 @@ func TestEvidenceReadIsRecordedBeforeTheBytesAreRead(t *testing.T) {
 		t.Fatal("找不到的佐證不能留下紀錄或問 media")
 	}
 
-	got, err := f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: idfixture.Admin(11), Kind: EvidenceRequest, RefID: request, Position: 1})
+	got, err := f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: idfixture.Admin(11), Kind: EvidenceRequest, RefID: request.UUID(), Position: 1})
 	must(t, err)
 	if !bytes.Equal(fileData(t, got), evidencePDF("a1")) || got.ContentType != "application/pdf" {
 		t.Fatalf("appeal evidence type=%s", got.ContentType)
@@ -105,7 +105,7 @@ func TestEvidenceReadIsRecordedBeforeTheBytesAreRead(t *testing.T) {
 	_, err = f.db.Conn(ctx).Exec(ctx, "ALTER TABLE moderation.evidence_accesses ADD CONSTRAINT test_no_writes CHECK (false) NOT VALID")
 	must(t, err)
 	calls := f.readSecureCalls()
-	got, err = f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: idfixture.Admin(9), Kind: EvidenceRequest, RefID: request, Position: 0})
+	got, err = f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: idfixture.Admin(9), Kind: EvidenceRequest, RefID: request.UUID(), Position: 0})
 	if err == nil || got.Body != nil || f.readSecureCalls() != calls {
 		t.Fatalf("紀錄寫不進去就不能讀：err=%v", err)
 	}
@@ -113,7 +113,7 @@ func TestEvidenceReadIsRecordedBeforeTheBytesAreRead(t *testing.T) {
 	must(t, err)
 
 	f.probe.SetFailRead(errors.New("media down"))
-	if _, err := f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: idfixture.Admin(9), Kind: EvidenceRequest, RefID: request, Position: 0}); err == nil {
+	if _, err := f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: idfixture.Admin(9), Kind: EvidenceRequest, RefID: request.UUID(), Position: 0}); err == nil {
 		t.Fatal("media 失敗要回錯誤")
 	}
 	f.probe.SetFailRead(nil)
@@ -131,7 +131,7 @@ func TestEvidenceReadFailuresAreDistinguished(t *testing.T) {
 	appealed := f.measureOf(t, m.ID)
 	request := appealed.Appeal().ID
 	read := func() error {
-		_, err := f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: idfixture.Admin(9), Kind: EvidenceRequest, RefID: request, Position: 0})
+		_, err := f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: idfixture.Admin(9), Kind: EvidenceRequest, RefID: request.UUID(), Position: 0})
 		return err
 	}
 	if err := read(); err != nil {
@@ -309,10 +309,10 @@ func TestMeasureNotesAreAppendOnlyAndDoNotBumpAnyVersion(t *testing.T) {
 			t.Fatalf("%+v：%v", in, err)
 		}
 	}
-	if _, err := f.module.CreateMeasureNote(ctx, CreateMeasureNoteInput{MeasureID: uuid.NewV7(), AdminID: idfixture.Admin(9), Action: "/test/CreateMeasureNote", Body: "x"}); apperr.KindOf(err) != apperr.KindNotFound {
+	if _, err := f.module.CreateMeasureNote(ctx, CreateMeasureNoteInput{MeasureID: ids.New[ids.MeasureID](uuid.NewV7), AdminID: idfixture.Admin(9), Action: "/test/CreateMeasureNote", Body: "x"}); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("不存在的措施：%v", err)
 	}
-	if _, err := f.module.MeasureNotes(ctx, MeasureNoteListInput{MeasureID: uuid.NewV7()}); apperr.KindOf(err) != apperr.KindNotFound {
+	if _, err := f.module.MeasureNotes(ctx, MeasureNoteListInput{MeasureID: ids.New[ids.MeasureID](uuid.NewV7)}); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("不存在的措施：%v", err)
 	}
 	after := f.measureOf(t, v.ID)

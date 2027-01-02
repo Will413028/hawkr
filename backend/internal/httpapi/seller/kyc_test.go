@@ -81,8 +81,8 @@ func (m *kycModule) AccountMeasures(_ context.Context, in moderation.AccountMeas
 	return m.listOut, nil
 }
 
-func (m *kycModule) AccountMeasure(_ context.Context, accountID ids.AccountID, id uuid.UUID) (moderation.Measure, error) {
-	m.getAccount, m.getID = accountID, id
+func (m *kycModule) AccountMeasure(_ context.Context, accountID ids.AccountID, id ids.MeasureID) (moderation.Measure, error) {
+	m.getAccount, m.getID = accountID, id.UUID()
 	return m.measure, nil
 }
 
@@ -101,8 +101,8 @@ func (m *kycModule) AccountInquiries(_ context.Context, in moderation.AccountInq
 	return m.inquiryPage, nil
 }
 
-func (m *kycModule) AccountInquiry(_ context.Context, accountID ids.AccountID, id uuid.UUID) (moderation.SellerInquiry, error) {
-	m.getAccount, m.getID = accountID, id
+func (m *kycModule) AccountInquiry(_ context.Context, accountID ids.AccountID, id ids.CaseInquiryID) (moderation.SellerInquiry, error) {
+	m.getAccount, m.getID = accountID, id.UUID()
 	return m.inquiry, nil
 }
 

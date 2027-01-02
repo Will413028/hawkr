@@ -36,7 +36,7 @@ type Identity interface {
 }
 
 type LinkedIdentities interface {
-	LinkedAccountHits(ctx context.Context, at time.Time, measureID uuid.UUID, exceptAccountID ids.AccountID, accountID *ids.AccountID) ([]seller.LinkedHit, error)
+	LinkedAccountHits(ctx context.Context, at time.Time, measureID ids.MeasureID, exceptAccountID ids.AccountID, accountID *ids.AccountID) ([]seller.LinkedHit, error)
 }
 
 type Content interface {
@@ -45,7 +45,7 @@ type Content interface {
 	OpenMatchReview(context.Context, contentaction.ReviewOpening) error
 	CloseMatchReview(context.Context, contentaction.ReviewClosing) error
 	RegisterViolatingImages(context.Context, contentaction.SampleRegistration) (int, error)
-	MatchContent(context.Context, contentkind.ContentRef, []uuid.UUID) (contentmatch.ContentHit, error)
+	MatchContent(context.Context, contentkind.ContentRef, []ids.BankEntryID) (contentmatch.ContentHit, error)
 	FreezeMatched(context.Context, contentkind.ContentRef, string) (contentkind.EvidenceSnapshotRef, bool, error)
 	SnapshotPrints(context.Context, contentkind.EvidenceSnapshotRef, contentkind.ContentRef, ids.StoreID) ([]contentaction.ImagePrint, error)
 }
@@ -56,22 +56,22 @@ type Calendar interface {
 
 type ContentMatch interface {
 	RecordMatchEvent(context.Context, contentmatch.MatchEventInput) (contentmatch.MatchEvent, error)
-	UpdateMeasureEndsAt(context.Context, uuid.UUID, int32, *time.Time) (int64, error)
-	EndMeasure(context.Context, uuid.UUID, time.Time) (int64, error)
-	RevokeMeasure(context.Context, uuid.UUID) (int64, error)
-	MatchEventsByEntryMeasure(context.Context, uuid.UUID) ([]contentmatch.MatchEvent, error)
-	MatchEventByID(context.Context, uuid.UUID) (contentmatch.MatchEvent, error)
-	RecordRelease(context.Context, uuid.UUID) error
-	SampleScope(context.Context, uuid.UUID) (contentmatch.SampleScope, error)
-	SampleActive(context.Context, uuid.UUID) (bool, error)
+	UpdateMeasureEndsAt(context.Context, ids.MeasureID, int32, *time.Time) (int64, error)
+	EndMeasure(context.Context, ids.MeasureID, time.Time) (int64, error)
+	RevokeMeasure(context.Context, ids.MeasureID) (int64, error)
+	MatchEventsByEntryMeasure(context.Context, ids.MeasureID) ([]contentmatch.MatchEvent, error)
+	MatchEventByID(context.Context, ids.MatchEventID) (contentmatch.MatchEvent, error)
+	RecordRelease(context.Context, ids.MatchEventID) error
+	SampleScope(context.Context, ids.MeasureID) (contentmatch.SampleScope, error)
+	SampleActive(context.Context, ids.BankEntryID) (bool, error)
 	SameImageSamples(context.Context, contentmatch.MatchEvent, []ids.AccountID) (contentmatch.SameImageSamples, error)
-	SamplesDisabledBy(context.Context, uuid.UUID) ([]contentmatch.Sample, error)
-	SampleIDsOfMeasures(context.Context, []uuid.UUID) ([]uuid.UUID, error)
-	DisabledSamplesOfContent(context.Context, uuid.UUID, contentkind.ContentRef) ([]contentmatch.Sample, error)
-	DisableSamples(context.Context, []uuid.UUID, uuid.UUID) (int64, error)
-	EnableSamples(context.Context, uuid.UUID) ([]uuid.UUID, error)
+	SamplesDisabledBy(context.Context, ids.MatchCorrectionID) ([]contentmatch.Sample, error)
+	SampleIDsOfMeasures(context.Context, []ids.MeasureID) ([]ids.BankEntryID, error)
+	DisabledSamplesOfContent(context.Context, ids.MeasureID, contentkind.ContentRef) ([]contentmatch.Sample, error)
+	DisableSamples(context.Context, []ids.BankEntryID, ids.MatchCorrectionID) (int64, error)
+	EnableSamples(context.Context, ids.MatchCorrectionID) ([]ids.MeasureID, error)
 	RecordClearance(context.Context, contentmatch.Clearance) error
-	WithdrawClearance(context.Context, uuid.UUID, ids.AdminID) error
+	WithdrawClearance(context.Context, ids.ImageClearanceID, ids.AdminID) error
 	PriorClearances(context.Context, ids.AccountID) ([]contentmatch.PriorClearance, error)
 }
 
@@ -148,8 +148,8 @@ func (s *Service) hydrate(ctx context.Context, q *store.Queries, rows []store.Mo
 	if len(rows) == 0 {
 		return out, nil
 	}
-	idList := make([]uuid.UUID, len(rows))
-	index := make(map[uuid.UUID]int, len(rows))
+	idList := make([]ids.MeasureID, len(rows))
+	index := make(map[ids.MeasureID]int, len(rows))
 	for i, row := range rows {
 		out[i] = toMeasure(row, now)
 		idList[i] = row.ID
@@ -172,7 +172,7 @@ func (s *Service) hydrate(ctx context.Context, q *store.Queries, rows []store.Mo
 			out[i].StoreName = stores[*row.StoreID].Name
 		}
 	}
-	findings, err := q.MeasureFindings(ctx, idList)
+	findings, err := q.MeasureFindings(ctx, ids.UUIDs(idList))
 	if err != nil {
 		return nil, err
 	}
@@ -191,17 +191,17 @@ func (s *Service) hydrate(ctx context.Context, q *store.Queries, rows []store.Mo
 	if err := loadContents(ctx, q, out, index); err != nil {
 		return nil, err
 	}
-	requests, err := q.RequestsByMeasures(ctx, idList)
+	requests, err := q.RequestsByMeasures(ctx, ids.UUIDs(idList))
 	if err != nil {
 		return nil, err
 	}
-	evidence := map[uuid.UUID][]sanction.Evidence{}
+	evidence := map[ids.MeasureRequestID][]sanction.Evidence{}
 	if level == detailAdmin && len(requests) > 0 {
-		requestIDs := make([]uuid.UUID, len(requests))
+		requestIDs := make([]ids.MeasureRequestID, len(requests))
 		for i, r := range requests {
 			requestIDs[i] = r.ID
 		}
-		rows, err := q.RequestsEvidence(ctx, requestIDs)
+		rows, err := q.RequestsEvidence(ctx, ids.UUIDs(requestIDs))
 		if err != nil {
 			return nil, err
 		}
@@ -247,8 +247,8 @@ func (s *Service) hydrate(ctx context.Context, q *store.Queries, rows []store.Mo
 	return out, nil
 }
 
-func loadContents(ctx context.Context, q *store.Queries, measures []sanction.Measure, index map[uuid.UUID]int) error {
-	var idList []uuid.UUID
+func loadContents(ctx context.Context, q *store.Queries, measures []sanction.Measure, index map[ids.MeasureID]int) error {
+	var idList []ids.MeasureID
 	for _, m := range measures {
 		if m.Kind == sanction.MeasureContentTakedown {
 			idList = append(idList, m.ID)
@@ -257,7 +257,7 @@ func loadContents(ctx context.Context, q *store.Queries, measures []sanction.Mea
 	if len(idList) == 0 {
 		return nil
 	}
-	rows, err := q.MeasureContents(ctx, idList)
+	rows, err := q.MeasureContents(ctx, ids.UUIDs(idList))
 	if err != nil {
 		return err
 	}
@@ -274,7 +274,7 @@ func loadContents(ctx context.Context, q *store.Queries, measures []sanction.Mea
 	return nil
 }
 
-func (s *Service) read(ctx context.Context, q *store.Queries, id uuid.UUID, level detail, now time.Time) (sanction.Measure, error) {
+func (s *Service) read(ctx context.Context, q *store.Queries, id ids.MeasureID, level detail, now time.Time) (sanction.Measure, error) {
 	row, err := q.MeasureByID(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return sanction.Measure{}, errMeasureNotFound(ctx)
@@ -378,7 +378,7 @@ func toRequest(row store.ModerationMeasureRequest) sanction.MeasureRequest {
 	return r
 }
 
-func (s *Service) Measure(ctx context.Context, measureID uuid.UUID) (sanction.Measure, error) {
+func (s *Service) Measure(ctx context.Context, measureID ids.MeasureID) (sanction.Measure, error) {
 	var result sanction.Measure
 	err := s.d.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
@@ -398,7 +398,7 @@ func (s *Service) Measure(ctx context.Context, measureID uuid.UUID) (sanction.Me
 	return result, err
 }
 
-func (s *Service) Current(ctx context.Context, measureID uuid.UUID) (sanction.Measure, error) {
+func (s *Service) Current(ctx context.Context, measureID ids.MeasureID) (sanction.Measure, error) {
 	var result sanction.Measure
 	err := s.d.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
 		var err error
@@ -408,7 +408,7 @@ func (s *Service) Current(ctx context.Context, measureID uuid.UUID) (sanction.Me
 	return result, err
 }
 
-func (s *Service) AccountMeasure(ctx context.Context, accountID ids.AccountID, measureID uuid.UUID) (sanction.Measure, error) {
+func (s *Service) AccountMeasure(ctx context.Context, accountID ids.AccountID, measureID ids.MeasureID) (sanction.Measure, error) {
 	if err := sanction.NonNil(accountID); err != nil {
 		return sanction.Measure{}, err
 	}
@@ -428,7 +428,7 @@ func (s *Service) AccountMeasure(ctx context.Context, accountID ids.AccountID, m
 	return result, err
 }
 
-func (s *Service) lockMeasure(ctx context.Context, q *store.Queries, measureID uuid.UUID) (seller.StoreStanding, store.ModerationMeasure, error) {
+func (s *Service) lockMeasure(ctx context.Context, q *store.Queries, measureID ids.MeasureID) (seller.StoreStanding, store.ModerationMeasure, error) {
 	current, err := q.MeasureByID(ctx, measureID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return seller.StoreStanding{}, current, errMeasureNotFound(ctx)
@@ -445,10 +445,11 @@ func (s *Service) lockMeasure(ctx context.Context, q *store.Queries, measureID u
 }
 
 func loadDeadlines(ctx context.Context, q *store.Queries, measures []sanction.Measure, now time.Time) error {
-	var reviewIDs, appealIDs, liftIDs []uuid.UUID
+	var dueMeasureIDs []ids.MeasureID
+	var appealIDs, liftIDs []ids.MeasureRequestID
 	for _, m := range measures {
 		if m.ReviewBy != nil {
-			reviewIDs = append(reviewIDs, m.ID)
+			dueMeasureIDs = append(dueMeasureIDs, m.ID)
 		}
 		for _, r := range m.Requests {
 			switch r.Kind {
@@ -459,33 +460,33 @@ func loadDeadlines(ctx context.Context, q *store.Queries, measures []sanction.Me
 			}
 		}
 	}
-	review := map[uuid.UUID]*seller.Deadline{}
-	if len(reviewIDs) > 0 {
-		rows, err := q.ReviewMeasureReviewByIDs(ctx, store.ReviewMeasureReviewByIDsParams{At: now, Ids: reviewIDs})
+	review := map[ids.MeasureID]*seller.Deadline{}
+	if len(dueMeasureIDs) > 0 {
+		rows, err := q.ReviewMeasureReviewByIDs(ctx, store.ReviewMeasureReviewByIDsParams{At: now, Ids: ids.UUIDs(dueMeasureIDs)})
 		if err != nil {
 			return err
 		}
 		for _, r := range rows {
-			review[r.MeasureID] = &seller.Deadline{Start: r.StartAt, Due: r.DueAt}
+			review[ids.From[ids.MeasureID](r.MeasureID)] = &seller.Deadline{Start: r.StartAt, Due: r.DueAt}
 		}
 	}
-	request := map[uuid.UUID]*seller.Deadline{}
+	request := map[ids.MeasureRequestID]*seller.Deadline{}
 	if len(appealIDs) > 0 {
-		rows, err := q.ReviewMeasureAppealByIDs(ctx, store.ReviewMeasureAppealByIDsParams{At: now, Ids: appealIDs})
+		rows, err := q.ReviewMeasureAppealByIDs(ctx, store.ReviewMeasureAppealByIDsParams{At: now, Ids: ids.UUIDs(appealIDs)})
 		if err != nil {
 			return err
 		}
 		for _, r := range rows {
-			request[r.RequestID] = &seller.Deadline{Start: r.StartAt, Due: r.DueAt}
+			request[ids.From[ids.MeasureRequestID](r.RequestID)] = &seller.Deadline{Start: r.StartAt, Due: r.DueAt}
 		}
 	}
 	if len(liftIDs) > 0 {
-		rows, err := q.ReviewMeasureLiftRequestByIDs(ctx, store.ReviewMeasureLiftRequestByIDsParams{At: now, Ids: liftIDs})
+		rows, err := q.ReviewMeasureLiftRequestByIDs(ctx, store.ReviewMeasureLiftRequestByIDsParams{At: now, Ids: ids.UUIDs(liftIDs)})
 		if err != nil {
 			return err
 		}
 		for _, r := range rows {
-			request[r.RequestID] = &seller.Deadline{Start: r.StartAt, Due: r.DueAt}
+			request[ids.From[ids.MeasureRequestID](r.RequestID)] = &seller.Deadline{Start: r.StartAt, Due: r.DueAt}
 		}
 	}
 	for i := range measures {
@@ -497,7 +498,7 @@ func loadDeadlines(ctx context.Context, q *store.Queries, measures []sanction.Me
 	return nil
 }
 
-func (s *Service) audit(ctx context.Context, adminID ids.AdminID, action string, measureID uuid.UUID, detail map[string]any) error {
+func (s *Service) audit(ctx context.Context, adminID ids.AdminID, action string, measureID ids.MeasureID, detail map[string]any) error {
 	return s.d.Audit.Record(ctx, adminaudit.Entry{
 		Actor: adminaudit.Actor{AdminID: adminID, Action: action}, TargetType: "measure", TargetID: measureID.String(), Detail: detail,
 	})

@@ -4,7 +4,6 @@ import (
 	"errors"
 	"slices"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -13,8 +12,8 @@ import (
 )
 
 type Takedown struct {
-	MeasureID            uuid.UUID
-	DerivedFromMeasureID *uuid.UUID
+	MeasureID            ids.MeasureID
+	DerivedFromMeasureID *ids.MeasureID
 	StoreID              ids.StoreID
 	BuyerID              ids.BuyerID
 	AccountID            ids.AccountID
@@ -27,20 +26,20 @@ type Takedown struct {
 }
 
 type Release struct {
-	MeasureID         uuid.UUID
+	MeasureID         ids.MeasureID
 	Contents          []contentkind.ContentRef
 	EvidenceSnapshots map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef
 }
 
 type ReviewOpening struct {
-	ReviewID          uuid.UUID
+	ReviewID          ids.MatchReviewID
 	StoreID           ids.StoreID
 	Content           contentkind.ContentRef
 	EvidenceSnapshots map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef
 }
 
 type ReviewClosing struct {
-	ReviewID       uuid.UUID
+	ReviewID       ids.MatchReviewID
 	StoreID        ids.StoreID
 	Content        contentkind.ContentRef
 	ContentAllowed bool
@@ -48,7 +47,7 @@ type ReviewClosing struct {
 }
 
 type OrderCapture struct {
-	AuthorityOrderID uuid.UUID
+	AuthorityOrderID ids.AuthorityOrderID
 	AccountID        ids.AccountID
 	StoreID          *ids.StoreID
 	ProductIDs       []ids.ProductID
@@ -56,7 +55,7 @@ type OrderCapture struct {
 }
 
 type OrderHold struct {
-	AuthorityOrderID uuid.UUID
+	AuthorityOrderID ids.AuthorityOrderID
 	HoldUntil        time.Time
 	ProductIDs       []ids.ProductID
 }
@@ -128,8 +127,8 @@ type CurrentContent struct {
 }
 
 type SampleRegistration struct {
-	MeasureID            uuid.UUID
-	DerivedFromMeasureID *uuid.UUID
+	MeasureID            ids.MeasureID
+	DerivedFromMeasureID *ids.MeasureID
 	StoreID              ids.StoreID
 	AccountID            ids.AccountID
 	PrimaryCategory      policy.Category
@@ -141,7 +140,7 @@ type SampleRegistration struct {
 	Reconfirmed          bool
 }
 
-func (r SampleRegistration) RootMeasureID() uuid.UUID {
+func (r SampleRegistration) RootMeasureID() ids.MeasureID {
 	if r.DerivedFromMeasureID != nil {
 		return *r.DerivedFromMeasureID
 	}

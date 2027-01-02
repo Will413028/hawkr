@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"slices"
 	"time"
-	"uuid"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -19,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 )
 
@@ -32,7 +32,7 @@ func requireActor(actor adminaudit.Actor) error {
 	return nil
 }
 
-func lockOpenCase(ctx context.Context, q *store.Queries, id uuid.UUID, version int64) (store.ModerationCase, error) {
+func lockOpenCase(ctx context.Context, q *store.Queries, id ids.CaseID, version int64) (store.ModerationCase, error) {
 	row, err := q.LockCaseByID(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return row, apperr.ForUser(apperr.KindNotFound, text.CaseNotFound())
@@ -108,7 +108,7 @@ func (s *Service) MarkReport(ctx context.Context, in model.MarkReportInput) (mod
 	return out, err
 }
 
-func (s *Service) publishInsufficient(ctx context.Context, reportID uuid.UUID, report store.LockReportMarkRow, now time.Time) error {
+func (s *Service) publishInsufficient(ctx context.Context, reportID ids.ReportID, report store.LockReportMarkRow, now time.Time) error {
 	e := model.ReportMarkedInsufficient{EventID: s.d.NewID(), OccurredAt: now, ReportID: reportID, SubmissionSeq: int32(report.LatestSeq)}
 	if report.ReporterBuyerID != nil {
 		e.ReporterBuyerID = *report.ReporterBuyerID
@@ -119,7 +119,7 @@ func (s *Service) publishInsufficient(ctx context.Context, reportID uuid.UUID, r
 	return events.Publish(ctx, s.d.Events, e)
 }
 
-func (s *Service) detail(ctx context.Context, q *store.Queries, caseID uuid.UUID) (model.CaseDetail, error) {
+func (s *Service) detail(ctx context.Context, q *store.Queries, caseID ids.CaseID) (model.CaseDetail, error) {
 	out, err := view.Detail(ctx, q, caseID)
 	if err != nil {
 		return model.CaseDetail{}, err

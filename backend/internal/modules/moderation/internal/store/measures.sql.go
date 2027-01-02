@@ -113,7 +113,7 @@ ORDER BY m.id, c.evidence_owner_kind
 `
 
 type ActiveMeasureEvidenceRefsByStoreRow struct {
-	MeasureID         uuid.UUID
+	MeasureID         ids.MeasureID
 	EvidenceOwnerKind *string
 }
 
@@ -151,7 +151,7 @@ type ActiveMeasuresOfBuyersParams struct {
 }
 
 type ActiveMeasuresOfBuyersRow struct {
-	ID       uuid.UUID
+	ID       ids.MeasureID
 	BuyerID  uuid.UUID
 	Kind     string
 	StartsAt time.Time
@@ -195,9 +195,9 @@ type ActiveTakedownOfContentParams struct {
 	ContentID   uuid.UUID
 }
 
-func (q *Queries) ActiveTakedownOfContent(ctx context.Context, arg ActiveTakedownOfContentParams) (uuid.UUID, error) {
+func (q *Queries) ActiveTakedownOfContent(ctx context.Context, arg ActiveTakedownOfContentParams) (ids.MeasureID, error) {
 	row := q.db.QueryRow(ctx, activeTakedownOfContent, arg.ContentKind, arg.ContentID)
-	var measure_id uuid.UUID
+	var measure_id ids.MeasureID
 	err := row.Scan(&measure_id)
 	return measure_id, err
 }
@@ -701,7 +701,7 @@ type AdvanceMeasureRevisionParams struct {
 	Statement       string
 	EndsAt          *time.Time
 	Now             time.Time
-	ID              uuid.UUID
+	ID              ids.MeasureID
 	ExpectedVersion int64
 	AdminID         *uuid.UUID
 	SystemCause     *string
@@ -804,7 +804,7 @@ SELECT EXISTS (
 
 type BuyerHasOtherActiveMeasureParams struct {
 	BuyerID   *ids.BuyerID
-	MeasureID uuid.UUID
+	MeasureID ids.MeasureID
 	Now       time.Time
 }
 
@@ -821,7 +821,7 @@ FROM moderation.measures
 WHERE id = $1 AND buyer_id IS NOT NULL
 `
 
-func (q *Queries) BuyerMeasureByID(ctx context.Context, id uuid.UUID) (ModerationMeasure, error) {
+func (q *Queries) BuyerMeasureByID(ctx context.Context, id ids.MeasureID) (ModerationMeasure, error) {
 	row := q.db.QueryRow(ctx, buyerMeasureByID, id)
 	var i ModerationMeasure
 	err := row.Scan(
@@ -867,7 +867,7 @@ const buyerMeasureForUpdate = `-- name: BuyerMeasureForUpdate :one
 SELECT id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id, cancel_unshipped_orders, end_notified_at FROM moderation.measures WHERE id = $1 AND buyer_id IS NOT NULL FOR UPDATE
 `
 
-func (q *Queries) BuyerMeasureForUpdate(ctx context.Context, id uuid.UUID) (ModerationMeasure, error) {
+func (q *Queries) BuyerMeasureForUpdate(ctx context.Context, id ids.MeasureID) (ModerationMeasure, error) {
 	row := q.db.QueryRow(ctx, buyerMeasureForUpdate, id)
 	var i ModerationMeasure
 	err := row.Scan(
@@ -1112,7 +1112,7 @@ LIMIT $4
 `
 
 type CaseNotesParams struct {
-	CaseID         *uuid.UUID
+	CaseID         *ids.CaseID
 	AfterCreatedAt *time.Time
 	AfterID        *uuid.UUID
 	PageSize       int32
@@ -1375,7 +1375,7 @@ type DecideRequestParams struct {
 	Reason  string
 	AdminID uuid.UUID
 	Now     time.Time
-	ID      uuid.UUID
+	ID      ids.MeasureRequestID
 }
 
 func (q *Queries) DecideRequest(ctx context.Context, arg DecideRequestParams) (ModerationMeasureRequest, error) {
@@ -1413,7 +1413,7 @@ WHERE derived_from_measure_id = $1 AND status = 'ENFORCED'
 ORDER BY id
 `
 
-func (q *Queries) DerivedMeasuresOf(ctx context.Context, derivedFromMeasureID *uuid.UUID) ([]ModerationMeasure, error) {
+func (q *Queries) DerivedMeasuresOf(ctx context.Context, derivedFromMeasureID *ids.MeasureID) ([]ModerationMeasure, error) {
 	rows, err := q.db.Query(ctx, derivedMeasuresOf, derivedFromMeasureID)
 	if err != nil {
 		return nil, err
@@ -1486,7 +1486,7 @@ type DueEndNoticesParams struct {
 }
 
 type DueEndNoticesRow struct {
-	ID     uuid.UUID
+	ID     ids.MeasureID
 	EndsAt time.Time
 }
 
@@ -1523,8 +1523,8 @@ RETURNING note_id, measure_id, case_id, admin_id, body, severity_from, severity_
 
 type InsertGovernanceNoteParams struct {
 	NoteID       uuid.UUID
-	MeasureID    *uuid.UUID
-	CaseID       *uuid.UUID
+	MeasureID    *ids.MeasureID
+	CaseID       *ids.CaseID
 	AdminID      ids.AdminID
 	Body         string
 	SeverityFrom *string
@@ -1579,7 +1579,7 @@ SELECT id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_findin
 `
 
 type InsertMeasureParams struct {
-	ID                     uuid.UUID
+	ID                     ids.MeasureID
 	AccountID              ids.AccountID
 	StoreID                *ids.StoreID
 	BuyerID                *ids.BuyerID
@@ -1592,9 +1592,9 @@ type InsertMeasureParams struct {
 	StartsAt               time.Time
 	EndsAt                 *time.Time
 	TerminationGround      *string
-	DerivedFromMeasureID   *uuid.UUID
+	DerivedFromMeasureID   *ids.MeasureID
 	Derivation             *string
-	SourceAuthorityOrderID *uuid.UUID
+	SourceAuthorityOrderID *ids.AuthorityOrderID
 	RequestID              *uuid.UUID
 	RequestHash            []byte
 	AdminID                *ids.AdminID
@@ -1742,7 +1742,7 @@ VALUES ($1, $2)
 `
 
 type InsertMeasureFindingParams struct {
-	MeasureID   uuid.UUID
+	MeasureID   ids.MeasureID
 	ViolationID uuid.UUID
 }
 
@@ -1768,7 +1768,7 @@ type InsertMeasureRequestParams struct {
 	Reason    string
 	Revision  int32
 	Now       time.Time
-	MeasureID uuid.UUID
+	MeasureID ids.MeasureID
 }
 
 func (q *Queries) InsertMeasureRequest(ctx context.Context, arg InsertMeasureRequestParams) (ModerationMeasureRequest, error) {
@@ -1825,7 +1825,7 @@ SELECT id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_findin
 `
 
 type InsertMeasureWithAdminRequestParams struct {
-	ID                     uuid.UUID
+	ID                     ids.MeasureID
 	AccountID              ids.AccountID
 	StoreID                *ids.StoreID
 	BuyerID                *ids.BuyerID
@@ -1838,9 +1838,9 @@ type InsertMeasureWithAdminRequestParams struct {
 	StartsAt               time.Time
 	EndsAt                 *time.Time
 	TerminationGround      *string
-	DerivedFromMeasureID   *uuid.UUID
+	DerivedFromMeasureID   *ids.MeasureID
 	Derivation             *string
-	SourceAuthorityOrderID *uuid.UUID
+	SourceAuthorityOrderID *ids.AuthorityOrderID
 	RequestID              *uuid.UUID
 	RequestHash            []byte
 	AdminID                *ids.AdminID
@@ -1978,7 +1978,7 @@ SELECT id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_findin
 `
 
 type InsertMeasureWithSystemRequestParams struct {
-	ID                     uuid.UUID
+	ID                     ids.MeasureID
 	AccountID              ids.AccountID
 	StoreID                *ids.StoreID
 	BuyerID                *ids.BuyerID
@@ -1991,9 +1991,9 @@ type InsertMeasureWithSystemRequestParams struct {
 	StartsAt               time.Time
 	EndsAt                 *time.Time
 	TerminationGround      *string
-	DerivedFromMeasureID   *uuid.UUID
+	DerivedFromMeasureID   *ids.MeasureID
 	Derivation             *string
-	SourceAuthorityOrderID *uuid.UUID
+	SourceAuthorityOrderID *ids.AuthorityOrderID
 	RequestID              *uuid.UUID
 	RequestHash            []byte
 	AdminID                *ids.AdminID
@@ -2114,7 +2114,7 @@ VALUES ($1, $2, $3, $4)
 `
 
 type InsertRequestEvidenceParams struct {
-	RequestID uuid.UUID
+	RequestID ids.MeasureRequestID
 	Position  int32
 	AssetID   ids.AssetID
 	ObjectKey string
@@ -2147,7 +2147,7 @@ type InsertViolationParams struct {
 	StoreID         *ids.StoreID
 	BuyerID         *ids.BuyerID
 	AccountID       ids.AccountID
-	CaseID          *uuid.UUID
+	CaseID          *ids.CaseID
 	Category        string
 	Severity        string
 	EscalatedFrom   *string
@@ -2229,7 +2229,7 @@ SELECT EXISTS (
 `
 
 type LinkedMeasureExistsParams struct {
-	DerivedFromMeasureID *uuid.UUID
+	DerivedFromMeasureID *ids.MeasureID
 	AccountID            ids.AccountID
 }
 
@@ -2247,7 +2247,7 @@ WHERE derived_from_measure_id = $1 AND derivation = 'LINKED_ACCOUNT' AND status 
 ORDER BY id
 `
 
-func (q *Queries) LinkedMeasuresOf(ctx context.Context, sourceID *uuid.UUID) ([]ModerationMeasure, error) {
+func (q *Queries) LinkedMeasuresOf(ctx context.Context, sourceID *ids.MeasureID) ([]ModerationMeasure, error) {
 	rows, err := q.db.Query(ctx, linkedMeasuresOf, sourceID)
 	if err != nil {
 		return nil, err
@@ -2362,15 +2362,15 @@ const lockCasesByID = `-- name: LockCasesByID :many
 SELECT id FROM moderation.cases WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE
 `
 
-func (q *Queries) LockCasesByID(ctx context.Context, argIds []uuid.UUID) ([]uuid.UUID, error) {
+func (q *Queries) LockCasesByID(ctx context.Context, argIds []uuid.UUID) ([]ids.CaseID, error) {
 	rows, err := q.db.Query(ctx, lockCasesByID, argIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.CaseID{}
 	for rows.Next() {
-		var id uuid.UUID
+		var id ids.CaseID
 		if err := rows.Scan(&id); err != nil {
 			return nil, err
 		}
@@ -2388,7 +2388,7 @@ UPDATE moderation.measures SET end_notified_at = $1::timestamptz WHERE id = $2 A
 
 type MarkEndNotifiedParams struct {
 	Now time.Time
-	ID  uuid.UUID
+	ID  ids.MeasureID
 }
 
 func (q *Queries) MarkEndNotified(ctx context.Context, arg MarkEndNotifiedParams) error {
@@ -2457,7 +2457,7 @@ FROM moderation.measures
 WHERE id = $1 AND store_id IS NOT NULL
 `
 
-func (q *Queries) MeasureByID(ctx context.Context, id uuid.UUID) (ModerationMeasure, error) {
+func (q *Queries) MeasureByID(ctx context.Context, id ids.MeasureID) (ModerationMeasure, error) {
 	row := q.db.QueryRow(ctx, measureByID, id)
 	var i ModerationMeasure
 	err := row.Scan(
@@ -2560,7 +2560,7 @@ WHERE measure_id = $1 AND content_kind = $2 AND content_id = $3
 `
 
 type MeasureContentImagesParams struct {
-	MeasureID   uuid.UUID
+	MeasureID   ids.MeasureID
 	ContentKind string
 	ContentID   uuid.UUID
 }
@@ -2592,7 +2592,7 @@ type MeasureContentRefsRow struct {
 	EvidenceSnapshotID *uuid.UUID
 }
 
-func (q *Queries) MeasureContentRefs(ctx context.Context, measureID uuid.UUID) ([]MeasureContentRefsRow, error) {
+func (q *Queries) MeasureContentRefs(ctx context.Context, measureID ids.MeasureID) ([]MeasureContentRefsRow, error) {
 	rows, err := q.db.Query(ctx, measureContentRefs, measureID)
 	if err != nil {
 		return nil, err
@@ -2625,7 +2625,7 @@ ORDER BY measure_id, content_kind COLLATE "C", content_id
 `
 
 type MeasureContentsRow struct {
-	MeasureID          uuid.UUID
+	MeasureID          ids.MeasureID
 	ContentKind        string
 	ContentID          uuid.UUID
 	EvidenceOwnerKind  *string
@@ -2662,7 +2662,7 @@ const measureExists = `-- name: MeasureExists :one
 SELECT EXISTS (SELECT 1 FROM moderation.measures WHERE id = $1)
 `
 
-func (q *Queries) MeasureExists(ctx context.Context, id uuid.UUID) (bool, error) {
+func (q *Queries) MeasureExists(ctx context.Context, id ids.MeasureID) (bool, error) {
 	row := q.db.QueryRow(ctx, measureExists, id)
 	var exists bool
 	err := row.Scan(&exists)
@@ -2679,7 +2679,7 @@ ORDER BY mf.measure_id, (v.id = m.lead_finding_id) DESC, v.created_at, v.id
 `
 
 type MeasureFindingsRow struct {
-	MeasureID           uuid.UUID
+	MeasureID           ids.MeasureID
 	ModerationViolation ModerationViolation
 }
 
@@ -2736,7 +2736,7 @@ LIMIT $4
 `
 
 type MeasureNotesParams struct {
-	MeasureID      *uuid.UUID
+	MeasureID      *ids.MeasureID
 	AfterCreatedAt *time.Time
 	AfterID        *uuid.UUID
 	PageSize       int32
@@ -2783,7 +2783,7 @@ WHERE measure_id = $1
 ORDER BY revision
 `
 
-func (q *Queries) MeasureRevisions(ctx context.Context, measureID uuid.UUID) ([]ModerationMeasureRevision, error) {
+func (q *Queries) MeasureRevisions(ctx context.Context, measureID ids.MeasureID) ([]ModerationMeasureRevision, error) {
 	rows, err := q.db.Query(ctx, measureRevisions, measureID)
 	if err != nil {
 		return nil, err
@@ -2883,7 +2883,7 @@ ORDER BY m.id
 
 type MeasuresCitingFindingsParams struct {
 	ViolationIds []uuid.UUID
-	ExceptID     uuid.UUID
+	ExceptID     ids.MeasureID
 }
 
 func (q *Queries) MeasuresCitingFindings(ctx context.Context, arg MeasuresCitingFindingsParams) ([]ModerationMeasure, error) {
@@ -2958,7 +2958,7 @@ type MyEnforcementsParams struct {
 }
 
 type MyEnforcementsRow struct {
-	ID        uuid.UUID
+	ID        ids.MeasureID
 	CreatedAt time.Time
 }
 
@@ -3104,9 +3104,9 @@ ORDER BY r.id
 `
 
 type PendingBuyerAppealsOfAccountRow struct {
-	ID        uuid.UUID
+	ID        ids.MeasureRequestID
 	BuyerID   *ids.BuyerID
-	MeasureID uuid.UUID
+	MeasureID ids.MeasureID
 }
 
 func (q *Queries) PendingBuyerAppealsOfAccount(ctx context.Context, accountID uuid.UUID) ([]PendingBuyerAppealsOfAccountRow, error) {
@@ -3199,7 +3199,7 @@ const requestByID = `-- name: RequestByID :one
 SELECT id, measure_id, buyer_id, request_id, kind, state, reason, revision, submitted_at, decision_reason, decided_by_admin_id, decided_at, basis, close_cause FROM moderation.measure_requests WHERE id = $1
 `
 
-func (q *Queries) RequestByID(ctx context.Context, id uuid.UUID) (ModerationMeasureRequest, error) {
+func (q *Queries) RequestByID(ctx context.Context, id ids.MeasureRequestID) (ModerationMeasureRequest, error) {
 	row := q.db.QueryRow(ctx, requestByID, id)
 	var i ModerationMeasureRequest
 	err := row.Scan(
@@ -3228,7 +3228,7 @@ WHERE request_id = $1
 ORDER BY position
 `
 
-func (q *Queries) RequestEvidence(ctx context.Context, requestID uuid.UUID) ([]ModerationMeasureRequestEvidence, error) {
+func (q *Queries) RequestEvidence(ctx context.Context, requestID ids.MeasureRequestID) ([]ModerationMeasureRequestEvidence, error) {
 	rows, err := q.db.Query(ctx, requestEvidence, requestID)
 	if err != nil {
 		return nil, err
@@ -3456,7 +3456,7 @@ type RevokeMeasureParams struct {
 	AdminID         *uuid.UUID
 	SystemCause     *string
 	Now             time.Time
-	ID              uuid.UUID
+	ID              ids.MeasureID
 	ExpectedVersion int64
 }
 
@@ -3586,7 +3586,7 @@ WHERE measure_id = $3 AND content_kind = $4 AND content_id = $5
 type SetMeasureContentImagesParams struct {
 	AssetIds    []uuid.UUID
 	ChosenAt    time.Time
-	MeasureID   uuid.UUID
+	MeasureID   ids.MeasureID
 	ContentKind string
 	ContentID   uuid.UUID
 }
@@ -3617,7 +3617,7 @@ RETURNING id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_fin
 type SetMeasureReviewParams struct {
 	ReviewBy        time.Time
 	Now             time.Time
-	ID              uuid.UUID
+	ID              ids.MeasureID
 	ExpectedVersion int64
 }
 
@@ -3678,7 +3678,7 @@ RETURNING id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_fin
 
 type TouchMeasureParams struct {
 	Now             time.Time
-	ID              uuid.UUID
+	ID              ids.MeasureID
 	ExpectedVersion int64
 }
 

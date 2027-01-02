@@ -8,6 +8,7 @@ package store
 import (
 	"context"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -47,7 +48,7 @@ WHERE e.id = $1
 ON CONFLICT (content_kind, content_id, content_identity) DO UPDATE SET sample_ids = ARRAY(SELECT DISTINCT u.id FROM unnest(r.sample_ids || EXCLUDED.sample_ids) AS u(id))::uuid[]
 `
 
-func (q *Queries) InsertMatchRelease(ctx context.Context, matchEventID uuid.UUID) error {
+func (q *Queries) InsertMatchRelease(ctx context.Context, matchEventID ids.MatchEventID) error {
 	_, err := q.db.Exec(ctx, insertMatchRelease, matchEventID)
 	return err
 }
@@ -64,9 +65,9 @@ type ReleasedSamplesParams struct {
 	ContentIdentity string
 }
 
-func (q *Queries) ReleasedSamples(ctx context.Context, arg ReleasedSamplesParams) ([]uuid.UUID, error) {
+func (q *Queries) ReleasedSamples(ctx context.Context, arg ReleasedSamplesParams) ([]ids.BankEntryID, error) {
 	row := q.db.QueryRow(ctx, releasedSamples, arg.ContentKind, arg.ContentID, arg.ContentIdentity)
-	var sample_ids []uuid.UUID
+	var sample_ids []ids.BankEntryID
 	err := row.Scan(&sample_ids)
 	return sample_ids, err
 }

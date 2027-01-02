@@ -47,15 +47,15 @@ func (k Kind) Valid() bool { return slices.Contains(Kinds, k) }
 type Item struct {
 	Kind             Kind
 	ItemID           string
-	CaseID           *uuid.UUID
-	InquiryID        *uuid.UUID
-	AuthorityOrderID *uuid.UUID
+	CaseID           *ids.CaseID
+	InquiryID        *ids.CaseInquiryID
+	AuthorityOrderID *ids.AuthorityOrderID
 	TargetPosition   *int16
 	AccountID        *ids.AccountID
-	MeasureID        *uuid.UUID
-	RequestID        *uuid.UUID
+	MeasureID        *ids.MeasureID
+	RequestID        *ids.MeasureRequestID
 	KYCApplicationID *uuid.UUID
-	MatchReviewID    *uuid.UUID
+	MatchReviewID    *ids.MatchReviewID
 	OrderNo          *string
 	StoreID          *ids.StoreID
 	StoreName        string

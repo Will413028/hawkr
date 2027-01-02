@@ -10,6 +10,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
@@ -69,7 +70,7 @@ func TestBuyerMeasuresRefuseCategoriesThatDoNotApplyToBuyers(t *testing.T) {
 	f := setup(t)
 	buyerID, _ := f.newBuyer(t)
 	c := f.openCase(t, Target{Kind: TargetBuyer, BuyerID: buyerID})
-	for name, caseID := range map[string]*uuid.UUID{"直接": nil, "帶案件": &c.ID} {
+	for name, caseID := range map[string]*ids.CaseID{"直接": nil, "帶案件": &c.ID} {
 		_, err := f.module.CreateBuyerMeasure(context.Background(), CreateBuyerMeasureInput{
 			Actor: buyerMeasureActor, BuyerID: buyerID, Kind: BuyerWarning, Category: policy.FoodSafety, Severity: string(SeverityValues()[0]), Statement: "x", CaseID: caseID,
 		})

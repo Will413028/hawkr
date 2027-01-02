@@ -164,7 +164,7 @@ func TestContentTakedownThroughConnectWritesAndRemovesTheSocialCopy(t *testing.T
 	if got := created.Msg.GetMeasure().GetContentBodies(); len(got) != 3 {
 		t.Fatalf("後台回應帶三則全文：%v", got)
 	}
-	id := uuid.MustParse(created.Msg.GetMeasure().GetId())
+	id := ids.MustParse[ids.MeasureID](created.Msg.GetMeasure().GetId())
 	if _, err := f.moderation.RevokeMeasure(ctx, moderation.RevokeMeasureInput{Action: "test", AdminID: f.adminID, MeasureID: id, ExpectedVersion: 1, Reason: moderation.RevokeAdminCorrection}); err != nil {
 		t.Fatal(err)
 	}

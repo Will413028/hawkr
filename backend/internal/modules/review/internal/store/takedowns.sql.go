@@ -16,7 +16,7 @@ const deleteContentTakedowns = `-- name: DeleteContentTakedowns :exec
 DELETE FROM review.content_takedowns WHERE measure_id = $1
 `
 
-func (q *Queries) DeleteContentTakedowns(ctx context.Context, measureID uuid.UUID) error {
+func (q *Queries) DeleteContentTakedowns(ctx context.Context, measureID ids.MeasureID) error {
 	_, err := q.db.Exec(ctx, deleteContentTakedowns, measureID)
 	return err
 }

@@ -563,7 +563,7 @@ func (m *Module) applyTakedown(ctx context.Context, takedown contentaction.Taked
 	}
 	for ref, evidenceRef := range takedown.EvidenceSnapshots {
 		if evidenceRef.OwnerKind == contentkind.EvidenceOwnerSocial && ref.Kind.Social() {
-			if err := m.evidence.HoldEvidenceSnapshot(ctx, evidenceRef.SnapshotID, "MEASURE", takedown.MeasureID); err != nil {
+			if err := m.evidence.HoldEvidenceSnapshot(ctx, evidenceRef.SnapshotID, "MEASURE", takedown.MeasureID.UUID()); err != nil {
 				return err
 			}
 		}
@@ -571,7 +571,7 @@ func (m *Module) applyTakedown(ctx context.Context, takedown contentaction.Taked
 	if len(refs) == 0 {
 		return nil
 	}
-	rows, err := m.evidence.Freeze(ctx, evidence.FreezeInput{CaptureID: takedown.MeasureID, Holder: preservation.Holder{Kind: preservation.HolderMeasure, ID: takedown.MeasureID}, AccountID: takedown.AccountID, CapturedAt: takedown.OccurredAt, Refs: refs})
+	rows, err := m.evidence.Freeze(ctx, evidence.FreezeInput{CaptureID: takedown.MeasureID.UUID(), Holder: preservation.Holder{Kind: preservation.HolderMeasure, ID: takedown.MeasureID.UUID()}, AccountID: takedown.AccountID, CapturedAt: takedown.OccurredAt, Refs: refs})
 	if err != nil {
 		return err
 	}
@@ -607,7 +607,7 @@ func (m *Module) LockReportEvidenceTarget(ctx context.Context, in ReportEvidence
 	return target, nil
 }
 
-func (m *Module) FreezeReportEvidence(ctx context.Context, target EvidenceTarget, caseID uuid.UUID) (EvidenceSnapshot, error) {
+func (m *Module) FreezeReportEvidence(ctx context.Context, target EvidenceTarget, caseID ids.CaseID) (EvidenceSnapshot, error) {
 	snapshot, err := m.evidence.FreezeReport(ctx, target, caseID)
 	if err != nil {
 		return EvidenceSnapshot{}, evidenceFreezeError(ctx, err)
@@ -678,11 +678,19 @@ func (m *Module) CloseMatchReview(ctx context.Context, closing contentaction.Rev
 	return m.publishIfChanged(ctx, closing.Content.ID, closing.EvidenceRef)
 }
 
-func (m *Module) MatchContent(ctx context.Context, postID, onlyMeasureID uuid.UUID, excluded ...uuid.UUID) (contentmatch.ContentHit, error) {
+func (m *Module) MatchContent(ctx context.Context, ref contentkind.ContentRef, onlyMeasureID ids.MeasureID, excluded ...ids.BankEntryID) (contentmatch.ContentHit, error) {
+	postID, err := postContent(ref)
+	if err != nil {
+		return contentmatch.ContentHit{}, err
+	}
 	return m.post.MatchContent(ctx, postID, onlyMeasureID, excluded...)
 }
 
-func (m *Module) ReleaseHold(ctx context.Context, postID uuid.UUID, identity string) error {
+func (m *Module) ReleaseHold(ctx context.Context, ref contentkind.ContentRef, identity string) error {
+	postID, err := postContent(ref)
+	if err != nil {
+		return err
+	}
 	return m.post.ReleaseHold(ctx, postID, identity)
 }
 
@@ -690,8 +698,12 @@ func (m *Module) CurrentImages(ctx context.Context, postID uuid.UUID) (contentac
 	return m.post.CurrentImages(ctx, postID)
 }
 
-func (m *Module) SnapshotPrints(ctx context.Context, ref contentkind.EvidenceSnapshotRef, contentID uuid.UUID, storeID ids.StoreID) ([]contentaction.ImagePrint, error) {
-	return m.evidence.SnapshotPrints(ctx, ref, contentID, storeID)
+func (m *Module) SnapshotPrints(ctx context.Context, snapshot contentkind.EvidenceSnapshotRef, ref contentkind.ContentRef, storeID ids.StoreID) ([]contentaction.ImagePrint, error) {
+	postID, err := postContent(ref)
+	if err != nil {
+		return nil, err
+	}
+	return m.evidence.SnapshotPrints(ctx, snapshot, postID, storeID)
 }
 
 func (m *Module) RegisterViolatingImages(ctx context.Context, in contentaction.SampleRegistration) (int, error) {
@@ -702,8 +714,19 @@ func (m *Module) ListScreenable(ctx context.Context, accountIDs []ids.AccountID,
 	return m.post.ListScreenable(ctx, accountIDs, after, limit)
 }
 
-func (m *Module) FreezeMatched(ctx context.Context, postID uuid.UUID, identity string) (contentkind.EvidenceSnapshotRef, bool, error) {
+func (m *Module) FreezeMatched(ctx context.Context, ref contentkind.ContentRef, identity string) (contentkind.EvidenceSnapshotRef, bool, error) {
+	postID, err := postContent(ref)
+	if err != nil {
+		return contentkind.EvidenceSnapshotRef{}, false, err
+	}
 	return m.evidence.FreezeMatched(ctx, postID, identity)
+}
+
+func postContent(ref contentkind.ContentRef) (uuid.UUID, error) {
+	if ref.Kind != contentkind.Post {
+		return uuid.Nil(), apperr.DeveloperOnly(apperr.KindInvalidInput, "social: content is not a post")
+	}
+	return ref.ID, nil
 }
 
 func takedownContents(refs []contentkind.ContentRef) []stats.Content {

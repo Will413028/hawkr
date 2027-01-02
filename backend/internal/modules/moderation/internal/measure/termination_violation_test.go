@@ -10,6 +10,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
@@ -61,7 +62,7 @@ func TestTerminationViolationRequirementIsTheSameRuleAsCreateMeasure(t *testing.
 		for _, in := range inputs {
 			basis := &sanction.TerminationBasis{Ground: g, Violation: in.violation}
 			if g == seller.GroundLinkedAccount {
-				source := uuid.MustParse("0190a000-0000-7000-8000-0000000000aa")
+				source := ids.MustParse[ids.MeasureID]("0190a000-0000-7000-8000-0000000000aa")
 				basis.SourceMeasureID = &source
 			}
 			err := validateTermination(&sanction.CreateMeasureInput{Action: "test", Kind: sanction.MeasureTermination, Termination: basis})

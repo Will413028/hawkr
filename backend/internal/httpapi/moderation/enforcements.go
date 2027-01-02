@@ -23,7 +23,7 @@ import (
 
 type Enforcements interface {
 	Enforcements(ctx context.Context, buyerID ids.BuyerID, after *moderation.EnforcementCursor, size int32) (moderation.EnforcementPage, error)
-	Enforcement(ctx context.Context, buyerID ids.BuyerID, id uuid.UUID) (moderation.Enforcement, error)
+	Enforcement(ctx context.Context, buyerID ids.BuyerID, id ids.MeasureID) (moderation.Enforcement, error)
 	SubmitEnforcementAppeal(ctx context.Context, in moderation.SubmitEnforcementAppeal) (moderation.Enforcement, error)
 }
 
@@ -86,7 +86,7 @@ func (h *App) GetMyEnforcement(ctx context.Context, req *connect.Request[pb.GetM
 	if err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseUUID("enforcement_id", req.Msg.GetEnforcementId())
+	id, err := rpc.ParseEntityUUID[ids.MeasureID]("enforcement_id", req.Msg.GetEnforcementId())
 	if err != nil {
 		return nil, err
 	}
@@ -110,7 +110,7 @@ func (h *App) SubmitEnforcementAppeal(ctx context.Context, req *connect.Request[
 	if err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseUUID("enforcement_id", req.Msg.GetEnforcementId())
+	id, err := rpc.ParseEntityUUID[ids.MeasureID]("enforcement_id", req.Msg.GetEnforcementId())
 	if err != nil {
 		return nil, err
 	}

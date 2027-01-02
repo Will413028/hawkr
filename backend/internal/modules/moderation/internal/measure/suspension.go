@@ -17,7 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
-func suspensionAfter(ctx context.Context, q *store.Queries, accountID ids.AccountID, wasInForce []uuid.UUID, ending []uuid.UUID, measureID uuid.UUID, now time.Time) (sanction.SuspensionAfter, error) {
+func suspensionAfter(ctx context.Context, q *store.Queries, accountID ids.AccountID, wasInForce []ids.MeasureID, ending []ids.MeasureID, measureID ids.MeasureID, now time.Time) (sanction.SuspensionAfter, error) {
 	if !slices.Contains(wasInForce, measureID) {
 		return sanction.SuspensionUnaffected, nil
 	}
@@ -25,7 +25,7 @@ func suspensionAfter(ctx context.Context, q *store.Queries, accountID ids.Accoun
 	if err != nil {
 		return "", fmt.Errorf("moderation：讀取帳號 %s 其他生效中的停權：%w", accountID, err)
 	}
-	if slices.ContainsFunc(active, func(id uuid.UUID) bool { return !slices.Contains(ending, id) }) {
+	if slices.ContainsFunc(active, func(id ids.MeasureID) bool { return !slices.Contains(ending, id) }) {
 		return sanction.SuspensionContinues, nil
 	}
 	return sanction.SuspensionLifted, nil
@@ -67,7 +67,7 @@ func (s *Service) NotifyEnd(ctx context.Context, args endnotice.Args) error {
 				return err
 			}
 		}
-		suspension, err := suspensionAfter(ctx, q, row.AccountID, []uuid.UUID{row.ID}, []uuid.UUID{row.ID}, row.ID, now)
+		suspension, err := suspensionAfter(ctx, q, row.AccountID, []ids.MeasureID{row.ID}, []ids.MeasureID{row.ID}, row.ID, now)
 		if err != nil {
 			return err
 		}

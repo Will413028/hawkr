@@ -62,7 +62,7 @@ func TestContentMatchMeasureRereadsItsSourceAfterWaitingForARevoke(t *testing.T)
 	go func() {
 		created <- f.db.InTx(ctx, func(ctx context.Context) error {
 			_, err := f.module.CreateContentMatchMeasureInTx(ctx, CreateContentMatchMeasureInput{
-				MatchEventID: uuid.NewV7(), StoreID: storeB.StoreID, Statement: "內容比對命中", DerivedFromMeasureID: root.ID,
+				MatchEventID: ids.New[ids.MatchEventID](uuid.NewV7), StoreID: storeB.StoreID, Statement: "內容比對命中", DerivedFromMeasureID: root.ID,
 				Takedown: ContentTakedown{Contents: targetsOf([]contentkind.ContentRef{{Kind: contentkind.Post, ID: uuid.NewV7()}})},
 			})
 			return err

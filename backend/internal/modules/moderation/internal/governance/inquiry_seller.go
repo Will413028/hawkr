@@ -5,7 +5,6 @@ import (
 	"errors"
 	"strings"
 	"unicode/utf8"
-	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
@@ -22,7 +21,7 @@ func ownsInquiry(storeAccountID, accountID ids.AccountID) bool {
 	return !accountID.IsZero() && storeAccountID == accountID
 }
 
-func (s *Service) ownedInquiry(ctx context.Context, q *store.Queries, accountID ids.AccountID, id uuid.UUID) (store.ModerationCaseInquiry, error) {
+func (s *Service) ownedInquiry(ctx context.Context, q *store.Queries, accountID ids.AccountID, id ids.CaseInquiryID) (store.ModerationCaseInquiry, error) {
 	row, err := q.CaseInquiryByID(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return row, errInquiryNotFound(ctx)
@@ -90,7 +89,7 @@ func (s *Service) AccountInquiries(ctx context.Context, in sanction.AccountInqui
 		params.State = &st
 	}
 	if in.After != nil {
-		params.AfterCreatedAt, params.AfterID = &in.After.CreatedAt, &in.After.ID
+		params.AfterCreatedAt, params.AfterID = &in.After.CreatedAt, ids.UUIDPtr(&in.After.ID)
 	}
 	var page sanction.SellerInquiryPage
 	err = s.d.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
@@ -116,7 +115,7 @@ func (s *Service) AccountInquiries(ctx context.Context, in sanction.AccountInqui
 	return page, err
 }
 
-func (s *Service) AccountInquiry(ctx context.Context, accountID ids.AccountID, id uuid.UUID) (sanction.SellerInquiry, error) {
+func (s *Service) AccountInquiry(ctx context.Context, accountID ids.AccountID, id ids.CaseInquiryID) (sanction.SellerInquiry, error) {
 	if err := sanction.NonNil(accountID); err != nil {
 		return sanction.SellerInquiry{}, err
 	}

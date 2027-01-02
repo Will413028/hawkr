@@ -99,7 +99,7 @@ LIMIT $4
 `
 
 type CaseInquiriesParams struct {
-	CaseID         uuid.UUID
+	CaseID         ids.CaseID
 	AfterCreatedAt *time.Time
 	AfterID        *uuid.UUID
 	PageSize       int32
@@ -156,7 +156,7 @@ FROM moderation.case_inquiries
 WHERE id = $1
 `
 
-func (q *Queries) CaseInquiryByID(ctx context.Context, id uuid.UUID) (ModerationCaseInquiry, error) {
+func (q *Queries) CaseInquiryByID(ctx context.Context, id ids.CaseInquiryID) (ModerationCaseInquiry, error) {
 	row := q.db.QueryRow(ctx, caseInquiryByID, id)
 	var i ModerationCaseInquiry
 	err := row.Scan(
@@ -275,8 +275,8 @@ RETURNING id, case_id, store_id, kind, message, created_at, created_by_admin_id,
 `
 
 type InsertCaseInquiryParams struct {
-	ID          uuid.UUID
-	CaseID      uuid.UUID
+	ID          ids.CaseInquiryID
+	CaseID      ids.CaseID
 	StoreID     ids.StoreID
 	Kind        string
 	Message     string
@@ -331,7 +331,7 @@ VALUES ($1, $2, $3, $4)
 `
 
 type InsertCaseInquiryEvidenceParams struct {
-	InquiryID uuid.UUID
+	InquiryID ids.CaseInquiryID
 	Position  int32
 	AssetID   ids.AssetID
 	ObjectKey string
@@ -354,7 +354,7 @@ VALUES ($1, $2, $3, $4, $5)
 
 type InsertInquiryEvidenceAccessParams struct {
 	AccessID  uuid.UUID
-	InquiryID *uuid.UUID
+	InquiryID *ids.CaseInquiryID
 	Position  int32
 	AdminID   ids.AdminID
 	Now       time.Time
@@ -378,7 +378,7 @@ WHERE id = $1
 FOR UPDATE
 `
 
-func (q *Queries) LockCaseInquiry(ctx context.Context, id uuid.UUID) (ModerationCaseInquiry, error) {
+func (q *Queries) LockCaseInquiry(ctx context.Context, id ids.CaseInquiryID) (ModerationCaseInquiry, error) {
 	row := q.db.QueryRow(ctx, lockCaseInquiry, id)
 	var i ModerationCaseInquiry
 	err := row.Scan(
@@ -412,8 +412,8 @@ WHERE case_id = ANY($1::uuid[]) AND reply_received_at IS NULL AND withdrawn_at I
 `
 
 type OpenCaseInquiriesRow struct {
-	CaseID uuid.UUID
-	ID     uuid.UUID
+	CaseID ids.CaseID
+	ID     ids.CaseInquiryID
 }
 
 func (q *Queries) OpenCaseInquiries(ctx context.Context, caseIds []uuid.UUID) ([]OpenCaseInquiriesRow, error) {
@@ -453,7 +453,7 @@ type RecordCaseInquiryReplyParams struct {
 	ReceivedAt time.Time
 	Now        time.Time
 	AdminID    uuid.UUID
-	ID         uuid.UUID
+	ID         ids.CaseInquiryID
 }
 
 func (q *Queries) RecordCaseInquiryReply(ctx context.Context, arg RecordCaseInquiryReplyParams) (ModerationCaseInquiry, error) {
@@ -505,7 +505,7 @@ type ReplyCaseInquiryBySellerParams struct {
 	Body      string
 	Now       time.Time
 	AccountID uuid.UUID
-	ID        uuid.UUID
+	ID        ids.CaseInquiryID
 }
 
 func (q *Queries) ReplyCaseInquiryBySeller(ctx context.Context, arg ReplyCaseInquiryBySellerParams) (ModerationCaseInquiry, error) {
@@ -552,7 +552,7 @@ RETURNING id, case_id, store_id, kind, message, created_at, created_by_admin_id,
 type WithdrawCaseInquiryParams struct {
 	Now     time.Time
 	AdminID uuid.UUID
-	ID      uuid.UUID
+	ID      ids.CaseInquiryID
 }
 
 func (q *Queries) WithdrawCaseInquiry(ctx context.Context, arg WithdrawCaseInquiryParams) (ModerationCaseInquiry, error) {
@@ -594,18 +594,18 @@ RETURNING id
 type WithdrawOpenCaseInquiryParams struct {
 	Now     time.Time
 	AdminID uuid.UUID
-	CaseID  uuid.UUID
+	CaseID  ids.CaseID
 }
 
-func (q *Queries) WithdrawOpenCaseInquiry(ctx context.Context, arg WithdrawOpenCaseInquiryParams) ([]uuid.UUID, error) {
+func (q *Queries) WithdrawOpenCaseInquiry(ctx context.Context, arg WithdrawOpenCaseInquiryParams) ([]ids.CaseInquiryID, error) {
 	rows, err := q.db.Query(ctx, withdrawOpenCaseInquiry, arg.Now, arg.AdminID, arg.CaseID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.CaseInquiryID{}
 	for rows.Next() {
-		var id uuid.UUID
+		var id ids.CaseInquiryID
 		if err := rows.Scan(&id); err != nil {
 			return nil, err
 		}

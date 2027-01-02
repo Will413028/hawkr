@@ -234,7 +234,7 @@ func OutcomeOf(decision *string) Outcome {
 }
 
 type Case struct {
-	ID             uuid.UUID
+	ID             ids.CaseID
 	Target         Target
 	Version        int64
 	OpenedAt       time.Time
@@ -274,11 +274,11 @@ type CaseFinding struct {
 	Severity  string
 	Enforced  bool
 	CreatedAt time.Time
-	MeasureID *uuid.UUID
+	MeasureID *ids.MeasureID
 }
 
 type CaseMeasure struct {
-	MeasureID uuid.UUID
+	MeasureID ids.MeasureID
 	Relation  CaseRelation
 	Kind      string
 	State     string
@@ -305,8 +305,8 @@ type Submission struct {
 }
 
 type Report struct {
-	ID     uuid.UUID
-	CaseID uuid.UUID
+	ID     ids.ReportID
+	CaseID ids.CaseID
 
 	ReporterBuyerID    ids.BuyerID
 	ReporterStoreID    ids.StoreID
@@ -332,7 +332,7 @@ type SubmitInput struct {
 	EvidenceTokens  []string
 
 	RequestID *uuid.UUID
-	ReportID  *uuid.UUID
+	ReportID  *ids.ReportID
 }
 
 type MyReport struct {
@@ -349,7 +349,7 @@ type SubmitResult struct {
 }
 
 type DecideInput struct {
-	CaseID  uuid.UUID
+	CaseID  ids.CaseID
 	Version int64
 
 	Actor    adminaudit.Actor
@@ -369,19 +369,19 @@ type DecideInput struct {
 }
 
 type SubmissionRef struct {
-	ReportID uuid.UUID
+	ReportID ids.ReportID
 	Seq      int32
 }
 
 type MarkReportInput struct {
-	ReportID uuid.UUID
+	ReportID ids.ReportID
 	Version  int64
 	Actor    adminaudit.Actor
 	Mark     *ReportMark
 }
 
 type ChangeSeverityInput struct {
-	CaseID   uuid.UUID
+	CaseID   ids.CaseID
 	Version  int64
 	Actor    adminaudit.Actor
 	Severity policy.Severity
@@ -409,7 +409,7 @@ type WithdrawInquiryResult struct {
 type CaseSnapshot struct {
 	OwnerKind       string
 	SnapshotID      uuid.UUID
-	ReportID        uuid.UUID
+	ReportID        ids.ReportID
 	Seq             int32
 	ReporterBuyerID ids.BuyerID
 	ReporterStoreID ids.StoreID
@@ -417,7 +417,7 @@ type CaseSnapshot struct {
 }
 
 type CaseReportListInput struct {
-	CaseID   uuid.UUID
+	CaseID   ids.CaseID
 	PageSize int32
 	After    *ReportCursor
 }
@@ -454,7 +454,7 @@ type ReportItem struct {
 
 var (
 	cursorTimeMax = time.Date(9999, 12, 31, 23, 59, 59, 999999000, time.UTC)
-	cursorIDMax   = uuid.UUID{0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff}
+	cursorIDMax   = ids.MustParse[ids.ReportID]("ffffffff-ffff-ffff-ffff-ffffffffffff")
 )
 
 func TrimPage[T any](rows []T, size int32) (page []T, more bool) {
@@ -466,12 +466,12 @@ func TrimPage[T any](rows []T, size int32) (page []T, more bool) {
 
 type ReportCursor struct {
 	CreatedAt time.Time
-	ID        uuid.UUID
+	ID        ids.ReportID
 }
 
-func (c ReportCursor) Valid() bool { return !c.CreatedAt.IsZero() && c.ID != uuid.UUID{} }
+func (c ReportCursor) Valid() bool { return !c.CreatedAt.IsZero() && !c.ID.IsZero() }
 
-func (c *ReportCursor) Key() (time.Time, uuid.UUID) {
+func (c *ReportCursor) Key() (time.Time, ids.ReportID) {
 	if c == nil {
 		return cursorTimeMax, cursorIDMax
 	}
@@ -509,8 +509,8 @@ type ReportEntryFilter struct {
 }
 
 type ReportEntry struct {
-	ID         uuid.UUID
-	CaseID     uuid.UUID
+	ID         ids.ReportID
+	CaseID     ids.CaseID
 	Target     Target
 	Categories []policy.Category
 	Mark       ReportMark
@@ -539,10 +539,10 @@ type CaseFilter struct {
 
 type CaseCursor struct {
 	At time.Time
-	ID uuid.UUID
+	ID ids.CaseID
 }
 
-func (c CaseCursor) Valid() bool { return !c.At.IsZero() && c.ID != uuid.UUID{} }
+func (c CaseCursor) Valid() bool { return !c.At.IsZero() && !c.ID.IsZero() }
 
 type CasePage struct {
 	Cases []Case
@@ -552,9 +552,9 @@ type CasePage struct {
 type ReportReceived struct {
 	EventID         uuid.UUID
 	OccurredAt      time.Time
-	ReportID        uuid.UUID
+	ReportID        ids.ReportID
 	SubmissionSeq   int32
-	CaseID          uuid.UUID
+	CaseID          ids.CaseID
 	Target          Target
 	ReporterBuyerID ids.BuyerID
 	ReporterStoreID ids.StoreID
@@ -564,7 +564,7 @@ type ReportReceived struct {
 type ReportMarkedInsufficient struct {
 	EventID         uuid.UUID
 	OccurredAt      time.Time
-	ReportID        uuid.UUID
+	ReportID        ids.ReportID
 	SubmissionSeq   int32
 	ReporterBuyerID ids.BuyerID
 	ReporterStoreID ids.StoreID
@@ -573,14 +573,14 @@ type ReportMarkedInsufficient struct {
 type CaseClosedEvent struct {
 	EventID    uuid.UUID
 	OccurredAt time.Time
-	CaseID     uuid.UUID
+	CaseID     ids.CaseID
 	TargetKind TargetKind
 	Outcome    Outcome
 	Categories []policy.Category
 }
 
 type Reporter struct {
-	ReportID uuid.UUID
+	ReportID ids.ReportID
 	BuyerID  ids.BuyerID
 	StoreID  ids.StoreID
 	Mark     ReportMark

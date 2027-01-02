@@ -66,7 +66,7 @@ func (f *appealRace) restriction(t *testing.T, buyerID ids.BuyerID, endsAt *time
 	return res.Measure
 }
 
-func (f *appealRace) appeal(accountID ids.AccountID, buyerID ids.BuyerID, id, requestID uuid.UUID) error {
+func (f *appealRace) appeal(accountID ids.AccountID, buyerID ids.BuyerID, id ids.MeasureID, requestID uuid.UUID) error {
 	_, err := f.module.SubmitEnforcementAppeal(context.Background(), moderation.SubmitEnforcementAppeal{
 		AccountID: accountID, BuyerID: buyerID, EnforcementID: id, Reason: "我不同意", RequestID: requestID,
 	})
@@ -175,7 +175,7 @@ func TestARulingAndTheEndNoticeRunTogether(t *testing.T) {
 			if err := f.appeal(accountID, buyerID, m.ID, uuid.New()); err != nil {
 				t.Fatal(err)
 			}
-			var requestID uuid.UUID
+			var requestID ids.MeasureRequestID
 			var version int64
 			if err := f.d.Pool().QueryRow(ctx, "SELECT r.id, m.version FROM moderation.measure_requests r JOIN moderation.measures m ON m.id = r.measure_id WHERE m.id = $1", m.ID).Scan(&requestID, &version); err != nil {
 				t.Fatal(err)
@@ -201,8 +201,8 @@ func TestARulingAndTheEndNoticeRunTogether(t *testing.T) {
 type takedownRuling struct {
 	f         *moderationDecideFixture
 	accountID ids.AccountID
-	measureID uuid.UUID
-	requestID uuid.UUID
+	measureID ids.MeasureID
+	requestID ids.MeasureRequestID
 	version   int64
 }
 

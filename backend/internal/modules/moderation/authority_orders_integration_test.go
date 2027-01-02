@@ -47,7 +47,7 @@ func (f *fixture) holdOrder(t *testing.T, accountID ids.AccountID) AdminAuthorit
 	return f.createOrder(t, f.orderIn(AuthorityDataRequest, AuthorityTargetInput{AccountID: accountID}))
 }
 
-func (f *fixture) orderOf(t *testing.T, id uuid.UUID) AdminAuthorityOrder {
+func (f *fixture) orderOf(t *testing.T, id ids.AuthorityOrderID) AdminAuthorityOrder {
 	t.Helper()
 	o, err := f.module.AuthorityOrder(context.Background(), id)
 	must(t, err)
@@ -568,8 +568,8 @@ func TestListAuthorityOrdersOrderingAndFilters(t *testing.T) {
 			open = append(open, o)
 		}
 	}
-	ids := func(state *AuthorityOrderState, account ids.AccountID) []uuid.UUID {
-		var out []uuid.UUID
+	list := func(state *AuthorityOrderState, account ids.AccountID) []ids.AuthorityOrderID {
+		var out []ids.AuthorityOrderID
 		var after *AuthorityCursor
 		for {
 			page, err := f.module.AuthorityOrders(ctx, AuthorityOrderListInput{State: state, AccountID: account, PageSize: 2, After: after})
@@ -584,21 +584,21 @@ func TestListAuthorityOrdersOrderingAndFilters(t *testing.T) {
 		}
 	}
 	openState, doneState := AuthorityStateOpen, AuthorityStateCompleted
-	wantOpen := []uuid.UUID{open[3].ID, open[2].ID, open[1].ID, open[0].ID}
-	if got := ids(&openState, idfixture.Account(0)); !slices.Equal(got, wantOpen) {
+	wantOpen := []ids.AuthorityOrderID{open[3].ID, open[2].ID, open[1].ID, open[0].ID}
+	if got := list(&openState, idfixture.Account(0)); !slices.Equal(got, wantOpen) {
 		t.Fatalf("處理中依期限舊到新：%v 預期 %v", got, wantOpen)
 	}
-	if got := ids(&doneState, idfixture.Account(0)); !slices.Equal(got, []uuid.UUID{all[3].ID}) {
+	if got := list(&doneState, idfixture.Account(0)); !slices.Equal(got, []ids.AuthorityOrderID{all[3].ID}) {
 		t.Fatalf("已完成：%v", got)
 	}
-	wantAll := []uuid.UUID{all[4].ID, all[3].ID, all[2].ID, all[1].ID, all[0].ID}
-	if got := ids(nil, idfixture.Account(0)); !slices.Equal(got, wantAll) {
+	wantAll := []ids.AuthorityOrderID{all[4].ID, all[3].ID, all[2].ID, all[1].ID, all[0].ID}
+	if got := list(nil, idfixture.Account(0)); !slices.Equal(got, wantAll) {
 		t.Fatalf("全部依收文時間新到舊：%v", got)
 	}
-	if got := ids(nil, a2); !slices.Equal(got, []uuid.UUID{all[3].ID, all[1].ID}) {
+	if got := list(nil, a2); !slices.Equal(got, []ids.AuthorityOrderID{all[3].ID, all[1].ID}) {
 		t.Fatalf("指名帳號 a2：%v", got)
 	}
-	for _, id := range ids(&openState, idfixture.Account(0)) {
+	for _, id := range list(&openState, idfixture.Account(0)) {
 		if !f.orderOf(t, id).Open() {
 			t.Fatalf("%s 不是處理中", id)
 		}
@@ -622,7 +622,7 @@ func TestMeasureSourceAuthorityOrderNamingAndListFilter(t *testing.T) {
 	wholeAccount := f.createOrder(t, f.orderIn(AuthorityOther, AuthorityTargetInput{AccountID: account}))
 	firstStintOnly := f.createOrder(t, f.orderIn(AuthorityOther, AuthorityTargetInput{AccountID: account, StoreID: &s1.StoreID}))
 	review := f.now.Add(7 * 24 * time.Hour)
-	risk := func(storeID ids.StoreID, order *uuid.UUID) (CreateMeasureResult, error) {
+	risk := func(storeID ids.StoreID, order *ids.AuthorityOrderID) (CreateMeasureResult, error) {
 		return f.module.CreateMeasure(ctx, CreateMeasureInput{Action: "test",
 			AdminID: idfixture.Admin(7), StoreID: storeID, Kind: MeasureSuspension, Statement: "疑似詐欺", Note: "來函導出", ReviewBy: &review,
 			Risk: &RiskBasis{Ground: seller.RiskFraud}, SourceAuthorityOrderID: order,
@@ -632,11 +632,11 @@ func TestMeasureSourceAuthorityOrderNamingAndListFilter(t *testing.T) {
 	wantInvalid(t, err, "SourceAuthorityOrderID", "這筆來函沒有指名這個帳號")
 	_, err = risk(s2.StoreID, &firstStintOnly.ID)
 	wantInvalid(t, err, "SourceAuthorityOrderID", "這筆來函沒有指名這個帳號")
-	missing := uuid.NewV7()
+	missing := ids.New[ids.AuthorityOrderID](uuid.NewV7)
 	_, err = risk(s2.StoreID, &missing)
 	wantInvalid(t, err, "SourceAuthorityOrderID", "這筆來函沒有指名這個帳號")
 	reqID := uuid.NewV4()
-	withReq := func(order uuid.UUID) (CreateMeasureResult, error) {
+	withReq := func(order ids.AuthorityOrderID) (CreateMeasureResult, error) {
 		return f.module.CreateMeasure(ctx, CreateMeasureInput{Action: "test",
 			AdminID: idfixture.Admin(7), RequestID: &reqID, StoreID: s2.StoreID, Kind: MeasureWarning, Statement: "警告", Note: "n",
 			Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.Fraud, Severity: SeverityLow}}, SourceAuthorityOrderID: &order,
@@ -655,7 +655,7 @@ func TestMeasureSourceAuthorityOrderNamingAndListFilter(t *testing.T) {
 	must(t, err)
 	viaFinding, err := f.module.CreateMeasure(ctx, CreateMeasureInput{Action: "test",
 		AdminID: idfixture.Admin(7), StoreID: s2.StoreID, Kind: MeasureWarning, Statement: "警告", Note: "n",
-		Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.Fraud, Severity: SeverityLow, SourceAuthorityOrderIDs: []uuid.UUID{wholeAccount.ID}}},
+		Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.Fraud, Severity: SeverityLow, SourceAuthorityOrderIDs: []ids.AuthorityOrderID{wholeAccount.ID}}},
 	})
 	must(t, err)
 	cited, err := f.module.CreateMeasure(ctx, CreateMeasureInput{Action: "test",
@@ -665,7 +665,7 @@ func TestMeasureSourceAuthorityOrderNamingAndListFilter(t *testing.T) {
 	must(t, err)
 	viaOther, err := f.module.CreateMeasure(ctx, CreateMeasureInput{Action: "test",
 		AdminID: idfixture.Admin(7), StoreID: s2.StoreID, Kind: MeasureWarning, Statement: "警告", Note: "n",
-		Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.Fraud, Severity: SeverityLow, SourceAuthorityOrderIDs: []uuid.UUID{other.ID}}},
+		Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.Fraud, Severity: SeverityLow, SourceAuthorityOrderIDs: []ids.AuthorityOrderID{other.ID}}},
 	})
 	must(t, err)
 	onFirst, err := f.module.CreateMeasure(ctx, CreateMeasureInput{Action: "test",
@@ -674,8 +674,8 @@ func TestMeasureSourceAuthorityOrderNamingAndListFilter(t *testing.T) {
 	})
 	must(t, err)
 	_ = onFirst
-	list := func(id uuid.UUID) []uuid.UUID {
-		var out []uuid.UUID
+	list := func(id ids.AuthorityOrderID) []ids.MeasureID {
+		var out []ids.MeasureID
 		var after *MeasureCursor
 		for {
 			page, err := f.module.AdminMeasures(ctx, AdminMeasureListInput{SourceAuthorityOrderID: &id, PageSize: 2, After: after})
@@ -684,29 +684,29 @@ func TestMeasureSourceAuthorityOrderNamingAndListFilter(t *testing.T) {
 				out = append(out, m.ID)
 			}
 			if page.Next == nil {
-				slices.SortFunc(out, uuid.UUID.Compare)
+				slices.SortFunc(out, ids.MeasureID.Compare)
 				return out
 			}
 			after = page.Next
 		}
 	}
-	want := []uuid.UUID{replayable.Measure.ID, linked.Measure.ID, viaFinding.Measure.ID, cited.Measure.ID}
-	slices.SortFunc(want, uuid.UUID.Compare)
+	want := []ids.MeasureID{replayable.Measure.ID, linked.Measure.ID, viaFinding.Measure.ID, cited.Measure.ID}
+	slices.SortFunc(want, ids.MeasureID.Compare)
 	if got := list(wholeAccount.ID); !slices.Equal(got, want) {
 		t.Fatalf("來函導出的措施：%v 預期 %v", got, want)
 	}
-	if got := list(other.ID); !slices.Equal(got, []uuid.UUID{viaOther.Measure.ID}) {
+	if got := list(other.ID); !slices.Equal(got, []ids.MeasureID{viaOther.Measure.ID}) {
 		t.Fatalf("別的來函：%v", got)
 	}
-	dup := []uuid.UUID{wholeAccount.ID, wholeAccount.ID}
+	dup := []ids.AuthorityOrderID{wholeAccount.ID, wholeAccount.ID}
 	_, err = f.module.CreateMeasure(ctx, CreateMeasureInput{Action: "test",
 		AdminID: idfixture.Admin(7), StoreID: s2.StoreID, Kind: MeasureWarning, Statement: "警告", Note: "n",
 		Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.Fraud, Severity: SeverityLow, SourceAuthorityOrderIDs: dup}},
 	})
 	wantInvalid(t, err, "Violation.Finding.SourceAuthorityOrderIDs[1]", "引用的來函不能是空的，也不能重複")
-	six := make([]uuid.UUID, 6)
+	six := make([]ids.AuthorityOrderID, 6)
 	for i := range six {
-		six[i] = uuid.NewV7()
+		six[i] = ids.New[ids.AuthorityOrderID](uuid.NewV7)
 	}
 	_, err = f.module.CreateMeasure(ctx, CreateMeasureInput{Action: "test",
 		AdminID: idfixture.Admin(7), StoreID: s2.StoreID, Kind: MeasureWarning, Statement: "警告", Note: "n",
@@ -715,7 +715,7 @@ func TestMeasureSourceAuthorityOrderNamingAndListFilter(t *testing.T) {
 	wantInvalid(t, err, "Violation.Finding.SourceAuthorityOrderIDs", "一個認定最多引用 5 份來函")
 	_, err = f.module.CreateMeasure(ctx, CreateMeasureInput{Action: "test",
 		AdminID: idfixture.Admin(7), StoreID: stranger.StoreID, Kind: MeasureWarning, Statement: "警告", Note: "n",
-		Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.Fraud, Severity: SeverityLow, SourceAuthorityOrderIDs: []uuid.UUID{wholeAccount.ID}}},
+		Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.Fraud, Severity: SeverityLow, SourceAuthorityOrderIDs: []ids.AuthorityOrderID{wholeAccount.ID}}},
 	})
 	wantInvalid(t, err, "Violation.Finding.SourceAuthorityOrderIDs[0]", "這筆來函沒有指名這個帳號")
 	suspend := f.createOrder(t, f.orderIn(AuthoritySuspendAccount, AuthorityTargetInput{AccountID: account}))
@@ -1009,7 +1009,7 @@ func TestTargetNoticeAndMeasureEntryAvailabilityAreServerDerived(t *testing.T) {
 	must(t, err)
 }
 
-func (f *fixture) riskFromOrder(storeID ids.StoreID, order uuid.UUID) CreateMeasureInput {
+func (f *fixture) riskFromOrder(storeID ids.StoreID, order ids.AuthorityOrderID) CreateMeasureInput {
 	review := f.now.Add(7 * 24 * time.Hour)
 	return CreateMeasureInput{Action: "test",
 		AdminID: idfixture.Admin(7), StoreID: storeID, Kind: MeasureSuspension, Statement: "依主管機關來函暫停", Note: "來函導出", ReviewBy: &review,

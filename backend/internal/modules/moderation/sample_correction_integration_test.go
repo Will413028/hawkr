@@ -43,7 +43,7 @@ func (w *repostWorld) flipped(spans ...[2]int) pdq.Hash {
 	return h
 }
 
-func (w *repostWorld) takenDown(hash pdq.Hash) (social.Post, uuid.UUID) {
+func (w *repostWorld) takenDown(hash pdq.Hash) (social.Post, ids.MeasureID) {
 	w.tt.Helper()
 	p := w.repost(hash)
 	return p, w.takeDown(w.tt, w.storeID, contentkind.ContentRef{Kind: contentkind.Post, ID: p.ID})
@@ -66,16 +66,16 @@ func (w *repostWorld) release(postID uuid.UUID, correction CorrectionInput) erro
 	return err
 }
 
-func (w *repostWorld) sameImage(postID uuid.UUID) []uuid.UUID {
+func (w *repostWorld) sameImage(postID uuid.UUID) []ids.BankEntryID {
 	w.tt.Helper()
 	reviewID, _, _ := w.openReview(postID)
 	samples, err := w.module.SameImageSamples(context.Background(), SameImageSubject{ReviewID: reviewID})
 	must(w.tt, err)
-	ids := make([]uuid.UUID, len(samples))
+	list := make([]ids.BankEntryID, len(samples))
 	for i, sample := range samples {
-		ids[i] = sample.SampleID
+		list[i] = sample.SampleID
 	}
-	return ids
+	return list
 }
 
 func (w *repostWorld) wrongSample(postID uuid.UUID) CorrectionInput {
@@ -83,7 +83,7 @@ func (w *repostWorld) wrongSample(postID uuid.UUID) CorrectionInput {
 	return CorrectionInput{Reason: CorrectionWrongSample, SeenSampleIDs: w.sameImage(postID)}
 }
 
-func (w *repostWorld) revoke(measureID uuid.UUID, correction CorrectionInput) error {
+func (w *repostWorld) revoke(measureID ids.MeasureID, correction CorrectionInput) error {
 	w.tt.Helper()
 	ctx := context.Background()
 	current, err := w.module.CurrentMeasure(ctx, measureID)
@@ -94,7 +94,7 @@ func (w *repostWorld) revoke(measureID uuid.UUID, correction CorrectionInput) er
 	return err
 }
 
-func (w *repostWorld) appeal(measureID uuid.UUID) {
+func (w *repostWorld) appeal(measureID ids.MeasureID) {
 	w.tt.Helper()
 	_, err := w.module.SubmitAppeal(context.Background(), SubmitAppealInput{
 		AccountID: w.store().AccountID, MeasureID: measureID, ExpectedVersion: w.measureOf(w.tt, measureID).SellerVersion(), Reason: "內容並非重製",
@@ -102,7 +102,7 @@ func (w *repostWorld) appeal(measureID uuid.UUID) {
 	must(w.tt, err)
 }
 
-func (w *repostWorld) decide(measureID uuid.UUID, outcome RequestState, correction CorrectionInput) error {
+func (w *repostWorld) decide(measureID ids.MeasureID, outcome RequestState, correction CorrectionInput) error {
 	w.tt.Helper()
 	_, err := decideMeasureAppeal(context.Background(), w.module, measureID, DecideAppealInput{
 		Action: "test", AdminID: idfixture.Admin(7), ExpectedVersion: w.measureOf(w.tt, measureID).Version, Outcome: outcome, Reason: "覆核結果", Correction: correction,
@@ -126,7 +126,7 @@ func (w *repostWorld) reviewStates(postID uuid.UUID) []string {
 	return out
 }
 
-func openOn(source uuid.UUID, measured bool) string {
+func openOn(source ids.MeasureID, measured bool) string {
 	return fmt.Sprintf("OPEN %s %t", source, measured)
 }
 
@@ -293,7 +293,7 @@ func TestASampleDisabledAfterTheMatchIsNotEnforced(t *testing.T) {
 	ctx := context.Background()
 	w := newRepostWorld(t)
 	p := w.repost(w.near(4))
-	hit, err := w.social.MatchContent(ctx, p.ID, uuid.Nil())
+	hit, err := w.social.MatchContent(ctx, contentkind.ContentRef{Kind: contentkind.Post, ID: p.ID}, ids.MeasureID{})
 	must(t, err)
 	if !hit.Found {
 		t.Fatal("停用前要命中")
@@ -307,7 +307,7 @@ func TestASampleDisabledAfterTheMatchIsNotEnforced(t *testing.T) {
 		if enforced {
 			t.Error("樣本已停用，鎖內重讀要當成來源已消失")
 		}
-		evidence, _, err := w.social.FreezeMatched(ctx, p.ID, hit.Identity)
+		evidence, _, err := w.social.FreezeMatched(ctx, contentkind.ContentRef{Kind: contentkind.Post, ID: p.ID}, hit.Identity)
 		if err != nil {
 			return err
 		}
@@ -403,14 +403,14 @@ func TestRematchOfUnconfirmedContentFollowsTheRemainingHit(t *testing.T) {
 		}
 	}
 	check()
-	replacedBy := map[uuid.UUID]uuid.UUID{}
+	replacedBy := map[ids.MeasureID]ids.MeasureID{}
 	for _, event := range revoked.all() {
 		replacedBy[event.MeasureID] = event.ReplacedByMeasureID
 	}
 	if got := replacedBy[replacedMeasure]; got != w.takedownOf(swapped.ID) || got == replacedMeasure {
 		t.Errorf("換新來源的撤銷事件要帶新處分：%s", got)
 	}
-	if got, ok := replacedBy[releasedMeasure]; !ok || got != uuid.Nil() {
+	if got, ok := replacedBy[releasedMeasure]; !ok || !got.IsZero() {
 		t.Errorf("改成待審是解除，不帶取代者：%t %s", ok, got)
 	}
 	var before []string
@@ -503,7 +503,7 @@ func TestReactivatingSamplesWithdrawsTheVerdictAndTheBackfillOnlyOpensReviews(t 
 	}
 }
 
-func (w *repostWorld) wrongSampleOfMeasure(measureID uuid.UUID) CorrectionInput {
+func (w *repostWorld) wrongSampleOfMeasure(measureID ids.MeasureID) CorrectionInput {
 	w.tt.Helper()
 	samples, err := w.module.SameImageSamples(context.Background(), SameImageSubject{MeasureID: measureID})
 	must(w.tt, err)
@@ -753,7 +753,7 @@ func (w *repostWorld) confirmedProduct(hashes ...pdq.Hash) ids.ProductID {
 	t.Helper()
 	ctx := context.Background()
 	id := w.product(hashes...)
-	hit, err := w.catalog.MatchContent(ctx, id.UUID(), uuid.Nil())
+	hit, err := w.catalog.MatchContent(ctx, contentkind.ContentRef{Kind: contentkind.Product, ID: id.UUID()}, ids.MeasureID{})
 	must(t, err)
 	if !hit.Found {
 		t.Fatal("商品沒有命中樣本")
@@ -762,7 +762,7 @@ func (w *repostWorld) confirmedProduct(hashes ...pdq.Hash) ids.ProductID {
 		if _, err := w.module.LockRepostParties(ctx, hit.StoreID, hit.Candidate); err != nil {
 			return err
 		}
-		evidence, current, err := w.catalog.FreezeMatched(ctx, id.UUID(), hit.Identity)
+		evidence, current, err := w.catalog.FreezeMatched(ctx, contentkind.ContentRef{Kind: contentkind.Product, ID: id.UUID()}, hit.Identity)
 		if err != nil || !current {
 			return fmt.Errorf("freeze product: %t %w", current, err)
 		}
@@ -772,7 +772,7 @@ func (w *repostWorld) confirmedProduct(hashes ...pdq.Hash) ids.ProductID {
 		})
 		return err
 	}))
-	var reviewID uuid.UUID
+	var reviewID ids.MatchReviewID
 	var version int64
 	var snapshot *uuid.UUID
 	must(t, w.db.Conn(ctx).QueryRow(ctx, `SELECT id, version, evidence_snapshot_id FROM moderation.match_reviews WHERE content_id = $1 AND status = 'OPEN'`, id).Scan(&reviewID, &version, &snapshot))
@@ -830,7 +830,7 @@ func TestDirectTakedownsThatRestOnlyOnDisabledImagesAreReportedForManualReview(t
 	trigger := w.screened(w.near(2))
 	reviewID, _, _ := w.openReview(trigger.ID)
 	samples := mustV[[]SameImageSample](t)(w.module.SameImageSamples(ctx, SameImageSubject{ReviewID: reviewID}))
-	manual := map[uuid.UUID]bool{}
+	manual := map[ids.MeasureID]bool{}
 	for _, sample := range samples {
 		manual[sample.SourceMeasureID] = sample.SourceNeedsManualReview
 	}

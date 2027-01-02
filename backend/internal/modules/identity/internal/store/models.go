@@ -41,7 +41,7 @@ type IdentityAccountRole struct {
 }
 
 type IdentityAccountSuspension struct {
-	MeasureID   uuid.UUID
+	MeasureID   ids.MeasureID
 	AccountID   ids.AccountID
 	SuspendedAt time.Time
 	EndsAt      *time.Time

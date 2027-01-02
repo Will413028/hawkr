@@ -755,7 +755,7 @@ func TestReleasingAnotherMeasureLeavesTheMessageHidden(t *testing.T) {
 		t.Fatal("找不到訊息")
 		return false
 	}
-	if err := f.release(ctx, uuid.NewV7(), last.ID); err != nil || !hidden() {
+	if err := f.release(ctx, ids.New[ids.MeasureID](uuid.NewV7), last.ID); err != nil || !hidden() {
 		t.Fatalf("解除別的措施時隱藏仍在：%v", err)
 	}
 	if err := f.release(ctx, measure, last.ID); err != nil || hidden() {

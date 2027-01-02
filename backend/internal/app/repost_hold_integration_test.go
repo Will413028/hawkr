@@ -254,7 +254,7 @@ func (w *holdWorld) screen(id uuid.UUID) {
 
 func (w *holdWorld) resolve(id uuid.UUID, decision moderation.MatchReviewDecision) {
 	w.t.Helper()
-	var reviewID uuid.UUID
+	var reviewID ids.MatchReviewID
 	var version int64
 	w.must(w.d.Pool().QueryRow(context.Background(), `SELECT id, version FROM moderation.match_reviews WHERE content_id = $1 AND status = 'OPEN'`, id).Scan(&reviewID, &version))
 	in := moderation.ResolveMatchReviewInput{
@@ -428,7 +428,7 @@ func (w *holdWorld) identity(id uuid.UUID) string {
 	if w.kind == contentkind.Product {
 		match = w.m.Catalog.MatchContent
 	}
-	hit, err := match(context.Background(), id, uuid.Nil())
+	hit, err := match(context.Background(), contentkind.ContentRef{Kind: w.kind, ID: id}, ids.MeasureID{})
 	w.must(err)
 	return hit.Identity
 }
@@ -439,7 +439,7 @@ func (w *holdWorld) releaseHold(id uuid.UUID, identity string) {
 	if w.kind == contentkind.Product {
 		release = w.m.Catalog.ReleaseHold
 	}
-	w.must(release(context.Background(), id, identity))
+	w.must(release(context.Background(), contentkind.ContentRef{Kind: w.kind, ID: id}, identity))
 }
 
 func (w *holdWorld) linkSamples(measure moderation.Measure, accountID ids.AccountID) {

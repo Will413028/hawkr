@@ -63,7 +63,7 @@ type BuyerFavorite struct {
 }
 
 type BuyerRestriction struct {
-	MeasureID    uuid.UUID
+	MeasureID    ids.MeasureID
 	BuyerID      ids.BuyerID
 	RestrictedAt time.Time
 	EndsAt       *time.Time

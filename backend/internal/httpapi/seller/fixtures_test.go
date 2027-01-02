@@ -19,7 +19,7 @@ func riskMeasureFixture() moderation.Measure {
 	ends := governanceNow.Add(72 * time.Hour)
 	review := governanceNow.Add(7 * 24 * time.Hour)
 	ground := model.RiskFraud
-	id := uuid.NewV7()
+	id := ids.New[ids.MeasureID](uuid.NewV7)
 	return moderation.Measure{
 		ID: id, AccountID: idfixture.Account(3), StoreID: idfixture.Store(12), Kind: moderation.MeasureSuspension, Basis: moderation.BasisRisk, RiskGround: &ground, ReviewBy: &review,
 		Status: moderation.MeasureStatusEnforced, Version: 3, CurrentRevision: 2, Creator: moderation.MeasureActor{AdminID: adminIDOf(idfixture.Admin(7))}, CreatedAt: governanceNow, StartsAt: governanceNow, UpdatedAt: governanceNow,
@@ -30,7 +30,7 @@ func riskMeasureFixture() moderation.Measure {
 			{Revision: 2, Statement: "給賣家", EndsAt: &ends, Author: moderation.MeasureActor{AdminID: adminIDOf(idfixture.Admin(8))}, CreatedAt: governanceNow},
 		},
 		Requests: []moderation.MeasureRequest{{
-			ID: uuid.NewV7(), Kind: moderation.RequestKindAppeal, State: moderation.RequestPending, Reason: "已改善", SubmittedAt: governanceNow, Revision: 1,
+			ID: ids.New[ids.MeasureRequestID](uuid.NewV7), Kind: moderation.RequestKindAppeal, State: moderation.RequestPending, Reason: "已改善", SubmittedAt: governanceNow, Revision: 1,
 			Evidence: []moderation.Evidence{{AssetID: secretAssets[2], ObjectKey: "secure/governance/k3"}},
 		}},
 	}

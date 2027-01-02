@@ -268,7 +268,7 @@ func (m *Module) CountsTowardReportLimit(ctx context.Context, in SubmitInput) (b
 	return m.report.CountsTowardReportLimit(ctx, in)
 }
 
-func (m *Module) MyReport(ctx context.Context, buyerID ids.BuyerID, id uuid.UUID) (MyReport, error) {
+func (m *Module) MyReport(ctx context.Context, buyerID ids.BuyerID, id ids.ReportID) (MyReport, error) {
 	return m.report.MyReport(ctx, buyerID, id)
 }
 
@@ -298,7 +298,7 @@ func (m *Module) RevokeBuyerMeasure(ctx context.Context, in RevokeBuyerMeasureIn
 	return m.buyers.Revoke(ctx, in)
 }
 
-func (m *Module) BuyerMeasure(ctx context.Context, measureID uuid.UUID) (BuyerMeasure, error) {
+func (m *Module) BuyerMeasure(ctx context.Context, measureID ids.MeasureID) (BuyerMeasure, error) {
 	return m.buyers.Measure(ctx, measureID)
 }
 
@@ -306,7 +306,7 @@ func (m *Module) DecideCase(ctx context.Context, in DecideInput) (CaseDetail, er
 	return m.handle.Decide(ctx, in)
 }
 
-func (m *Module) CaseReporters(ctx context.Context, caseID uuid.UUID, side ReporterSide, afterID uuid.UUID, size int32) (ReporterPage, error) {
+func (m *Module) CaseReporters(ctx context.Context, caseID ids.CaseID, side ReporterSide, afterID uuid.UUID, size int32) (ReporterPage, error) {
 	return m.view.CaseReporters(ctx, caseID, side, afterID, size)
 }
 
@@ -314,11 +314,11 @@ type CaseReader struct{ view view.Reader }
 
 func NewCaseReader(d *db.DB) *CaseReader { return &CaseReader{view: view.Reader{DB: d}} }
 
-func (r *CaseReader) CaseReporters(ctx context.Context, caseID uuid.UUID, side ReporterSide, afterID uuid.UUID, size int32) (ReporterPage, error) {
+func (r *CaseReader) CaseReporters(ctx context.Context, caseID ids.CaseID, side ReporterSide, afterID uuid.UUID, size int32) (ReporterPage, error) {
 	return r.view.CaseReporters(ctx, caseID, side, afterID, size)
 }
 
-func (m *Module) Case(ctx context.Context, id uuid.UUID) (CaseDetail, error) {
+func (m *Module) Case(ctx context.Context, id ids.CaseID) (CaseDetail, error) {
 	return m.view.Case(ctx, id)
 }
 

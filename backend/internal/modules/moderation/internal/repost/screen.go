@@ -21,22 +21,22 @@ import (
 )
 
 type Owner interface {
-	MatchContent(context.Context, uuid.UUID, uuid.UUID, ...uuid.UUID) (contentmatch.ContentHit, error)
-	FreezeMatched(context.Context, uuid.UUID, string) (contentkind.EvidenceSnapshotRef, bool, error)
-	ReleaseHold(context.Context, uuid.UUID, string) error
+	MatchContent(context.Context, contentkind.ContentRef, ids.MeasureID, ...ids.BankEntryID) (contentmatch.ContentHit, error)
+	FreezeMatched(context.Context, contentkind.ContentRef, string) (contentkind.EvidenceSnapshotRef, bool, error)
+	ReleaseHold(context.Context, contentkind.ContentRef, string) error
 	ListScreenable(context.Context, []ids.AccountID, uuid.UUID, int32) ([]uuid.UUID, error)
 }
 
 type Decisions interface {
 	LockRepostParties(context.Context, ids.StoreID, contentmatch.Candidate) (bool, error)
 	AssessRepostInTx(context.Context, sanction.AssessRepostInput) (sanction.AssessRepostResult, error)
-	DisabledSamples(context.Context, uuid.UUID) ([]uuid.UUID, error)
-	ReassessContent(context.Context, contentkind.ContentRef, uuid.UUID) error
+	DisabledSamples(context.Context, ids.MatchCorrectionID) ([]ids.BankEntryID, error)
+	ReassessContent(context.Context, contentkind.ContentRef, ids.MatchCorrectionID) error
 }
 
 type Samples interface {
-	SampleScope(context.Context, uuid.UUID) (contentmatch.SampleScope, error)
-	ContentsAffectedBy(context.Context, []uuid.UUID, contentkind.ContentRef, int32) ([]contentkind.ContentRef, error)
+	SampleScope(context.Context, ids.MeasureID) (contentmatch.SampleScope, error)
+	ContentsAffectedBy(context.Context, []ids.BankEntryID, contentkind.ContentRef, int32) ([]contentkind.ContentRef, error)
 }
 
 type Deps struct {
@@ -83,7 +83,7 @@ func (s *Service) Screen(ctx context.Context, args Args) error {
 	if err == nil || identity == "" || args.Backfilled() || !isTerminal(err) {
 		return err
 	}
-	if releaseErr := owner.ReleaseHold(ctx, args.ContentID, identity); releaseErr != nil {
+	if releaseErr := owner.ReleaseHold(ctx, contentkind.ContentRef{Kind: args.ContentKind, ID: args.ContentID}, identity); releaseErr != nil {
 		return fmt.Errorf("repost: release the hold of content %s before cancelling (%s): %s", args.ContentID, err.Error(), releaseErr.Error())
 	}
 	return err
@@ -91,7 +91,7 @@ func (s *Service) Screen(ctx context.Context, args Args) error {
 
 func (s *Service) screen(ctx context.Context, owner Owner, args Args) (string, error) {
 	for range sourceAttempts {
-		hit, err := owner.MatchContent(ctx, args.ContentID, args.MeasureID)
+		hit, err := owner.MatchContent(ctx, contentkind.ContentRef{Kind: args.ContentKind, ID: args.ContentID}, args.MeasureID)
 		if err != nil {
 			return hit.Identity, err
 		}
@@ -99,7 +99,7 @@ func (s *Service) screen(ctx context.Context, owner Owner, args Args) (string, e
 			if args.Backfilled() || hit.Identity == "" {
 				return "", nil
 			}
-			return hit.Identity, owner.ReleaseHold(ctx, args.ContentID, hit.Identity)
+			return hit.Identity, owner.ReleaseHold(ctx, contentkind.ContentRef{Kind: args.ContentKind, ID: args.ContentID}, hit.Identity)
 		}
 		err = s.decide(ctx, owner, args, hit)
 		switch {
@@ -111,7 +111,7 @@ func (s *Service) screen(ctx context.Context, owner Owner, args Args) (string, e
 			if args.Backfilled() {
 				return "", nil
 			}
-			return hit.Identity, owner.ReleaseHold(ctx, args.ContentID, hit.Identity)
+			return hit.Identity, owner.ReleaseHold(ctx, contentkind.ContentRef{Kind: args.ContentKind, ID: args.ContentID}, hit.Identity)
 		}
 		return hit.Identity, err
 	}
@@ -127,7 +127,7 @@ func (s *Service) decide(ctx context.Context, owner Owner, args Args, hit conten
 		if !enforced {
 			return errSourceGone
 		}
-		evidence, current, err := owner.FreezeMatched(ctx, args.ContentID, hit.Identity)
+		evidence, current, err := owner.FreezeMatched(ctx, contentkind.ContentRef{Kind: args.ContentKind, ID: args.ContentID}, hit.Identity)
 		if err != nil {
 			return err
 		}
@@ -147,7 +147,7 @@ func (s *Service) decide(ctx context.Context, owner Owner, args Args, hit conten
 		if args.Backfilled() {
 			return nil
 		}
-		return owner.ReleaseHold(ctx, args.ContentID, hit.Identity)
+		return owner.ReleaseHold(ctx, contentkind.ContentRef{Kind: args.ContentKind, ID: args.ContentID}, hit.Identity)
 	})
 }
 

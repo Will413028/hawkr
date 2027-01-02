@@ -168,7 +168,7 @@ type AuthorityRevocation struct {
 }
 
 type AuthorityOrder struct {
-	ID                  uuid.UUID
+	ID                  ids.AuthorityOrderID
 	Agency, DocumentNo  string
 	ReceivedAt          time.Time
 	Kind                AuthorityOrderKind
@@ -345,7 +345,7 @@ type TargetNoticeInput struct {
 }
 
 type CompleteAuthorityOrderInput struct {
-	ID                uuid.UUID
+	ID                ids.AuthorityOrderID
 	AdminID           ids.AdminID
 	Action            string
 	ExpectedVersion   int64
@@ -355,7 +355,7 @@ type CompleteAuthorityOrderInput struct {
 }
 
 type ExtendAuthorityOrderHoldInput struct {
-	ID              uuid.UUID
+	ID              ids.AuthorityOrderID
 	AdminID         ids.AdminID
 	Action          string
 	ExpectedVersion int64
@@ -364,7 +364,7 @@ type ExtendAuthorityOrderHoldInput struct {
 }
 
 type RevokeAuthorityOrderInput struct {
-	ID              uuid.UUID
+	ID              ids.AuthorityOrderID
 	AdminID         ids.AdminID
 	Action          string
 	ExpectedVersion int64
@@ -377,7 +377,7 @@ type RevokeAuthorityOrderResult struct {
 }
 
 type RecordAuthorityTargetNoticeInput struct {
-	ID              uuid.UUID
+	ID              ids.AuthorityOrderID
 	AdminID         ids.AdminID
 	Action          string
 	ExpectedVersion int64
@@ -387,10 +387,10 @@ type RecordAuthorityTargetNoticeInput struct {
 
 type AuthorityCursor struct {
 	At time.Time
-	ID uuid.UUID
+	ID ids.AuthorityOrderID
 }
 
-func (c AuthorityCursor) Valid() bool { return c.ID != uuid.Nil() && !c.At.IsZero() }
+func (c AuthorityCursor) Valid() bool { return !c.ID.IsZero() && !c.At.IsZero() }
 
 type AuthorityOrderListInput struct {
 	State     *AuthorityOrderState

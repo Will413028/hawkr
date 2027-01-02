@@ -56,15 +56,15 @@ type ListItemsParams struct {
 type ListItemsRow struct {
 	Kind             string
 	ItemID           string
-	CaseID           *uuid.UUID
-	InquiryID        *uuid.UUID
-	AuthorityOrderID *uuid.UUID
+	CaseID           *ids.CaseID
+	InquiryID        *ids.CaseInquiryID
+	AuthorityOrderID *ids.AuthorityOrderID
 	TargetPosition   *int16
 	AccountID        *ids.AccountID
-	MeasureID        *uuid.UUID
-	RequestID        *uuid.UUID
+	MeasureID        *ids.MeasureID
+	RequestID        *ids.MeasureRequestID
 	KycApplicationID *uuid.UUID
-	MatchReviewID    *uuid.UUID
+	MatchReviewID    *ids.MatchReviewID
 	OrderNo          *string
 	StoreID          *ids.StoreID
 	StoreName        *string

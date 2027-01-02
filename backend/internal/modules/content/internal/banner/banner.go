@@ -14,7 +14,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/content/internal/images"
 	"github.com/Will413028/hawkr/backend/internal/modules/content/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/content/internal/validation"
-	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"github.com/jackc/pgx/v5"
@@ -111,7 +110,10 @@ func canonicalEntityTarget(a model.BannerAction) (model.BannerAction, uuid.UUID,
 
 func (m *Service) checkEntityTarget(ctx context.Context, a model.BannerAction, id uuid.UUID) error {
 	if a.Type == model.BannerActionProduct {
-		productID, _ := contentkind.ContentRef{Kind: contentkind.Product, ID: id}.Product()
+		productID, ok := a.Product()
+		if !ok {
+			return apperr.ForUser(apperr.KindInvalidInput, text.BannerProductIdFormat()).On("Action.Target")
+		}
 		return m.checkProductTarget(ctx, productID)
 	}
 	return m.checkPostTarget(ctx, id)

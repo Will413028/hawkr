@@ -39,16 +39,16 @@ type Buyers interface {
 	AccountIDByBuyerID(ctx context.Context, buyerID ids.BuyerID) (ids.AccountID, error)
 	RequireNotClosed(ctx context.Context, buyerID ids.BuyerID) error
 	RestrictBuyer(ctx context.Context, in buyer.RestrictInput) error
-	RescheduleRestriction(ctx context.Context, buyerID ids.BuyerID, measureID uuid.UUID, endsAt *time.Time) error
-	LiftRestriction(ctx context.Context, buyerID ids.BuyerID, measureID uuid.UUID, at time.Time) error
+	RescheduleRestriction(ctx context.Context, buyerID ids.BuyerID, measureID ids.MeasureID, endsAt *time.Time) error
+	LiftRestriction(ctx context.Context, buyerID ids.BuyerID, measureID ids.MeasureID, at time.Time) error
 }
 
 type Accounts interface {
 	Account(ctx context.Context, id ids.AccountID) (identity.Account, error)
 	LockAccount(ctx context.Context, accountID ids.AccountID) (bool, error)
 	SuspendAccount(ctx context.Context, in identity.SuspendInput) error
-	RescheduleSuspension(ctx context.Context, accountID ids.AccountID, measureID uuid.UUID, endsAt *time.Time) error
-	UnsuspendAccount(ctx context.Context, accountID ids.AccountID, measureID uuid.UUID, at time.Time) error
+	RescheduleSuspension(ctx context.Context, accountID ids.AccountID, measureID ids.MeasureID, endsAt *time.Time) error
+	UnsuspendAccount(ctx context.Context, accountID ids.AccountID, measureID ids.MeasureID, at time.Time) error
 }
 
 type Stores interface {
@@ -181,7 +181,7 @@ func (s *Service) createAudited(ctx context.Context, in CreateInput, ownRows fun
 	var out CreateResult
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		var err error
-		var linked *uuid.UUID
+		var linked *ids.CaseID
 		out, linked, err = s.create(ctx, in, ownRows)
 		if err != nil || out.Replayed {
 			return err
@@ -215,7 +215,7 @@ func (s *Service) CreateInTx(ctx context.Context, in CreateInput, ownRows func(c
 	return out, err
 }
 
-func (s *Service) create(ctx context.Context, in CreateInput, ownRows func(context.Context) error) (CreateResult, *uuid.UUID, error) {
+func (s *Service) create(ctx context.Context, in CreateInput, ownRows func(context.Context) error) (CreateResult, *ids.CaseID, error) {
 	q := s.q(ctx)
 	accountID, err := s.d.Buyers.AccountIDByBuyerID(ctx, in.BuyerID)
 	if err != nil {
@@ -257,7 +257,7 @@ func (s *Service) create(ctx context.Context, in CreateInput, ownRows func(conte
 	if err := checkFuture(in.Period.EndsAt, now); err != nil {
 		return CreateResult{}, nil, err
 	}
-	measureID, findingID := uuid.NewV7(), uuid.NewV7()
+	measureID, findingID := ids.New[ids.MeasureID](uuid.NewV7), uuid.NewV7()
 	switch in.Kind {
 	case Restriction:
 		err = s.d.Buyers.RestrictBuyer(ctx, buyer.RestrictInput{MeasureID: measureID, BuyerID: in.BuyerID, At: now, EndsAt: in.Period.EndsAt})
@@ -275,7 +275,7 @@ func (s *Service) create(ctx context.Context, in CreateInput, ownRows func(conte
 			return CreateResult{}, nil, err
 		}
 	}
-	var linked *uuid.UUID
+	var linked *ids.CaseID
 	if in.CaseID == nil {
 		id, err := q.LockOpenBuyerCase(ctx, &in.BuyerID)
 		switch {
@@ -290,7 +290,7 @@ func (s *Service) create(ctx context.Context, in CreateInput, ownRows func(conte
 	}
 	if _, err := ledger.AddFinding(ctx, q, ledger.Finding{Violation: store.InsertViolationParams{
 		ID: findingID, BuyerID: &in.BuyerID, AccountID: accountID, CaseID: in.CaseID, Category: string(in.Category), Severity: in.Severity,
-		OriginMeasureID: measureID, AdminID: in.Actor.AdminID, Now: now,
+		OriginMeasureID: measureID.UUID(), AdminID: in.Actor.AdminID, Now: now,
 	}}); err != nil {
 		return CreateResult{}, nil, fmt.Errorf("moderation：寫入買家認定：%w", err)
 	}
@@ -337,7 +337,7 @@ func (s *Service) create(ctx context.Context, in CreateInput, ownRows func(conte
 	return CreateResult{Measure: measureOf(row, in.Category)}, linked, nil
 }
 
-func (s *Service) applyTakedown(ctx context.Context, in CreateInput, measureID uuid.UUID, accountID ids.AccountID, now time.Time) error {
+func (s *Service) applyTakedown(ctx context.Context, in CreateInput, measureID ids.MeasureID, accountID ids.AccountID, now time.Time) error {
 	ref := in.Content.ContentRef
 	snapshots := map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef{}
 	if in.Content.EvidenceRef != nil {
@@ -350,18 +350,18 @@ func (s *Service) applyTakedown(ctx context.Context, in CreateInput, measureID u
 	return err
 }
 
-func contentParams(measureID uuid.UUID, c sanction.TakedownContent) store.InsertMeasureContentsParams {
+func contentParams(measureID ids.MeasureID, c sanction.TakedownContent) store.InsertMeasureContentsParams {
 	var ref contentkind.EvidenceSnapshotRef
 	if c.EvidenceRef != nil {
 		ref = *c.EvidenceRef
 	}
 	return store.InsertMeasureContentsParams{
-		MeasureID: measureID, Kinds: []string{string(c.Kind)}, Ids: []uuid.UUID{c.ID},
+		MeasureID: measureID.UUID(), Kinds: []string{string(c.Kind)}, Ids: []uuid.UUID{c.ID},
 		EvidenceOwnerKinds: []string{string(ref.OwnerKind)}, EvidenceSnapshotIds: []uuid.UUID{ref.SnapshotID},
 	}
 }
 
-func (s *Service) releaseContent(ctx context.Context, measureID uuid.UUID) (contentkind.Kind, error) {
+func (s *Service) releaseContent(ctx context.Context, measureID ids.MeasureID) (contentkind.Kind, error) {
 	rows, err := s.q(ctx).MeasureContentRefs(ctx, measureID)
 	if err != nil {
 		return "", fmt.Errorf("moderation：讀取下架的內容：%w", err)
@@ -379,7 +379,7 @@ func (s *Service) releaseContent(ctx context.Context, measureID uuid.UUID) (cont
 	return release.Contents[0].Kind, nil
 }
 
-func (s *Service) linkCase(ctx context.Context, q *store.Queries, in CreateInput, measureID uuid.UUID, linked *uuid.UUID, now time.Time) error {
+func (s *Service) linkCase(ctx context.Context, q *store.Queries, in CreateInput, measureID ids.MeasureID, linked *ids.CaseID, now time.Time) error {
 	link := ledger.CaseLink{MeasureID: measureID, AdminID: in.Actor.AdminID, At: now}
 	switch {
 	case in.CaseID != nil:
@@ -407,7 +407,7 @@ func (s *Service) refuseStoreOwner(ctx context.Context, accountID ids.AccountID)
 	return nil
 }
 
-func (s *Service) otherActive(ctx context.Context, buyerID ids.BuyerID, measureID uuid.UUID, now time.Time) (bool, error) {
+func (s *Service) otherActive(ctx context.Context, buyerID ids.BuyerID, measureID ids.MeasureID, now time.Time) (bool, error) {
 	other, err := s.q(ctx).BuyerHasOtherActiveMeasure(ctx, store.BuyerHasOtherActiveMeasureParams{BuyerID: &buyerID, MeasureID: measureID, Now: now})
 	if err != nil {
 		return false, fmt.Errorf("moderation：讀取其他生效中的買家措施：%w", err)
@@ -420,7 +420,7 @@ type locked struct {
 	deleted bool
 }
 
-func (s *Service) lockForChange(ctx context.Context, measureID uuid.UUID, version int64) (locked, error) {
+func (s *Service) lockForChange(ctx context.Context, measureID ids.MeasureID, version int64) (locked, error) {
 	q := s.q(ctx)
 	row, err := q.BuyerMeasureByID(ctx, measureID)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -579,12 +579,12 @@ func (s *Service) revokeLocked(ctx context.Context, l locked, reason sanction.Re
 	if err != nil {
 		return err
 	}
-	cases, err := s.lockAppealCases(ctx, []uuid.UUID{row.ID})
+	cases, err := s.lockAppealCases(ctx, []ids.MeasureID{row.ID})
 	if err != nil {
 		return err
 	}
 	q := s.q(ctx)
-	findings, err := q.BuyerMeasureViolations(ctx, row.ID)
+	findings, err := q.BuyerMeasureViolations(ctx, row.ID.UUID())
 	if err != nil {
 		return err
 	}
@@ -607,7 +607,7 @@ func (s *Service) revokeLocked(ctx context.Context, l locked, reason sanction.Re
 			return err
 		}
 	}
-	closed, err := q.CloseRequests(ctx, store.CloseRequestsParams{MeasureIds: []uuid.UUID{row.ID}, AdminID: ids.UUIDPtr(&adminID), Now: now})
+	closed, err := q.CloseRequests(ctx, store.CloseRequestsParams{MeasureIds: []uuid.UUID{row.ID.UUID()}, AdminID: ids.UUIDPtr(&adminID), Now: now})
 	if err != nil {
 		return fmt.Errorf("moderation：關閉待決的申覆：%w", err)
 	}
@@ -629,7 +629,7 @@ func (s *Service) revokeLocked(ctx context.Context, l locked, reason sanction.Re
 	})
 }
 
-func (s *Service) Measure(ctx context.Context, measureID uuid.UUID) (Measure, error) {
+func (s *Service) Measure(ctx context.Context, measureID ids.MeasureID) (Measure, error) {
 	var out Measure
 	err := s.d.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
 		var err error
@@ -639,7 +639,7 @@ func (s *Service) Measure(ctx context.Context, measureID uuid.UUID) (Measure, er
 	return out, err
 }
 
-func (s *Service) read(ctx context.Context, measureID uuid.UUID) (Measure, error) {
+func (s *Service) read(ctx context.Context, measureID ids.MeasureID) (Measure, error) {
 	q := s.q(ctx)
 	row, err := q.BuyerMeasureByID(ctx, measureID)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -648,7 +648,7 @@ func (s *Service) read(ctx context.Context, measureID uuid.UUID) (Measure, error
 	if err != nil {
 		return Measure{}, err
 	}
-	findings, err := q.BuyerMeasureViolations(ctx, measureID)
+	findings, err := q.BuyerMeasureViolations(ctx, measureID.UUID())
 	if err != nil {
 		return Measure{}, err
 	}
@@ -665,7 +665,7 @@ func measureOf(row store.ModerationMeasure, category policy.Category) Measure {
 	}
 }
 
-func (s *Service) audit(ctx context.Context, actor adminaudit.Actor, measureID uuid.UUID, detail map[string]any) error {
+func (s *Service) audit(ctx context.Context, actor adminaudit.Actor, measureID ids.MeasureID, detail map[string]any) error {
 	return s.d.Audit.Record(ctx, adminaudit.Entry{Actor: actor, TargetType: "measure", TargetID: measureID.String(), Detail: detail})
 }
 

@@ -281,14 +281,14 @@ func (s *Service) publishClosing(ctx context.Context, current store.SellerStore,
 	})
 }
 
-func (s *Service) EnterTermination(ctx context.Context, q *store.Queries, current store.SellerStore, measureID uuid.UUID, cancelUnshippedOrders bool) (bool, error) {
+func (s *Service) EnterTermination(ctx context.Context, q *store.Queries, current store.SellerStore, measureID ids.MeasureID, cancelUnshippedOrders bool) (bool, error) {
 	reason := model.TerminationClosing(measureID)
 	reason.CancelUnshippedOrders = cancelUnshippedOrders
 	return s.enter(ctx, q, current, reason)
 }
 
-func (s *Service) ReleaseTermination(ctx context.Context, q *store.Queries, accountID ids.AccountID, measureID uuid.UUID) error {
-	if err := q.ReleaseClosureReasons(ctx, store.ReleaseClosureReasonsParams{AccountID: accountID.UUID(), SourceID: measureID, Now: s.now()}); err != nil {
+func (s *Service) ReleaseTermination(ctx context.Context, q *store.Queries, accountID ids.AccountID, measureID ids.MeasureID) error {
+	if err := q.ReleaseClosureReasons(ctx, store.ReleaseClosureReasonsParams{AccountID: accountID.UUID(), SourceID: measureID.UUID(), Now: s.now()}); err != nil {
 		return err
 	}
 	current, err := q.CurrentStore(ctx, accountID)
@@ -365,7 +365,7 @@ func (s *Service) close(ctx context.Context, q *store.Queries, current store.Sel
 	return stint.Invalidate(ctx, s.d.Jobs, current)
 }
 
-func (s *Service) LockReopenPlan(ctx context.Context, q *store.Queries, accountID ids.AccountID, revoking []uuid.UUID, now time.Time) (ids.StoreID, error) {
+func (s *Service) LockReopenPlan(ctx context.Context, q *store.Queries, accountID ids.AccountID, revoking []ids.MeasureID, now time.Time) (ids.StoreID, error) {
 	target, err := q.LatestStoreOfAccount(ctx, accountID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ids.StoreID{}, nil

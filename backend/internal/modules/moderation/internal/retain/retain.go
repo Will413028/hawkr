@@ -5,7 +5,6 @@ import (
 	"maps"
 	"slices"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -27,9 +26,9 @@ type OrderTarget struct {
 	StoreID   *ids.StoreID
 }
 
-func (r *Retainer) OrderRegistered(ctx context.Context, authorityOrderID uuid.UUID, targets []OrderTarget, until time.Time) error {
+func (r *Retainer) OrderRegistered(ctx context.Context, authorityOrderID ids.AuthorityOrderID, targets []OrderTarget, until time.Time) error {
 	return db.BeforeCommit(ctx, func(ctx context.Context) error {
-		holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: authorityOrderID}
+		holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: authorityOrderID.UUID()}
 		for _, t := range targets {
 			subject := preservation.Account(t.AccountID)
 			if t.StoreID != nil {
@@ -43,9 +42,9 @@ func (r *Retainer) OrderRegistered(ctx context.Context, authorityOrderID uuid.UU
 	})
 }
 
-func (r *Retainer) OrderExtended(ctx context.Context, authorityOrderID uuid.UUID, until time.Time) error {
+func (r *Retainer) OrderExtended(ctx context.Context, authorityOrderID ids.AuthorityOrderID, until time.Time) error {
 	return db.BeforeCommit(ctx, func(ctx context.Context) error {
-		holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: authorityOrderID}
+		holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: authorityOrderID.UUID()}
 		if err := r.pres.SetUntil(ctx, preservation.OwnerSeller, holder, until); err != nil {
 			return err
 		}
@@ -53,9 +52,9 @@ func (r *Retainer) OrderExtended(ctx context.Context, authorityOrderID uuid.UUID
 	})
 }
 
-func (r *Retainer) OrderRevoked(ctx context.Context, authorityOrderID uuid.UUID) error {
+func (r *Retainer) OrderRevoked(ctx context.Context, authorityOrderID ids.AuthorityOrderID) error {
 	return db.BeforeCommit(ctx, func(ctx context.Context) error {
-		holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: authorityOrderID}
+		holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: authorityOrderID.UUID()}
 		if err := r.pres.Release(ctx, preservation.OwnerSeller, holder); err != nil {
 			return err
 		}
@@ -63,13 +62,13 @@ func (r *Retainer) OrderRevoked(ctx context.Context, authorityOrderID uuid.UUID)
 	})
 }
 
-func (r *Retainer) CasesUnderAppeal(ctx context.Context, caseIDs []uuid.UUID) error {
+func (r *Retainer) CasesUnderAppeal(ctx context.Context, caseIDs []ids.CaseID) error {
 	if len(caseIDs) == 0 {
 		return nil
 	}
 	return db.BeforeCommit(ctx, func(ctx context.Context) error {
 		for _, id := range caseIDs {
-			holder := preservation.Holder{Kind: preservation.HolderReportCase, ID: id}
+			holder := preservation.Holder{Kind: preservation.HolderReportCase, ID: id.UUID()}
 			for _, owner := range preservation.SnapshotOwners() {
 				if err := r.pres.SetIndefinite(ctx, owner, holder); err != nil {
 					return err
@@ -80,7 +79,7 @@ func (r *Retainer) CasesUnderAppeal(ctx context.Context, caseIDs []uuid.UUID) er
 	})
 }
 
-func (r *Retainer) CasesSettled(ctx context.Context, caseIDs []uuid.UUID) error {
+func (r *Retainer) CasesSettled(ctx context.Context, caseIDs []ids.CaseID) error {
 	if len(caseIDs) == 0 {
 		return nil
 	}
@@ -89,12 +88,12 @@ func (r *Retainer) CasesSettled(ctx context.Context, caseIDs []uuid.UUID) error 
 		if err != nil {
 			return err
 		}
-		for _, id := range slices.SortedFunc(maps.Keys(clocks), uuid.UUID.Compare) {
+		for _, id := range slices.SortedFunc(maps.Keys(clocks), ids.CaseID.Compare) {
 			until, ok := ClearableAt(clocks[id])
 			if !ok {
 				continue
 			}
-			holder := preservation.Holder{Kind: preservation.HolderReportCase, ID: id}
+			holder := preservation.Holder{Kind: preservation.HolderReportCase, ID: id.UUID()}
 			for _, owner := range preservation.SnapshotOwners() {
 				if err := r.pres.SetUntil(ctx, owner, holder, until); err != nil {
 					return err

@@ -39,7 +39,7 @@ func (f *fixture) contentMatchRoot(t *testing.T, storeID ids.StoreID, ref conten
 
 func (f *fixture) registerMatchCandidate(t *testing.T, root, entry Measure, appliesTo contentkind.Kind) contentmatch.Candidate {
 	t.Helper()
-	id := uuid.NewV7()
+	id := ids.New[ids.BankEntryID](uuid.NewV7)
 	var hash pdq.Hash
 	hash[0] = 0x52
 	registration := contentmatch.Registration{
@@ -82,9 +82,9 @@ func (f *fixture) resolveMatch(t *testing.T, in ResolveMatchReviewInput) (Resolv
 }
 
 type closedReview struct {
-	ReviewID  uuid.UUID
+	ReviewID  ids.MatchReviewID
 	Status    MatchReviewStatus
-	MeasureID *uuid.UUID
+	MeasureID *ids.MeasureID
 }
 
 type closedReviewLog struct {
@@ -217,7 +217,7 @@ func TestMatchReviewAppealRootRevokeAndOverdueOpenState(t *testing.T) {
 	f.content.onOpen = append(f.content.onOpen, func(eventCtx context.Context, event contentaction.ReviewOpening) error {
 		event.EvidenceSnapshots[content] = contentkind.EvidenceSnapshotRef{OwnerKind: contentkind.EvidenceOwnerSocial, SnapshotID: snapshotID}
 		return registry.Place(eventCtx, preservation.OwnerSocial, snapshotID,
-			preservation.Holder{Kind: preservation.HolderMatchReview, ID: event.ReviewID})
+			preservation.Holder{Kind: preservation.HolderMatchReview, ID: event.ReviewID.UUID()})
 	})
 	result, err := f.assessMatch(t, AssessRepostInput{Identity: "identity", StoreID: store.StoreID, Content: content, Candidate: candidate, PDQDistance: 31, TitleJaccard: 0.5})
 	must(t, err)
@@ -551,7 +551,7 @@ func TestConcurrentIntermediateRevokeNeverLeavesOpenReviewOnRevokedMeasures(t *t
 				otherID = root.ID
 			}
 			revokeInputs := []RevokeMeasureInput{}
-			for _, id := range []uuid.UUID{auto.Measure.ID, otherID} {
+			for _, id := range []ids.MeasureID{auto.Measure.ID, otherID} {
 				current := f.measureOf(t, id)
 				var correction CorrectionInput
 				if id != root.ID {
@@ -708,7 +708,7 @@ func TestLowConfidenceMatchReviewFreezesEvidenceAndConfirmReusesIt(t *testing.T)
 	f.content.onOpen = append(f.content.onOpen, func(ctx context.Context, event contentaction.ReviewOpening) error {
 		event.EvidenceSnapshots[content] = contentkind.EvidenceSnapshotRef{OwnerKind: contentkind.EvidenceOwnerSocial, SnapshotID: snapshotID}
 		placeErr = registry.Place(ctx, preservation.OwnerSocial, snapshotID,
-			preservation.Holder{Kind: preservation.HolderMatchReview, ID: event.ReviewID})
+			preservation.Holder{Kind: preservation.HolderMatchReview, ID: event.ReviewID.UUID()})
 		return placeErr
 	})
 	assessed, err := f.assessMatch(t, AssessRepostInput{Identity: "identity", StoreID: target.StoreID, Content: content, Candidate: candidate, PDQDistance: 30, TitleJaccard: 0.5})
@@ -849,7 +849,7 @@ func TestClosedMatchReviewsLeaveTheOpenStatusAndReleaseEmitsEvent(t *testing.T) 
 		ids = append(ids, id)
 	}
 	must(t, rows.Err())
-	if len(ids) != 1 || ids[0] != open.Review.ID || open.Review.ID == voided.Review.ID {
+	if len(ids) != 1 || ids[0] != open.Review.ID.UUID() || open.Review.ID == voided.Review.ID {
 		t.Fatalf("open reviews = %v, want only %s", ids, open.Review.ID)
 	}
 }
@@ -867,7 +867,7 @@ func TestLowConfidenceMatchReviewReleaseReleasesHold(t *testing.T) {
 	f.content.onOpen = append(f.content.onOpen, func(ctx context.Context, event contentaction.ReviewOpening) error {
 		event.EvidenceSnapshots[content] = contentkind.EvidenceSnapshotRef{OwnerKind: contentkind.EvidenceOwnerSocial, SnapshotID: snapshotID}
 		return registry.Place(ctx, preservation.OwnerSocial, snapshotID,
-			preservation.Holder{Kind: preservation.HolderMatchReview, ID: event.ReviewID})
+			preservation.Holder{Kind: preservation.HolderMatchReview, ID: event.ReviewID.UUID()})
 	})
 	assessed, err := f.assessMatch(t, AssessRepostInput{Identity: "identity",
 		StoreID: target.StoreID, Content: content, Candidate: candidate, PDQDistance: 30, TitleJaccard: 0.5,

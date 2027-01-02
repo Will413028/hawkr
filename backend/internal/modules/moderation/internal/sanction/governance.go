@@ -97,18 +97,18 @@ type Violation struct {
 	ID                          uuid.UUID
 	StoreID                     ids.StoreID
 	AccountID                   ids.AccountID
-	CaseID                      *uuid.UUID
+	CaseID                      *ids.CaseID
 	Category                    policy.Category
 	Severity                    Severity
 	EscalatedFrom               *Severity
 	Status                      ViolationStatus
-	OriginMeasureID             uuid.UUID
+	OriginMeasureID             ids.MeasureID
 	CreatedByAdminID            ids.AdminID
 	CreatedAt, UpdatedAt        time.Time
 	RevokedReason               *RevokeReason
 	RevokedBy                   MeasureActor
 	RevokedAt                   *time.Time
-	RevokedCascadeFromMeasureID *uuid.UUID
+	RevokedCascadeFromMeasureID *ids.MeasureID
 }
 
 func LeadFindingOf(cited []Violation) (lead Violation, ok bool) {

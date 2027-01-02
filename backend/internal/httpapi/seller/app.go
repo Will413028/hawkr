@@ -57,11 +57,11 @@ type Module interface {
 
 type Sanctions interface {
 	AccountMeasures(context.Context, moderation.AccountMeasureListInput) (moderation.MeasurePage, error)
-	AccountMeasure(ctx context.Context, accountID ids.AccountID, measureID uuid.UUID) (moderation.Measure, error)
+	AccountMeasure(ctx context.Context, accountID ids.AccountID, measureID ids.MeasureID) (moderation.Measure, error)
 	SubmitAppeal(context.Context, moderation.SubmitAppealInput) (moderation.Measure, error)
 	RequestRemediation(context.Context, moderation.RequestRemediationInput) (moderation.Measure, error)
 	AccountInquiries(context.Context, moderation.AccountInquiryListInput) (moderation.SellerInquiryPage, error)
-	AccountInquiry(ctx context.Context, accountID ids.AccountID, inquiryID uuid.UUID) (moderation.SellerInquiry, error)
+	AccountInquiry(ctx context.Context, accountID ids.AccountID, inquiryID ids.CaseInquiryID) (moderation.SellerInquiry, error)
 	ReplyToInquiry(context.Context, moderation.ReplyToInquiryInput) (moderation.SellerInquiry, error)
 }
 

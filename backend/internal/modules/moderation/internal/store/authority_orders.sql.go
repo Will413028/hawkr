@@ -129,7 +129,7 @@ FROM moderation.authority_orders
 WHERE id = $1
 `
 
-func (q *Queries) AuthorityOrderByID(ctx context.Context, id uuid.UUID) (ModerationAuthorityOrder, error) {
+func (q *Queries) AuthorityOrderByID(ctx context.Context, id ids.AuthorityOrderID) (ModerationAuthorityOrder, error) {
 	row := q.db.QueryRow(ctx, authorityOrderByID, id)
 	var i ModerationAuthorityOrder
 	err := row.Scan(
@@ -208,7 +208,7 @@ type AuthorityOrderMeasureTargetsRow struct {
 	StoreID   *ids.StoreID
 }
 
-func (q *Queries) AuthorityOrderMeasureTargets(ctx context.Context, orderID *uuid.UUID) ([]AuthorityOrderMeasureTargetsRow, error) {
+func (q *Queries) AuthorityOrderMeasureTargets(ctx context.Context, orderID *ids.AuthorityOrderID) ([]AuthorityOrderMeasureTargetsRow, error) {
 	rows, err := q.db.Query(ctx, authorityOrderMeasureTargets, orderID)
 	if err != nil {
 		return nil, err
@@ -266,7 +266,7 @@ ORDER BY t.order_id, t.position
 `
 
 type AuthorityOrderTargetsRow struct {
-	OrderID                 uuid.UUID
+	OrderID                 ids.AuthorityOrderID
 	Position                int16
 	AccountID               ids.AccountID
 	StoreID                 *ids.StoreID
@@ -322,7 +322,7 @@ WHERE order_id = $1
 ORDER BY position, seq
 `
 
-func (q *Queries) AuthorityTargetNoticeHistory(ctx context.Context, orderID uuid.UUID) ([]ModerationAuthorityTargetNoticeHistory, error) {
+func (q *Queries) AuthorityTargetNoticeHistory(ctx context.Context, orderID ids.AuthorityOrderID) ([]ModerationAuthorityTargetNoticeHistory, error) {
 	rows, err := q.db.Query(ctx, authorityTargetNoticeHistory, orderID)
 	if err != nil {
 		return nil, err
@@ -366,7 +366,7 @@ ORDER BY t.order_id, t.position, s.created_at, s.store_id
 `
 
 type AuthorityTargetStoresRow struct {
-	OrderID              uuid.UUID
+	OrderID              ids.AuthorityOrderID
 	Position             int16
 	StoreID              ids.StoreID
 	StoreName            *string
@@ -413,7 +413,7 @@ RETURNING id, agency, document_no, received_at, kind, summary, due_at, hold_unti
 `
 
 type BumpAuthorityOrderParams struct {
-	ID              uuid.UUID
+	ID              ids.AuthorityOrderID
 	ExpectedVersion int64
 }
 
@@ -457,7 +457,7 @@ type CompleteAuthorityOrderParams struct {
 	AdminID           uuid.UUID
 	ResolutionSummary string
 	HoldUntil         time.Time
-	ID                uuid.UUID
+	ID                ids.AuthorityOrderID
 	ExpectedVersion   int64
 }
 
@@ -504,7 +504,7 @@ RETURNING id, agency, document_no, received_at, kind, summary, due_at, hold_unti
 
 type ExtendAuthorityOrderHoldParams struct {
 	HoldUntil       time.Time
-	ID              uuid.UUID
+	ID              ids.AuthorityOrderID
 	ExpectedVersion int64
 }
 
@@ -577,7 +577,7 @@ RETURNING id, agency, document_no, received_at, kind, summary, due_at, hold_unti
 `
 
 type InsertAuthorityOrderParams struct {
-	ID          uuid.UUID
+	ID          ids.AuthorityOrderID
 	Agency      string
 	DocumentNo  string
 	ReceivedAt  time.Time
@@ -671,7 +671,7 @@ JOIN seller.pub_store_standings() s ON s.account_id = t.account_id AND (t.store_
 WHERE t.order_id = $1 AND s.pii_purged_at IS NOT NULL
 `
 
-func (q *Queries) InsertAuthorityOrderPrepurgedStores(ctx context.Context, orderID uuid.UUID) error {
+func (q *Queries) InsertAuthorityOrderPrepurgedStores(ctx context.Context, orderID ids.AuthorityOrderID) error {
 	_, err := q.db.Exec(ctx, insertAuthorityOrderPrepurgedStores, orderID)
 	return err
 }
@@ -682,7 +682,7 @@ VALUES ($1, $2, $3, $4, $5::uuid[])
 `
 
 type InsertAuthorityOrderTargetParams struct {
-	OrderID    uuid.UUID
+	OrderID    ids.AuthorityOrderID
 	Position   int16
 	AccountID  ids.AccountID
 	StoreID    *ids.StoreID
@@ -713,7 +713,7 @@ WHERE t.order_id = $3 AND t.position = $4 AND t.notice = 'WITHHELD'
 type InsertAuthorityTargetNoticeHistoryParams struct {
 	Now      time.Time
 	AdminID  uuid.UUID
-	OrderID  uuid.UUID
+	OrderID  ids.AuthorityOrderID
 	Position int16
 }
 
@@ -749,7 +749,7 @@ WHERE id = $1
 FOR UPDATE
 `
 
-func (q *Queries) LockAuthorityOrder(ctx context.Context, id uuid.UUID) (ModerationAuthorityOrder, error) {
+func (q *Queries) LockAuthorityOrder(ctx context.Context, id ids.AuthorityOrderID) (ModerationAuthorityOrder, error) {
 	row := q.db.QueryRow(ctx, lockAuthorityOrder, id)
 	var i ModerationAuthorityOrder
 	err := row.Scan(
@@ -793,7 +793,7 @@ type OrdersNamingMeasureTargetParams struct {
 }
 
 type OrdersNamingMeasureTargetRow struct {
-	ID      uuid.UUID
+	ID      ids.AuthorityOrderID
 	Revoked bool
 }
 
@@ -831,7 +831,7 @@ type ReplaceWithheldAuthorityTargetNoticeParams struct {
 	RecheckOn  *time.Time
 	Now        *time.Time
 	AdminID    *ids.AdminID
-	OrderID    uuid.UUID
+	OrderID    ids.AuthorityOrderID
 	Position   int16
 }
 
@@ -900,7 +900,7 @@ type RevokeAuthorityOrderParams struct {
 	Now             time.Time
 	AdminID         uuid.UUID
 	Reason          string
-	ID              uuid.UUID
+	ID              ids.AuthorityOrderID
 	ExpectedVersion int64
 }
 
@@ -951,7 +951,7 @@ type SetAuthorityTargetNoticeParams struct {
 	RecheckOn  *time.Time
 	Now        *time.Time
 	AdminID    *ids.AdminID
-	OrderID    uuid.UUID
+	OrderID    ids.AuthorityOrderID
 	Position   int16
 }
 

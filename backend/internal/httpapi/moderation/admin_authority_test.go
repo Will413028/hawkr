@@ -11,6 +11,7 @@ import (
 	"uuid"
 
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/type/date"
@@ -53,7 +54,7 @@ func (m *authorityModule) AuthorityOrders(_ context.Context, in moderation.Autho
 	return m.page, m.err
 }
 
-func (m *authorityModule) AuthorityOrder(context.Context, uuid.UUID) (moderation.AdminAuthorityOrder, error) {
+func (m *authorityModule) AuthorityOrder(context.Context, ids.AuthorityOrderID) (moderation.AdminAuthorityOrder, error) {
 	return m.order, m.err
 }
 
@@ -82,7 +83,7 @@ func authorityFixture(completed bool) moderation.AdminAuthorityOrder {
 	name := "範例小農"
 	recheck := time.Date(2026, 10, 20, 0, 0, 0, 0, time.UTC)
 	o := moderation.AuthorityOrder{
-		ID: uuid.NewV7(), Agency: "衛生局", DocumentNo: "字第 1 號", ReceivedAt: governanceNow, Kind: moderation.AuthorityDataRequest, Summary: "調取", DueAt: governanceNow.Add(72 * time.Hour),
+		ID: ids.New[ids.AuthorityOrderID](uuid.NewV7), Agency: "衛生局", DocumentNo: "字第 1 號", ReceivedAt: governanceNow, Kind: moderation.AuthorityDataRequest, Summary: "調取", DueAt: governanceNow.Add(72 * time.Hour),
 		HoldUntil: governanceNow.Add(retention.Period(retention.AuthorityOrder)), RegisteredAt: governanceNow, RegisteredByAdminID: idfixture.Admin(7), Version: 3,
 		Targets: []moderation.AuthorityOrderTarget{
 			{AccountID: idfixture.Account(5), StoreID: &store, ProductIDs: []string{"p1"}, Stores: []moderation.AuthorityTargetStore{{StoreID: idfixture.Store(12), StoreName: &name, Coverage: moderation.CoverageHeld}}},
@@ -293,7 +294,7 @@ func TestAuthorityFieldErrorsPointToRequestPaths(t *testing.T) {
 func TestAuthorityCommandsRequireEtagAndConvertNotices(t *testing.T) {
 	m := &authorityModule{order: authorityFixture(true)}
 	h := newTestAdmin(t, m)
-	id := uuid.NewV7()
+	id := ids.New[ids.AuthorityOrderID](uuid.NewV7)
 	at := governanceNow.Add(-time.Hour)
 	provide := governanceNow.Add(-2 * time.Hour)
 	_, err := h.CompleteAuthorityOrder(adminCtx(idfixture.Admin(42)), connect.NewRequest(&adminpb.CompleteAuthorityOrderRequest{
@@ -360,7 +361,7 @@ func TestAuthorityCommandsRequireEtagAndConvertNotices(t *testing.T) {
 }
 
 func TestListAuthorityOrdersBindsThePageTokenToTheFilter(t *testing.T) {
-	cursor := &moderation.AuthorityCursor{At: governanceNow, ID: uuid.NewV7()}
+	cursor := &moderation.AuthorityCursor{At: governanceNow, ID: ids.New[ids.AuthorityOrderID](uuid.NewV7)}
 	m := &authorityModule{page: moderation.AdminAuthorityOrderPage{Items: []moderation.AdminAuthorityOrder{authorityFixture(false)}, Next: cursor}}
 	h := newTestAdmin(t, m)
 	req := &adminpb.ListAuthorityOrdersRequest{PageSize: 2, State: adminpb.AuthorityOrderState_AUTHORITY_ORDER_STATE_OPEN, AccountId: idfixture.Account(5).String()}
@@ -391,7 +392,7 @@ func TestListAuthorityOrdersBindsThePageTokenToTheFilter(t *testing.T) {
 func TestCreateMeasureCarriesTheSourceAuthorityOrders(t *testing.T) {
 	m := &measureCapture{}
 	h := newTestAdmin(t, m)
-	order, cited := uuid.NewV7(), uuid.NewV7()
+	order, cited := ids.New[ids.AuthorityOrderID](uuid.NewV7), ids.New[ids.AuthorityOrderID](uuid.NewV7)
 	_, _ = h.CreateMeasure(adminCtx(idfixture.Admin(42)), connect.NewRequest(&adminpb.CreateMeasureRequest{
 		Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: idfixture.Store(12).String()}, Statement: "x", Note: "n", SourceAuthorityOrderId: order.String(),
 		Measure: &adminpb.CreateMeasureRequest_Warning{Warning: &adminpb.WarningInput{Violation: &adminpb.ViolationBasis{
@@ -439,7 +440,7 @@ func TestListMeasuresPageTokenIsBoundToTheSourceAuthorityOrder(t *testing.T) {
 	order := uuid.NewV7()
 	scope := rpc.FilterScope(moderationv1connect.ModerationAdminServiceListMeasuresProcedure, "", "", "MEASURE_STATE_UNSPECIFIED",
 		"MEASURE_BASIS_UNSPECIFIED", "MEASURE_REQUEST_STATE_UNSPECIFIED", "MEASURE_REQUEST_KIND_UNSPECIFIED", "false", order.String(), "", "ACTOR_KIND_UNSPECIFIED")
-	token := rpc.TokenFor(scope, &moderation.MeasureCursor{SortAt: governanceNow, ID: uuid.NewV7()})
+	token := rpc.TokenFor(scope, &moderation.MeasureCursor{SortAt: governanceNow, ID: ids.New[ids.MeasureID](uuid.NewV7)})
 	if _, err := h.ListMeasures(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListMeasuresRequest{PageToken: token, SourceAuthorityOrderId: order.String()})); err != nil || m.list.After == nil {
 		t.Fatalf("同一組篩選可以沿用：%v", err)
 	}

@@ -32,7 +32,7 @@ func (f *fixture) takedowns(t *testing.T) takedowns {
 func (d takedowns) takedown(t *testing.T, storeID ids.StoreID, refs []contentkind.ContentRef) contentaction.Takedown {
 	t.Helper()
 	return contentaction.Takedown{
-		MeasureID: uuid.NewV7(), StoreID: storeID, AccountID: d.f.store(t, storeID).AccountID, PrimaryCategory: policy.Spam,
+		MeasureID: ids.New[ids.MeasureID](uuid.NewV7), StoreID: storeID, AccountID: d.f.store(t, storeID).AccountID, PrimaryCategory: policy.Spam,
 		OccurredAt: d.f.clock(), Contents: refs, EvidenceSnapshots: make(map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef),
 	}
 }
@@ -47,7 +47,7 @@ func (d takedowns) apply(takedown contentaction.Takedown) error {
 	})
 }
 
-func (d takedowns) create(t *testing.T, storeID ids.StoreID, refs ...contentkind.ContentRef) uuid.UUID {
+func (d takedowns) create(t *testing.T, storeID ids.StoreID, refs ...contentkind.ContentRef) ids.MeasureID {
 	t.Helper()
 	d.f.jobs.reset()
 	takedown := d.takedown(t, storeID, refs)
@@ -55,7 +55,7 @@ func (d takedowns) create(t *testing.T, storeID ids.StoreID, refs ...contentkind
 	return takedown.MeasureID
 }
 
-func (d takedowns) revoke(t *testing.T, storeID ids.StoreID, id uuid.UUID, refs ...contentkind.ContentRef) {
+func (d takedowns) revoke(t *testing.T, storeID ids.StoreID, id ids.MeasureID, refs ...contentkind.ContentRef) {
 	t.Helper()
 	d.f.jobs.reset()
 	must(t, d.f.db.InTx(context.Background(), func(ctx context.Context) error {
@@ -243,10 +243,10 @@ func TestNonTakedownMeasureEventsAreIgnored(t *testing.T) {
 	ctx := context.Background()
 	f := setup(t)
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
-		if _, err := f.module.ApplyTakedown(ctx, contentaction.Takedown{MeasureID: uuid.NewV7(), OccurredAt: f.clock()}); err != nil {
+		if _, err := f.module.ApplyTakedown(ctx, contentaction.Takedown{MeasureID: ids.New[ids.MeasureID](uuid.NewV7), OccurredAt: f.clock()}); err != nil {
 			return err
 		}
-		return f.module.ReleaseTakedown(ctx, contentaction.Release{MeasureID: uuid.NewV7()})
+		return f.module.ReleaseTakedown(ctx, contentaction.Release{MeasureID: ids.New[ids.MeasureID](uuid.NewV7)})
 	}))
 	if kinds := f.jobs.kinds(); len(kinds) != 0 {
 		t.Fatalf("非下架措施不該排任何工作：%v", kinds)

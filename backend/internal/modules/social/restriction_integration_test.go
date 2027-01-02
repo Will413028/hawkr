@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func wantBuyerRestricted(t *testing.T, name string, err error) {
@@ -38,7 +39,7 @@ func TestRestrictedBuyerCannotInteractButItsStoreCan(t *testing.T) {
 	mustV[bool](t)(f.module.LikePost(ctx, b.BuyerID, post.ID))
 	mustV[bool](t)(f.module.LikeComment(ctx, caller, comment.ID))
 
-	restrictionID := uuid.New()
+	restrictionID := ids.New[ids.MeasureID](uuid.New)
 	must(t, f.buyers.RestrictBuyer(ctx, buyer.RestrictInput{MeasureID: restrictionID, BuyerID: b.BuyerID, At: time.Now()}))
 
 	_, err := f.module.CreateComment(ctx, caller, social.CommentInput{PostID: post.ID, Body: "新留言"})

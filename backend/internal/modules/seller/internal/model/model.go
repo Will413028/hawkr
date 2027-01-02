@@ -162,11 +162,11 @@ func OpeningBlock(l uitext.Locale, st OpeningState) error {
 	return nil
 }
 
-func (s *Sanctions) IDs() []uuid.UUID {
+func (s *Sanctions) IDs() []ids.MeasureID {
 	if s == nil {
-		return []uuid.UUID{}
+		return []ids.MeasureID{}
 	}
-	ids := make([]uuid.UUID, len(s.Restrictions))
+	ids := make([]ids.MeasureID, len(s.Restrictions))
 	for i, m := range s.Restrictions {
 		ids[i] = m.SourceID
 	}

@@ -9,6 +9,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
@@ -773,7 +774,7 @@ func TestActionUnavailableReasonsAreExactAndOrdered(t *testing.T) {
 }
 
 func TestCanRevokeFindings(t *testing.T) {
-	id, other := uuid.NewV7(), uuid.NewV7()
+	id, other := ids.New[ids.MeasureID](uuid.NewV7), ids.New[ids.MeasureID](uuid.NewV7)
 	own := Violation{OriginMeasureID: id, Status: ViolationStatusEnforced}
 	ownRevoked := Violation{OriginMeasureID: id, Status: ViolationStatusRevoked}
 	cited := Violation{OriginMeasureID: other, Status: ViolationStatusEnforced}

@@ -130,7 +130,7 @@ type revokeScope struct {
 	descendants     []store.ModerationMeasure
 	rootFindings    []uuid.UUID
 	cascadeFindings []uuid.UUID
-	reopenReviewIDs []uuid.UUID
+	reopenReviewIDs []ids.MatchReviewID
 }
 
 func (sc revokeScope) covers(accountID ids.AccountID) bool {
@@ -138,14 +138,17 @@ func (sc revokeScope) covers(accountID ids.AccountID) bool {
 }
 
 type reopenTargets struct {
-	reviewIDs  []uuid.UUID
-	measureIDs []uuid.UUID
+	reviewIDs  []ids.MatchReviewID
+	measureIDs []ids.MeasureID
 	accountIDs []ids.AccountID
 }
 
-func sortedUniqueUUIDs(idList []uuid.UUID) []uuid.UUID {
+func sortedUniqueIDs[I interface {
+	comparable
+	Compare(I) int
+}](idList []I) []I {
 	idList = slices.Clone(idList)
-	slices.SortFunc(idList, func(a, b uuid.UUID) int { return a.Compare(b) })
+	slices.SortFunc(idList, func(a, b I) int { return a.Compare(b) })
 	return slices.Compact(idList)
 }
 
@@ -155,7 +158,7 @@ func sortedUniqueAccounts(matched []ids.AccountID) []ids.AccountID {
 	return slices.Compact(matched)
 }
 
-func containsUUIDs(haystack, needles []uuid.UUID) bool {
+func containsIDs[I comparable](haystack, needles []I) bool {
 	for _, id := range needles {
 		if !slices.Contains(haystack, id) {
 			return false
@@ -179,8 +182,8 @@ func (s *Service) discoverReopenTargets(ctx context.Context, q *store.Queries, c
 		return targets, nil
 	}
 	affectedIDs := measureIDs(candidates)
-	eventIDs := make([]uuid.UUID, 0)
-	seenEvents := make(map[uuid.UUID]bool)
+	eventIDs := make([]ids.MatchEventID, 0)
+	seenEvents := make(map[ids.MatchEventID]bool)
 	for _, measure := range candidates {
 		if measure.Kind != string(sanction.MeasureContentTakedown) {
 			continue
@@ -199,9 +202,9 @@ func (s *Service) discoverReopenTargets(ctx context.Context, q *store.Queries, c
 	if len(eventIDs) == 0 {
 		return targets, nil
 	}
-	eventIDs = sortedUniqueUUIDs(eventIDs)
+	eventIDs = sortedUniqueIDs(eventIDs)
 	rows, err := q.ConfirmedMatchReviewsToReopenByEvents(ctx, store.ConfirmedMatchReviewsToReopenByEventsParams{
-		EventIds: eventIDs, AffectedIds: affectedIDs,
+		EventIds: ids.UUIDs(eventIDs), AffectedIds: ids.UUIDs(affectedIDs),
 	})
 	if err != nil {
 		return reopenTargets{}, err
@@ -225,8 +228,8 @@ func (s *Service) discoverReopenTargets(ctx context.Context, q *store.Queries, c
 		targets.measureIDs = append(targets.measureIDs, *row.MeasureID, row.SourceMeasureID)
 		targets.accountIDs = append(targets.accountIDs, row.AccountID, row.MeasureAccountID, row.SourceAccountID)
 	}
-	targets.reviewIDs = sortedUniqueUUIDs(targets.reviewIDs)
-	targets.measureIDs = sortedUniqueUUIDs(targets.measureIDs)
+	targets.reviewIDs = sortedUniqueIDs(targets.reviewIDs)
+	targets.measureIDs = sortedUniqueIDs(targets.measureIDs)
 	targets.accountIDs = sortedUniqueAccounts(targets.accountIDs)
 	return targets, nil
 }
@@ -236,7 +239,7 @@ type lockAlso struct {
 	measures []store.ModerationMeasure
 }
 
-func (s *Service) lockMeasureScope(ctx context.Context, q *store.Queries, accountIDs []ids.AccountID, identity bool, lockIDs []uuid.UUID) (map[uuid.UUID]store.ModerationMeasure, error) {
+func (s *Service) lockMeasureScope(ctx context.Context, q *store.Queries, accountIDs []ids.AccountID, identity bool, lockIDs []ids.MeasureID) (map[ids.MeasureID]store.ModerationMeasure, error) {
 	if identity {
 		for _, id := range accountIDs {
 			if _, err := s.d.Identity.LockAccount(ctx, id); err != nil {
@@ -250,21 +253,21 @@ func (s *Service) lockMeasureScope(ctx context.Context, q *store.Queries, accoun
 	if err := s.d.Stores.LockAccountStores(ctx, accountIDs); err != nil {
 		return nil, err
 	}
-	locked, err := q.MeasuresByIDs(ctx, lockIDs)
+	locked, err := q.MeasuresByIDs(ctx, ids.UUIDs(lockIDs))
 	if err != nil {
 		return nil, err
 	}
 	if !sameMeasureIDs(lockIDs, measureIDs(locked)) {
 		return nil, errScopeChanged
 	}
-	byID := make(map[uuid.UUID]store.ModerationMeasure, len(locked))
+	byID := make(map[ids.MeasureID]store.ModerationMeasure, len(locked))
 	for _, item := range locked {
 		byID[item.ID] = item
 	}
 	return byID, nil
 }
 
-func (s *Service) lockForRevoke(ctx context.Context, q *store.Queries, measureID uuid.UUID, revokeFindings bool, also lockAlso) (revokeScope, store.ModerationMeasure, error) {
+func (s *Service) lockForRevoke(ctx context.Context, q *store.Queries, measureID ids.MeasureID, revokeFindings bool, also lockAlso) (revokeScope, store.ModerationMeasure, error) {
 	current, err := q.MeasureByID(ctx, measureID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return revokeScope{}, current, errMeasureNotFound(ctx)
@@ -301,7 +304,7 @@ func (s *Service) lockForRevoke(ctx context.Context, q *store.Queries, measureID
 		}
 	}
 	scope.lockedAccounts = sortedUniqueAccounts(lockedAccounts)
-	lockIDs := sortedUniqueUUIDs(slices.Concat(measureIDs(candidates), initialReopen.measureIDs, measureIDs(also.measures)))
+	lockIDs := sortedUniqueIDs(slices.Concat(measureIDs(candidates), initialReopen.measureIDs, measureIDs(also.measures)))
 	lockedByID, err := s.lockMeasureScope(ctx, q, scope.lockedAccounts, scope.identity, lockIDs)
 	if err != nil {
 		return revokeScope{}, current, err
@@ -322,7 +325,7 @@ func (s *Service) lockForRevoke(ctx context.Context, q *store.Queries, measureID
 	if err != nil {
 		return revokeScope{}, current, err
 	}
-	if !containsUUIDs(lockIDs, refreshedReopen.measureIDs) || !containsAccounts(scope.lockedAccounts, refreshedReopen.accountIDs) {
+	if !containsIDs(lockIDs, refreshedReopen.measureIDs) || !containsAccounts(scope.lockedAccounts, refreshedReopen.accountIDs) {
 		return revokeScope{}, current, errScopeChanged
 	}
 	refreshedPending, err := pendingReviewAccounts(ctx, q, refreshedCandidates)
@@ -353,9 +356,9 @@ type revokeClosure struct {
 
 func (s *Service) cascadeClosure(ctx context.Context, q *store.Queries, root store.ModerationMeasure, revokeRootFindings bool) (revokeClosure, error) {
 	var closure revokeClosure
-	measures := map[uuid.UUID]store.ModerationMeasure{root.ID: root}
-	visited := map[uuid.UUID]bool{}
-	queue := []uuid.UUID{root.ID}
+	measures := map[ids.MeasureID]store.ModerationMeasure{root.ID: root}
+	visited := map[ids.MeasureID]bool{}
+	queue := []ids.MeasureID{root.ID}
 	rootFindings := map[uuid.UUID]bool{}
 	cascadeFindings := map[uuid.UUID]bool{}
 	for len(queue) > 0 {
@@ -365,7 +368,7 @@ func (s *Service) cascadeClosure(ctx context.Context, q *store.Queries, root sto
 			continue
 		}
 		visited[id] = true
-		owned, err := q.OriginFindings(ctx, id)
+		owned, err := q.OriginFindings(ctx, id.UUID())
 		if err != nil {
 			return revokeClosure{}, err
 		}
@@ -425,7 +428,7 @@ func sortedFindingIDs(idList map[uuid.UUID]bool) []uuid.UUID {
 	return out
 }
 
-func sameMeasureIDs(left, right []uuid.UUID) bool {
+func sameMeasureIDs(left, right []ids.MeasureID) bool {
 	if len(left) != len(right) {
 		return false
 	}
@@ -443,7 +446,7 @@ type revokePlan struct {
 	cascaded        []store.ModerationMeasure
 	reopen          []ids.StoreID
 	accounts        []ids.AccountID
-	reopenReviewIDs []uuid.UUID
+	reopenReviewIDs []ids.MatchReviewID
 }
 
 func (s *Service) planRevoke(ctx context.Context, q *store.Queries, scope revokeScope, row store.ModerationMeasure, now time.Time) (revokePlan, error) {
@@ -476,7 +479,7 @@ func (s *Service) planRevoke(ctx context.Context, q *store.Queries, scope revoke
 }
 
 func pendingReviewAccounts(ctx context.Context, q *store.Queries, measures []store.ModerationMeasure) ([]ids.AccountID, error) {
-	rows, err := q.OpenMatchReviewsOfMeasures(ctx, measureIDs(measures))
+	rows, err := q.OpenMatchReviewsOfMeasures(ctx, ids.UUIDs(measureIDs(measures)))
 	if err != nil {
 		return nil, err
 	}
@@ -509,7 +512,7 @@ func (s *Service) revoke(ctx context.Context, q *store.Queries, plan revokePlan,
 	if err := s.freezeReplacement(ctx, plan.replacement); err != nil {
 		return row, err
 	}
-	if replacedBy := plan.replacement.replacedBy(); replacedBy != uuid.Nil() {
+	if replacedBy := plan.replacement.replacedBy(); !replacedBy.IsZero() {
 		release.revoked[0].ReplacedByMeasureID = replacedBy
 	}
 	for _, m := range affected {
@@ -569,7 +572,7 @@ func (s *Service) revoke(ctx context.Context, q *store.Queries, plan revokePlan,
 
 func (s *Service) releaseContent(ctx context.Context, q *store.Queries, plan revokePlan, affected []store.ModerationMeasure, reason sanction.RevokeReason, released *store.ModerationMatchReview, now time.Time) (contentRelease, []preservationUpdate, error) {
 	release := contentRelease{}
-	wasInForce := map[ids.AccountID][]uuid.UUID{}
+	wasInForce := map[ids.AccountID][]ids.MeasureID{}
 	for _, m := range affected {
 		active, err := ActiveMeasureIDs(ctx, q, m.AccountID, now)
 		if err != nil {
@@ -598,7 +601,7 @@ func (s *Service) releaseContent(ctx context.Context, q *store.Queries, plan rev
 	if released != nil {
 		release.closings = append(release.closings, closedNotice(*released, sanction.MatchReviewReleased))
 	}
-	pending, err := q.OpenMatchReviewsOfMeasures(ctx, measureIDs(affected))
+	pending, err := q.OpenMatchReviewsOfMeasures(ctx, ids.UUIDs(measureIDs(affected)))
 	if err != nil {
 		return release, nil, err
 	}
@@ -617,7 +620,7 @@ func (s *Service) releaseContent(ctx context.Context, q *store.Queries, plan rev
 		}
 	}
 	if len(plan.reopenReviewIDs) > 0 {
-		reopening, err := q.MatchReviewsByIDs(ctx, plan.reopenReviewIDs)
+		reopening, err := q.MatchReviewsByIDs(ctx, ids.UUIDs(plan.reopenReviewIDs))
 		if err != nil {
 			return release, nil, err
 		}
@@ -641,14 +644,14 @@ func (s *Service) releaseContent(ctx context.Context, q *store.Queries, plan rev
 
 func (s *Service) writeRevocation(ctx context.Context, q *store.Queries, plan revokePlan, row store.ModerationMeasure, actor sanction.MeasureActor, reason sanction.RevokeReason, now time.Time, released *store.ModerationMatchReview, rows ownRows) (store.ModerationMeasure, error) {
 	affected := append([]store.ModerationMeasure{row}, plan.cascaded...)
-	idList := sortedUniqueUUIDs(measureIDs(affected))
+	idList := sortedUniqueIDs(measureIDs(affected))
 	adminID, systemCause := revokerArgs(actor)
 	appealed, err := s.retain.CasesAffectedByAppealOf(ctx, idList)
 	if err != nil {
 		return store.ModerationMeasure{}, err
 	}
 	if len(appealed) > 0 {
-		if appealed, err = q.LockCasesByID(ctx, appealed); err != nil {
+		if appealed, err = q.LockCasesByID(ctx, ids.UUIDs(appealed)); err != nil {
 			return store.ModerationMeasure{}, fmt.Errorf("moderation：鎖申覆影響的案件：%w", err)
 		}
 	}
@@ -662,7 +665,7 @@ func (s *Service) writeRevocation(ctx context.Context, q *store.Queries, plan re
 	if len(plan.cascadeFindings) > 0 {
 		if _, err := q.RevokeViolations(ctx, store.RevokeViolationsParams{
 			Ids: plan.cascadeFindings, Reason: string(sanction.RevokeCascaded), AdminID: ids.UUIDPtr(adminID), SystemCause: systemCause,
-			CascadeFromMeasureID: &row.ID, Now: now,
+			CascadeFromMeasureID: ids.UUIDPtr(&row.ID), Now: now,
 		}); err != nil {
 			return store.ModerationMeasure{}, err
 		}
@@ -677,22 +680,22 @@ func (s *Service) writeRevocation(ctx context.Context, q *store.Queries, plan re
 	written := []store.ModerationMeasure{revoked}
 	if len(plan.cascaded) > 0 {
 		cascaded, err := q.CascadeRevokeMeasures(ctx, store.CascadeRevokeMeasuresParams{
-			Ids: measureIDs(plan.cascaded), Reason: string(sanction.RevokeCascaded), AdminID: ids.UUIDPtr(adminID), SystemCause: systemCause,
-			CascadeFromMeasureID: row.ID, Now: now,
+			Ids: ids.UUIDs(measureIDs(plan.cascaded)), Reason: string(sanction.RevokeCascaded), AdminID: ids.UUIDPtr(adminID), SystemCause: systemCause,
+			CascadeFromMeasureID: row.ID.UUID(), Now: now,
 		})
 		if err != nil {
 			return revoked, err
 		}
 		written = append(written, cascaded...)
 	}
-	var skip *uuid.UUID
+	var skip *ids.MatchReviewID
 	if released != nil {
 		skip = &released.ID
 	}
 	if err := runOwnRows(ctx, rows.review); err != nil {
 		return revoked, err
 	}
-	if _, err := q.VoidOpenMatchReviews(ctx, store.VoidOpenMatchReviewsParams{AffectedIds: idList, SkipID: skip, AdminID: ids.UUIDPtr(adminID), SystemCause: systemCause, Now: &now}); err != nil {
+	if _, err := q.VoidOpenMatchReviews(ctx, store.VoidOpenMatchReviewsParams{AffectedIds: ids.UUIDs(idList), SkipID: ids.UUIDPtr(skip), AdminID: ids.UUIDPtr(adminID), SystemCause: systemCause, Now: &now}); err != nil {
 		return revoked, err
 	}
 	if len(plan.reopenReviewIDs) > 0 {
@@ -709,7 +712,7 @@ func (s *Service) writeRevocation(ctx context.Context, q *store.Queries, plan re
 	return revoked, s.retain.CasesSettled(ctx, appealed)
 }
 
-func (s *Service) reopenReviews(ctx context.Context, q *store.Queries, idList []uuid.UUID, now time.Time) ([]store.ModerationMatchReview, error) {
+func (s *Service) reopenReviews(ctx context.Context, q *store.Queries, idList []ids.MatchReviewID, now time.Time) ([]store.ModerationMatchReview, error) {
 	if s.d.Calendar == nil {
 		return nil, errors.New("seller: reopening content-match reviews requires Calendar")
 	}
@@ -721,14 +724,14 @@ func (s *Service) reopenReviews(ctx context.Context, q *store.Queries, idList []
 	if !ok {
 		return nil, sanction.ErrCalendarCoverage
 	}
-	locked, err := q.LockMatchReviewsForReopen(ctx, idList)
+	locked, err := q.LockMatchReviewsForReopen(ctx, ids.UUIDs(idList))
 	if err != nil {
 		return nil, err
 	}
 	if !slices.Equal(idList, locked) {
 		return nil, errScopeChanged
 	}
-	return q.ReopenMatchReviewsByIDs(ctx, store.ReopenMatchReviewsByIDsParams{Ids: locked, OpenedAt: now, DueAt: dueAt})
+	return q.ReopenMatchReviewsByIDs(ctx, store.ReopenMatchReviewsByIDsParams{Ids: ids.UUIDs(locked), OpenedAt: now, DueAt: dueAt})
 }
 
 func revokerArgs(actor sanction.MeasureActor) (*ids.AdminID, *string) {
@@ -743,7 +746,7 @@ func revokerArgs(actor sanction.MeasureActor) (*ids.AdminID, *string) {
 }
 
 func (s *Service) closePendingOfRevoked(ctx context.Context, q *store.Queries, measures []store.ModerationMeasure, adminID *ids.AdminID, now time.Time) error {
-	closed, err := q.CloseRequests(ctx, store.CloseRequestsParams{MeasureIds: measureIDs(measures), AdminID: ids.UUIDPtr(adminID), Now: now})
+	closed, err := q.CloseRequests(ctx, store.CloseRequestsParams{MeasureIds: ids.UUIDs(measureIDs(measures)), AdminID: ids.UUIDPtr(adminID), Now: now})
 	if err != nil {
 		return err
 	}
@@ -751,15 +754,15 @@ func (s *Service) closePendingOfRevoked(ctx context.Context, q *store.Queries, m
 }
 
 func (s *Service) closeEndedRemediations(ctx context.Context, q *store.Queries, measures []store.ModerationMeasure, now time.Time) ([]store.ModerationMeasureRequest, error) {
-	closed, err := q.CloseEndedRemediations(ctx, measureIDs(measures))
+	closed, err := q.CloseEndedRemediations(ctx, ids.UUIDs(measureIDs(measures)))
 	if err != nil {
 		return nil, err
 	}
 	return closed, s.publishClosed(ctx, measures, closed, sanction.CloseCauseEnded, now)
 }
 
-func measureIDs(measures []store.ModerationMeasure) []uuid.UUID {
-	idList := make([]uuid.UUID, len(measures))
+func measureIDs(measures []store.ModerationMeasure) []ids.MeasureID {
+	idList := make([]ids.MeasureID, len(measures))
 	for i, m := range measures {
 		idList[i] = m.ID
 	}
@@ -767,7 +770,7 @@ func measureIDs(measures []store.ModerationMeasure) []uuid.UUID {
 }
 
 func (s *Service) publishClosed(ctx context.Context, measures []store.ModerationMeasure, closed []store.ModerationMeasureRequest, cause sanction.RequestCloseCause, now time.Time) error {
-	owners := make(map[uuid.UUID]store.ModerationMeasure, len(measures))
+	owners := make(map[ids.MeasureID]store.ModerationMeasure, len(measures))
 	for _, m := range measures {
 		owners[m.ID] = m
 	}
@@ -820,7 +823,7 @@ func (s *Service) revokedEvent(ctx context.Context, q *store.Queries, row store.
 			return event, nil, errors.New("seller/measure: revoked evidence has no applicable retention period")
 		}
 		for owner := range owners {
-			updates = append(updates, preservationUpdate{owner: owner, holder: preservation.Holder{Kind: preservation.HolderMeasure, ID: row.ID}, until: until})
+			updates = append(updates, preservationUpdate{owner: owner, holder: preservation.Holder{Kind: preservation.HolderMeasure, ID: row.ID.UUID()}, until: until})
 		}
 	}
 	return event, updates, nil

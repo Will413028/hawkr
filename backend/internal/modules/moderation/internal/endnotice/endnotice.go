@@ -5,19 +5,19 @@ import (
 	"errors"
 	"fmt"
 	"time"
-	"uuid"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
 type Args struct {
-	MeasureID uuid.UUID `json:"measure_id" river:"unique"`
-	EndsAt    time.Time `json:"ends_at" river:"unique"`
+	MeasureID ids.MeasureID `json:"measure_id" river:"unique"`
+	EndsAt    time.Time     `json:"ends_at" river:"unique"`
 }
 
 func (Args) Kind() string { return "moderation.notify_measure_end" }
@@ -40,7 +40,7 @@ const sweepBatch int32 = 100
 
 var ErrNotDue = errors.New("moderation: measure has not ended yet")
 
-func Schedule(ctx context.Context, enqueuer jobs.Enqueuer, measureID uuid.UUID, endsAt *time.Time) error {
+func Schedule(ctx context.Context, enqueuer jobs.Enqueuer, measureID ids.MeasureID, endsAt *time.Time) error {
 	if endsAt == nil {
 		return nil
 	}
@@ -79,10 +79,10 @@ func (s *Service) Notify(ctx context.Context, args Args) error {
 func (s *Service) Sweep(ctx context.Context) (int, error) {
 	total := 0
 	var after time.Time
-	var afterID uuid.UUID
+	var afterID ids.MeasureID
 	var failures []error
 	for {
-		rows, err := store.New(s.d.DB.Conn(ctx)).DueEndNotices(ctx, store.DueEndNoticesParams{Now: s.d.Now().UTC(), AfterEndsAt: after, AfterID: afterID, MaxRows: sweepBatch})
+		rows, err := store.New(s.d.DB.Conn(ctx)).DueEndNotices(ctx, store.DueEndNoticesParams{Now: s.d.Now().UTC(), AfterEndsAt: after, AfterID: afterID.UUID(), MaxRows: sweepBatch})
 		if err != nil {
 			return total, errors.Join(append(failures, fmt.Errorf("moderation：列出到期未通知的措施：%w", err))...)
 		}

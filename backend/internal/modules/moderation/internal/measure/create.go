@@ -44,13 +44,13 @@ func sourceAuthorityOrdersField(prefix string) string {
 	return prefix + ".Finding.SourceAuthorityOrderIDs"
 }
 
-func validateSourceAuthorityOrders(field string, idList []uuid.UUID) error {
+func validateSourceAuthorityOrders(field string, idList []ids.AuthorityOrderID) error {
 	if len(idList) > sanction.MaxSourceAuthorityOrders {
 		return apperr.ForUser(apperr.KindInvalidInput, text.MeasureSourceAuthorityOrdersCount()).On(field)
 	}
-	seen := make(map[uuid.UUID]bool, len(idList))
+	seen := make(map[ids.AuthorityOrderID]bool, len(idList))
 	for i, id := range idList {
-		if id == uuid.Nil() || seen[id] {
+		if id.IsZero() || seen[id] {
 			return apperr.ForUser(apperr.KindInvalidInput, text.MeasureSourceAuthorityOrderDuplicate()).On(apperr.IndexedField(field, i))
 		}
 		seen[id] = true
@@ -91,7 +91,7 @@ func validateCreate(in *sanction.CreateMeasureInput, requireAdmin bool) error {
 		}
 	}
 	contentMatch := in.DerivedFromMeasureID != nil || in.Derivation != nil
-	if contentMatch && (requireAdmin || in.RequestID == nil || in.DerivedFromMeasureID == nil || *in.DerivedFromMeasureID == uuid.Nil() || in.Derivation == nil || *in.Derivation != sanction.MeasureDerivationContentMatch || in.Kind != sanction.MeasureContentTakedown || in.Violation != nil || in.Risk != nil || in.Termination != nil) {
+	if contentMatch && (requireAdmin || in.RequestID == nil || in.DerivedFromMeasureID == nil || in.DerivedFromMeasureID.IsZero() || in.Derivation == nil || *in.Derivation != sanction.MeasureDerivationContentMatch || in.Kind != sanction.MeasureContentTakedown || in.Violation != nil || in.Risk != nil || in.Termination != nil) {
 		return apperr.DeveloperOnly(apperr.KindInvalidInput, "derived source of a content match measure is invalid").On("DerivedFromMeasureID")
 	}
 	validBases := bases == 1 || contentMatch && bases == 0
@@ -233,6 +233,10 @@ func sortedUUIDs(idList []uuid.UUID) []uuid.UUID {
 	return slices.SortedFunc(slices.Values(idList), uuid.UUID.Compare)
 }
 
+func sortedOrderIDs(idList []ids.AuthorityOrderID) []ids.AuthorityOrderID {
+	return slices.SortedFunc(slices.Values(idList), ids.AuthorityOrderID.Compare)
+}
+
 func sortedContents(refs []sanction.TakedownContent) []sanction.TakedownContent {
 	return slices.SortedFunc(slices.Values(refs), func(a, b sanction.TakedownContent) int {
 		if c := strings.Compare(string(a.Kind), string(b.Kind)); c != 0 {
@@ -262,7 +266,7 @@ func requestHash(in sanction.CreateMeasureInput) []byte {
 		put("VIOLATION")
 		if f := v.Finding; f != nil {
 			put("FINDING", string(f.Category), string(f.Severity))
-			if orders := sortedUUIDs(f.SourceAuthorityOrderIDs); len(orders) > 0 {
+			if orders := sortedOrderIDs(f.SourceAuthorityOrderIDs); len(orders) > 0 {
 				put("AUTHORITY_ORDERS", strconv.Itoa(len(orders)))
 				for _, id := range orders {
 					put(id.String())
@@ -423,7 +427,7 @@ func (s *Service) CreateContentMatchInTx(ctx context.Context, input sanction.Cre
 	return s.create(ctx, q, prepared.in, requestHash(prepared.in), sanction.MeasureActor{SystemCause: &cause}, false, &prepared.target, nil)
 }
 
-func (s *Service) insertContentMatch(ctx context.Context, input sanction.CreateContentMatchMeasureInput, measureID uuid.UUID) (sanction.CreateMeasureResult, error) {
+func (s *Service) insertContentMatch(ctx context.Context, input sanction.CreateContentMatchMeasureInput, measureID ids.MeasureID) (sanction.CreateMeasureResult, error) {
 	prepared, err := s.prepareContentMatch(ctx, input, true)
 	if err != nil {
 		return sanction.CreateMeasureResult{}, err
@@ -443,16 +447,16 @@ func (s *Service) prepareContentMatch(ctx context.Context, input sanction.Create
 	if _, ok := db.TxFrom(ctx); !ok {
 		return none, errors.New("seller：CreateContentMatchInTx 必須在呼叫方的 transaction 內呼叫")
 	}
-	if input.MatchEventID == uuid.Nil() {
+	if input.MatchEventID.IsZero() {
 		return none, apperr.DeveloperOnly(apperr.KindInvalidInput, "match event id is required").On("MatchEventID")
 	}
-	if input.DerivedFromMeasureID == uuid.Nil() {
+	if input.DerivedFromMeasureID.IsZero() {
 		return none, apperr.DeveloperOnly(apperr.KindInvalidInput, "source measure id is required").On("DerivedFromMeasureID")
 	}
 	if err := sanction.Positive(input.StoreID); err != nil {
 		return none, err
 	}
-	requestID := input.MatchEventID
+	requestID := input.MatchEventID.UUID()
 	derivedFrom := input.DerivedFromMeasureID
 	derivation := sanction.MeasureDerivationContentMatch
 	in := sanction.CreateMeasureInput{
@@ -553,10 +557,10 @@ func (s *Service) create(ctx context.Context, q *store.Queries, in sanction.Crea
 	if err := s.checkTarget(ctx, q, in, locked); err != nil {
 		return sanction.CreateMeasureResult{}, err
 	}
-	return s.insertMeasure(ctx, q, in, hash, actor, createNote, locked, ownRows, uuid.NewV7(), now)
+	return s.insertMeasure(ctx, q, in, hash, actor, createNote, locked, ownRows, ids.New[ids.MeasureID](uuid.NewV7), now)
 }
 
-func (s *Service) insertMeasure(ctx context.Context, q *store.Queries, in sanction.CreateMeasureInput, hash []byte, actor sanction.MeasureActor, createNote bool, locked seller.StoreStanding, ownRows func(context.Context) error, measureID uuid.UUID, now time.Time) (sanction.CreateMeasureResult, error) {
+func (s *Service) insertMeasure(ctx context.Context, q *store.Queries, in sanction.CreateMeasureInput, hash []byte, actor sanction.MeasureActor, createNote bool, locked seller.StoreStanding, ownRows func(context.Context) error, measureID ids.MeasureID, now time.Time) (sanction.CreateMeasureResult, error) {
 	automatedDetection := actor.SystemCause != nil || in.AutomatedDetection
 	automatedDecision := sanction.AutomatedDecisionNot
 	if automatedDetection {
@@ -577,7 +581,7 @@ func (s *Service) insertMeasure(ctx context.Context, q *store.Queries, in sancti
 		return sanction.CreateMeasureResult{}, apperr.ForUser(apperr.KindInvalidInput, text.MeasureReviewByRange()).On("ReviewBy")
 	}
 	if in.SourceAuthorityOrderID != nil {
-		if err := checkNamingOrders(ctx, q, []uuid.UUID{*in.SourceAuthorityOrderID}, locked.AccountID, in.StoreID, func(int) string { return "SourceAuthorityOrderID" }); err != nil {
+		if err := checkNamingOrders(ctx, q, []ids.AuthorityOrderID{*in.SourceAuthorityOrderID}, locked.AccountID, in.StoreID, func(int) string { return "SourceAuthorityOrderID" }); err != nil {
 			return sanction.CreateMeasureResult{}, err
 		}
 	}
@@ -688,7 +692,7 @@ func (s *Service) insertMeasure(ctx context.Context, q *store.Queries, in sancti
 			return sanction.CreateMeasureResult{}, err
 		}
 	}
-	var linked *uuid.UUID
+	var linked *ids.CaseID
 	if in.CaseID == nil && actor.AdminID != nil && in.Kind != sanction.MeasureContentTakedown {
 		if linked, err = lockStoreTargetCase(ctx, q, in.StoreID); err != nil {
 			return sanction.CreateMeasureResult{}, err
@@ -752,7 +756,7 @@ func (s *Service) insertMeasure(ctx context.Context, q *store.Queries, in sancti
 	return sanction.CreateMeasureResult{Measure: measure}, err
 }
 
-func lockStoreTargetCase(ctx context.Context, q *store.Queries, storeID ids.StoreID) (*uuid.UUID, error) {
+func lockStoreTargetCase(ctx context.Context, q *store.Queries, storeID ids.StoreID) (*ids.CaseID, error) {
 	id, err := q.LockOpenStoreTargetCase(ctx, &storeID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
@@ -766,10 +770,10 @@ func lockStoreTargetCase(ctx context.Context, q *store.Queries, storeID ids.Stor
 	return &id, nil
 }
 
-func insertContentsParams(measureID uuid.UUID, contents []sanction.TakedownContent) store.InsertMeasureContentsParams {
+func insertContentsParams(measureID ids.MeasureID, contents []sanction.TakedownContent) store.InsertMeasureContentsParams {
 	n := len(contents)
 	p := store.InsertMeasureContentsParams{
-		MeasureID: measureID, Kinds: make([]string, n), Ids: make([]uuid.UUID, n), EvidenceOwnerKinds: make([]string, n), EvidenceSnapshotIds: make([]uuid.UUID, n),
+		MeasureID: measureID.UUID(), Kinds: make([]string, n), Ids: make([]uuid.UUID, n), EvidenceOwnerKinds: make([]string, n), EvidenceSnapshotIds: make([]uuid.UUID, n),
 	}
 	for i, c := range contents {
 		p.Kinds[i], p.Ids[i] = string(c.Kind), c.ID
@@ -799,7 +803,7 @@ func checkNoActiveTakedown(ctx context.Context, q *store.Queries, in sanction.Cr
 	return nil
 }
 
-func (s *Service) ActiveTakedownOfContent(ctx context.Context, ref contentkind.ContentRef) (*uuid.UUID, error) {
+func (s *Service) ActiveTakedownOfContent(ctx context.Context, ref contentkind.ContentRef) (*ids.MeasureID, error) {
 	id, err := store.New(s.d.DB.Conn(ctx)).ActiveTakedownOfContent(ctx, store.ActiveTakedownOfContentParams{ContentKind: string(ref.Kind), ContentID: ref.ID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
@@ -974,7 +978,7 @@ type findingPlan struct {
 	finding  *store.InsertViolationParams
 }
 
-func (s *Service) planFindings(ctx context.Context, q *store.Queries, locked seller.StoreStanding, measureID uuid.UUID, in sanction.CreateMeasureInput, v *sanction.ViolationBasis, field string, now time.Time) (findingPlan, error) {
+func (s *Service) planFindings(ctx context.Context, q *store.Queries, locked seller.StoreStanding, measureID ids.MeasureID, in sanction.CreateMeasureInput, v *sanction.ViolationBasis, field string, now time.Time) (findingPlan, error) {
 	var plan findingPlan
 	hasLead := false
 	if f := v.Finding; f != nil {
@@ -984,7 +988,7 @@ func (s *Service) planFindings(ctx context.Context, q *store.Queries, locked sel
 		}
 		plan.finding = &store.InsertViolationParams{
 			ID: uuid.NewV7(), StoreID: &in.StoreID, AccountID: locked.AccountID, Category: string(f.Category),
-			Severity: string(severity), EscalatedFrom: (*string)(escalatedFrom), OriginMeasureID: measureID, CaseID: in.CaseID, AdminID: in.AdminID, Now: now,
+			Severity: string(severity), EscalatedFrom: (*string)(escalatedFrom), OriginMeasureID: measureID.UUID(), CaseID: in.CaseID, AdminID: in.AdminID, Now: now,
 		}
 		plan.ids = append(plan.ids, plan.finding.ID)
 		plan.lead, hasLead = plan.finding.ID, true
@@ -1026,7 +1030,7 @@ func (s *Service) writeFindings(ctx context.Context, q *store.Queries, locked se
 		return nil
 	}
 	if len(f.SourceAuthorityOrderIDs) > 0 {
-		orders := sortedUUIDs(f.SourceAuthorityOrderIDs)
+		orders := sortedOrderIDs(f.SourceAuthorityOrderIDs)
 		if err := checkNamingOrders(ctx, q, orders, locked.AccountID, in.StoreID, func(i int) string {
 			return apperr.IndexedField(sourceAuthorityOrdersField(field), slices.Index(f.SourceAuthorityOrderIDs, orders[i]))
 		}); err != nil {
@@ -1039,8 +1043,8 @@ func (s *Service) writeFindings(ctx context.Context, q *store.Queries, locked se
 	return err
 }
 
-func checkNamingOrders(ctx context.Context, q *store.Queries, idList []uuid.UUID, accountID ids.AccountID, storeID ids.StoreID, field func(int) string) error {
-	named, err := q.OrdersNamingMeasureTarget(ctx, store.OrdersNamingMeasureTargetParams{OrderIds: idList, AccountID: accountID, StoreID: &storeID})
+func checkNamingOrders(ctx context.Context, q *store.Queries, idList []ids.AuthorityOrderID, accountID ids.AccountID, storeID ids.StoreID, field func(int) string) error {
+	named, err := q.OrdersNamingMeasureTarget(ctx, store.OrdersNamingMeasureTargetParams{OrderIds: ids.UUIDs(idList), AccountID: accountID, StoreID: &storeID})
 	if err != nil {
 		return err
 	}
@@ -1084,7 +1088,7 @@ func citedMinDays(g seller.TerminationGround) int {
 	return int(g.CitedFindingMinAge() / (24 * time.Hour))
 }
 
-func (s *Service) enqueueBackfill(ctx context.Context, measureID uuid.UUID) error {
+func (s *Service) enqueueBackfill(ctx context.Context, measureID ids.MeasureID) error {
 	scope, err := s.d.ContentMatch.SampleScope(ctx, measureID)
 	if err != nil || len(scope.Kinds) == 0 {
 		return err

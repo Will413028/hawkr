@@ -213,15 +213,15 @@ func (s *Service) LockReportTarget(ctx context.Context, in ReportInput) (Target,
 	return Target{tx: tx, ref: in.Ref, accountID: in.AccountID, capturedAt: in.CapturedAt}, nil
 }
 
-func (s *Service) FreezeReport(ctx context.Context, current Target, caseID uuid.UUID) (Snapshot, error) {
+func (s *Service) FreezeReport(ctx context.Context, current Target, caseID ids.CaseID) (Snapshot, error) {
 	if tx, ok := db.TxFrom(ctx); !ok || current.tx != tx {
 		return Snapshot{}, errors.New("social: report evidence freeze requires the transaction that locked the target")
 	}
-	if caseID == uuid.Nil() {
+	if caseID.IsZero() {
 		return Snapshot{}, errors.New("social: report capture returned an empty case id")
 	}
 	in := FreezeInput{
-		CaptureID: caseID, Holder: preservation.Holder{Kind: preservation.HolderReportCase, ID: caseID},
+		CaptureID: caseID.UUID(), Holder: preservation.Holder{Kind: preservation.HolderReportCase, ID: caseID.UUID()},
 		AccountID: current.accountID, CapturedAt: current.capturedAt,
 	}
 	row, _, err := s.freezeLocked(ctx, in, current.ref)
@@ -660,5 +660,5 @@ func (s *Service) OnMatchReviewOpened(ctx context.Context, event contentaction.R
 	if err != nil {
 		return err
 	}
-	return s.holds.Place(ctx, id, preservation.Holder{Kind: preservation.HolderMatchReview, ID: event.ReviewID})
+	return s.holds.Place(ctx, id, preservation.Holder{Kind: preservation.HolderMatchReview, ID: event.ReviewID.UUID()})
 }

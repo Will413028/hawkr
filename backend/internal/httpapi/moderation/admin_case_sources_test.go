@@ -10,6 +10,7 @@ import (
 	"uuid"
 
 	modsharedpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -25,7 +26,7 @@ import (
 func TestCreateMeasurePassesTheCaseID(t *testing.T) {
 	m := &governanceModule{measure: riskMeasureFixture()}
 	h := newTestAdmin(t, m)
-	caseID := uuid.NewV7()
+	caseID := ids.New[ids.CaseID](uuid.NewV7)
 	request := func(raw string) *connect.Request[adminpb.CreateMeasureRequest] {
 		return connect.NewRequest(&adminpb.CreateMeasureRequest{
 			Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: idfixture.Store(12).String()}, Statement: "s", Note: "n", CaseId: raw,

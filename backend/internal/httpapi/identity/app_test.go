@@ -46,7 +46,7 @@ type appModule struct {
 	suspensionErr error
 	measure       moderation.BuyerMeasure
 	measureErr    error
-	measureCalls  []uuid.UUID
+	measureCalls  []ids.MeasureID
 
 	contacts   map[ids.AccountID]identity.ContactEmail
 	contactErr error
@@ -124,7 +124,7 @@ func (m *appModule) RevokeSession(_ context.Context, accountID ids.AccountID, id
 	return apperr.DeveloperOnly(apperr.KindNotFound, "session not found")
 }
 
-func (m *appModule) BuyerMeasure(_ context.Context, id uuid.UUID) (moderation.BuyerMeasure, error) {
+func (m *appModule) BuyerMeasure(_ context.Context, id ids.MeasureID) (moderation.BuyerMeasure, error) {
 	m.measureCalls = append(m.measureCalls, id)
 	return m.measure, m.measureErr
 }
@@ -830,7 +830,7 @@ func TestGetSessionCarriesTheSuspensionCategoryAndReason(t *testing.T) {
 	t.Parallel()
 	e := newAppEnv(t)
 	e.m.suspended = true
-	measureID := uuid.New()
+	measureID := ids.New[ids.MeasureID](uuid.New)
 	e.m.suspension = identity.AccountSuspension{MeasureID: measureID}
 	e.m.measure = moderation.BuyerMeasure{Category: "HARASSMENT", Statement: "重複騷擾其他買家"}
 	at := appNow.Add(-time.Hour)
@@ -843,7 +843,7 @@ func TestGetSessionCarriesTheSuspensionCategoryAndReason(t *testing.T) {
 	if s == nil || !s.GetSuspendedAt().AsTime().Equal(at) || s.GetCategory() != commonpb.PolicyCategory_POLICY_CATEGORY_HARASSMENT || s.GetReason() != "重複騷擾其他買家" {
 		t.Fatalf("suspension = %v", s)
 	}
-	if !slices.Equal(e.m.measureCalls, []uuid.UUID{measureID}) {
+	if !slices.Equal(e.m.measureCalls, []ids.MeasureID{measureID}) {
 		t.Fatalf("讀的措施 = %v，預期停權紀錄指向的那一筆", e.m.measureCalls)
 	}
 }
@@ -871,7 +871,7 @@ func TestGetSessionWithoutASuspensionDoesNotReadTheRecord(t *testing.T) {
 	t.Parallel()
 	e := newAppEnv(t)
 	e.m.suspended = true
-	e.m.suspension = identity.AccountSuspension{MeasureID: uuid.New()}
+	e.m.suspension = identity.AccountSuspension{MeasureID: ids.New[ids.MeasureID](uuid.New)}
 	resp, err := e.app.GetSession(declared(callerContext(t, idfixture.Account(42), uuid.New(), rpc.CredentialCookie), "GetSession"), connect.NewRequest(&pb.GetSessionRequest{}))
 	if err != nil || resp.Msg.Suspension != nil {
 		t.Fatalf("沒有停權：%v %v", err, resp.Msg.GetSuspension())
@@ -881,7 +881,7 @@ func TestGetSessionWithoutASuspensionDoesNotReadTheRecord(t *testing.T) {
 func TestGetSessionCarriesTheRestrictionCategoryAndReason(t *testing.T) {
 	t.Parallel()
 	e := newAppEnv(t)
-	measureID, at := uuid.New(), appNow.Add(-time.Hour)
+	measureID, at := ids.New[ids.MeasureID](uuid.New), appNow.Add(-time.Hour)
 	e.profiles.restriction = &buyer.CurrentRestriction{MeasureID: measureID, RestrictedAt: at}
 	e.m.measure = moderation.BuyerMeasure{Category: "HARASSMENT", Statement: "重複騷擾其他買家"}
 	resp, err := e.app.GetSession(declared(callerContext(t, idfixture.Account(42), uuid.New(), rpc.CredentialCookie), "GetSession"), connect.NewRequest(&pb.GetSessionRequest{}))
@@ -892,7 +892,7 @@ func TestGetSessionCarriesTheRestrictionCategoryAndReason(t *testing.T) {
 	if r == nil || !r.GetRestrictedAt().AsTime().Equal(at) || r.GetCategory() != commonpb.PolicyCategory_POLICY_CATEGORY_HARASSMENT || r.GetReason() != "重複騷擾其他買家" {
 		t.Fatalf("restriction = %v", r)
 	}
-	if !slices.Equal(e.m.measureCalls, []uuid.UUID{measureID}) {
+	if !slices.Equal(e.m.measureCalls, []ids.MeasureID{measureID}) {
 		t.Fatalf("讀的措施 = %v，預期受限紀錄指向的那一筆", e.m.measureCalls)
 	}
 }

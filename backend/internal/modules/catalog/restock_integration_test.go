@@ -621,7 +621,7 @@ func TestRestockDoesNotNotifyProductUnderTakedown(t *testing.T) {
 	f.wait(sku)
 	f.arm(sku)
 
-	measureID := uuid.NewV7()
+	measureID := ids.New[ids.MeasureID](uuid.NewV7)
 	if err := f.d.InTx(f.ct, func(ctx context.Context) error {
 		return f.m.product.ApplyTakedown(ctx, measureID, []ids.ProductID{p.ID})
 	}); err != nil {

@@ -75,15 +75,15 @@ VALUES (
 `
 
 type InsertMatchEventParams struct {
-	ID               uuid.UUID
+	ID               ids.MatchEventID
 	CreatedAt        time.Time
 	ContentKind      string
 	ContentID        uuid.UUID
 	ContentIdentity  string
 	OwnerAccountID   ids.AccountID
-	BankEntryID      uuid.UUID
-	EntryMeasureID   uuid.UUID
-	RootMeasureID    uuid.UUID
+	BankEntryID      ids.BankEntryID
+	EntryMeasureID   ids.MeasureID
+	RootMeasureID    ids.MeasureID
 	EntryContentKind string
 	EntryContentID   uuid.UUID
 	PdqDistance      int16
@@ -120,7 +120,7 @@ FROM contentmatch.match_events
 WHERE id = $1
 `
 
-func (q *Queries) MatchEventByID(ctx context.Context, id uuid.UUID) (ContentmatchMatchEvent, error) {
+func (q *Queries) MatchEventByID(ctx context.Context, id ids.MatchEventID) (ContentmatchMatchEvent, error) {
 	row := q.db.QueryRow(ctx, matchEventByID, id)
 	var i ContentmatchMatchEvent
 	err := row.Scan(
@@ -151,7 +151,7 @@ WHERE entry_measure_id = $1
 ORDER BY created_at, id
 `
 
-func (q *Queries) MatchEventsByEntryMeasure(ctx context.Context, entryMeasureID uuid.UUID) ([]ContentmatchMatchEvent, error) {
+func (q *Queries) MatchEventsByEntryMeasure(ctx context.Context, entryMeasureID ids.MeasureID) ([]ContentmatchMatchEvent, error) {
 	rows, err := q.db.Query(ctx, matchEventsByEntryMeasure, entryMeasureID)
 	if err != nil {
 		return nil, err

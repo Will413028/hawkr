@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"slices"
 	"time"
-	"uuid"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
@@ -20,13 +19,13 @@ import (
 )
 
 type ExpiryArgs struct {
-	MeasureID uuid.UUID `json:"measure_id"`
-	EndsAt    time.Time `json:"ends_at"`
+	MeasureID ids.MeasureID `json:"measure_id"`
+	EndsAt    time.Time     `json:"ends_at"`
 }
 
 func (ExpiryArgs) Kind() string { return "seller.measure_expiry" }
 
-func ScheduleExpiry(ctx context.Context, enqueuer jobs.Enqueuer, measureID uuid.UUID, endsAt time.Time) error {
+func ScheduleExpiry(ctx context.Context, enqueuer jobs.Enqueuer, measureID ids.MeasureID, endsAt time.Time) error {
 	return enqueuer.Enqueue(ctx, ExpiryArgs{MeasureID: measureID, EndsAt: endsAt.UTC()}, &river.InsertOpts{
 		ScheduledAt: endsAt,
 		UniqueOpts:  river.UniqueOpts{ByArgs: true},
@@ -39,7 +38,7 @@ var reconcileIdentityHolds = retention.Policy[identitySnapshots]{
 	Stores:   func(o identitySnapshots) []ids.StoreID { return o.storeIDs },
 }
 
-func (s *Service) Expire(ctx context.Context, measureID uuid.UUID, endsAt time.Time) error {
+func (s *Service) Expire(ctx context.Context, measureID ids.MeasureID, endsAt time.Time) error {
 	accountID, err := store.New(s.d.DB.Conn(ctx)).RestrictionAccount(ctx, store.RestrictionAccountParams{SourceKind: string(model.RestrictionFromMeasure), SourceID: measureID.String()})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil

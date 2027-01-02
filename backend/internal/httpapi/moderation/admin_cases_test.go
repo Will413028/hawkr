@@ -10,6 +10,7 @@ import (
 	"uuid"
 
 	modsharedpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
@@ -102,7 +103,7 @@ func TestCaseWorkFieldPathsExistInTheRequests(t *testing.T) {
 func TestMarkReportSetsOrClearsTheMarkWithTheEtag(t *testing.T) {
 	f := &fakeWork{}
 	h := &Admin{work: f}
-	id := uuid.NewV7()
+	id := ids.New[ids.ReportID](uuid.NewV7)
 	mark := func(change *adminpb.MarkReportRequest) error {
 		change.ReportId, change.Etag = id.String(), "4"
 		_, err := h.MarkReport(adminCtx(idfixture.Admin(42)), connect.NewRequest(change))
@@ -137,7 +138,7 @@ func TestChangeCaseSeverityAndNotesUseTheCallingAdmin(t *testing.T) {
 	cursor := &moderation.NoteCursor{CreatedAt: time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC), ID: uuid.NewV7()}
 	f := &fakeWork{notePage: moderation.NotePage{Items: []moderation.GovernanceNote{{ID: uuid.NewV7(), AdminID: idfixture.Admin(7), Body: "改嚴重度"}}, Next: cursor}}
 	h := &Admin{work: f}
-	id := uuid.NewV7()
+	id := ids.New[ids.CaseID](uuid.NewV7)
 	if _, err := h.ChangeCaseSeverity(adminCtx(idfixture.Admin(42)), connect.NewRequest(&adminpb.ChangeCaseSeverityRequest{
 		Id: id.String(), Severity: modsharedpb.ViolationSeverity_VIOLATION_SEVERITY_LOW, Note: "事實更清楚", Etag: "8",
 	})); err != nil {
@@ -173,7 +174,7 @@ func TestChangeCaseSeverityAndNotesUseTheCallingAdmin(t *testing.T) {
 func TestCreateCaseInquiryMapsTheInput(t *testing.T) {
 	f := &fakeWork{}
 	h := &Admin{work: f}
-	caseID, requestID := uuid.NewV7(), uuid.NewV4()
+	caseID, requestID := ids.New[ids.CaseID](uuid.NewV7), uuid.NewV4()
 	due := time.Date(2026, 11, 9, 0, 0, 0, 0, time.UTC)
 	if _, err := h.CreateCaseInquiry(adminCtx(idfixture.Admin(42)), connect.NewRequest(&adminpb.CreateCaseInquiryRequest{
 		CaseId: caseID.String(), Kind: adminpb.CaseInquiryKind_CASE_INQUIRY_KIND_EXPLANATION, Message: "請說明", DueTime: timestamppb.New(due), RequestId: requestID.String(),
@@ -199,10 +200,10 @@ func TestCreateCaseInquiryMapsTheInput(t *testing.T) {
 }
 
 func TestCaseInquiryListRecordAndWithdraw(t *testing.T) {
-	cursor := &moderation.InquiryCursor{CreatedAt: time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC), ID: uuid.NewV7()}
+	cursor := &moderation.InquiryCursor{CreatedAt: time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC), ID: ids.New[ids.CaseInquiryID](uuid.NewV7)}
 	f := &fakeWork{page: moderation.AdminInquiryPage{Items: []moderation.AdminInquiry{{}}, Next: cursor}}
 	h := &Admin{work: f}
-	caseID, id := uuid.NewV7(), uuid.NewV7()
+	caseID, id := ids.New[ids.CaseID](uuid.NewV7), ids.New[ids.CaseInquiryID](uuid.NewV7)
 	req := &adminpb.ListCaseInquiriesRequest{CaseId: caseID.String(), PageSize: 2}
 	got, err := h.ListCaseInquiries(adminCtx(idfixture.Admin(1)), connect.NewRequest(req))
 	if err != nil || f.list.CaseID != caseID || f.list.PageSize != 2 || f.list.After != nil || len(got.Msg.GetInquiries()) != 1 {

@@ -45,7 +45,7 @@ ON CONFLICT (measure_id) DO NOTHING
 `
 
 type InsertAccountSuspensionParams struct {
-	MeasureID uuid.UUID
+	MeasureID ids.MeasureID
 	AccountID ids.AccountID
 	Now       time.Time
 	EndsAt    *time.Time
@@ -72,7 +72,7 @@ WHERE measure_id = $2 AND account_id = $3 AND released_at IS NULL
 
 type ReleaseAccountSuspensionParams struct {
 	Now       time.Time
-	MeasureID uuid.UUID
+	MeasureID ids.MeasureID
 	AccountID ids.AccountID
 }
 
@@ -111,7 +111,7 @@ WHERE measure_id = $2 AND account_id = $3 AND released_at IS NULL
 
 type RescheduleAccountSuspensionParams struct {
 	EndsAt    *time.Time
-	MeasureID uuid.UUID
+	MeasureID ids.MeasureID
 	AccountID ids.AccountID
 }
 

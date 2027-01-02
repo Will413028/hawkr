@@ -65,7 +65,7 @@ func (f *fixture) contentTakedownInput(storeID ids.StoreID, refs ...contentkind.
 	}
 }
 
-func (f *fixture) takeDown(t *testing.T, storeID ids.StoreID, refs ...contentkind.ContentRef) uuid.UUID {
+func (f *fixture) takeDown(t *testing.T, storeID ids.StoreID, refs ...contentkind.ContentRef) ids.MeasureID {
 	t.Helper()
 	return mustV[CreateMeasureResult](t)(f.module.CreateMeasure(context.Background(), f.contentTakedownInput(storeID, refs...))).Measure.ID
 }
@@ -101,7 +101,7 @@ func (w *repostWorld) repost(hash pdq.Hash) social.Post {
 func (w *repostWorld) screen(id uuid.UUID) {
 	w.tt.Helper()
 	ctx := context.Background()
-	hit, err := w.social.MatchContent(ctx, id, uuid.Nil())
+	hit, err := w.social.MatchContent(ctx, contentkind.ContentRef{Kind: contentkind.Post, ID: id}, ids.MeasureID{})
 	must(w.tt, err)
 	if !hit.Found {
 		return
@@ -111,7 +111,7 @@ func (w *repostWorld) screen(id uuid.UUID) {
 		if err != nil || !enforced {
 			return err
 		}
-		evidence, current, err := w.social.FreezeMatched(ctx, id, hit.Identity)
+		evidence, current, err := w.social.FreezeMatched(ctx, contentkind.ContentRef{Kind: contentkind.Post, ID: id}, hit.Identity)
 		if err != nil || !current {
 			return err
 		}
@@ -123,14 +123,14 @@ func (w *repostWorld) screen(id uuid.UUID) {
 	}))
 }
 
-func (w *repostWorld) openReview(postID uuid.UUID) (reviewID uuid.UUID, version int64, snapshotID *uuid.UUID) {
+func (w *repostWorld) openReview(postID uuid.UUID) (reviewID ids.MatchReviewID, version int64, snapshotID *uuid.UUID) {
 	w.tt.Helper()
 	must(w.tt, w.db.Conn(context.Background()).QueryRow(context.Background(),
 		`SELECT id, version, evidence_snapshot_id FROM moderation.match_reviews WHERE content_kind = 'POST' AND content_id = $1 AND status = 'OPEN'`, postID).Scan(&reviewID, &version, &snapshotID))
 	return reviewID, version, snapshotID
 }
 
-func (w *repostWorld) resolve(reviewID uuid.UUID, version int64, decision MatchReviewDecision) {
+func (w *repostWorld) resolve(reviewID ids.MatchReviewID, version int64, decision MatchReviewDecision) {
 	w.tt.Helper()
 	in := ResolveMatchReviewInput{
 		Actor: adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "test.match_review.resolve"}, ReviewID: reviewID, ExpectedVersion: version, Decision: decision,
@@ -244,9 +244,9 @@ func TestReviewReopenedByARevocationStaysOpenUntilItsOwnTakedownIsRevoked(t *tes
 	if got := held(); got != 0 {
 		t.Fatalf("確認後仍保全 %d 筆", got)
 	}
-	var childMeasure uuid.UUID
+	var childMeasure ids.MeasureID
 	must(t, w.db.Conn(ctx).QueryRow(ctx, `SELECT measure_id FROM social.content_takedowns WHERE post_id = $1`, child.ID).Scan(&childMeasure))
-	revoke := func(measureID uuid.UUID) {
+	revoke := func(measureID ids.MeasureID) {
 		t.Helper()
 		current, err := w.module.CurrentMeasure(ctx, measureID)
 		must(t, err)
@@ -302,7 +302,7 @@ func TestConfirmingReviewRegistersFrozenPDQEvenAfterImageChangeOrDeletion(t *tes
 			reviewID, version, snapshotID := w.openReview(p.ID)
 			mutate(w, p)
 			w.resolve(reviewID, version, MatchReviewConfirm)
-			var measureID uuid.UUID
+			var measureID ids.MeasureID
 			var evidence *uuid.UUID
 			must(t, w.db.Conn(context.Background()).QueryRow(context.Background(),
 				`SELECT c.measure_id, c.evidence_snapshot_id FROM moderation.measure_contents c JOIN moderation.measures m ON m.id = c.measure_id WHERE c.content_kind = 'POST' AND c.content_id = $1 AND m.status = 'ENFORCED'`, p.ID).Scan(&measureID, &evidence))

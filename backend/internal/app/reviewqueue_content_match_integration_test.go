@@ -11,6 +11,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/reviewqueue"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/shippingfixture"
@@ -37,11 +38,11 @@ func TestContentMatchReviewsIncludeOverdueRowsAndExcludeClosedRows(t *testing.T)
 		Takedown:  &moderation.ContentTakedown{Contents: []moderation.TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}}}},
 	})
 	reviewQueueMust(t, err)
-	ids := []uuid.UUID{uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()}
+	reviewIDs := []ids.MatchReviewID{ids.New[ids.MatchReviewID](uuid.NewV7), ids.New[ids.MatchReviewID](uuid.NewV7), ids.New[ids.MatchReviewID](uuid.NewV7), ids.New[ids.MatchReviewID](uuid.NewV7), ids.New[ids.MatchReviewID](uuid.NewV7)}
 	contentIDs := []uuid.UUID{uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()}
 	statuses := []string{"OPEN", "OPEN", "CONFIRMED", "RELEASED", "VOIDED"}
 	now := reviewQueueBase.Add(time.Hour)
-	for i, id := range ids {
+	for i, id := range reviewIDs {
 		var measureID any
 		var adminID, systemCause any
 		var closedAt any
@@ -80,8 +81,8 @@ VALUES ($1, $2, $3, $4, $5, 'POST', $6, $7, $8, 1, $9, $10, $9, $9, $11, $12, $1
 		byID[item.ItemID] = item
 	}
 	for _, index := range []int{0, 1} {
-		item, ok := byID[ids[index].String()]
-		if !ok || item.MatchReviewID == nil || *item.MatchReviewID != ids[index] || item.StoreID == nil || *item.StoreID != storeID ||
+		item, ok := byID[reviewIDs[index].String()]
+		if !ok || item.MatchReviewID == nil || *item.MatchReviewID != reviewIDs[index] || item.StoreID == nil || *item.StoreID != storeID ||
 			item.StoreName != "" || (index == 0 && (item.MeasureID == nil || *item.MeasureID != root.Measure.ID)) ||
 			(index == 1 && (item.MeasureID != nil || item.Due.After(now))) {
 			t.Fatalf("content-match queue item %d = %+v", index, item)
@@ -89,7 +90,7 @@ VALUES ($1, $2, $3, $4, $5, 'POST', $6, $7, $8, 1, $9, $10, $9, $9, $11, $12, $1
 	}
 	for _, index := range []int{2, 3, 4} {
 		for _, item := range items {
-			if item.ItemID == ids[index].String() {
+			if item.ItemID == reviewIDs[index].String() {
 				t.Fatalf("closed %s review appeared in queue: %+v", statuses[index], item)
 			}
 		}

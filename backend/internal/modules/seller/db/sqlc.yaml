@@ -106,10 +106,18 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "StoreID"
+          - column: "seller.store_closing_reasons.source_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "MeasureID"
           - column: "seller.store_closing_reasons.store_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "StoreID"
+          - column: "seller.store_closure_reasons.source_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "MeasureID"
           - column: "seller.store_closure_reasons.store_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"

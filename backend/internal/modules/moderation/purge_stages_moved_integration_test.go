@@ -30,7 +30,7 @@ func TestStoreRetirementVoidsMatchReviewPublishesEventAndReleasesHold(t *testing
 	f.content.onOpen = append(f.content.onOpen, func(eventCtx context.Context, event contentaction.ReviewOpening) error {
 		event.EvidenceSnapshots[content] = contentkind.EvidenceSnapshotRef{OwnerKind: contentkind.EvidenceOwnerSocial, SnapshotID: snapshotID}
 		return registry.Place(eventCtx, preservation.OwnerSocial, snapshotID,
-			preservation.Holder{Kind: preservation.HolderMatchReview, ID: event.ReviewID})
+			preservation.Holder{Kind: preservation.HolderMatchReview, ID: event.ReviewID.UUID()})
 	})
 	assessed, err := f.assessMatch(t, AssessRepostInput{Identity: "identity",
 		StoreID: target.StoreID, Content: content, Candidate: candidate, PDQDistance: 30, TitleJaccard: 0.5,

@@ -60,6 +60,10 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AccountID"
+          - column: "seller.pub_bank_account_hit.source_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "MeasureID"
           - column: "seller.pub_bank_account_hit.store_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -76,6 +80,41 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AccountID"
+              pointer: true
+          - column: "seller.pub_review_item.authority_order_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AuthorityOrderID"
+              pointer: true
+          - column: "seller.pub_review_item.case_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "CaseID"
+              pointer: true
+          - column: "seller.pub_review_item.inquiry_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "CaseInquiryID"
+              pointer: true
+          - column: "seller.pub_review_item.match_review_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "MatchReviewID"
+              pointer: true
+          - column: "seller.pub_review_item.measure_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "MeasureID"
+              pointer: true
+          - column: "seller.pub_review_item.report_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ReportID"
+              pointer: true
+          - column: "seller.pub_review_item.request_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "MeasureRequestID"
               pointer: true
           - column: "seller.pub_review_item.store_id"
             go_type:

@@ -99,25 +99,25 @@ func TestEveryOwnerEnumValueRenders(t *testing.T) {
 	id := uuid.MustParse("0190a000-0000-7000-8000-000000000002")
 	for _, l := range []uitext.Locale{uitext.ZhTW, uitext.EN} {
 		for _, k := range []moderation.MeasureKind{moderation.MeasureWarning, moderation.MeasureTermination} {
-			if err := render(t, "store_measure_issued", registry.StoreMeasureIssuedParams{StoreID: idfixture.Store(1), MeasureID: id, Kind: string(k), OccurredAt: at}, l); err != nil {
+			if err := render(t, "store_measure_issued", registry.StoreMeasureIssuedParams{StoreID: idfixture.Store(1), MeasureID: ids.From[ids.MeasureID](id), Kind: string(k), OccurredAt: at}, l); err != nil {
 				t.Errorf("措施 %s/%s：%v", k, l, err)
 			}
 		}
 		for _, k := range moderation.RequestKindValues() {
 			for _, o := range []moderation.RequestState{moderation.RequestAccepted, moderation.RequestRejected} {
-				p := registry.StoreMeasureRequestDecidedParams{StoreID: idfixture.Store(1), MeasureID: id, RequestID: id, RequestKind: string(k), Outcome: string(o), OccurredAt: at}
+				p := registry.StoreMeasureRequestDecidedParams{StoreID: idfixture.Store(1), MeasureID: ids.From[ids.MeasureID](id), RequestID: ids.From[ids.MeasureRequestID](id), RequestKind: string(k), Outcome: string(o), OccurredAt: at}
 				if err := render(t, "store_measure_request_decided", p, l); err != nil {
 					t.Errorf("請求 %s/%s/%s：%v", k, o, l, err)
 				}
 			}
 		}
 		for _, k := range moderation.InquiryKindValues() {
-			if err := render(t, "store_case_inquiry", registry.StoreCaseInquiryParams{StoreID: idfixture.Store(1), InquiryID: id, Kind: string(k), DueAt: at, OccurredAt: at}, l); err != nil {
+			if err := render(t, "store_case_inquiry", registry.StoreCaseInquiryParams{StoreID: idfixture.Store(1), InquiryID: ids.From[ids.CaseInquiryID](id), Kind: string(k), DueAt: at, OccurredAt: at}, l); err != nil {
 				t.Errorf("詢問 %s/%s：%v", k, l, err)
 			}
 		}
 		for _, o := range []string{registry.ReportOutcomeActionTaken, registry.ReportOutcomeNoViolation, registry.ReportOutcomeInsufficient, registry.ReportOutcomeDuplicate, registry.ReportOutcomeAbusive} {
-			p := registry.ReportResolvedParams{ReportID: id, BuyerID: idfixture.Buyer(1), Outcome: o, OccurredAt: at}
+			p := registry.ReportResolvedParams{ReportID: ids.From[ids.ReportID](id), BuyerID: idfixture.Buyer(1), Outcome: o, OccurredAt: at}
 			if o == registry.ReportOutcomeDuplicate || o == registry.ReportOutcomeAbusive {
 				p.CaseOutcome = registry.ReportOutcomeActionTaken
 			}
@@ -129,7 +129,7 @@ func TestEveryOwnerEnumValueRenders(t *testing.T) {
 }
 
 func TestMeasureCreatedIntentPicksTheTypeByKind(t *testing.T) {
-	id := uuid.MustParse("0190a000-0000-7000-8000-000000000002")
+	id := ids.MustParse[ids.MeasureID]("0190a000-0000-7000-8000-000000000002")
 	e := moderation.MeasureCreated{MeasureID: id, StoreID: idfixture.Store(11), Kind: moderation.MeasureWarning}
 	if name, _, ok := measureCreatedIntent(e); !ok || name != "store_measure_issued" {
 		t.Errorf("警告：%q %v", name, ok)
@@ -152,8 +152,8 @@ func TestMeasureCreatedIntentPicksTheTypeByKind(t *testing.T) {
 }
 
 func TestRequestDecidedIntentRegistersEveryDecisionAsRequestDecided(t *testing.T) {
-	id := uuid.MustParse("0190a000-0000-7000-8000-000000000002")
-	req := uuid.MustParse("0190a000-0000-7000-8000-000000000003")
+	id := ids.MustParse[ids.MeasureID]("0190a000-0000-7000-8000-000000000002")
+	req := ids.MustParse[ids.MeasureRequestID]("0190a000-0000-7000-8000-000000000003")
 	for _, kind := range moderation.RequestKindValues() {
 		for _, outcome := range []moderation.RequestState{moderation.RequestAccepted, moderation.RequestRejected} {
 			name, params, err := requestDecidedIntent(moderation.MeasureRequestDecided{MeasureID: id, RequestID: req, Kind: kind, Outcome: outcome, StoreID: idfixture.Store(11)})
@@ -180,10 +180,10 @@ func TestMeasureRevokedAndEndedSkipTheAcceptedRequestDisposition(t *testing.T) {
 			t.Errorf("撤銷原因 %s：notified=%v", r, got)
 		}
 	}
-	if measureRevokedNotified(moderation.MeasureRevoked{Reason: moderation.RevokeAdminCorrection, ReplacedByMeasureID: uuid.MustParse("0190a000-0000-7000-8000-000000000004")}) {
+	if measureRevokedNotified(moderation.MeasureRevoked{Reason: moderation.RevokeAdminCorrection, ReplacedByMeasureID: ids.MustParse[ids.MeasureID]("0190a000-0000-7000-8000-000000000004")}) {
 		t.Error("被新處分取代不是解除，不發措施已撤銷")
 	}
-	if measureEndedNotified(moderation.MeasureEnded{RequestID: uuid.MustParse("0190a000-0000-7000-8000-000000000003")}) {
+	if measureEndedNotified(moderation.MeasureEnded{RequestID: ids.MustParse[ids.MeasureRequestID]("0190a000-0000-7000-8000-000000000003")}) {
 		t.Error("接受解除請求的結束不另發")
 	}
 	if !measureEndedNotified(moderation.MeasureEnded{}) {
@@ -192,7 +192,7 @@ func TestMeasureRevokedAndEndedSkipTheAcceptedRequestDisposition(t *testing.T) {
 }
 
 func TestReportMarkedInsufficientNoticeSplitsBuyerAndStoreReporters(t *testing.T) {
-	id := uuid.MustParse("0190a000-0000-7000-8000-000000000004")
+	id := ids.MustParse[ids.ReportID]("0190a000-0000-7000-8000-000000000004")
 	for want, got := range map[string][2]uuid.UUID{"report_insufficient": {idfixture.Buyer(7).UUID(), uuid.Nil()}, "store_report_insufficient": {uuid.Nil(), idfixture.Store(7).UUID()}} {
 		if name, err := reporterNotice(id, ids.From[ids.BuyerID](got[0]), ids.From[ids.StoreID](got[1]), "report_insufficient", "store_report_insufficient"); err != nil || name != want {
 			t.Errorf("%s：%q %v", want, name, err)
@@ -201,7 +201,7 @@ func TestReportMarkedInsufficientNoticeSplitsBuyerAndStoreReporters(t *testing.T
 }
 
 func TestModerationReportReceivedIntentSplitsBuyerAndStoreReporters(t *testing.T) {
-	id := uuid.MustParse("0190a000-0000-7000-8000-000000000004")
+	id := ids.MustParse[ids.ReportID]("0190a000-0000-7000-8000-000000000004")
 	if name, _, err := moderationReportReceivedIntent(moderation.ReportReceived{ReportID: id, ReporterBuyerID: idfixture.Buyer(7)}); err != nil || name != "report_received" {
 		t.Errorf("買家：%q %v", name, err)
 	}
@@ -269,7 +269,7 @@ func TestBuyerMeasureEndedCauseIsPartOfTheNoticeKey(t *testing.T) {
 	if !ok {
 		t.Fatal("沒有這個通知種類")
 	}
-	measure := uuid.NewV7()
+	measure := ids.New[ids.MeasureID](uuid.NewV7)
 	key := func(cause string) string {
 		raw, err := json.Marshal(registry.BuyerMeasureEndedParams{MeasureID: measure, Kind: registry.BuyerMeasureRestriction, Cause: cause, OccurredAt: time.Now()})
 		if err != nil {

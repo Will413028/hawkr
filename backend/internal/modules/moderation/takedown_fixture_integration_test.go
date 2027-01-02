@@ -25,10 +25,10 @@ const (
 	reviewTakedownRows = "SELECT count(*) FROM review.content_takedowns WHERE review_id = $1 AND content_kind = 'REVIEW'"
 )
 
-func (f *fixture) takenDown(t *testing.T, kind contentkind.Kind, id uuid.UUID, authorBuyerID ids.BuyerID) uuid.UUID {
+func (f *fixture) takenDown(t *testing.T, kind contentkind.Kind, id uuid.UUID, authorBuyerID ids.BuyerID) ids.MeasureID {
 	t.Helper()
 	ctx := context.Background()
-	takedown := contentaction.Takedown{MeasureID: uuid.NewV7(), BuyerID: authorBuyerID, OccurredAt: f.clock(), Contents: []contentkind.ContentRef{{Kind: kind, ID: id}}}
+	takedown := contentaction.Takedown{MeasureID: ids.New[ids.MeasureID](uuid.NewV7), BuyerID: authorBuyerID, OccurredAt: f.clock(), Contents: []contentkind.ContentRef{{Kind: kind, ID: id}}}
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
 		var err error
 		switch kind {
@@ -46,9 +46,9 @@ func (f *fixture) takenDown(t *testing.T, kind contentkind.Kind, id uuid.UUID, a
 	return takedown.MeasureID
 }
 
-func (f *fixture) takedownOf(t *testing.T, contentID uuid.UUID) uuid.UUID {
+func (f *fixture) takedownOf(t *testing.T, contentID uuid.UUID) ids.MeasureID {
 	t.Helper()
-	var id uuid.UUID
+	var id ids.MeasureID
 	if err := f.db.Conn(context.Background()).QueryRow(context.Background(), `SELECT m.id FROM moderation.measures m
 		JOIN moderation.measure_contents c ON c.measure_id = m.id
 		WHERE c.content_id = $1 AND m.kind = 'CONTENT_TAKEDOWN' AND m.status = 'ENFORCED'`, contentID).Scan(&id); err != nil {
@@ -57,7 +57,7 @@ func (f *fixture) takedownOf(t *testing.T, contentID uuid.UUID) uuid.UUID {
 	return id
 }
 
-func (f *fixture) liftBuyerTakedown(measureID uuid.UUID) error {
+func (f *fixture) liftBuyerTakedown(measureID ids.MeasureID) error {
 	ctx := context.Background()
 	m, err := f.module.BuyerMeasure(ctx, measureID)
 	if err != nil {
@@ -69,7 +69,7 @@ func (f *fixture) liftBuyerTakedown(measureID uuid.UUID) error {
 	return err
 }
 
-func (f *fixture) reverse(caseID uuid.UUID) (CaseDetail, error) {
+func (f *fixture) reverse(caseID ids.CaseID) (CaseDetail, error) {
 	ctx := context.Background()
 	d, err := f.module.Case(ctx, caseID)
 	if err != nil {

@@ -548,7 +548,7 @@ func TestSuspensionEndsSessionsAndTheNextLoginSeesTheSuspension(t *testing.T) {
 	}
 	second := f.loginAs(t, link, ClientApp)
 
-	in := SuspendInput{MeasureID: uuid.New(), AccountID: res.AccountID, At: f.now}
+	in := SuspendInput{MeasureID: ids.New[ids.MeasureID](uuid.New), AccountID: res.AccountID, At: f.now}
 	for range 2 {
 		if err := f.m.SuspendAccount(ctx, in); err != nil {
 			t.Fatal(err)
@@ -568,7 +568,7 @@ func TestSuspensionEndsSessionsAndTheNextLoginSeesTheSuspension(t *testing.T) {
 		t.Fatalf("重複停權 = %v", err)
 	}
 	f.authenticated(t, again.Token)
-	if err := f.m.SuspendAccount(ctx, SuspendInput{MeasureID: uuid.New(), AccountID: res.AccountID, At: f.now}); err != nil {
+	if err := f.m.SuspendAccount(ctx, SuspendInput{MeasureID: ids.New[ids.MeasureID](uuid.New), AccountID: res.AccountID, At: f.now}); err != nil {
 		t.Fatalf("第二筆停權 = %v", err)
 	}
 	f.authenticated(t, again.Token)
@@ -580,7 +580,7 @@ func TestSuspensionAndSessionDeletionAreAtomic(t *testing.T) {
 	ctx := context.Background()
 	res := f.loginAs(t, googleAlice, ClientWeb)
 	f.failOn(t, "DELETE", "sessions")
-	if err := f.m.SuspendAccount(ctx, SuspendInput{MeasureID: uuid.New(), AccountID: res.AccountID, At: f.now}); err == nil {
+	if err := f.m.SuspendAccount(ctx, SuspendInput{MeasureID: ids.New[ids.MeasureID](uuid.New), AccountID: res.AccountID, At: f.now}); err == nil {
 		t.Fatal("刪 session 失敗時停權要失敗")
 	}
 	if f.suspendedAt(t, res.AccountID) {

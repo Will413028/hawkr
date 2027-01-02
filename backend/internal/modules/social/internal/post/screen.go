@@ -21,7 +21,7 @@ import (
 )
 
 type Matcher interface {
-	Match(context.Context, contentmatch.Content, uuid.UUID, ...uuid.UUID) (contentmatch.MatchHit, bool, error)
+	Match(context.Context, contentmatch.Content, ids.MeasureID, ...ids.BankEntryID) (contentmatch.MatchHit, bool, error)
 	MatchesHigh(context.Context, contentmatch.Content) (bool, error)
 }
 
@@ -29,7 +29,7 @@ type FingerprintReader interface {
 	ImageFingerprints(context.Context, db.DBTX, []ids.AssetID) (map[ids.AssetID]media.ImageFingerprint, error)
 }
 
-func (s *Service) MatchContent(ctx context.Context, postID, onlyMeasureID uuid.UUID, excluded ...uuid.UUID) (contentmatch.ContentHit, error) {
+func (s *Service) MatchContent(ctx context.Context, postID uuid.UUID, onlyMeasureID ids.MeasureID, excluded ...ids.BankEntryID) (contentmatch.ContentHit, error) {
 	row, err := s.q(ctx).GetPost(ctx, postID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return contentmatch.ContentHit{}, nil

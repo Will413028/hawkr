@@ -257,7 +257,7 @@ func TestSuspendedAccountStillAuthenticatesAndCarriesTheSuspensionTime(t *testin
 	if a, err := f.authenticate(t, "user_1"); err != nil || a.SuspendedAt != nil {
 		t.Fatalf("未停權的帳號 = %+v, %v", a, err)
 	}
-	in := SuspendInput{MeasureID: uuid.New(), AccountID: id, At: f.now}
+	in := SuspendInput{MeasureID: ids.New[ids.MeasureID](uuid.New), AccountID: id, At: f.now}
 	for range 2 {
 		if err := f.m.SuspendAccount(ctx, in); err != nil {
 			t.Fatal(err)

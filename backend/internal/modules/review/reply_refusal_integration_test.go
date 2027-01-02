@@ -23,7 +23,7 @@ import (
 func (f *fixture) replyTakedown(t *testing.T, storeID ids.StoreID, reviewID uuid.UUID) contentaction.Takedown {
 	t.Helper()
 	return contentaction.Takedown{
-		MeasureID: uuid.NewV7(), StoreID: storeID, AccountID: f.store(t, storeID).AccountID, PrimaryCategory: policy.Spam, OccurredAt: f.clock(),
+		MeasureID: ids.New[ids.MeasureID](uuid.NewV7), StoreID: storeID, AccountID: f.store(t, storeID).AccountID, PrimaryCategory: policy.Spam, OccurredAt: f.clock(),
 		Contents: []contentkind.ContentRef{{Kind: contentkind.ReviewReply, ID: reviewID}}, EvidenceSnapshots: make(map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef),
 	}
 }

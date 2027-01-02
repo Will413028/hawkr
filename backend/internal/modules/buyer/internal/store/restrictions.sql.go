@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
-	"uuid"
 )
 
 const currentRestriction = `-- name: CurrentRestriction :one
@@ -27,7 +26,7 @@ type CurrentRestrictionParams struct {
 }
 
 type CurrentRestrictionRow struct {
-	MeasureID    uuid.UUID
+	MeasureID    ids.MeasureID
 	RestrictedAt time.Time
 }
 
@@ -45,7 +44,7 @@ ON CONFLICT (measure_id) DO NOTHING
 `
 
 type InsertRestrictionParams struct {
-	MeasureID uuid.UUID
+	MeasureID ids.MeasureID
 	BuyerID   ids.BuyerID
 	Now       time.Time
 	EndsAt    *time.Time
@@ -127,7 +126,7 @@ WHERE measure_id = $2 AND buyer_id = $3 AND released_at IS NULL
 
 type ReleaseRestrictionParams struct {
 	Now       time.Time
-	MeasureID uuid.UUID
+	MeasureID ids.MeasureID
 	BuyerID   ids.BuyerID
 }
 
@@ -147,7 +146,7 @@ WHERE measure_id = $2 AND buyer_id = $3 AND released_at IS NULL
 
 type RescheduleRestrictionParams struct {
 	EndsAt    *time.Time
-	MeasureID uuid.UUID
+	MeasureID ids.MeasureID
 	BuyerID   ids.BuyerID
 }
 

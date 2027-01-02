@@ -110,15 +110,15 @@ func (s *Service) markTakedowns(ctx context.Context, posts []model.Post) error {
 	if len(posts) == 0 {
 		return nil
 	}
-	ids := make([]uuid.UUID, len(posts))
+	postIDs := make([]uuid.UUID, len(posts))
 	for i, p := range posts {
-		ids[i] = p.ID
+		postIDs[i] = p.ID
 	}
-	rows, err := s.q(ctx).TakedownMeasuresOfPosts(ctx, ids)
+	rows, err := s.q(ctx).TakedownMeasuresOfPosts(ctx, postIDs)
 	if err != nil {
 		return fmt.Errorf("social：讀取貼文的下架措施：%w", err)
 	}
-	byPost := make(map[uuid.UUID]uuid.UUID, len(rows))
+	byPost := make(map[uuid.UUID]ids.MeasureID, len(rows))
 	for _, r := range rows {
 		byPost[*r.PostID] = r.MeasureID
 	}

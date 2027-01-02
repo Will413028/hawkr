@@ -7,7 +7,6 @@ import (
 	"slices"
 	"testing"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -16,17 +15,20 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
-func (f *fixture) caseIDs(t *testing.T, filter CaseFilter, size int32) []uuid.UUID {
+func (f *fixture) caseIDs(t *testing.T, filter CaseFilter, size int32) []ids.CaseID {
 	t.Helper()
-	var ids []uuid.UUID
+	var ids []ids.CaseID
 	for _, c := range f.allUnifiedCases(t, filter, size) {
 		ids = append(ids, c.ID)
 	}
 	return ids
 }
 
-func sameIDSet(got, want []uuid.UUID) bool {
-	compare := func(a, b uuid.UUID) int { return slices.Compare(a[:], b[:]) }
+func sameIDSet[I interface {
+	comparable
+	Compare(I) int
+}](got, want []I) bool {
+	compare := func(a, b I) int { return a.Compare(b) }
 	got, want = slices.Clone(got), slices.Clone(want)
 	slices.SortFunc(got, compare)
 	slices.SortFunc(want, compare)
@@ -59,13 +61,13 @@ func TestCasesFilterByEveryReportsCategoryAndBySeverity(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
 		filter CaseFilter
-		want   []uuid.UUID
+		want   []ids.CaseID
 	}{
-		{"第二筆檢舉的類別", CaseFilter{Categories: []policy.Category{policy.Harassment}}, []uuid.UUID{comment.ID}},
-		{"共同的類別", CaseFilter{Categories: []policy.Category{policy.Spam}}, []uuid.UUID{comment.ID, post.ID}},
-		{"多個類別是或", CaseFilter{Categories: []policy.Category{policy.Harassment, policy.Spam}}, []uuid.UUID{comment.ID, post.ID}},
-		{"類別與嚴重度是且", CaseFilter{Categories: []policy.Category{policy.Spam}, Severities: []policy.Severity{policy.SeverityLow}}, []uuid.UUID{post.ID}},
-		{"多個嚴重度", CaseFilter{Severities: []policy.Severity{policy.SeverityLow, policy.SeverityHigh}}, []uuid.UUID{comment.ID, post.ID}},
+		{"第二筆檢舉的類別", CaseFilter{Categories: []policy.Category{policy.Harassment}}, []ids.CaseID{comment.ID}},
+		{"共同的類別", CaseFilter{Categories: []policy.Category{policy.Spam}}, []ids.CaseID{comment.ID, post.ID}},
+		{"多個類別是或", CaseFilter{Categories: []policy.Category{policy.Harassment, policy.Spam}}, []ids.CaseID{comment.ID, post.ID}},
+		{"類別與嚴重度是且", CaseFilter{Categories: []policy.Category{policy.Spam}, Severities: []policy.Severity{policy.SeverityLow}}, []ids.CaseID{post.ID}},
+		{"多個嚴重度", CaseFilter{Severities: []policy.Severity{policy.SeverityLow, policy.SeverityHigh}}, []ids.CaseID{comment.ID, post.ID}},
 		{"沒有符合的", CaseFilter{Categories: []policy.Category{policy.Fraud}}, nil},
 	} {
 		for _, order := range []CaseOrder{CaseOrderCreateTime, CaseOrderDueTime} {
@@ -83,11 +85,11 @@ func TestCasePagingKeepsSameTimeRowsWhileNewCasesArrive(t *testing.T) {
 	f := setup(t)
 	w := f.world(t)
 	reporter, _ := f.newBuyer(t)
-	report := func(body string) uuid.UUID {
+	report := func(body string) ids.CaseID {
 		c := f.comment(t, w.post.ID, w.author, body)
 		return f.submit(t, reporter, commentTarget(c), policy.Spam).Report.CaseID
 	}
-	want := []uuid.UUID{report("一"), report("二"), report("三"), report("四")}
+	want := []ids.CaseID{report("一"), report("二"), report("三"), report("四")}
 	for _, order := range []CaseOrder{CaseOrderCreateTime, CaseOrderDueTime} {
 		page, err := f.module.Cases(context.Background(), CaseFilter{State: CaseOpen, Order: order}, nil, int32(len(want)))
 		must(t, err)
@@ -104,7 +106,7 @@ func TestCasePagingKeepsSameTimeRowsWhileNewCasesArrive(t *testing.T) {
 	report("五")
 	rest, err := f.module.Cases(context.Background(), CaseFilter{}, first.Next, 10)
 	must(t, err)
-	got := []uuid.UUID{first.Cases[0].ID, first.Cases[1].ID}
+	got := []ids.CaseID{first.Cases[0].ID, first.Cases[1].ID}
 	for _, c := range rest.Cases {
 		got = append(got, c.ID)
 	}
@@ -132,8 +134,8 @@ func TestReportEntriesFilterAndPageByReport(t *testing.T) {
 	c := f.submit(t, first, Target{Kind: TargetPost, ContentID: w.post.ID}, policy.Spam).Report
 	f.mustMark(t, f.caseDetail(t, a.CaseID).Case, a.ID, MarkInsufficient)
 
-	list := func(filter ReportEntryFilter, size int32) []uuid.UUID {
-		var ids []uuid.UUID
+	list := func(filter ReportEntryFilter, size int32) []ids.ReportID {
+		var ids []ids.ReportID
 		var after *ReportCursor
 		for {
 			page, err := f.module.ReportEntries(ctx, filter, after, size)
@@ -147,7 +149,7 @@ func TestReportEntriesFilterAndPageByReport(t *testing.T) {
 			after = page.Next
 		}
 	}
-	if got := list(ReportEntryFilter{}, 1); len(got) != 3 || got[0] != c.ID || !sameIDSet(got, []uuid.UUID{a.ID, b.ID, c.ID}) {
+	if got := list(ReportEntryFilter{}, 1); len(got) != 3 || got[0] != c.ID || !sameIDSet(got, []ids.ReportID{a.ID, b.ID, c.ID}) {
 		t.Fatalf("送出時間新到舊 = %v", got)
 	}
 	exact, err := f.module.ReportEntries(ctx, ReportEntryFilter{}, nil, 3)
@@ -158,13 +160,13 @@ func TestReportEntriesFilterAndPageByReport(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
 		filter ReportEntryFilter
-		want   []uuid.UUID
+		want   []ids.ReportID
 	}{
-		{"補充的類別", ReportEntryFilter{Categories: []policy.Category{policy.Harassment}}, []uuid.UUID{b.ID}},
-		{"標記", ReportEntryFilter{Marks: []ReportMark{MarkInsufficient}}, []uuid.UUID{a.ID}},
-		{"對象種類", ReportEntryFilter{TargetKinds: []TargetKind{TargetPost}}, []uuid.UUID{c.ID}},
+		{"補充的類別", ReportEntryFilter{Categories: []policy.Category{policy.Harassment}}, []ids.ReportID{b.ID}},
+		{"標記", ReportEntryFilter{Marks: []ReportMark{MarkInsufficient}}, []ids.ReportID{a.ID}},
+		{"對象種類", ReportEntryFilter{TargetKinds: []TargetKind{TargetPost}}, []ids.ReportID{c.ID}},
 		{"案件狀態", ReportEntryFilter{State: CaseClosed}, nil},
-		{"合併條件", ReportEntryFilter{State: CaseOpen, TargetKinds: []TargetKind{TargetComment}, Categories: []policy.Category{policy.Spam}}, []uuid.UUID{a.ID, b.ID}},
+		{"合併條件", ReportEntryFilter{State: CaseOpen, TargetKinds: []TargetKind{TargetComment}, Categories: []policy.Category{policy.Spam}}, []ids.ReportID{a.ID, b.ID}},
 	} {
 		if got := list(tc.filter, 10); !sameIDSet(got, tc.want) {
 			t.Errorf("%s = %v，期望 %v", tc.name, got, tc.want)
@@ -237,10 +239,10 @@ func TestAdminReadsBuyerMeasuresAndTheirNotes(t *testing.T) {
 	other, _ := f.newBuyer(t)
 	f.buyerMeasure(t, other, BuyerWarning, BuyerMeasurePeriod{})
 
-	ids := func(state *MeasureState) []uuid.UUID {
+	list := func(state *MeasureState) []ids.MeasureID {
 		page, err := f.module.AdminMeasures(ctx, AdminMeasureListInput{BuyerID: buyerID, State: state, PageSize: 10})
 		must(t, err)
-		var out []uuid.UUID
+		var out []ids.MeasureID
 		for _, m := range page.Items {
 			if m.BuyerID != buyerID || !m.StoreID.IsZero() || len(m.Findings) != 1 {
 				t.Fatalf("措施 = %+v", m)
@@ -249,17 +251,17 @@ func TestAdminReadsBuyerMeasuresAndTheirNotes(t *testing.T) {
 		}
 		return out
 	}
-	if got := ids(nil); !sameIDSet(got, []uuid.UUID{restriction.ID, warning.ID}) {
+	if got := list(nil); !sameIDSet(got, []ids.MeasureID{restriction.ID, warning.ID}) {
 		t.Fatalf("這位買家的措施 = %v", got)
 	}
-	if got := ids(new(StateActive)); !sameIDSet(got, []uuid.UUID{restriction.ID}) {
+	if got := list(new(StateActive)); !sameIDSet(got, []ids.MeasureID{restriction.ID}) {
 		t.Fatalf("生效中 = %v", got)
 	}
 	f.advance(time.Hour)
-	if got := ids(new(StateActive)); len(got) != 0 {
+	if got := list(new(StateActive)); len(got) != 0 {
 		t.Fatalf("到期後生效中 = %v", got)
 	}
-	if got := ids(new(StateEnded)); !sameIDSet(got, []uuid.UUID{restriction.ID}) {
+	if got := list(new(StateEnded)); !sameIDSet(got, []ids.MeasureID{restriction.ID}) {
 		t.Fatalf("已結束 = %v", got)
 	}
 	_, err := f.module.CreateMeasureNote(ctx, CreateMeasureNoteInput{MeasureID: warning.ID, AdminID: idfixture.Admin(3), Action: "/test/CreateMeasureNote", Body: "買家措施的註記"})

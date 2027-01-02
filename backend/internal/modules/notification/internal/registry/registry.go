@@ -699,7 +699,7 @@ func (echoResolver) StoreFollowers(context.Context, ids.StoreID, ids.BuyerID, in
 	return nil, nil
 }
 
-func (echoResolver) CaseReporters(context.Context, uuid.UUID, model.Audience, uuid.UUID, int) ([]ReporterRef, error) {
+func (echoResolver) CaseReporters(context.Context, ids.CaseID, model.Audience, uuid.UUID, int) ([]ReporterRef, error) {
 	return nil, nil
 }
 

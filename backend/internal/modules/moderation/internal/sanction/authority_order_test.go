@@ -7,6 +7,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
@@ -15,7 +16,7 @@ var authorityEpoch = time.Date(2026, 10, 19, 9, 0, 0, 0, time.UTC)
 
 func openOrder() AuthorityOrder {
 	return AuthorityOrder{
-		ID: uuid.NewV7(), Kind: AuthorityDataRequest, ReceivedAt: authorityEpoch, DueAt: authorityEpoch.Add(72 * time.Hour),
+		ID: ids.New[ids.AuthorityOrderID](uuid.NewV7), Kind: AuthorityDataRequest, ReceivedAt: authorityEpoch, DueAt: authorityEpoch.Add(72 * time.Hour),
 		HoldUntil: DefaultHoldUntil(authorityEpoch), RegisteredAt: authorityEpoch.Add(time.Minute), Version: 1,
 	}
 }

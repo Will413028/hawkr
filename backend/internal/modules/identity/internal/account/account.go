@@ -321,7 +321,7 @@ func (m *Service) SuspendAccount(ctx context.Context, in model.SuspendInput) err
 			return fmt.Errorf("identity：停權時刪除 session：%w", err)
 		}
 		return events.Publish(ctx, m.d.Events, model.AccountSuspended{
-			AccountID: in.AccountID, SuspensionID: in.MeasureID, SuspendedAt: in.At,
+			AccountID: in.AccountID, SuspensionID: in.MeasureID.UUID(), SuspendedAt: in.At,
 		})
 	})
 }
@@ -337,7 +337,7 @@ func (m *Service) suspendedAt(ctx context.Context, q *store.Queries, accountID i
 	return true, nil
 }
 
-func (m *Service) RescheduleSuspension(ctx context.Context, accountID ids.AccountID, measureID uuid.UUID, endsAt *time.Time) error {
+func (m *Service) RescheduleSuspension(ctx context.Context, accountID ids.AccountID, measureID ids.MeasureID, endsAt *time.Time) error {
 	return m.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := m.q(ctx)
 		if _, err := lockLiveAccount(ctx, q, accountID); err != nil {
@@ -354,7 +354,7 @@ func (m *Service) RescheduleSuspension(ctx context.Context, accountID ids.Accoun
 	})
 }
 
-func (m *Service) UnsuspendAccount(ctx context.Context, accountID ids.AccountID, measureID uuid.UUID, at time.Time) error {
+func (m *Service) UnsuspendAccount(ctx context.Context, accountID ids.AccountID, measureID ids.MeasureID, at time.Time) error {
 	return m.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := m.q(ctx)
 		if _, err := q.LockAccountRow(ctx, accountID); err != nil {

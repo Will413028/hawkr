@@ -16,12 +16,13 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
-func (w *world) measure(t *testing.T, a actor) (id uuid.UUID, statement string) {
+func (w *world) measure(t *testing.T, a actor) (id ids.MeasureID, statement string) {
 	t.Helper()
 	review := time.Now().Add(7 * 24 * time.Hour)
 	statement = "處置" + nonce()
@@ -33,7 +34,7 @@ func (w *world) measure(t *testing.T, a actor) (id uuid.UUID, statement string) 
 	return created.Measure.ID, statement
 }
 
-func (w *world) inquiry(t *testing.T, a actor) (id uuid.UUID, message string) {
+func (w *world) inquiry(t *testing.T, a actor) (id ids.CaseInquiryID, message string) {
 	t.Helper()
 	ctx := context.Background()
 	w.exec(t, "UPDATE seller.stores SET first_exposed_at = COALESCE(first_exposed_at, now()) WHERE store_id = $1", a.store)
@@ -94,8 +95,14 @@ func (w *world) measureEtag(t *testing.T, id string) string {
 
 func sellerModerationCases() map[string]caseSetup {
 	ctx := context.Background()
-	measure := governed(func(w *world, t *testing.T, a actor) (uuid.UUID, string) { return w.measure(t, a) })
-	inquiry := governed(func(w *world, t *testing.T, a actor) (uuid.UUID, string) { return w.inquiry(t, a) })
+	measure := governed(func(w *world, t *testing.T, a actor) (uuid.UUID, string) {
+		id, statement := w.measure(t, a)
+		return id.UUID(), statement
+	})
+	inquiry := governed(func(w *world, t *testing.T, a actor) (uuid.UUID, string) {
+		id, message := w.inquiry(t, a)
+		return id.UUID(), message
+	})
 	return map[string]caseSetup{
 		key(sellerApp, "GetMyMeasure", "measure_id"): governedCase(measure, func(w *world, _ *testing.T, who actor, id string) (proto.Message, error) {
 			return reply(w.sellerApp().GetMyMeasure(ctx, as(who, &pb.GetMyMeasureRequest{MeasureId: id})))

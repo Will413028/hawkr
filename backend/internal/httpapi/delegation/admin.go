@@ -120,39 +120,6 @@ func requireRequestID(raw string) (*uuid.UUID, error) {
 
 func total(n int64) int32 { return int32(min(n, int64(^uint32(0)>>1))) } //nolint:gosec // count is nonnegative and capped at MaxInt32
 
-func optionalID(path, raw string) (*ids.StoreID, error) {
-	if raw == "" {
-		return nil, nil
-	}
-	id, err := rpc.ParseEntityID[ids.StoreID](path, raw)
-	if err != nil {
-		return nil, err
-	}
-	return &id, nil
-}
-
-func optionalUUID(path, raw string) (*uuid.UUID, error) {
-	if raw == "" {
-		return nil, nil
-	}
-	id, err := rpc.ParseUUID(path, raw)
-	if err != nil {
-		return nil, err
-	}
-	return &id, nil
-}
-
-func optionalAdminID(path, raw string) (*ids.AdminID, error) {
-	if raw == "" {
-		return nil, nil
-	}
-	id, err := rpc.ParseEntityUUID[ids.AdminID](path, raw)
-	if err != nil {
-		return nil, err
-	}
-	return &id, nil
-}
-
 func optionalTime(t *timestamppb.Timestamp) *time.Time {
 	if t == nil {
 		return nil
@@ -318,11 +285,11 @@ func (h *Admin) ListSessions(ctx context.Context, req *connect.Request[adminpb.L
 		return nil, err
 	}
 	msg := req.Msg
-	adminFilter, err := optionalAdminID("admin_id", msg.GetAdminId())
+	adminFilter, err := rpc.ParseOptional("admin_id", msg.GetAdminId(), rpc.ParseEntityUUID[ids.AdminID])
 	if err != nil {
 		return nil, err
 	}
-	storeFilter, err := optionalID("store_id", msg.GetStoreId())
+	storeFilter, err := rpc.ParseOptional("store_id", msg.GetStoreId(), rpc.ParseEntityID[ids.StoreID])
 	if err != nil {
 		return nil, err
 	}
@@ -446,15 +413,15 @@ func (h *Admin) ListAuditLogs(ctx context.Context, req *connect.Request[adminpb.
 		return nil, err
 	}
 	msg := req.Msg
-	sessionFilter, err := optionalUUID("session_id", msg.GetSessionId())
+	sessionFilter, err := rpc.ParseOptional("session_id", msg.GetSessionId(), rpc.ParseUUID)
 	if err != nil {
 		return nil, err
 	}
-	adminFilter, err := optionalAdminID("admin_id", msg.GetAdminId())
+	adminFilter, err := rpc.ParseOptional("admin_id", msg.GetAdminId(), rpc.ParseEntityUUID[ids.AdminID])
 	if err != nil {
 		return nil, err
 	}
-	storeFilter, err := optionalID("store_id", msg.GetStoreId())
+	storeFilter, err := rpc.ParseOptional("store_id", msg.GetStoreId(), rpc.ParseEntityID[ids.StoreID])
 	if err != nil {
 		return nil, err
 	}
@@ -549,7 +516,7 @@ func (h *Admin) ListAuthorizations(ctx context.Context, req *connect.Request[adm
 		return nil, err
 	}
 	msg := req.Msg
-	storeFilter, err := optionalID("store_id", msg.GetStoreId())
+	storeFilter, err := rpc.ParseOptional("store_id", msg.GetStoreId(), rpc.ParseEntityID[ids.StoreID])
 	if err != nil {
 		return nil, err
 	}

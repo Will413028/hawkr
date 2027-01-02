@@ -24,6 +24,14 @@ type BannerAction struct {
 	Target string
 }
 
+func (a BannerAction) Product() (ids.ProductID, bool) {
+	if a.Type != BannerActionProduct {
+		return ids.ProductID{}, false
+	}
+	productID, err := ids.Parse[ids.ProductID](a.Target)
+	return productID, err == nil
+}
+
 type Banner struct {
 	ID              uuid.UUID
 	Title           string

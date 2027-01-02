@@ -16,13 +16,14 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/measurepb"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func inquiryFixture(state moderation.InquiryState) moderation.AdminInquiry {
 	i := moderation.CaseInquiry{
-		ID: uuid.NewV7(), CaseID: uuid.NewV7(), StoreID: idfixture.Store(12), Kind: moderation.InquiryKindRecords, Message: "請提供批次", CreatedAt: governanceNow, CreatedByAdminID: idfixture.Admin(7),
+		ID: ids.New[ids.CaseInquiryID](uuid.NewV7), CaseID: ids.New[ids.CaseID](uuid.NewV7), StoreID: idfixture.Store(12), Kind: moderation.InquiryKindRecords, Message: "請提供批次", CreatedAt: governanceNow, CreatedByAdminID: idfixture.Admin(7),
 		DueAt: governanceNow.Add(moderation.InquiryDefaultDue),
 	}
 	switch state {
@@ -127,10 +128,10 @@ func TestAdminViolationOutputsRevokerActor(t *testing.T) {
 	reason := moderation.RevokeCascaded
 	violation := moderation.Violation{
 		ID: uuid.NewV7(), StoreID: idfixture.Store(12), AccountID: idfixture.Account(3), Category: policy.Fraud, Severity: moderation.SeverityHigh,
-		Status: moderation.ViolationStatusRevoked, OriginMeasureID: uuid.NewV7(), CreatedByAdminID: idfixture.Admin(7), CreatedAt: governanceNow,
+		Status: moderation.ViolationStatusRevoked, OriginMeasureID: ids.New[ids.MeasureID](uuid.NewV7), CreatedByAdminID: idfixture.Admin(7), CreatedAt: governanceNow,
 		RevokedReason: &reason, RevokedBy: moderation.MeasureActor{SystemCause: &cause}, RevokedAt: &revokedAt,
 	}
-	root := uuid.NewV7()
+	root := ids.New[ids.MeasureID](uuid.NewV7)
 	violation.RevokedCascadeFromMeasureID = &root
 	out := measurepb.ToAdminViolation(violation)
 	if out.GetRevokeReason() != modsharedpb.RevokeReason_REVOKE_REASON_CASCADED || out.GetRevokedBy().GetSystemCause() != modpb.MeasureSystemCause_MEASURE_SYSTEM_CAUSE_CONTENT_MATCH || out.GetRevokedCascadeFromMeasureId() != root.String() {

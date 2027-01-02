@@ -77,7 +77,7 @@ func reviewQueueSeedOrder(t *testing.T, d *db.DB, no int, received, due time.Tim
 		Kind: moderation.AuthorityOther, Summary: "測試", Targets: []moderation.AuthorityTargetInput{{AccountID: accountID}}, DueAt: &due,
 	})
 	reviewQueueMust(t, err)
-	return result.Order.ID
+	return result.Order.ID.UUID()
 }
 
 func reviewQueueWorld(t *testing.T, d *db.DB) {
@@ -500,7 +500,7 @@ func TestRefundsWaitingForActionAndOpenDuplicatesAreInTheQueueUntilHandled(t *te
 }
 
 type reviewQueueCase struct {
-	id       uuid.UUID
+	id       ids.CaseID
 	opened   time.Time
 	reports  int
 	target   string
@@ -561,7 +561,7 @@ func reviewQueueModerationWorld(t *testing.T, d *db.DB) (open, other []reviewQue
 	post, comment, entry, reused := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	buyerA, buyerB := idfixture.Buyer(501), idfixture.Buyer(502)
 	mk := func(opened time.Time, reports int, target, decision string) reviewQueueCase {
-		return reviewQueueCase{id: uuid.NewV7(), opened: opened, reports: reports, target: target, decision: decision}
+		return reviewQueueCase{id: ids.New[ids.CaseID](uuid.NewV7), opened: opened, reports: reports, target: target, decision: decision}
 	}
 	openOne := mk(reviewQueueBase.Add(1*time.Hour), 1, "POST", "")
 	openMany := mk(reviewQueueBase.Add(2*time.Hour), 4, "COMMENT", "")

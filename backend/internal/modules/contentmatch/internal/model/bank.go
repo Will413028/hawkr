@@ -13,9 +13,9 @@ import (
 var ErrMatchEventNotFound = errors.New("contentmatch: match event not found")
 
 type Registration struct {
-	ID               uuid.UUID
-	MeasureID        uuid.UUID
-	RootMeasureID    uuid.UUID
+	ID               ids.BankEntryID
+	MeasureID        ids.MeasureID
+	RootMeasureID    ids.MeasureID
 	ApplicableKinds  []contentkind.Kind
 	ContentKind      contentkind.Kind
 	ContentID        uuid.UUID
@@ -31,9 +31,9 @@ type Registration struct {
 }
 
 type Candidate struct {
-	ID             uuid.UUID
-	MeasureID      uuid.UUID
-	RootMeasureID  uuid.UUID
+	ID             ids.BankEntryID
+	MeasureID      ids.MeasureID
+	RootMeasureID  ids.MeasureID
 	ContentKind    contentkind.Kind
 	ContentID      uuid.UUID
 	OwnerAccountID ids.AccountID
@@ -56,15 +56,15 @@ type MatchEventInput struct {
 }
 
 type MatchEvent struct {
-	ID               uuid.UUID
+	ID               ids.MatchEventID
 	CreatedAt        time.Time
 	ContentKind      contentkind.Kind
 	ContentID        uuid.UUID
 	Identity         string
 	OwnerAccountID   ids.AccountID
-	BankEntryID      uuid.UUID
-	EntryMeasureID   uuid.UUID
-	RootMeasureID    uuid.UUID
+	BankEntryID      ids.BankEntryID
+	EntryMeasureID   ids.MeasureID
+	RootMeasureID    ids.MeasureID
 	EntryContentKind contentkind.Kind
 	EntryContentID   uuid.UUID
 	PDQDistance      int16
@@ -74,8 +74,8 @@ type MatchEvent struct {
 }
 
 type Sample struct {
-	ID             uuid.UUID
-	MeasureID      uuid.UUID
+	ID             ids.BankEntryID
+	MeasureID      ids.MeasureID
 	ContentKind    contentkind.Kind
 	ContentID      uuid.UUID
 	OwnerAccountID ids.AccountID
@@ -91,7 +91,7 @@ type SameImageSamples struct {
 }
 
 type Clearance struct {
-	ID         uuid.UUID
+	ID         ids.ImageClearanceID
 	Basis      pdq.Hash
 	AccountIDs []ids.AccountID
 	AdminID    ids.AdminID

@@ -132,20 +132,20 @@ func TestViolationSubjectChecks(t *testing.T) {
 
 }
 
-func (f *fixture) insertBuyerWarning(t *testing.T, accountID ids.AccountID, findings int) (uuid.UUID, []uuid.UUID) {
+func (f *fixture) insertBuyerWarning(t *testing.T, accountID ids.AccountID, findings int) (ids.MeasureID, []uuid.UUID) {
 	t.Helper()
 	ctx := context.Background()
 	tx, err := f.db.Pool().Begin(ctx)
 	must(t, err)
 	defer func() { _ = tx.Rollback(ctx) }()
-	measureID := uuid.NewV7()
-	ids := make([]uuid.UUID, findings)
-	for i := range ids {
-		ids[i] = uuid.NewV7()
+	measureID := ids.New[ids.MeasureID](uuid.NewV7)
+	list := make([]uuid.UUID, findings)
+	for i := range list {
+		list[i] = uuid.NewV7()
 	}
-	must(t, insertRow(ctx, tx, "measures", buyerMeasureRow(f.now).with(columns{"id": measureID, "account_id": accountID, "lead_finding_id": ids[0]})))
+	must(t, insertRow(ctx, tx, "measures", buyerMeasureRow(f.now).with(columns{"id": measureID, "account_id": accountID, "lead_finding_id": list[0]})))
 	must(t, insertRow(ctx, tx, "measure_revisions", columns{"measure_id": measureID, "revision": 1, "statement": "x", "admin_id": idfixture.Admin(1), "created_at": f.now}))
-	for _, id := range ids {
+	for _, id := range list {
 		must(t, insertRow(ctx, tx, "violations", buyerViolationRow(f.now).with(columns{"id": id, "account_id": accountID, "origin_measure_id": measureID})))
 		must(t, insertRow(ctx, tx, "measure_findings", columns{"measure_id": measureID, "violation_id": id}))
 	}
@@ -153,7 +153,7 @@ func (f *fixture) insertBuyerWarning(t *testing.T, accountID ids.AccountID, find
 		"id": uuid.NewV7(), "measure_id": measureID, "kind": "APPEAL", "state": "PENDING", "reason": "x", "revision": 1, "submitted_at": f.now, "basis": "VIOLATION",
 	}))
 	must(t, tx.Commit(ctx))
-	return measureID, ids
+	return measureID, list
 }
 
 func TestBuyerSubjectRowsAreInvisibleToStoreMeasures(t *testing.T) {
@@ -175,19 +175,19 @@ func TestBuyerSubjectRowsAreInvisibleToStoreMeasures(t *testing.T) {
 	if len(mine.Items) != 1 || mine.Items[0].ID != m.ID {
 		t.Errorf("賣家清單只有店家措施：%+v", mine.Items)
 	}
-	listed := func(page MeasurePage) []uuid.UUID {
-		out := make([]uuid.UUID, len(page.Items))
+	listed := func(page MeasurePage) []ids.MeasureID {
+		out := make([]ids.MeasureID, len(page.Items))
 		for i, item := range page.Items {
 			out[i] = item.ID
 		}
 		return out
 	}
-	if got := listed(admin); !sameIDSet(got, []uuid.UUID{m.ID, buyerMeasure}) {
+	if got := listed(admin); !sameIDSet(got, []ids.MeasureID{m.ID, buyerMeasure}) {
 		t.Errorf("後台的帳號查詢兩種都回：%v", got)
 	}
 	for _, tc := range []struct {
 		kind MeasureSubjectKind
-		want uuid.UUID
+		want ids.MeasureID
 	}{{SubjectStore, m.ID}, {SubjectBuyer, buyerMeasure}} {
 		for name, in := range map[string]AdminMeasureListInput{
 			"全部":  {AccountID: accountID, PageSize: 10},
@@ -196,9 +196,9 @@ func TestBuyerSubjectRowsAreInvisibleToStoreMeasures(t *testing.T) {
 			in.SubjectKind = &tc.kind
 			page, err := f.module.AdminMeasures(ctx, in)
 			must(t, err)
-			var want []uuid.UUID
+			var want []ids.MeasureID
 			if name == "全部" || tc.kind == SubjectBuyer {
-				want = []uuid.UUID{tc.want}
+				want = []ids.MeasureID{tc.want}
 			}
 			if got := listed(page); !sameIDSet(got, want) {
 				t.Errorf("%s %s = %v，期望 %v", name, tc.kind, got, want)

@@ -236,7 +236,7 @@ type SellerStoreBlock struct {
 type SellerStoreClosingReason struct {
 	StoreID               ids.StoreID
 	Kind                  string
-	SourceID              uuid.UUID
+	SourceID              ids.MeasureID
 	CreatedAt             time.Time
 	CancelUnshippedOrders bool
 }
@@ -252,7 +252,7 @@ type SellerStoreClosureReason struct {
 	StoreID               ids.StoreID
 	ClosedAt              time.Time
 	Kind                  string
-	SourceID              uuid.UUID
+	SourceID              ids.MeasureID
 	RequestedAt           time.Time
 	CancelUnshippedOrders bool
 	ReleasedAt            *time.Time

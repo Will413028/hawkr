@@ -13,20 +13,21 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestEveryLiftEntryPassesTheReasonAndTheSeenSamples(t *testing.T) {
 	m := &governanceModule{measure: riskMeasureFixture()}
 	h := newTestAdmin(t, m)
-	sample := uuid.New()
+	sample := ids.New[ids.BankEntryID](uuid.New)
 	sent := &adminpb.LiftCorrection{Reason: adminpb.LiftReason_LIFT_REASON_WRONG_SAMPLE, SeenSampleIds: []string{sample.String()}}
 	id := m.measure.ID.String()
 	_, _ = h.RevokeMeasure(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.RevokeMeasureRequest{Id: id, Etag: "3", Reason: adminpb.AdminRevokeReason_ADMIN_REVOKE_REASON_ADMIN_CORRECTION, Correction: sent}))
 	_, _ = h.DecideAppeal(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.DecideAppealRequest{RequestId: id, Decision: modpb.MeasureRequestState_MEASURE_REQUEST_STATE_ACCEPTED, Etag: "3", Correction: sent}))
 	_, _ = h.ResolveMatchReview(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ResolveMatchReviewRequest{Id: id, Etag: "3", Correction: sent}))
 	for name, got := range map[string]moderation.CorrectionInput{"撤銷": m.revoke.Correction, "申覆": m.decide.Correction, "待審": m.resolveMatch.Correction} {
-		if got.Reason != moderation.CorrectionWrongSample || !slices.Equal(got.SeenSampleIDs, []uuid.UUID{sample}) {
+		if got.Reason != moderation.CorrectionWrongSample || !slices.Equal(got.SeenSampleIDs, []ids.BankEntryID{sample}) {
 			t.Errorf("%s：correction = %+v", name, got)
 		}
 	}

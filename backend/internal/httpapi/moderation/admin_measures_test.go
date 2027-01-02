@@ -13,6 +13,7 @@ import (
 	"uuid"
 
 	modsharedpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
@@ -39,7 +40,7 @@ import (
 )
 
 func TestMatchReviewHandlersMapReviewAndResolveFields(t *testing.T) {
-	id, eventID, sourceID, entryID, contentID := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	id, eventID, sourceID, entryID, contentID := ids.New[ids.MatchReviewID](uuid.NewV7), ids.New[ids.MatchEventID](uuid.NewV7), ids.New[ids.MeasureID](uuid.NewV7), ids.New[ids.MeasureID](uuid.NewV7), uuid.NewV7()
 	opened := governanceNow
 	review := moderation.MatchReview{
 		ID: id, MatchEventID: eventID, Version: 3, Status: moderation.MatchReviewOpen, StoreID: idfixture.Store(42), StoreName: "店家",
@@ -226,7 +227,7 @@ func TestListMeasuresMapsFiltersAndBindsThePageToken(t *testing.T) {
 	scope := rpc.FilterScope(moderationv1connect.ModerationAdminServiceListMeasuresProcedure, "", "", modsharedpb.MeasureState_MEASURE_STATE_UNSPECIFIED.String(),
 		modsharedpb.MeasureBasis_MEASURE_BASIS_UNSPECIFIED.String(), modsharedpb.MeasureRequestState_MEASURE_REQUEST_STATE_UNSPECIFIED.String(),
 		modsharedpb.MeasureRequestKind_MEASURE_REQUEST_KIND_UNSPECIFIED.String(), "false", "", "", "ACTOR_KIND_UNSPECIFIED")
-	token := rpc.TokenFor(scope, &moderation.MeasureCursor{SortAt: governanceNow, ID: uuid.NewV7()})
+	token := rpc.TokenFor(scope, &moderation.MeasureCursor{SortAt: governanceNow, ID: ids.New[ids.MeasureID](uuid.NewV7)})
 	if _, err := h.ListMeasures(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListMeasuresRequest{PageToken: token})); err != nil || m.measureList.After == nil {
 		t.Fatalf("after=%+v err=%v", m.measureList.After, err)
 	}
@@ -269,7 +270,7 @@ func TestMeasureFieldPathsExistInTheRequests(t *testing.T) {
 func TestCreateMeasureMapsTheTerminationInput(t *testing.T) {
 	m := &governanceModule{measure: terminationFixture(model.GroundNotice, moderation.BasisContract)}
 	h := newTestAdmin(t, m)
-	source := uuid.NewV7()
+	source := ids.New[ids.MeasureID](uuid.NewV7)
 	cited := uuid.NewV7()
 	_, err := h.CreateMeasure(adminCtx(idfixture.Admin(42)), connect.NewRequest(&adminpb.CreateMeasureRequest{
 		Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: idfixture.Store(12).String()}, Statement: "s", Note: "n",
@@ -542,7 +543,7 @@ func TestEvidenceImageUnavailableErrorsMapToTheOffendingContent(t *testing.T) {
 }
 
 func TestMarkLinkedAccountReviewedForwardsTheIdentifiers(t *testing.T) {
-	measure := uuid.NewV7()
+	measure := ids.New[ids.MeasureID](uuid.NewV7)
 	m := &governanceModule{}
 	h := newTestAdmin(t, m)
 	if _, err := h.MarkLinkedAccountReviewed(adminCtx(idfixture.Admin(42)), connect.NewRequest(&adminpb.MarkLinkedAccountReviewedRequest{MeasureId: measure.String(), AccountId: idfixture.Account(77).String()})); err != nil {
@@ -757,7 +758,7 @@ func TestNewAdminRejectsMissingDeps(t *testing.T) {
 	}
 }
 
-var decideRequestID = uuid.MustParse("0190a000-0000-7000-8000-0000000000aa")
+var decideRequestID = ids.MustParse[ids.MeasureRequestID]("0190a000-0000-7000-8000-0000000000aa")
 
 func TestDecideAppealRequiresTheRequestIDAndAnEtag(t *testing.T) {
 	m := &governanceModule{}

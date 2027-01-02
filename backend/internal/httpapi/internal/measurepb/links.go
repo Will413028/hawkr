@@ -26,7 +26,7 @@ type ContentSource interface {
 }
 
 type EvidenceKey struct {
-	MeasureID uuid.UUID
+	MeasureID ids.MeasureID
 	Kind      contentkind.Kind
 	ID        uuid.UUID
 }

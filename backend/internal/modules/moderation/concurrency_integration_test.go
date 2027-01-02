@@ -254,7 +254,7 @@ func TestAuthorityOrderExtensionAndRevocationConcurrently(t *testing.T) {
 			if f.orderOf(t, order.ID).HoldActive {
 				t.Fatal("the revoked order still holds")
 			}
-			if n := f.holdsOfHolder(t, order.ID); n != 0 {
+			if n := f.holdsOfHolder(t, order.ID.UUID()); n != 0 {
 				t.Fatalf("preservation holds left after revocation = %d", n)
 			}
 		})

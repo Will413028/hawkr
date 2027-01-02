@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
@@ -28,8 +27,8 @@ func (s *Service) match(ctx context.Context, q *store.Queries, row store.SellerK
 	return false, nil
 }
 
-func (s *Service) LinkedAccountHits(ctx context.Context, at time.Time, measureID uuid.UUID, exceptAccountID ids.AccountID, accountID *ids.AccountID) ([]model.LinkedHit, error) {
-	rows, err := store.New(s.d.DB.Conn(ctx)).LinkedAccountHits(ctx, store.LinkedAccountHitsParams{At: at, MeasureID: measureID, ExceptAccountID: exceptAccountID.UUID(), AccountID: ids.UUIDPtr(accountID)})
+func (s *Service) LinkedAccountHits(ctx context.Context, at time.Time, measureID ids.MeasureID, exceptAccountID ids.AccountID, accountID *ids.AccountID) ([]model.LinkedHit, error) {
+	rows, err := store.New(s.d.DB.Conn(ctx)).LinkedAccountHits(ctx, store.LinkedAccountHitsParams{At: at, MeasureID: measureID.UUID(), ExceptAccountID: exceptAccountID.UUID(), AccountID: ids.UUIDPtr(accountID)})
 	if err != nil {
 		return nil, err
 	}

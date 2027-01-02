@@ -259,11 +259,11 @@ func (m *Module) SuspendAccount(ctx context.Context, in SuspendInput) error {
 	return m.account.SuspendAccount(ctx, in)
 }
 
-func (m *Module) RescheduleSuspension(ctx context.Context, accountID ids.AccountID, measureID uuid.UUID, endsAt *time.Time) error {
+func (m *Module) RescheduleSuspension(ctx context.Context, accountID ids.AccountID, measureID ids.MeasureID, endsAt *time.Time) error {
 	return m.account.RescheduleSuspension(ctx, accountID, measureID, endsAt)
 }
 
-func (m *Module) UnsuspendAccount(ctx context.Context, accountID ids.AccountID, measureID uuid.UUID, at time.Time) error {
+func (m *Module) UnsuspendAccount(ctx context.Context, accountID ids.AccountID, measureID ids.MeasureID, at time.Time) error {
 	return m.account.UnsuspendAccount(ctx, accountID, measureID, at)
 }
 

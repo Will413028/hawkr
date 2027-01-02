@@ -31,7 +31,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
-func (f *fixture) writeRestriction(ctx context.Context, measureID uuid.UUID) error {
+func (f *fixture) writeRestriction(ctx context.Context, measureID ids.MeasureID) error {
 	row, err := store.New(f.db.Conn(ctx)).MeasureByID(ctx, measureID)
 	if err != nil {
 		return err
@@ -321,7 +321,7 @@ func TestSystemMeasureCannotUseAutomatedDecisionNot(t *testing.T) {
 	_, s := f.open(t)
 	root := f.takedown(t, s.StoreID, []contentkind.ContentRef{{Kind: contentkind.Post, ID: uuid.NewV7()}})
 	input := CreateContentMatchMeasureInput{
-		MatchEventID: uuid.NewV7(), StoreID: s.StoreID, Statement: "比對命中",
+		MatchEventID: ids.New[ids.MatchEventID](uuid.NewV7), StoreID: s.StoreID, Statement: "比對命中",
 		DerivedFromMeasureID: root.ID, Takedown: ContentTakedown{Contents: targetsOf([]contentkind.ContentRef{{Kind: contentkind.Post, ID: uuid.NewV7()}})},
 	}
 	var result CreateMeasureResult
@@ -660,7 +660,7 @@ func TestConcurrentCreateMeasureWithTheSameRequestIDWritesOneRow(t *testing.T) {
 	f.waitForLockWaiters(t, 2)
 	must(t, tx.Rollback(ctx))
 	replayed := 0
-	ids := map[uuid.UUID]bool{}
+	ids := map[ids.MeasureID]bool{}
 	for range 2 {
 		must(t, <-errs)
 		r := <-results
@@ -792,7 +792,7 @@ func TestAcceptingAnAppealWithRevokeFindingsRevokesTheMeasuresThatCiteTheFinding
 	if got := unsuspended.all(); len(got) != 1 || f.openSuspensions(t) != 0 {
 		t.Fatalf("StoreUnsuspended 只發一次：%+v", got)
 	}
-	reasons := map[uuid.UUID]RevokeReason{}
+	reasons := map[ids.MeasureID]RevokeReason{}
 	for _, e := range revokedEvents.all() {
 		reasons[e.MeasureID] = e.Reason
 	}
@@ -869,7 +869,7 @@ func TestRevokeInputRules(t *testing.T) {
 	if _, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: risk.ID, ExpectedVersion: revoked.Version, AdminID: idfixture.Admin(7), Reason: RevokeOther}); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("已撤銷：%v", err)
 	}
-	if _, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: uuid.NewV7(), ExpectedVersion: 1, AdminID: idfixture.Admin(7), Reason: RevokeOther}); apperr.KindOf(err) != apperr.KindNotFound {
+	if _, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: ids.New[ids.MeasureID](uuid.NewV7), ExpectedVersion: 1, AdminID: idfixture.Admin(7), Reason: RevokeOther}); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("不存在：%v", err)
 	}
 }
@@ -1430,11 +1430,11 @@ func TestReviewDueListsOnlyDueActiveRiskMeasuresOldestFirst(t *testing.T) {
 	f.endRisk(t, ended)
 	_, vs := f.open(t)
 	f.violate(t, vs.StoreID, SeverityHigh, MeasureSuspension, ptr(f.now.Add(30*24*time.Hour)))
-	due := func() []uuid.UUID {
+	due := func() []ids.MeasureID {
 		t.Helper()
 		page, err := f.module.AdminMeasures(ctx, AdminMeasureListInput{ReviewDue: true, PageSize: 10})
 		must(t, err)
-		var ids []uuid.UUID
+		var ids []ids.MeasureID
 		for _, m := range page.Items {
 			ids = append(ids, m.ID)
 		}
@@ -1444,11 +1444,11 @@ func TestReviewDueListsOnlyDueActiveRiskMeasuresOldestFirst(t *testing.T) {
 		t.Fatalf("還沒進入複審（review_by 前 24 小時以前）：%v", got)
 	}
 	f.now = f.now.Add(12 * time.Hour)
-	if got := due(); !slices.Equal(got, []uuid.UUID{soon.ID}) {
+	if got := due(); !slices.Equal(got, []ids.MeasureID{soon.ID}) {
 		t.Fatalf("review_by 前 24 小時進入，還沒到 review_by 也在：%v", got)
 	}
 	f.now = f.now.Add(36 * time.Hour)
-	if got := due(); !slices.Equal(got, []uuid.UUID{soon.ID, later.ID}) {
+	if got := due(); !slices.Equal(got, []ids.MeasureID{soon.ID, later.ID}) {
 		t.Fatalf("review_due 只列 RISK、生效中、到期的，依 review_by 舊到新：%v", got)
 	}
 	page, err := f.module.AdminMeasures(ctx, AdminMeasureListInput{ReviewDue: true, PageSize: 1})
@@ -1470,7 +1470,7 @@ func TestReviewDueListsOnlyDueActiveRiskMeasuresOldestFirst(t *testing.T) {
 	if _, err := f.module.ScheduleMeasureReview(ctx, ScheduleReviewInput{Action: "test", MeasureID: soon.ID, AdminID: idfixture.Admin(7), ExpectedVersion: cur.Version, ReviewBy: f.now.Add(5 * 24 * time.Hour), Note: "再觀察"}); err != nil {
 		t.Fatal(err)
 	}
-	if got := due(); !slices.Equal(got, []uuid.UUID{later.ID}) {
+	if got := due(); !slices.Equal(got, []ids.MeasureID{later.ID}) {
 		t.Fatalf("重排之後離開收件匣：%v", got)
 	}
 	_ = notDue
@@ -1497,37 +1497,37 @@ func TestReviewDueAppliesEveryOtherFilterToo(t *testing.T) {
 
 	pending, risk, violation := RequestPending, BasisRisk, BasisViolation
 	active, ended := StateActive, StateEnded
-	ids := func(in AdminMeasureListInput) []uuid.UUID {
+	list := func(in AdminMeasureListInput) []ids.MeasureID {
 		t.Helper()
 		in.ReviewDue, in.PageSize = true, 10
 		page, err := f.module.AdminMeasures(ctx, in)
 		must(t, err)
-		var out []uuid.UUID
+		var out []ids.MeasureID
 		for _, m := range page.Items {
 			out = append(out, m.ID)
 		}
-		slices.SortFunc(out, func(a, b uuid.UUID) int { return strings.Compare(a.String(), b.String()) })
+		slices.SortFunc(out, ids.MeasureID.Compare)
 		return out
 	}
-	both := []uuid.UUID{appealed.ID, plain.ID}
-	slices.SortFunc(both, func(a, b uuid.UUID) int { return strings.Compare(a.String(), b.String()) })
+	both := []ids.MeasureID{appealed.ID, plain.ID}
+	slices.SortFunc(both, ids.MeasureID.Compare)
 	for name, c := range map[string]struct {
 		in   AdminMeasureListInput
-		want []uuid.UUID
+		want []ids.MeasureID
 	}{
 		"沒有其他篩選":         {AdminMeasureListInput{}, both},
 		"依據 RISK":        {AdminMeasureListInput{Basis: &risk}, both},
 		"依據 VIOLATION":   {AdminMeasureListInput{Basis: &violation}, nil},
-		"申訴待裁定":          {AdminMeasureListInput{RequestState: &pending}, []uuid.UUID{appealed.ID}},
+		"申訴待裁定":          {AdminMeasureListInput{RequestState: &pending}, []ids.MeasureID{appealed.ID}},
 		"狀態 ACTIVE":      {AdminMeasureListInput{State: &active}, both},
 		"狀態 ENDED":       {AdminMeasureListInput{State: &ended}, nil},
-		"店家 A":           {AdminMeasureListInput{StoreID: storeA.StoreID}, []uuid.UUID{appealed.ID}},
-		"店家 B":           {AdminMeasureListInput{StoreID: storeB.StoreID}, []uuid.UUID{plain.ID}},
-		"帳號 A":           {AdminMeasureListInput{AccountID: accountA}, []uuid.UUID{appealed.ID}},
+		"店家 A":           {AdminMeasureListInput{StoreID: storeA.StoreID}, []ids.MeasureID{appealed.ID}},
+		"店家 B":           {AdminMeasureListInput{StoreID: storeB.StoreID}, []ids.MeasureID{plain.ID}},
+		"帳號 A":           {AdminMeasureListInput{AccountID: accountA}, []ids.MeasureID{appealed.ID}},
 		"店家 B 且申訴待裁定":    {AdminMeasureListInput{StoreID: storeB.StoreID, RequestState: &pending}, nil},
-		"依據 RISK 且申訴待裁定": {AdminMeasureListInput{Basis: &risk, RequestState: &pending}, []uuid.UUID{appealed.ID}},
+		"依據 RISK 且申訴待裁定": {AdminMeasureListInput{Basis: &risk, RequestState: &pending}, []ids.MeasureID{appealed.ID}},
 	} {
-		if got := ids(c.in); !slices.Equal(got, c.want) {
+		if got := list(c.in); !slices.Equal(got, c.want) {
 			t.Errorf("%s：%v，要 %v", name, got, c.want)
 		}
 	}
@@ -1546,7 +1546,7 @@ func TestEndingAnOpenRiskMeasureEndsTheEffectAndDeletesItsIdentitySnapshot(t *te
 		t.Fatal("停權措施要快照身分")
 	}
 	f.endRisk(t, risk)
-	if got := unsuspended.all(); len(got) != 1 || f.openSuspensions(t) != 0 || len(ended.all()) != 1 || ended.all()[0].MeasureID != risk.ID || ended.all()[0].RequestID != (uuid.UUID{}) {
+	if got := unsuspended.all(); len(got) != 1 || f.openSuspensions(t) != 0 || len(ended.all()) != 1 || ended.all()[0].MeasureID != risk.ID || !ended.all()[0].RequestID.IsZero() {
 		t.Fatalf("unsuspended=%+v open=%d ended=%+v", got, f.openSuspensions(t), ended.all())
 	}
 	_, err := f.seller.ReconcileSuspensions(ctx)
@@ -1636,7 +1636,7 @@ func TestMeasureExpiryJobEnds(t *testing.T) {
 	if len(unsuspended.all()) != 1 {
 		t.Fatal("expiry job is not idempotent")
 	}
-	must(t, f.seller.ExpireMeasure(ctx, uuid.NewV7(), ends))
+	must(t, f.seller.ExpireMeasure(ctx, ids.New[ids.MeasureID](uuid.NewV7), ends))
 }
 
 func TestShorteningRecomputesAndAnEndedMeasureCannotBeExtended(t *testing.T) {
@@ -2015,11 +2015,11 @@ func TestMeasureListsAcrossStintsAndFilters(t *testing.T) {
 	if len(page.Items) != 1 || page.Items[0].ID != first.ID || page.Next != nil {
 		t.Fatalf("second page=%+v", page)
 	}
-	stateIDs := func(state MeasureState) []uuid.UUID {
+	stateIDs := func(state MeasureState) []ids.MeasureID {
 		t.Helper()
 		got, err := f.module.AccountMeasures(ctx, AccountMeasureListInput{AccountID: accountID, State: &state})
 		must(t, err)
-		var ids []uuid.UUID
+		var ids []ids.MeasureID
 		for _, m := range got.Items {
 			ids = append(ids, m.ID)
 			if m.State != state {
@@ -2028,14 +2028,14 @@ func TestMeasureListsAcrossStintsAndFilters(t *testing.T) {
 		}
 		return ids
 	}
-	if got := stateIDs(StateActive); !slices.Equal(got, []uuid.UUID{suspension.ID}) {
+	if got := stateIDs(StateActive); !slices.Equal(got, []ids.MeasureID{suspension.ID}) {
 		t.Fatalf("active=%v", got)
 	}
-	if got := stateIDs(StateIssued); !slices.Equal(got, []uuid.UUID{second.ID, first.ID}) {
+	if got := stateIDs(StateIssued); !slices.Equal(got, []ids.MeasureID{second.ID, first.ID}) {
 		t.Fatalf("issued=%v", got)
 	}
 	f.now = ends.Add(time.Minute)
-	if got := stateIDs(StateEnded); !slices.Equal(got, []uuid.UUID{suspension.ID}) || len(stateIDs(StateActive)) != 0 {
+	if got := stateIDs(StateEnded); !slices.Equal(got, []ids.MeasureID{suspension.ID}) || len(stateIDs(StateActive)) != 0 {
 		t.Fatalf("ended=%v", got)
 	}
 	bad := MeasureState("WHATEVER")
@@ -2088,7 +2088,7 @@ func TestAdminMeasuresCarryTheStoreNameAndActionReasons(t *testing.T) {
 	f.now = f.now.Add(time.Minute)
 	other := f.violate(t, b.StoreID, SeverityLow, MeasureWarning, nil)
 
-	names := map[uuid.UUID]string{warning.ID: a.StoreName, other.ID: b.StoreName}
+	names := map[ids.MeasureID]string{warning.ID: a.StoreName, other.ID: b.StoreName}
 	page, err := f.module.AdminMeasures(ctx, AdminMeasureListInput{PageSize: 100})
 	must(t, err)
 	if len(page.Items) != 2 {
@@ -2154,11 +2154,11 @@ func TestAccountMeasuresCarryThePeriodAndState(t *testing.T) {
 	suspension := f.violate(t, s.StoreID, SeverityHigh, MeasureSuspension, &ends)
 	f.now = start.Add(time.Minute)
 	warning := f.violate(t, s.StoreID, SeverityLow, MeasureWarning, nil)
-	list := func() map[uuid.UUID]Measure {
+	list := func() map[ids.MeasureID]Measure {
 		t.Helper()
 		page, err := f.module.AccountMeasures(ctx, AccountMeasureListInput{AccountID: accountID, PageSize: 10})
 		must(t, err)
-		out := make(map[uuid.UUID]Measure, len(page.Items))
+		out := make(map[ids.MeasureID]Measure, len(page.Items))
 		for _, m := range page.Items {
 			out[m.ID] = m
 		}
@@ -2246,7 +2246,7 @@ func TestRecomputeReadsMeasuresAfterLockingTheStores(t *testing.T) {
 	ctx := context.Background()
 	suspended := record[seller.StoreSuspended](f)
 	accountID, s := f.open(t)
-	measureID := uuid.NewV7()
+	measureID := ids.New[ids.MeasureID](uuid.NewV7)
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
 		conn := f.db.Conn(ctx)
 		if _, err := conn.Exec(ctx, `INSERT INTO moderation.measures (id, account_id, store_id, kind, basis, risk_ground, review_by, statement, current_revision, created_by_admin_id, created_at, updated_at, starts_at)

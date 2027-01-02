@@ -155,14 +155,14 @@ func (t Target) Capturing(reported model.ReportedMessage, accountID ids.AccountI
 	return t, nil
 }
 
-func (s *Service) FreezeReport(ctx context.Context, current Target, caseID uuid.UUID) (Snapshot, error) {
+func (s *Service) FreezeReport(ctx context.Context, current Target, caseID ids.CaseID) (Snapshot, error) {
 	if tx, ok := db.TxFrom(ctx); !ok || current.tx != tx {
 		return Snapshot{}, errors.New("im: report evidence freeze requires the transaction that locked the target")
 	}
-	if caseID == uuid.Nil() {
+	if caseID.IsZero() {
 		return Snapshot{}, errors.New("im: report capture returned an empty case id")
 	}
-	in := FreezeInput{CaptureID: caseID, Holder: preservation.Holder{Kind: preservation.HolderReportCase, ID: caseID}, AccountID: current.accountID, CapturedAt: current.capturedAt}
+	in := FreezeInput{CaptureID: caseID.UUID(), Holder: preservation.Holder{Kind: preservation.HolderReportCase, ID: caseID.UUID()}, AccountID: current.accountID, CapturedAt: current.capturedAt}
 	return s.freezeReported(ctx, in, current.reported)
 }
 

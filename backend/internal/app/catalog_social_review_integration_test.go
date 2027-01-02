@@ -292,7 +292,7 @@ func TestReviewProjectsRatingToCatalogAsynchronouslyAndToleratesMissingProduct(t
 	if err := f.d.Pool().QueryRow(ctx, "SELECT buyer_id FROM review.reviews WHERE id = $1", r1.ID).Scan(&author); err != nil {
 		t.Fatal(err)
 	}
-	measure, body := uuid.NewV7(), []contentkind.ContentRef{{Kind: contentkind.Review, ID: r1.ID}}
+	measure, body := ids.New[ids.MeasureID](uuid.NewV7), []contentkind.ContentRef{{Kind: contentkind.Review, ID: r1.ID}}
 	if err := f.d.InTx(ctx, func(ctx context.Context) error {
 		_, err := f.review.ApplyTakedown(ctx, contentaction.Takedown{MeasureID: measure, BuyerID: author, OccurredAt: time.Now(), Contents: body})
 		return err

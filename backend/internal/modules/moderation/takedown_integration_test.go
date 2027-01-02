@@ -438,9 +438,9 @@ func TestEscalationCountsCommunityCategoryFindings(t *testing.T) {
 	}
 }
 
-func sortedUUIDs(ids []uuid.UUID) []uuid.UUID {
-	out := slices.Clone(ids)
-	slices.SortFunc(out, uuid.UUID.Compare)
+func sortedMeasureIDs(list []ids.MeasureID) []ids.MeasureID {
+	out := slices.Clone(list)
+	slices.SortFunc(out, ids.MeasureID.Compare)
 	return out
 }
 
@@ -599,29 +599,29 @@ func TestMeasureListStateFilterAgreesWithStateOfForTakedowns(t *testing.T) {
 	accountID, s := f.open(t)
 	warning := f.violate(t, s.StoreID, SeverityLow, MeasureWarning, nil)
 	takedown := f.takedown(t, s.StoreID, takedownContents(1))
-	idsOf := func(state MeasureState) []uuid.UUID {
+	idsOf := func(state MeasureState) []ids.MeasureID {
 		t.Helper()
 		account, err := f.module.AccountMeasures(ctx, AccountMeasureListInput{AccountID: accountID, State: &state})
 		must(t, err)
-		ids := make([]uuid.UUID, 0, len(account.Items))
+		list := make([]ids.MeasureID, 0, len(account.Items))
 		for _, m := range account.Items {
-			ids = append(ids, m.ID)
+			list = append(list, m.ID)
 			if m.State != state {
 				t.Errorf("帳號列表 state=%s 回了 %s", state, m.State)
 			}
 		}
 		admin, err := f.module.AdminMeasures(ctx, AdminMeasureListInput{State: &state, PageSize: 50})
 		must(t, err)
-		listed := make([]uuid.UUID, 0, len(admin.Items))
+		listed := make([]ids.MeasureID, 0, len(admin.Items))
 		for _, m := range admin.Items {
 			listed = append(listed, m.ID)
 		}
-		if !slices.Equal(sortedUUIDs(ids), sortedUUIDs(listed)) {
-			t.Errorf("state=%s：帳號列表 %v 與後台列表 %v 不一致", state, ids, listed)
+		if !slices.Equal(sortedMeasureIDs(list), sortedMeasureIDs(listed)) {
+			t.Errorf("state=%s：帳號列表 %v 與後台列表 %v 不一致", state, list, listed)
 		}
-		return sortedUUIDs(ids)
+		return sortedMeasureIDs(list)
 	}
-	if got := idsOf(StateIssued); !slices.Equal(got, sortedUUIDs([]uuid.UUID{warning.ID, takedown.ID})) {
+	if got := idsOf(StateIssued); !slices.Equal(got, sortedMeasureIDs([]ids.MeasureID{warning.ID, takedown.ID})) {
 		t.Fatalf("ISSUED=%v", got)
 	}
 	if got := idsOf(StateActive); len(got) != 0 {
@@ -629,10 +629,10 @@ func TestMeasureListStateFilterAgreesWithStateOfForTakedowns(t *testing.T) {
 	}
 	_, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: takedown.ID, ExpectedVersion: takedown.Version, AdminID: idfixture.Admin(7), Reason: RevokeAdminCorrection})
 	must(t, err)
-	if got := idsOf(StateIssued); !slices.Equal(got, []uuid.UUID{warning.ID}) {
+	if got := idsOf(StateIssued); !slices.Equal(got, []ids.MeasureID{warning.ID}) {
 		t.Fatalf("撤銷後 ISSUED=%v", got)
 	}
-	if got := idsOf(StateRevoked); !slices.Equal(got, []uuid.UUID{takedown.ID}) {
+	if got := idsOf(StateRevoked); !slices.Equal(got, []ids.MeasureID{takedown.ID}) {
 		t.Fatalf("REVOKED=%v", got)
 	}
 }

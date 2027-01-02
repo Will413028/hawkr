@@ -36,8 +36,8 @@ func TestAdminMatchReviewGetResolvePermissionsAndAudit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rootID := uuid.MustParse(rootResult.Msg.GetMeasure().GetId())
-	candidateID := uuid.NewV7()
+	rootID := ids.MustParse[ids.MeasureID](rootResult.Msg.GetMeasure().GetId())
+	candidateID := ids.New[ids.BankEntryID](uuid.NewV7)
 	var hash pdq.Hash
 	hash[0] = 0x73
 	registration := contentmatch.Registration{

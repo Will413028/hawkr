@@ -15,7 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
-func (f *fixture) hitAccounts(t *testing.T, measureID uuid.UUID, exceptAccount ids.AccountID, at time.Time) []ids.AccountID {
+func (f *fixture) hitAccounts(t *testing.T, measureID ids.MeasureID, exceptAccount ids.AccountID, at time.Time) []ids.AccountID {
 	t.Helper()
 	return sellerfixture.HitAccounts(t, f.db, measureID, exceptAccount, at)
 }

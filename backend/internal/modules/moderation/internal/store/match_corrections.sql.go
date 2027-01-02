@@ -72,14 +72,14 @@ VALUES (
 `
 
 type InsertMatchCorrectionParams struct {
-	ID                uuid.UUID
+	ID                ids.MatchCorrectionID
 	Entry             string
 	Reason            string
-	MatchEventID      uuid.UUID
-	MeasureID         *uuid.UUID
-	MatchReviewID     *uuid.UUID
-	DisabledSampleIds []uuid.UUID
-	ClearanceID       *uuid.UUID
+	MatchEventID      ids.MatchEventID
+	MeasureID         *ids.MeasureID
+	MatchReviewID     *ids.MatchReviewID
+	DisabledSampleIds []ids.BankEntryID
+	ClearanceID       *ids.ImageClearanceID
 	AdminID           ids.AdminID
 	CreatedAt         time.Time
 }
@@ -107,7 +107,7 @@ ON CONFLICT (correction_id) DO NOTHING
 `
 
 type InsertMatchCorrectionReactivationParams struct {
-	CorrectionID uuid.UUID
+	CorrectionID ids.MatchCorrectionID
 	AdminID      ids.AdminID
 	CreatedAt    time.Time
 }
@@ -126,7 +126,7 @@ FROM moderation.match_corrections c
 WHERE c.id = $1
 `
 
-func (q *Queries) MatchCorrectionByID(ctx context.Context, id uuid.UUID) (ModerationMatchCorrection, error) {
+func (q *Queries) MatchCorrectionByID(ctx context.Context, id ids.MatchCorrectionID) (ModerationMatchCorrection, error) {
 	row := q.db.QueryRow(ctx, matchCorrectionByID, id)
 	var i ModerationMatchCorrection
 	err := row.Scan(

@@ -82,7 +82,7 @@ func TestStoreRetirementKeepsOpenCaseHold(t *testing.T) {
 	}
 	registry := preservation.New(preservation.Deps{DB: f.db, Now: f.clock})
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
-		return registry.Place(ctx, preservation.OwnerSocial, report.Report.EvidenceSnapshotID, preservation.Holder{Kind: preservation.HolderReportCase, ID: *decidedMeasure(decision)})
+		return registry.Place(ctx, preservation.OwnerSocial, report.Report.EvidenceSnapshotID, preservation.Holder{Kind: preservation.HolderReportCase, ID: (*decidedMeasure(decision)).UUID()})
 	}))
 	if _, err := sellerfixture.Close(ctx, f.db, f.seller, storeAccount); err != nil {
 		t.Fatalf("關店：%v", err)
@@ -257,7 +257,7 @@ func TestReportLockOrderQuotaOwnerThenCase(t *testing.T) {
 	if got.err != nil {
 		t.Fatalf("report after releasing owner row: %v", got.err)
 	}
-	if got.value.Case.ID == uuid.Nil() || got.value.Report.EvidenceSnapshotID == uuid.Nil() {
+	if got.value.Case.ID.IsZero() || got.value.Report.EvidenceSnapshotID == uuid.Nil() {
 		t.Fatalf("report should create the case after owner freeze: %+v", got.value)
 	}
 }
@@ -540,7 +540,7 @@ func TestClosingACaseEndsItsHoldsOfEverySnapshotOwner(t *testing.T) {
 	registry := preservation.New(preservation.Deps{DB: f.db, Now: f.clock})
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
 		for _, owner := range preservation.SnapshotOwners() {
-			holder := preservation.Holder{Kind: preservation.HolderReportCase, ID: report.Case.ID}
+			holder := preservation.Holder{Kind: preservation.HolderReportCase, ID: report.Case.ID.UUID()}
 			if err := registry.Place(ctx, owner, uuid.NewV7(), holder); err != nil {
 				return err
 			}

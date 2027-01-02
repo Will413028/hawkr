@@ -6,7 +6,6 @@ import (
 	"context"
 	"testing"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -14,7 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
-func HitAccounts(t testing.TB, d *db.DB, measureID uuid.UUID, exceptAccount ids.AccountID, at time.Time) []ids.AccountID {
+func HitAccounts(t testing.TB, d *db.DB, measureID ids.MeasureID, exceptAccount ids.AccountID, at time.Time) []ids.AccountID {
 	t.Helper()
 	ctx := context.Background()
 	rows, err := d.Conn(ctx).Query(ctx,

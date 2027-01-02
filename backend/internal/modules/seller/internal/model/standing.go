@@ -2,7 +2,6 @@ package model
 
 import (
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
@@ -34,6 +33,6 @@ type Restriction struct {
 
 type TerminationClosedStore struct {
 	StoreID       ids.StoreID
-	RestrictionID uuid.UUID
+	RestrictionID ids.MeasureID
 	StartsAt      time.Time
 }

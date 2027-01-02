@@ -52,7 +52,7 @@ func (s *Service) TakedownCreated(ctx context.Context, e contentaction.Takedown)
 	if kind == contentkind.Review && len(rows) != len(ids) {
 		return apperr.ForUser(apperr.KindNotFound, text.HideReviewNotFound())
 	}
-	err = q.InsertContentTakedowns(ctx, store.InsertContentTakedownsParams{MeasureID: e.MeasureID, ContentKind: string(kind), Ids: ids})
+	err = q.InsertContentTakedowns(ctx, store.InsertContentTakedownsParams{MeasureID: e.MeasureID.UUID(), ContentKind: string(kind), Ids: ids})
 	if db.ViolatesUniqueOn(err, "content_takedowns") {
 		return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "content already has an active takedown").WithReason(apperr.ReasonContentTakedownActive)
 	}

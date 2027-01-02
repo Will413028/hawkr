@@ -39,10 +39,10 @@ func (f *fixture) restrict(ctx context.Context, buyerID ids.BuyerID) error {
 	})
 }
 
-func restrictionOf(buyerID ids.BuyerID) uuid.UUID {
+func restrictionOf(buyerID ids.BuyerID) ids.MeasureID {
 	measureID := buyerID.UUID()
 	measureID[15] ^= 0xff
-	return measureID
+	return ids.From[ids.MeasureID](measureID)
 }
 
 func (f *fixture) apply(ctx context.Context, accountID ids.AccountID) error {

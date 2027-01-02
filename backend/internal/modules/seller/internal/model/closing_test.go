@@ -1,6 +1,7 @@
 package model
 
 import (
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"slices"
 	"testing"
@@ -9,17 +10,17 @@ import (
 
 func TestOnlyRevokingEveryTerminationUndoesAClosure(t *testing.T) {
 	t.Parallel()
-	first, second := uuid.NewV7(), uuid.NewV7()
-	both := []uuid.UUID{first, second}
+	first, second := ids.New[ids.MeasureID](uuid.NewV7), ids.New[ids.MeasureID](uuid.NewV7)
+	both := []ids.MeasureID{first, second}
 	for _, tc := range []struct {
 		name    string
 		closure Closure
-		revoked []uuid.UUID
+		revoked []ids.MeasureID
 		want    bool
 	}{
 		{"both terminations revoked", Closure{Reasons: []ClosedBy{ClosedByTermination}, TerminationMeasureIDs: both}, both, true},
-		{"only the first termination revoked", Closure{Reasons: []ClosedBy{ClosedByTermination}, TerminationMeasureIDs: both}, []uuid.UUID{first}, false},
-		{"only the second termination revoked", Closure{Reasons: []ClosedBy{ClosedByTermination}, TerminationMeasureIDs: both}, []uuid.UUID{second}, false},
+		{"only the first termination revoked", Closure{Reasons: []ClosedBy{ClosedByTermination}, TerminationMeasureIDs: both}, []ids.MeasureID{first}, false},
+		{"only the second termination revoked", Closure{Reasons: []ClosedBy{ClosedByTermination}, TerminationMeasureIDs: both}, []ids.MeasureID{second}, false},
 		{"the owner also closed", Closure{Reasons: []ClosedBy{ClosedByTermination, ClosedByOwner}, TerminationMeasureIDs: both}, both, false},
 		{"the account is also being deleted", Closure{Reasons: []ClosedBy{ClosedByDeletion, ClosedByTermination}, TerminationMeasureIDs: both}, both, false},
 		{"the owner alone", Closure{Reasons: []ClosedBy{ClosedByOwner}}, both, false},

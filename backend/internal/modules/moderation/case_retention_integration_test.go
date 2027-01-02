@@ -45,7 +45,7 @@ func (f *fixture) upholdCase(t *testing.T, c Case) {
 	})))
 }
 
-func (f *fixture) hiddenReportedComment(t *testing.T) (w world, submitted SubmitResult, measureID uuid.UUID) {
+func (f *fixture) hiddenReportedComment(t *testing.T) (w world, submitted SubmitResult, measureID ids.MeasureID) {
 	t.Helper()
 	w = f.world(t)
 	reporter, _ := f.newBuyer(t)
@@ -79,7 +79,7 @@ func TestCaseDataClearsAtTheLaterOfClosingAndTheAppealDeadline(t *testing.T) {
 func TestAnyPartysLegalHoldKeepsTheCaseData(t *testing.T) {
 	t.Parallel()
 	type held struct {
-		report  uuid.UUID
+		report  ids.ReportID
 		account ids.AccountID
 	}
 	for name, open := range map[string]func(t *testing.T, f *fixture) held{
@@ -107,8 +107,8 @@ func TestAnyPartysLegalHoldKeepsTheCaseData(t *testing.T) {
 		"檢舉人是店家": func(t *testing.T, f *fixture) held {
 			storeID, account := f.exposableStoreOnIdentityAccount(t)
 			b, _ := f.newBuyer(t)
-			_, ids := f.seedChat(t, b, storeID, 4, 0)
-			r := f.send(t, SubmitInput{RequestID: new(uuid.New()), ReporterStoreID: storeID, Target: Target{Kind: TargetChatMessage, ContentID: ids[1]}, Category: policy.Harassment, Description: "說明"})
+			_, list := f.seedChat(t, b, storeID, 4, 0)
+			r := f.send(t, SubmitInput{RequestID: new(uuid.New()), ReporterStoreID: storeID, Target: Target{Kind: TargetChatMessage, ContentID: list[1]}, Category: policy.Harassment, Description: "說明"})
 			f.dismiss(t, r.Case)
 			return held{r.Report.ID, account}
 		},
@@ -178,12 +178,12 @@ func TestPurgeCandidatesAreASupersetOfWhatTheRuleClears(t *testing.T) {
 
 	rows, err := store.New(f.db.Conn(ctx)).ListPurgeCandidates(ctx, store.ListPurgeCandidatesParams{ClosedBy: f.clock().Add(-appealPeriod), MaxRows: 100})
 	must(t, err)
-	var candidates []uuid.UUID
+	var candidates []ids.ReportID
 	for _, row := range rows {
 		candidates = append(candidates, row.ID)
 	}
 	reports := map[string]SubmitResult{"不成立": dismissed, "期限未滿": warned, "待決申覆": appealed, "進行中": open, "剛結案": recent}
-	caseIDs := make([]uuid.UUID, 0, len(reports))
+	caseIDs := make([]ids.CaseID, 0, len(reports))
 	for _, r := range reports {
 		caseIDs = append(caseIDs, r.Case.ID)
 	}
@@ -213,7 +213,7 @@ func TestPurgeConcurrentWithAppealsDoesNotDeadlock(t *testing.T) {
 	type hide struct {
 		w         world
 		submitted SubmitResult
-		violation uuid.UUID
+		violation ids.MeasureID
 	}
 	var pending, late []hide
 	for range 3 {
@@ -224,7 +224,7 @@ func TestPurgeConcurrentWithAppealsDoesNotDeadlock(t *testing.T) {
 		late = append(late, hide{w, r, v})
 	}
 	f.advance(2*appealPeriod + time.Hour)
-	var requests []uuid.UUID
+	var requests []ids.MeasureRequestID
 	for _, p := range pending {
 		requests = append(requests, f.pendingAppealID(t, p.violation))
 	}
@@ -240,7 +240,7 @@ func TestPurgeConcurrentWithAppealsDoesNotDeadlock(t *testing.T) {
 	}
 	for _, l := range late {
 		wg.Go(func() {
-			_, err := f.submitEnforcementAppeal(l.w.author, l.w.authorAccount, l.violation, "太晚", uuid.New())
+			_, err := f.submitEnforcementAppeal(l.w.author, l.w.authorAccount, l.violation, "太晚", ids.New[ids.MeasureRequestID](uuid.New))
 			if apperr.KindOf(err) != apperr.KindFailedPrecondition {
 				errs <- err
 				return
@@ -279,7 +279,7 @@ func TestPurgeConcurrentWithAttachmentReadsDoesNotDeadlock(t *testing.T) {
 	wg.Go(func() { errs <- f.module.Retention().PurgeExpiredReports(ctx) })
 	for i := range 8 {
 		wg.Go(func() {
-			read, err := f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: idfixture.Admin(9), Kind: EvidenceReport, RefID: r.Report.ID, Position: i % 2})
+			read, err := f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: idfixture.Admin(9), Kind: EvidenceReport, RefID: r.Report.ID.UUID(), Position: i % 2})
 			if err == nil {
 				err = read.Body.Close()
 			} else if apperr.KindOf(err) == apperr.KindNotFound {
@@ -421,10 +421,10 @@ func TestAuthorityOrderAndMeasureNoteWritesLeaveOneAuditRecordEach(t *testing.T)
 }
 
 type lineage struct {
-	source, derived uuid.UUID
+	source, derived ids.MeasureID
 	sourceStore     shop
-	report          uuid.UUID
-	derivedCase     uuid.UUID
+	report          ids.ReportID
+	derivedCase     ids.CaseID
 }
 
 func (f *fixture) derivedTerminationCase(t *testing.T) lineage {
@@ -436,7 +436,7 @@ func (f *fixture) derivedTerminationCase(t *testing.T) lineage {
 	f.advance(time.Second)
 	r := f.send(t, storeReport(reporter, storeTarget(second.storeID), policy.Fraud))
 	f.dismiss(t, r.Case)
-	terminate := func(storeID ids.StoreID) uuid.UUID {
+	terminate := func(storeID ids.StoreID) ids.MeasureID {
 		return mustV[CreateMeasureResult](t)(f.module.CreateMeasure(context.Background(), CreateMeasureInput{Action: "test",
 			AdminID: idfixture.Admin(7), StoreID: storeID, Kind: MeasureTermination, Statement: "終止合作", Note: "內部紀錄",
 			Termination: &TerminationBasis{Ground: seller.GroundFraud},
@@ -462,7 +462,7 @@ func (f *fixture) ruleSource(t *testing.T, l lineage, outcome RequestState) {
 	mustV[Measure](t)(decideMeasureAppeal(context.Background(), f.module, l.source, DecideAppealInput{Action: "test", AdminID: idfixture.Admin(9), ExpectedVersion: m.Version, Outcome: outcome, Reason: "查證"}))
 }
 
-func (f *fixture) finiteCaseHolds(t *testing.T, caseID uuid.UUID) int {
+func (f *fixture) finiteCaseHolds(t *testing.T, caseID ids.CaseID) int {
 	t.Helper()
 	return f.count(t, "SELECT count(*) FROM preservation.holds WHERE holder_kind = 'REPORT_CASE' AND holder_id = $1 AND until IS NOT NULL", caseID)
 }

@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func TestRestrictedBuyerCannotSendButTheStoreCanStillReply(t *testing.T) {
@@ -19,7 +20,7 @@ func TestRestrictedBuyerCannotSendButTheStoreCanStillReply(t *testing.T) {
 	ctx := context.Background()
 	f := setup(t)
 	f.say(t, f.buyerParty(b1), f.s1, "先前的訊息")
-	restrictionID := uuid.New()
+	restrictionID := ids.New[ids.MeasureID](uuid.New)
 	if err := f.buyers.owner.RestrictBuyer(ctx, buyer.RestrictInput{MeasureID: restrictionID, BuyerID: b1, At: time.Now()}); err != nil {
 		t.Fatal(err)
 	}

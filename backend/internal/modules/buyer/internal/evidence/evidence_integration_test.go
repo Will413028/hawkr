@@ -194,7 +194,7 @@ func TestFreezeReportRefusesATargetLockedInAnotherTransaction(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := w.d.InTx(ctx, func(ctx context.Context) error {
-		_, err := w.service.FreezeReport(ctx, target, uuid.NewV7())
+		_, err := w.service.FreezeReport(ctx, target, ids.New[ids.CaseID](uuid.NewV7))
 		return err
 	}); err == nil {
 		t.Fatal("別的交易鎖定的對象不該能凍結")
@@ -205,7 +205,7 @@ func TestFreezeReportRefusesATargetLockedInAnotherTransaction(t *testing.T) {
 			return err
 		}
 		var err error
-		snapshot, err = w.service.FreezeReport(ctx, target, uuid.NewV7())
+		snapshot, err = w.service.FreezeReport(ctx, target, ids.New[ids.CaseID](uuid.NewV7))
 		return err
 	}); err != nil {
 		t.Fatal(err)

@@ -111,7 +111,7 @@ func (f *dispositionFixture) repost(root moderation.Measure, rootKind contentkin
 	ctx := context.Background()
 	var hash pdq.Hash
 	hash[0] = 0x52
-	id, contentID := uuid.NewV7(), uuid.NewV7()
+	id, contentID := ids.New[ids.BankEntryID](uuid.NewV7), uuid.NewV7()
 	registration := contentmatch.Registration{
 		SnapshotID: uuid.NewV7(),
 		AssetID:    ids.New[ids.AssetID](uuid.NewV7),
@@ -126,7 +126,7 @@ func (f *dispositionFixture) repost(root moderation.Measure, rootKind contentkin
 	if err := f.d.InTx(ctx, func(ctx context.Context) error {
 		var err error
 		frozen, err = f.m.Social.FreezeEvidenceSnapshots(ctx, social.EvidenceFreezeInput{
-			CaptureID: uuid.NewV7(), Holder: preservation.Holder{Kind: preservation.HolderMeasure, ID: root.ID},
+			CaptureID: uuid.NewV7(), Holder: preservation.Holder{Kind: preservation.HolderMeasure, ID: root.ID.UUID()},
 			AccountID: target.AccountID, CapturedAt: f.now, Refs: []social.EvidenceRef{{Kind: contentkind.Kind(ref.Kind), ID: ref.ID}},
 		})
 		return err
@@ -207,7 +207,7 @@ func TestRevokingAProductTakedownReleasesTheDerivedPostTakedownInLockOrder(t *te
 	if err := f.revoke(root); err != nil {
 		t.Fatal(err)
 	}
-	if n := f.count("SELECT count(*) FROM moderation.measures WHERE id = ANY($1) AND status = 'REVOKED'", []uuid.UUID{root.ID, derived.Measure.ID}); n != 2 {
+	if n := f.count("SELECT count(*) FROM moderation.measures WHERE id = ANY($1) AND status = 'REVOKED'", []ids.MeasureID{root.ID, derived.Measure.ID}); n != 2 {
 		t.Fatalf("兩個措施都要撤銷：%d", n)
 	}
 	for _, table := range []string{"catalog.content_takedowns", "social.content_takedowns", "catalog.match_holds", "social.match_holds"} {

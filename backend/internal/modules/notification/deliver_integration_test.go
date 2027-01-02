@@ -116,7 +116,7 @@ func (f *fixture) pushDelivery(t *testing.T, account ids.AccountID, event string
 
 func (f *fixture) emailDelivery(t *testing.T, account ids.AccountID) uuid.UUID {
 	t.Helper()
-	f.publish(t, suspended(account, uuid.NewV7()))
+	f.publish(t, suspended(account, ids.New[ids.MeasureID](uuid.NewV7)))
 	f.run(t)
 	return f.deliveryID(t, account, "EMAIL")
 }

@@ -65,7 +65,7 @@ func (f *fixture) enterClosing(t *testing.T, m Measure) {
 	must(t, f.module.Sanctions().EffectTermination(context.Background(), m.ID))
 }
 
-func (f *fixture) terminationJobs(t *testing.T, measureID uuid.UUID) (scheduled []time.Time) {
+func (f *fixture) terminationJobs(t *testing.T, measureID ids.MeasureID) (scheduled []time.Time) {
 	t.Helper()
 	for _, job := range f.queuedJobs(t, measure.TerminationEffectArgs{}.Kind()) {
 		var args measure.TerminationEffectArgs
@@ -88,7 +88,7 @@ func TestInsertMeasureReturnsLinkedSourceUniqueViolation(t *testing.T) {
 	derivation := "LINKED_ACCOUNT"
 	insert := func() error {
 		_, err := store.New(f.db.Conn(context.Background())).InsertMeasure(context.Background(), store.InsertMeasureParams{
-			ID: uuid.NewV7(), AccountID: source.AccountID, StoreID: &sourceStore.StoreID,
+			ID: ids.New[ids.MeasureID](uuid.NewV7), AccountID: source.AccountID, StoreID: &sourceStore.StoreID,
 			Kind: string(MeasureTermination), Basis: string(BasisContract), Statement: "終止合作",
 			StartsAt: f.now, TerminationGround: &ground, DerivedFromMeasureID: &sourceID, Derivation: &derivation,
 			AdminID: &adminID, AutomatedDecision: "NOT", Now: f.now,
@@ -242,15 +242,18 @@ func TestCreateTerminationValidates(t *testing.T) {
 		mutate func(*CreateMeasureInput)
 		field  string
 	}{
-		"結束時間":                    {seller.GroundCeasedBusiness, func(in *CreateMeasureInput) { in.EndsAt = &end }, "EndsAt"},
-		"複審期限":                    {seller.GroundCeasedBusiness, func(in *CreateMeasureInput) { in.ReviewBy = &end }, "ReviewBy"},
-		"不認得的事由":                  {"SOMETHING", nil, "Termination.Ground"},
-		"空的事由":                    {"", nil, "Termination.Ground"},
-		"預告終止帶認定":                 {seller.GroundNotice, func(in *CreateMeasureInput) { in.Termination.Violation = &ViolationBasis{Finding: finding} }, "Termination.Violation"},
-		"重大違約沒有認定":                {seller.GroundMaterialBreach, nil, "Termination.Violation.CitedFindingIDs"},
-		"重大違約只有新認定沒有引用":           {seller.GroundMaterialBreach, func(in *CreateMeasureInput) { in.Termination.Violation = &ViolationBasis{Finding: finding} }, "Termination.Violation.CitedFindingIDs"},
-		"關聯帳號沒有來源":                {seller.GroundLinkedAccount, nil, "Termination.SourceMeasureID"},
-		"非關聯帳號卻有來源":               {seller.GroundCeasedBusiness, func(in *CreateMeasureInput) { id := uuid.NewV7(); in.Termination.SourceMeasureID = &id }, "Termination.SourceMeasureID"},
+		"結束時間":          {seller.GroundCeasedBusiness, func(in *CreateMeasureInput) { in.EndsAt = &end }, "EndsAt"},
+		"複審期限":          {seller.GroundCeasedBusiness, func(in *CreateMeasureInput) { in.ReviewBy = &end }, "ReviewBy"},
+		"不認得的事由":        {"SOMETHING", nil, "Termination.Ground"},
+		"空的事由":          {"", nil, "Termination.Ground"},
+		"預告終止帶認定":       {seller.GroundNotice, func(in *CreateMeasureInput) { in.Termination.Violation = &ViolationBasis{Finding: finding} }, "Termination.Violation"},
+		"重大違約沒有認定":      {seller.GroundMaterialBreach, nil, "Termination.Violation.CitedFindingIDs"},
+		"重大違約只有新認定沒有引用": {seller.GroundMaterialBreach, func(in *CreateMeasureInput) { in.Termination.Violation = &ViolationBasis{Finding: finding} }, "Termination.Violation.CitedFindingIDs"},
+		"關聯帳號沒有來源":      {seller.GroundLinkedAccount, nil, "Termination.SourceMeasureID"},
+		"非關聯帳號卻有來源": {seller.GroundCeasedBusiness, func(in *CreateMeasureInput) {
+			id := ids.New[ids.MeasureID](uuid.NewV7)
+			in.Termination.SourceMeasureID = &id
+		}, "Termination.SourceMeasureID"},
 		"種類是停權卻帶終止事由":             {seller.GroundCeasedBusiness, func(in *CreateMeasureInput) { in.Kind = MeasureSuspension }, "Kind"},
 		"種類是終止卻沒有事由":              {seller.GroundCeasedBusiness, func(in *CreateMeasureInput) { in.Termination = nil; in.Risk = &RiskBasis{Ground: seller.RiskFraud} }, "Kind"},
 		"依據認定的終止（沒走 Termination）": {seller.GroundCeasedBusiness, func(in *CreateMeasureInput) { in.Termination = nil; in.Violation = &ViolationBasis{Finding: finding} }, "Kind"},
@@ -264,7 +267,7 @@ func TestCreateTerminationValidates(t *testing.T) {
 		seller.GroundNotice:        "預告終止只能依據契約條款，不可以帶認定",
 		seller.GroundLinkedAccount: "關聯帳號只能依據契約條款，不可以帶認定",
 	} {
-		sourceID := uuid.NewV7()
+		sourceID := ids.New[ids.MeasureID](uuid.NewV7)
 		_, err := f.createTermination(s.StoreID, ground, func(in *CreateMeasureInput) {
 			in.Termination.Violation = &ViolationBasis{Finding: finding}
 			in.Termination.SourceMeasureID = &sourceID
