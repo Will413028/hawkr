@@ -3,7 +3,6 @@ package identity
 import (
 	"context"
 	"strconv"
-	"uuid"
 
 	"connectrpc.com/connect"
 
@@ -16,18 +15,6 @@ import (
 )
 
 const maxBatchReferences = 100
-
-func parseIDs(path string, raw []string) ([]uuid.UUID, error) {
-	out := make([]uuid.UUID, len(raw))
-	for i, s := range raw {
-		id, err := rpc.ParseID(path, s)
-		if err != nil {
-			return nil, err
-		}
-		out[i] = id
-	}
-	return out, nil
-}
 
 func parseEntityIDs[I any, P ids.Pointer[I]](path string, raw []string) ([]I, error) {
 	out := make([]I, len(raw))
@@ -49,16 +36,16 @@ func (h *Admin) BatchGetAdmins(ctx context.Context, req *connect.Request[adminpb
 	if len(raw) > maxBatchReferences {
 		return nil, rpc.DeveloperFieldError("ids", "ids accepts at most "+strconv.Itoa(maxBatchReferences))
 	}
-	ids, err := parseIDs("ids", raw)
+	adminIDs, err := parseEntityIDs[ids.AdminID]("ids", raw)
 	if err != nil {
 		return nil, err
 	}
-	admins, err := h.m.Admins(ctx, ids)
+	admins, err := h.m.Admins(ctx, adminIDs)
 	if err != nil {
 		return nil, err
 	}
 	out := &adminpb.BatchGetAdminsResponse{}
-	for _, id := range ids {
+	for _, id := range adminIDs {
 		a, ok := admins[id]
 		if !ok {
 			continue

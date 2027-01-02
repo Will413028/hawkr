@@ -106,7 +106,7 @@ type SellerKycDocumentAccess struct {
 	ApplicationID uuid.UUID
 	Position      int32
 	AssetID       uuid.UUID
-	AdminID       uuid.UUID
+	AdminID       ids.AdminID
 	AccessedAt    time.Time
 }
 
@@ -115,7 +115,7 @@ type SellerKycRegistrationCheck struct {
 	ApplicationID      uuid.UUID
 	Seq                int64
 	RequestKind        string
-	RequestedByAdminID *uuid.UUID
+	RequestedByAdminID *ids.AdminID
 	RequestedAt        time.Time
 	DeadlineAt         time.Time
 	SubmissionSeq      int64
@@ -144,7 +144,7 @@ type SellerKycReview struct {
 	ReviewID            uuid.UUID
 	ApplicationID       uuid.UUID
 	Action              string
-	ReviewerAdminID     *uuid.UUID
+	ReviewerAdminID     *ids.AdminID
 	Reason              *string
 	InternalNote        *string
 	DecidedAt           time.Time

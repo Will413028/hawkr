@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log/slog"
 	"time"
-	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
@@ -16,11 +15,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-func (m *Service) Admin(ctx context.Context, id uuid.UUID) (model.Admin, error) {
+func (m *Service) Admin(ctx context.Context, id ids.AdminID) (model.Admin, error) {
 	a, err := m.q(ctx).GetAdmin(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return model.Admin{}, apperr.ForUser(apperr.KindNotFound, text.IdentityAdminNotFound(uitext.LocaleFrom(ctx), text.IdentityAdminNotFoundArgs{Id: id.String()}))
@@ -43,7 +43,7 @@ func (m *Service) ListAdmins(ctx context.Context, in model.ListAdminsInput) (mod
 	}
 	params := store.ListAdminsParams{MaxRows: size + 1}
 	if in.After != nil {
-		params.HasCursor, params.AfterCreated, params.AfterID = true, in.After.CreatedAt, in.After.ID
+		params.HasCursor, params.AfterCreated, params.AfterID = true, in.After.CreatedAt, in.After.ID.UUID()
 	}
 	rows, err := m.q(ctx).ListAdmins(ctx, params)
 	if err != nil {
@@ -61,12 +61,12 @@ func (m *Service) ListAdmins(ctx context.Context, in model.ListAdminsInput) (mod
 	return page, nil
 }
 
-func (m *Service) Admins(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]model.Admin, error) {
-	admins := make(map[uuid.UUID]model.Admin, len(ids))
-	if len(ids) == 0 {
+func (m *Service) Admins(ctx context.Context, adminIDs []ids.AdminID) (map[ids.AdminID]model.Admin, error) {
+	admins := make(map[ids.AdminID]model.Admin, len(adminIDs))
+	if len(adminIDs) == 0 {
 		return admins, nil
 	}
-	rows, err := m.q(ctx).AdminsByIDs(ctx, ids)
+	rows, err := m.q(ctx).AdminsByIDs(ctx, ids.UUIDs(adminIDs))
 	if err != nil {
 		return nil, fmt.Errorf("identity：批次讀取管理員：%w", err)
 	}
@@ -89,13 +89,13 @@ func New(d Deps) *Service { return &Service{d: d} }
 
 func (m *Service) q(ctx context.Context) *store.Queries { return store.New(m.d.DB.Conn(ctx)) }
 
-func (m *Service) IDBySubject(ctx context.Context, subject string) (uuid.UUID, bool, error) {
+func (m *Service) IDBySubject(ctx context.Context, subject string) (ids.AdminID, bool, error) {
 	row, err := m.q(ctx).ResolveAdmin(ctx, subject)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return uuid.Nil(), false, nil
+		return ids.AdminID{}, false, nil
 	}
 	if err != nil {
-		return uuid.Nil(), false, fmt.Errorf("identity：讀取管理員：%w", err)
+		return ids.AdminID{}, false, fmt.Errorf("identity：讀取管理員：%w", err)
 	}
 	return row.ID, true, nil
 }

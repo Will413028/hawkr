@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/prospect/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func loadContacts(ctx context.Context, q *store.Queries, prospectID uuid.UUID) ([]model.ContactPoint, error) {
@@ -75,7 +76,7 @@ func sharedHolders(ctx context.Context, q *store.Queries, self uuid.UUID, keys [
 	return q.SharedKeyHolders(ctx, store.SharedKeyHoldersParams{SelfID: self, Keys: keys})
 }
 
-func confirmDistinct(ctx context.Context, q *store.Queries, prospectID uuid.UUID, adminID uuid.UUID, now time.Time, others []uuid.UUID) error {
+func confirmDistinct(ctx context.Context, q *store.Queries, prospectID uuid.UUID, adminID ids.AdminID, now time.Time, others []uuid.UUID) error {
 	if len(others) == 0 {
 		return nil
 	}

@@ -21,7 +21,7 @@ const (
 )
 
 type revocation struct {
-	ByAdminID *uuid.UUID
+	ByAdminID *ids.AdminID
 	Reason    string
 }
 
@@ -29,7 +29,7 @@ type finishInput struct {
 	Scope        finishScope
 	Reason       model.EndReason
 	ID           *uuid.UUID
-	ActorAdminID *uuid.UUID
+	ActorAdminID *ids.AdminID
 	StoreID      *ids.StoreID
 	Revoke       *revocation
 }
@@ -63,11 +63,11 @@ func (m *Module) finish(ctx context.Context, in finishInput) ([]store.Delegation
 		p := store.FinishDelegationSessionsParams{
 			Scope: string(in.Scope), IdleSeconds: int32(model.DelegationIdleTimeout / time.Second), //nolint:gosec // 900
 			Now: now, IdleSince: model.IdleSince(now), EndReason: string(in.Reason),
-			ID: in.ID, ActorAdminID: in.ActorAdminID, TargetStoreID: ids.UUIDPtr(in.StoreID),
+			ID: in.ID, ActorAdminID: ids.UUIDPtr(in.ActorAdminID), TargetStoreID: ids.UUIDPtr(in.StoreID),
 		}
 		if in.Revoke != nil {
 			p.Revoke = true
-			p.RevokedByAdminID = in.Revoke.ByAdminID
+			p.RevokedByAdminID = ids.UUIDPtr(in.Revoke.ByAdminID)
 			p.RevokeReason = &in.Revoke.Reason
 		}
 		rows, err := q.FinishDelegationSessions(ctx, p)

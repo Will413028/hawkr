@@ -196,7 +196,7 @@ func (s *Service) create(ctx context.Context, q *store.Queries, campaignID uuid.
 type IssueInput struct {
 	CampaignID uuid.UUID
 	BuyerIDs   []ids.BuyerID
-	AdminID    uuid.UUID
+	AdminID    ids.AdminID
 }
 
 type IssueResult struct {
@@ -205,7 +205,7 @@ type IssueResult struct {
 }
 
 func (s *Service) Issue(ctx context.Context, in IssueInput) (IssueResult, error) {
-	if in.AdminID == uuid.Nil() {
+	if in.AdminID.IsZero() {
 		return IssueResult{}, model.Invalid(ctx, "AdminID", model.InvalidAdminIDInvalid)
 	}
 	if len(in.BuyerIDs) > model.MaxIssueRequestBuyers {
@@ -654,12 +654,12 @@ func (s *Service) Release(ctx context.Context, orderNo string) (ReleaseResult, e
 
 type VoidInput struct {
 	VoucherID uuid.UUID
-	AdminID   uuid.UUID
+	AdminID   ids.AdminID
 	Reason    string
 }
 
 func (s *Service) Void(ctx context.Context, in VoidInput) error {
-	if in.AdminID == uuid.Nil() {
+	if in.AdminID.IsZero() {
 		return model.Invalid(ctx, "AdminID", model.InvalidAdminIDInvalid)
 	}
 	reason, err := model.NormalizeReason(ctx, in.Reason)

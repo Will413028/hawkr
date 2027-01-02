@@ -45,7 +45,7 @@ type CouponCouponCampaign struct {
 	TargetType        string
 	StoreID           *ids.StoreID
 	IssuerType        string
-	IssuerAdminID     *uuid.UUID
+	IssuerAdminID     *ids.AdminID
 	IssuerStoreID     *ids.StoreID
 	StartAt           time.Time
 	EndAt             time.Time
@@ -64,7 +64,7 @@ type CouponCouponRedemptionLog struct {
 	BuyerID         *ids.BuyerID
 	Action          string
 	OrderNo         *string
-	OperatorAdminID *uuid.UUID
+	OperatorAdminID *ids.AdminID
 	OperatorStoreID *ids.StoreID
 	Reason          *string
 	VoidedCount     *int32

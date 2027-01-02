@@ -42,7 +42,7 @@ type env struct {
 	m       *moddelegation.Module
 	h       *Admin
 	audit   *adminaudit.Log
-	adminID uuid.UUID
+	adminID ids.AdminID
 	store   ids.StoreID
 	ctx     context.Context
 	now     time.Time
@@ -233,7 +233,7 @@ func TestCheckStoredCodesAgainstTheRealConstraintsAndAfterTheyDrift(t *testing.T
 
 func (e *env) otherAdmin(t *testing.T) context.Context {
 	t.Helper()
-	var id uuid.UUID
+	var id ids.AdminID
 	if err := e.d.Pool().QueryRow(context.Background(), `INSERT INTO identity.admins (id, access_subject, email) VALUES (uuidv7(), $1, $2) RETURNING id`, uuid.NewV7().String(), "other@hawkr.example").Scan(&id); err != nil {
 		t.Fatal(err)
 	}

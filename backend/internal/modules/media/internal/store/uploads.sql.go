@@ -196,7 +196,7 @@ type GetUploadViewRow struct {
 	ID                  uuid.UUID
 	TokenHash           []byte
 	UploaderAccountID   *ids.AccountID
-	UploaderAdminID     *uuid.UUID
+	UploaderAdminID     *ids.AdminID
 	DelegatedStoreID    *ids.StoreID
 	Visibility          string
 	DeclaredSize        int64
@@ -279,7 +279,7 @@ type InsertCopyUploadParams struct {
 	ID                  uuid.UUID
 	TokenHash           []byte
 	UploaderAccountID   *ids.AccountID
-	UploaderAdminID     *uuid.UUID
+	UploaderAdminID     *ids.AdminID
 	DelegatedStoreID    *uuid.UUID
 	DeclaredSize        int64
 	DeclaredContentType string
@@ -358,7 +358,7 @@ type InsertSecureUploadParams struct {
 	ID                uuid.UUID
 	TokenHash         []byte
 	UploaderAccountID *ids.AccountID
-	UploaderAdminID   *uuid.UUID
+	UploaderAdminID   *ids.AdminID
 	DelegatedStoreID  *uuid.UUID
 	DeclaredSize      int64
 	PlannedAssetID    uuid.UUID
@@ -401,7 +401,7 @@ type InsertUploadParams struct {
 	ID                  uuid.UUID
 	TokenHash           []byte
 	UploaderAccountID   *ids.AccountID
-	UploaderAdminID     *uuid.UUID
+	UploaderAdminID     *ids.AdminID
 	DelegatedStoreID    *uuid.UUID
 	Visibility          string
 	DeclaredSize        int64

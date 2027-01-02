@@ -40,7 +40,7 @@ func subscribeProductAudit(bus *events.Bus, m *delegation.Module) {
 
 type delegatedSession struct {
 	id      uuid.UUID
-	adminID uuid.UUID
+	adminID ids.AdminID
 	storeID ids.StoreID
 	client  catalogv1connect.SellerCatalogAppServiceClient
 }

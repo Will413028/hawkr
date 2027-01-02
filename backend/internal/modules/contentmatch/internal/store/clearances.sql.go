@@ -54,7 +54,7 @@ type InsertImageClearanceParams struct {
 	ID         uuid.UUID
 	PdqHash    []byte
 	AccountIds []ids.AccountID
-	AdminID    uuid.UUID
+	AdminID    ids.AdminID
 	CreatedAt  time.Time
 }
 

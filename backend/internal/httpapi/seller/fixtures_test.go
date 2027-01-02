@@ -6,13 +6,14 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var governanceNow = time.Date(2026, 10, 4, 2, 0, 0, 0, time.UTC)
 
-func adminIDOf(id uuid.UUID) *uuid.UUID { return &id }
+func adminIDOf(id ids.AdminID) *ids.AdminID { return &id }
 
 func riskMeasureFixture() moderation.Measure {
 	ends := governanceNow.Add(72 * time.Hour)

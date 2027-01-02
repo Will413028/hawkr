@@ -109,7 +109,7 @@ type GrantDelegationAuthorizationParams struct {
 	GrantedCapabilities []string
 	Now                 time.Time
 	EffectiveUntil      *time.Time
-	ApprovedByAdminID   uuid.UUID
+	ApprovedByAdminID   ids.AdminID
 }
 
 func (q *Queries) GrantDelegationAuthorization(ctx context.Context, arg GrantDelegationAuthorizationParams) (DelegationSellerDelegationAuthorization, error) {
@@ -164,7 +164,7 @@ type InsertDelegationAuthorizationAuditLogParams struct {
 	AuthorizationID      uuid.UUID
 	TargetStoreID        ids.StoreID
 	Action               string
-	ActorAdminID         uuid.UUID
+	ActorAdminID         ids.AdminID
 	ActorDisplayName     string
 	OperationReason      string
 	Source               *string

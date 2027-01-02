@@ -9,9 +9,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func TestAdminRoleCLIRevokeEndsRunningDelegations(t *testing.T) {
@@ -23,7 +23,7 @@ func TestAdminRoleCLIRevokeEndsRunningDelegations(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(d.Close)
-	var adminID uuid.UUID
+	var adminID ids.AdminID
 	if err := d.Pool().QueryRow(ctx, `INSERT INTO identity.admins (id, access_subject, email) VALUES (uuidv7(), 'sub-1', 'Ops@Example.com') RETURNING id`).Scan(&adminID); err != nil {
 		t.Fatal(err)
 	}

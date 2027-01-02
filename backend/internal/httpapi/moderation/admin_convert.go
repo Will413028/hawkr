@@ -31,8 +31,8 @@ func caseInquiryEvidenceURI(inquiryID uuid.UUID, position int) string {
 	return "/api/files/admin/moderation/case_inquiries/" + inquiryID.String() + "/evidence/" + strconv.Itoa(position)
 }
 
-func optionalAdminID(id uuid.UUID) string {
-	if id == uuid.Nil() {
+func optionalAdminID(id ids.AdminID) string {
+	if id.IsZero() {
 		return ""
 	}
 	return id.String()

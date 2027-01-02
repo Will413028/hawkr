@@ -30,7 +30,7 @@ const (
 type Principal struct {
 	Kind      PrincipalKind
 	AccountID ids.AccountID
-	AdminID   uuid.UUID
+	AdminID   ids.AdminID
 
 	Roles []Role
 
@@ -135,7 +135,7 @@ type GrantRoleInput struct {
 }
 
 type Admin struct {
-	ID    uuid.UUID
+	ID    ids.AdminID
 	Email string
 }
 
@@ -151,7 +151,7 @@ type AdminRoleSource string
 const AdminRoleSourceCLI AdminRoleSource = "CLI"
 
 type AdminRoleChangeInput struct {
-	AdminID uuid.UUID
+	AdminID ids.AdminID
 	Email   string
 	Role    adminperm.Role
 
@@ -162,7 +162,7 @@ type AdminRoleChangeInput struct {
 }
 
 type AdminRoleChange struct {
-	AdminID uuid.UUID
+	AdminID ids.AdminID
 	Role    adminperm.Role
 	Action  AdminRoleAction
 
@@ -170,7 +170,7 @@ type AdminRoleChange struct {
 }
 
 type AdminRoleRevoked struct {
-	AdminID   uuid.UUID
+	AdminID   ids.AdminID
 	Role      adminperm.Role
 	RevokedAt time.Time
 }
@@ -187,7 +187,7 @@ type AccountFilter struct {
 
 type AdminCursor struct {
 	CreatedAt time.Time
-	ID        uuid.UUID
+	ID        ids.AdminID
 }
 
 type AdminPage struct {

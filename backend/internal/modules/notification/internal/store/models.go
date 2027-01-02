@@ -16,7 +16,7 @@ type NotificationAnnouncement struct {
 	Audiences   []string
 	Title       string
 	Body        string
-	AdminID     uuid.UUID
+	AdminID     ids.AdminID
 	RequestID   *uuid.UUID
 	InboxCount  int32
 	InboxDoneAt *time.Time

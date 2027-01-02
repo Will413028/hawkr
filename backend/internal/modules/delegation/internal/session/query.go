@@ -17,7 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-func revokerDisplayName(admins map[uuid.UUID]identity.Admin, id *uuid.UUID) *string {
+func revokerDisplayName(admins map[ids.AdminID]identity.Admin, id *ids.AdminID) *string {
 	if id == nil {
 		return nil
 	}
@@ -100,7 +100,7 @@ func (m *Module) DelegationSessionSummary(ctx context.Context, id uuid.UUID) (mo
 	duration := max(end.Sub(s.IssuedAt).Truncate(time.Second), 0)
 	session := toDelegationSession(s, now)
 	if s.RevokedByAdminID != nil {
-		admins, err := m.d.Identity.Admins(ctx, []uuid.UUID{*s.RevokedByAdminID})
+		admins, err := m.d.Identity.Admins(ctx, []ids.AdminID{*s.RevokedByAdminID})
 		if err != nil {
 			return model.DelegationSummary{}, fmt.Errorf("delegation：讀取撤銷的管理員：%w", err)
 		}
@@ -120,7 +120,7 @@ func (m *Module) DelegationSessionSummary(ctx context.Context, id uuid.UUID) (mo
 
 func (m *Module) DelegationSessions(ctx context.Context, f model.DelegationSessionFilter, p model.DelegationPaging) (model.DelegationSessionPage, error) {
 	switch {
-	case f.AdminID != nil && *f.AdminID == uuid.Nil():
+	case f.AdminID != nil && f.AdminID.IsZero():
 		return model.DelegationSessionPage{}, model.Deny(model.DenialInvalidCommand, text.DelegationAdminActorIdInvalid())
 	case f.StoreID != nil && f.StoreID.IsZero():
 		return model.DelegationSessionPage{}, model.Deny(model.DenialInvalidCommand, text.DelegationAdminStoreIdInvalid())
@@ -136,7 +136,7 @@ func (m *Module) DelegationSessions(ctx context.Context, f model.DelegationSessi
 	}
 	q := m.q(ctx)
 	rows, err := q.ListDelegationSessions(ctx, store.ListDelegationSessionsParams{
-		ActorAdminID: f.AdminID, TargetStoreID: ids.UUIDPtr(f.StoreID), DisplayCode: f.DisplayCode, DateFrom: f.From, DateTo: f.To,
+		ActorAdminID: ids.UUIDPtr(f.AdminID), TargetStoreID: ids.UUIDPtr(f.StoreID), DisplayCode: f.DisplayCode, DateFrom: f.From, DateTo: f.To,
 		AfterCreatedAt: afterTime(p.After), AfterID: afterUUID(p.After),
 		RowLimit: p.Limit(),
 	})
@@ -147,14 +147,14 @@ func (m *Module) DelegationSessions(ctx context.Context, f model.DelegationSessi
 		return model.PageKey{CreatedAt: r.CreatedAt, ID: r.ID.String()}
 	})
 	total, err := q.CountDelegationSessions(ctx, store.CountDelegationSessionsParams{
-		ActorAdminID: f.AdminID, TargetStoreID: ids.UUIDPtr(f.StoreID), DisplayCode: f.DisplayCode, DateFrom: f.From, DateTo: f.To,
+		ActorAdminID: ids.UUIDPtr(f.AdminID), TargetStoreID: ids.UUIDPtr(f.StoreID), DisplayCode: f.DisplayCode, DateFrom: f.From, DateTo: f.To,
 	})
 	if err != nil {
 		return model.DelegationSessionPage{}, fmt.Errorf("delegation：計算代行數：%w", err)
 	}
 	now := m.d.Now()
 	page := model.DelegationSessionPage{Total: total, Paging: p, Next: next, Sessions: []model.DelegationSession{}}
-	ids := make([]uuid.UUID, 0, len(rows))
+	ids := make([]ids.AdminID, 0, len(rows))
 	for _, r := range rows {
 		if r.RevokedByAdminID != nil {
 			ids = append(ids, *r.RevokedByAdminID)

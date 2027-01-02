@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"strings"
-	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -29,12 +28,12 @@ import (
 )
 
 type AdminAccounts interface {
-	Admin(ctx context.Context, adminID uuid.UUID) (identity.Admin, error)
+	Admin(ctx context.Context, adminID ids.AdminID) (identity.Admin, error)
 	ListAccounts(ctx context.Context, in identity.ListAccountsInput) (identity.AccountPage, error)
 	ListAdmins(ctx context.Context, in identity.ListAdminsInput) (identity.AdminPage, error)
 	Account(ctx context.Context, id ids.AccountID) (identity.Account, error)
 	Accounts(ctx context.Context, ids []ids.AccountID) ([]identity.Account, error)
-	Admins(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]identity.Admin, error)
+	Admins(ctx context.Context, ids []ids.AdminID) (map[ids.AdminID]identity.Admin, error)
 	AdminRevealEmail(ctx context.Context, actor adminaudit.Actor, accountID ids.AccountID, grounds reveal.ContactGrounds) (string, error)
 }
 
@@ -283,7 +282,7 @@ func (h *Admin) SignOut(ctx context.Context, _ *connect.Request[adminpb.SignOutR
 }
 
 func encodeAdminCursor(c *identity.AdminCursor) []byte {
-	return rpc.EncodeTimeIDKey(c.CreatedAt, c.ID)
+	return rpc.EncodeTimeIDKey(c.CreatedAt, c.ID.UUID())
 }
 
 func decodeAdminCursor(b []byte) (*identity.AdminCursor, error) {
@@ -291,7 +290,7 @@ func decodeAdminCursor(b []byte) (*identity.AdminCursor, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &identity.AdminCursor{CreatedAt: at, ID: id.UUID()}, nil
+	return &identity.AdminCursor{CreatedAt: at, ID: id}, nil
 }
 
 func encodeAccountCursor(c *identity.AccountCursor) []byte {

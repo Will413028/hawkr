@@ -38,7 +38,7 @@ var (
 
 type operator struct {
 	storeID ids.StoreID
-	admin   uuid.UUID
+	admin   ids.AdminID
 	session issuedSession
 }
 

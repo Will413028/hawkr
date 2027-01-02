@@ -414,7 +414,7 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in sanction.ResolveMat
 	if s.d.ContentMatch == nil {
 		return sanction.ResolveMatchReviewResult{}, errors.New("seller: ResolveMatchReview requires ContentMatch")
 	}
-	if in.Actor.AdminID == uuid.Nil() || in.Actor.Action == "" {
+	if in.Actor.AdminID.IsZero() || in.Actor.Action == "" {
 		return sanction.ResolveMatchReviewResult{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "admin and action are required").On("Actor")
 	}
 	if in.ExpectedVersion <= 0 {
@@ -546,7 +546,7 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in sanction.ResolveMat
 							return err
 						}
 					}
-					updated, err := q.CloseMatchReview(ctx, store.CloseMatchReviewParams{ID: open.ID, Status: string(sanction.MatchReviewReleased), AdminID: &adminID, Now: &now})
+					updated, err := q.CloseMatchReview(ctx, store.CloseMatchReviewParams{ID: open.ID, Status: string(sanction.MatchReviewReleased), AdminID: ids.UUIDPtr(&adminID), Now: &now})
 					if err != nil {
 						return err
 					}
@@ -604,7 +604,7 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in sanction.ResolveMat
 				if measure != nil {
 					measureID = &measure.ID
 				}
-				updated, err := q.CloseMatchReview(ctx, store.CloseMatchReviewParams{ID: lockedReview.ID, MeasureID: measureID, Status: string(sanction.MatchReviewConfirmed), AdminID: &adminID, Now: &now})
+				updated, err := q.CloseMatchReview(ctx, store.CloseMatchReviewParams{ID: lockedReview.ID, MeasureID: measureID, Status: string(sanction.MatchReviewConfirmed), AdminID: ids.UUIDPtr(&adminID), Now: &now})
 				if err != nil {
 					return err
 				}
@@ -637,7 +637,7 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in sanction.ResolveMat
 	return result, err
 }
 
-func (s *Service) confirmMatchReview(ctx context.Context, q *store.Queries, review store.ModerationMatchReview, source store.ModerationMeasure, in sanction.ResolveMatchReviewInput, statement, note *string, adminID uuid.UUID, now time.Time, closeContent func(context.Context) error) (*sanction.Measure, error) {
+func (s *Service) confirmMatchReview(ctx context.Context, q *store.Queries, review store.ModerationMatchReview, source store.ModerationMeasure, in sanction.ResolveMatchReviewInput, statement, note *string, adminID ids.AdminID, now time.Time, closeContent func(context.Context) error) (*sanction.Measure, error) {
 	if source.LeadFindingID == nil {
 		return nil, apperr.ForUser(apperr.KindFailedPrecondition, text.MeasureTakedownNoPrimaryFinding())
 	}
@@ -742,7 +742,7 @@ func (s *Service) confirmMatchReview(ctx context.Context, q *store.Queries, revi
 			return nil, err
 		}
 		updated, err := q.ConfirmContentMatchMeasure(ctx, store.ConfirmContentMatchMeasureParams{
-			LeadFindingID: &finding.ID, Statement: nextStatement, Now: now, AdminID: adminID, ID: target.ID, ExpectedVersion: target.Version,
+			LeadFindingID: &finding.ID, Statement: nextStatement, Now: now, AdminID: adminID.UUID(), ID: target.ID, ExpectedVersion: target.Version,
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, errMeasureVersion()
@@ -787,7 +787,7 @@ func (s *Service) confirmMatchReview(ctx context.Context, q *store.Queries, revi
 			return nil, err
 		}
 		if changed {
-			updated, err := ledger.Revise(ctx, q, store.AdvanceMeasureRevisionParams{ID: target.ID, ExpectedVersion: target.Version, Statement: *statement, EndsAt: target.EndsAt, AdminID: &adminID, Now: now})
+			updated, err := ledger.Revise(ctx, q, store.AdvanceMeasureRevisionParams{ID: target.ID, ExpectedVersion: target.Version, Statement: *statement, EndsAt: target.EndsAt, AdminID: ids.UUIDPtr(&adminID), Now: now})
 			if errors.Is(err, pgx.ErrNoRows) {
 				return nil, errMeasureVersion()
 			}

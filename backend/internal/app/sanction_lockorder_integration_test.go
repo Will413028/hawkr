@@ -74,7 +74,7 @@ ON CONFLICT (day) DO NOTHING`, clock()); err != nil {
 	}
 	w.storeID = store.StoreID
 
-	var admin uuid.UUID
+	var admin ids.AdminID
 	if err := d.Pool().QueryRow(ctx, `INSERT INTO identity.admins (id, access_subject, email) VALUES (uuidv7(), 'delegate', 'delegate@example.com') RETURNING id`).Scan(&admin); err != nil {
 		t.Fatal(err)
 	}

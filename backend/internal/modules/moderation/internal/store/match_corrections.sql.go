@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -79,7 +80,7 @@ type InsertMatchCorrectionParams struct {
 	MatchReviewID     *uuid.UUID
 	DisabledSampleIds []uuid.UUID
 	ClearanceID       *uuid.UUID
-	AdminID           uuid.UUID
+	AdminID           ids.AdminID
 	CreatedAt         time.Time
 }
 
@@ -107,7 +108,7 @@ ON CONFLICT (correction_id) DO NOTHING
 
 type InsertMatchCorrectionReactivationParams struct {
 	CorrectionID uuid.UUID
-	AdminID      uuid.UUID
+	AdminID      ids.AdminID
 	CreatedAt    time.Time
 }
 
@@ -120,74 +121,82 @@ func (q *Queries) InsertMatchCorrectionReactivation(ctx context.Context, arg Ins
 }
 
 const matchCorrectionByID = `-- name: MatchCorrectionByID :one
-SELECT c.id, c.entry, c.reason, c.match_event_id, c.measure_id, c.match_review_id, c.disabled_sample_ids, c.clearance_id, c.admin_id, c.created_at, r.admin_id AS reactivated_by_admin_id, r.created_at AS reactivated_at
+SELECT c.id, c.entry, c.reason, c.match_event_id, c.measure_id, c.match_review_id, c.disabled_sample_ids, c.clearance_id, c.admin_id, c.created_at
 FROM moderation.match_corrections c
-LEFT JOIN moderation.match_correction_reactivations r ON r.correction_id = c.id
 WHERE c.id = $1
 `
 
-type MatchCorrectionByIDRow struct {
-	ModerationMatchCorrection ModerationMatchCorrection
-	ReactivatedByAdminID      *uuid.UUID
-	ReactivatedAt             *time.Time
-}
-
-func (q *Queries) MatchCorrectionByID(ctx context.Context, id uuid.UUID) (MatchCorrectionByIDRow, error) {
+func (q *Queries) MatchCorrectionByID(ctx context.Context, id uuid.UUID) (ModerationMatchCorrection, error) {
 	row := q.db.QueryRow(ctx, matchCorrectionByID, id)
-	var i MatchCorrectionByIDRow
+	var i ModerationMatchCorrection
 	err := row.Scan(
-		&i.ModerationMatchCorrection.ID,
-		&i.ModerationMatchCorrection.Entry,
-		&i.ModerationMatchCorrection.Reason,
-		&i.ModerationMatchCorrection.MatchEventID,
-		&i.ModerationMatchCorrection.MeasureID,
-		&i.ModerationMatchCorrection.MatchReviewID,
-		&i.ModerationMatchCorrection.DisabledSampleIds,
-		&i.ModerationMatchCorrection.ClearanceID,
-		&i.ModerationMatchCorrection.AdminID,
-		&i.ModerationMatchCorrection.CreatedAt,
-		&i.ReactivatedByAdminID,
-		&i.ReactivatedAt,
+		&i.ID,
+		&i.Entry,
+		&i.Reason,
+		&i.MatchEventID,
+		&i.MeasureID,
+		&i.MatchReviewID,
+		&i.DisabledSampleIds,
+		&i.ClearanceID,
+		&i.AdminID,
+		&i.CreatedAt,
 	)
 	return i, err
 }
 
+const matchCorrectionReactivations = `-- name: MatchCorrectionReactivations :many
+SELECT r.correction_id, r.admin_id, r.created_at
+FROM moderation.match_correction_reactivations r
+WHERE r.correction_id = ANY($1::uuid[])
+`
+
+func (q *Queries) MatchCorrectionReactivations(ctx context.Context, correctionIds []uuid.UUID) ([]ModerationMatchCorrectionReactivation, error) {
+	rows, err := q.db.Query(ctx, matchCorrectionReactivations, correctionIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ModerationMatchCorrectionReactivation{}
+	for rows.Next() {
+		var i ModerationMatchCorrectionReactivation
+		if err := rows.Scan(&i.CorrectionID, &i.AdminID, &i.CreatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const matchCorrectionsOfMeasure = `-- name: MatchCorrectionsOfMeasure :many
-SELECT c.id, c.entry, c.reason, c.match_event_id, c.measure_id, c.match_review_id, c.disabled_sample_ids, c.clearance_id, c.admin_id, c.created_at, r.admin_id AS reactivated_by_admin_id, r.created_at AS reactivated_at
+SELECT c.id, c.entry, c.reason, c.match_event_id, c.measure_id, c.match_review_id, c.disabled_sample_ids, c.clearance_id, c.admin_id, c.created_at
 FROM moderation.match_corrections c
-LEFT JOIN moderation.match_correction_reactivations r ON r.correction_id = c.id
 WHERE c.measure_id = $1::uuid
 ORDER BY c.created_at, c.id
 `
 
-type MatchCorrectionsOfMeasureRow struct {
-	ModerationMatchCorrection ModerationMatchCorrection
-	ReactivatedByAdminID      *uuid.UUID
-	ReactivatedAt             *time.Time
-}
-
-func (q *Queries) MatchCorrectionsOfMeasure(ctx context.Context, measureID uuid.UUID) ([]MatchCorrectionsOfMeasureRow, error) {
+func (q *Queries) MatchCorrectionsOfMeasure(ctx context.Context, measureID uuid.UUID) ([]ModerationMatchCorrection, error) {
 	rows, err := q.db.Query(ctx, matchCorrectionsOfMeasure, measureID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []MatchCorrectionsOfMeasureRow{}
+	items := []ModerationMatchCorrection{}
 	for rows.Next() {
-		var i MatchCorrectionsOfMeasureRow
+		var i ModerationMatchCorrection
 		if err := rows.Scan(
-			&i.ModerationMatchCorrection.ID,
-			&i.ModerationMatchCorrection.Entry,
-			&i.ModerationMatchCorrection.Reason,
-			&i.ModerationMatchCorrection.MatchEventID,
-			&i.ModerationMatchCorrection.MeasureID,
-			&i.ModerationMatchCorrection.MatchReviewID,
-			&i.ModerationMatchCorrection.DisabledSampleIds,
-			&i.ModerationMatchCorrection.ClearanceID,
-			&i.ModerationMatchCorrection.AdminID,
-			&i.ModerationMatchCorrection.CreatedAt,
-			&i.ReactivatedByAdminID,
-			&i.ReactivatedAt,
+			&i.ID,
+			&i.Entry,
+			&i.Reason,
+			&i.MatchEventID,
+			&i.MeasureID,
+			&i.MatchReviewID,
+			&i.DisabledSampleIds,
+			&i.ClearanceID,
+			&i.AdminID,
+			&i.CreatedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -200,41 +209,32 @@ func (q *Queries) MatchCorrectionsOfMeasure(ctx context.Context, measureID uuid.
 }
 
 const matchCorrectionsOfReview = `-- name: MatchCorrectionsOfReview :many
-SELECT c.id, c.entry, c.reason, c.match_event_id, c.measure_id, c.match_review_id, c.disabled_sample_ids, c.clearance_id, c.admin_id, c.created_at, r.admin_id AS reactivated_by_admin_id, r.created_at AS reactivated_at
+SELECT c.id, c.entry, c.reason, c.match_event_id, c.measure_id, c.match_review_id, c.disabled_sample_ids, c.clearance_id, c.admin_id, c.created_at
 FROM moderation.match_corrections c
-LEFT JOIN moderation.match_correction_reactivations r ON r.correction_id = c.id
 WHERE c.match_review_id = $1::uuid
 ORDER BY c.created_at, c.id
 `
 
-type MatchCorrectionsOfReviewRow struct {
-	ModerationMatchCorrection ModerationMatchCorrection
-	ReactivatedByAdminID      *uuid.UUID
-	ReactivatedAt             *time.Time
-}
-
-func (q *Queries) MatchCorrectionsOfReview(ctx context.Context, matchReviewID uuid.UUID) ([]MatchCorrectionsOfReviewRow, error) {
+func (q *Queries) MatchCorrectionsOfReview(ctx context.Context, matchReviewID uuid.UUID) ([]ModerationMatchCorrection, error) {
 	rows, err := q.db.Query(ctx, matchCorrectionsOfReview, matchReviewID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []MatchCorrectionsOfReviewRow{}
+	items := []ModerationMatchCorrection{}
 	for rows.Next() {
-		var i MatchCorrectionsOfReviewRow
+		var i ModerationMatchCorrection
 		if err := rows.Scan(
-			&i.ModerationMatchCorrection.ID,
-			&i.ModerationMatchCorrection.Entry,
-			&i.ModerationMatchCorrection.Reason,
-			&i.ModerationMatchCorrection.MatchEventID,
-			&i.ModerationMatchCorrection.MeasureID,
-			&i.ModerationMatchCorrection.MatchReviewID,
-			&i.ModerationMatchCorrection.DisabledSampleIds,
-			&i.ModerationMatchCorrection.ClearanceID,
-			&i.ModerationMatchCorrection.AdminID,
-			&i.ModerationMatchCorrection.CreatedAt,
-			&i.ReactivatedByAdminID,
-			&i.ReactivatedAt,
+			&i.ID,
+			&i.Entry,
+			&i.Reason,
+			&i.MatchEventID,
+			&i.MeasureID,
+			&i.MatchReviewID,
+			&i.DisabledSampleIds,
+			&i.ClearanceID,
+			&i.AdminID,
+			&i.CreatedAt,
 		); err != nil {
 			return nil, err
 		}

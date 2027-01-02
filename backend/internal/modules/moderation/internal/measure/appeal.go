@@ -273,7 +273,7 @@ func (s *Service) DecideAppeal(ctx context.Context, measureID uuid.UUID, in sanc
 			var decided store.ModerationMeasureRequest
 			decide := func(ctx context.Context) error {
 				var err error
-				decided, err = q.DecideRequest(ctx, store.DecideRequestParams{ID: appeal.ID, State: string(in.Outcome), Reason: in.Reason, AdminID: in.AdminID, Now: now})
+				decided, err = q.DecideRequest(ctx, store.DecideRequestParams{ID: appeal.ID, State: string(in.Outcome), Reason: in.Reason, AdminID: in.AdminID.UUID(), Now: now})
 				if errors.Is(err, pgx.ErrNoRows) {
 					return apperr.ForUser(apperr.KindFailedPrecondition, text.MeasureNoPendingAppeal())
 				}

@@ -21,7 +21,7 @@ func (m *Module) DelegationAuditLogs(ctx context.Context, f model.AuditLogFilter
 		}
 	}
 	switch {
-	case f.AdminID != nil && *f.AdminID == uuid.Nil():
+	case f.AdminID != nil && f.AdminID.IsZero():
 		return model.AuditLogPage{}, model.Deny(model.DenialInvalidCommand, text.DelegationAdminActorIdInvalid())
 	case f.StoreID != nil && f.StoreID.IsZero():
 		return model.AuditLogPage{}, model.Deny(model.DenialInvalidCommand, text.DelegationAdminStoreIdInvalid())
@@ -40,7 +40,7 @@ func (m *Module) DelegationAuditLogs(ctx context.Context, f model.AuditLogFilter
 		return model.AuditLogPage{}, err
 	}
 	rows, err := q.ListDelegationAuditLogs(ctx, store.ListDelegationAuditLogsParams{
-		SessionID: f.SessionID, ActorAdminID: f.AdminID, TargetStoreID: ids.UUIDPtr(f.StoreID), Action: string(f.Action),
+		SessionID: f.SessionID, ActorAdminID: ids.UUIDPtr(f.AdminID), TargetStoreID: ids.UUIDPtr(f.StoreID), Action: string(f.Action),
 		ResourceType: string(f.ResourceType), Result: string(f.Result), DateFrom: f.From, DateTo: f.To, ReadActions: model.ReadAuditActions(),
 		AfterCreatedAt: afterTime(p.After), AfterID: afterUUID(p.After),
 		RowLimit: p.Limit(),
@@ -52,7 +52,7 @@ func (m *Module) DelegationAuditLogs(ctx context.Context, f model.AuditLogFilter
 		return model.PageKey{CreatedAt: r.DelegationAdminOperationAuditLog.CreatedAt, ID: r.DelegationAdminOperationAuditLog.ID.String()}
 	})
 	total, err := q.CountDelegationAuditLogs(ctx, store.CountDelegationAuditLogsParams{
-		SessionID: f.SessionID, ActorAdminID: f.AdminID, TargetStoreID: ids.UUIDPtr(f.StoreID), Action: string(f.Action),
+		SessionID: f.SessionID, ActorAdminID: ids.UUIDPtr(f.AdminID), TargetStoreID: ids.UUIDPtr(f.StoreID), Action: string(f.Action),
 		ResourceType: string(f.ResourceType), Result: string(f.Result), DateFrom: f.From, DateTo: f.To, ReadActions: model.ReadAuditActions(),
 	})
 	if err != nil {

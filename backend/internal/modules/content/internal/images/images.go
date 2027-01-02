@@ -8,6 +8,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/content/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type Service struct {
@@ -22,7 +23,7 @@ func NewSlot(field, token, current string) Slot {
 	return Slot{Field: field, Token: token, Current: current}
 }
 
-func adminUploader(adminID uuid.UUID) media.Uploader {
+func adminUploader(adminID ids.AdminID) media.Uploader {
 	return media.Uploader{AdminID: adminID}
 }
 
@@ -47,7 +48,7 @@ func Require(ctx context.Context, slots ...Slot) error {
 	return nil
 }
 
-func (m *Service) Confirm(ctx context.Context, adminID uuid.UUID, slots ...Slot) ([]Resolved, error) {
+func (m *Service) Confirm(ctx context.Context, adminID ids.AdminID, slots ...Slot) ([]Resolved, error) {
 	if err := Require(ctx, slots...); err != nil {
 		return nil, err
 	}

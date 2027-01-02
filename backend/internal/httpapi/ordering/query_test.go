@@ -213,7 +213,7 @@ func (f *fakeDelegated) RecordDelegatedReplay(_ context.Context, _ moddelegation
 
 type fakeSessions struct{}
 
-func (fakeSessions) OwnDelegationSession(context.Context, uuid.UUID, uuid.UUID) (moddelegation.DelegationSession, error) {
+func (fakeSessions) OwnDelegationSession(context.Context, uuid.UUID, ids.AdminID) (moddelegation.DelegationSession, error) {
 	return moddelegation.DelegationSession{ID: uuid.MustParse("0196a2b0-0000-7000-8000-000000000009")}, nil
 }
 func (fakeSessions) TouchDelegation(context.Context, uuid.UUID) error { return nil }

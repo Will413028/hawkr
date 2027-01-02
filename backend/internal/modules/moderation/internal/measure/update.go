@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -135,7 +136,7 @@ func (s *Service) Update(ctx context.Context, in sanction.UpdateMeasureInput) (s
 			return err
 		}
 		updated, err := ledger.Revise(ctx, q, store.AdvanceMeasureRevisionParams{
-			ID: row.ID, ExpectedVersion: in.ExpectedVersion, Statement: nextStatement, EndsAt: nextEnds, AdminID: &in.AdminID, Now: now,
+			ID: row.ID, ExpectedVersion: in.ExpectedVersion, Statement: nextStatement, EndsAt: nextEnds, AdminID: ids.UUIDPtr(&in.AdminID), Now: now,
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return errMeasureVersion()
@@ -220,7 +221,7 @@ func (s *Service) End(ctx context.Context, in sanction.EndMeasureInput) (sanctio
 	return result, err
 }
 
-func (s *Service) endNow(ctx context.Context, q *store.Queries, locked seller.StoreStanding, row store.ModerationMeasure, statement string, adminID uuid.UUID, requestID uuid.UUID, now time.Time, rows ownRows) (store.ModerationMeasure, error) {
+func (s *Service) endNow(ctx context.Context, q *store.Queries, locked seller.StoreStanding, row store.ModerationMeasure, statement string, adminID ids.AdminID, requestID uuid.UUID, now time.Time, rows ownRows) (store.ModerationMeasure, error) {
 	if _, err := s.d.ContentMatch.EndMeasure(ctx, row.ID, now); err != nil {
 		return store.ModerationMeasure{}, err
 	}
@@ -252,7 +253,7 @@ func (s *Service) endNow(ctx context.Context, q *store.Queries, locked seller.St
 		return store.ModerationMeasure{}, err
 	}
 	updated, err := ledger.Revise(ctx, q, store.AdvanceMeasureRevisionParams{
-		ID: row.ID, ExpectedVersion: row.Version, Statement: statement, EndsAt: &now, AdminID: &adminID, Now: now,
+		ID: row.ID, ExpectedVersion: row.Version, Statement: statement, EndsAt: &now, AdminID: ids.UUIDPtr(&adminID), Now: now,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return store.ModerationMeasure{}, errMeasureVersion()

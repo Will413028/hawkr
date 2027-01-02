@@ -71,7 +71,7 @@ type ContentMatch interface {
 	DisableSamples(context.Context, []uuid.UUID, uuid.UUID) (int64, error)
 	EnableSamples(context.Context, uuid.UUID) ([]uuid.UUID, error)
 	RecordClearance(context.Context, contentmatch.Clearance) error
-	WithdrawClearance(context.Context, uuid.UUID, uuid.UUID) error
+	WithdrawClearance(context.Context, uuid.UUID, ids.AdminID) error
 	PriorClearances(context.Context, ids.AccountID) ([]contentmatch.PriorClearance, error)
 }
 
@@ -497,7 +497,7 @@ func loadDeadlines(ctx context.Context, q *store.Queries, measures []sanction.Me
 	return nil
 }
 
-func (s *Service) audit(ctx context.Context, adminID uuid.UUID, action string, measureID uuid.UUID, detail map[string]any) error {
+func (s *Service) audit(ctx context.Context, adminID ids.AdminID, action string, measureID uuid.UUID, detail map[string]any) error {
 	return s.d.Audit.Record(ctx, adminaudit.Entry{
 		Actor: adminaudit.Actor{AdminID: adminID, Action: action}, TargetType: "measure", TargetID: measureID.String(), Detail: detail,
 	})

@@ -7,7 +7,6 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/filebody"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
@@ -16,19 +15,20 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
-func Require(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
+func Require(w http.ResponseWriter, r *http.Request) (ids.AdminID, bool) {
 	w.Header().Set("Cache-Control", "private, no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	p, ok := rpc.PrincipalFrom(r.Context())
 	switch {
 	case !ok:
 		http.Error(w, "unauthenticated", http.StatusUnauthorized)
-		return uuid.Nil(), false
+		return ids.AdminID{}, false
 	case p.Kind != identity.PrincipalAdmin:
 		http.Error(w, "forbidden", http.StatusForbidden)
-		return uuid.Nil(), false
+		return ids.AdminID{}, false
 	}
 	return p.AdminID, true
 }

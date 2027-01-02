@@ -8,6 +8,7 @@ import (
 	"uuid"
 
 	modsharedpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"google.golang.org/protobuf/encoding/protojson"
 
@@ -24,7 +25,7 @@ import (
 
 var governanceNow = time.Date(2026, 10, 4, 2, 0, 0, 0, time.UTC)
 
-func adminIDOf(id uuid.UUID) *uuid.UUID { return &id }
+func adminIDOf(id ids.AdminID) *ids.AdminID { return &id }
 
 func riskMeasureFixture() moderation.Measure {
 	ends := governanceNow.Add(72 * time.Hour)

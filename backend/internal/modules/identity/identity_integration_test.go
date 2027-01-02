@@ -461,21 +461,21 @@ func TestListAdminsPagesNewestFirst(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	var ids []uuid.UUID
+	var idList []ids.AdminID
 	for i := range 3 {
-		var id uuid.UUID
+		var id ids.AdminID
 		if err := f.db.Conn(ctx).QueryRow(ctx, `INSERT INTO identity.admins (id, access_subject, email, created_at, updated_at) VALUES (uuidv7(), $1, $2, $3, $3) RETURNING id`,
 			"admin_"+strconv.Itoa(i), "admin"+strconv.Itoa(i)+"@example.test", f.now.Add(time.Duration(i)*time.Minute)).Scan(&id); err != nil {
 			t.Fatal(err)
 		}
-		ids = append(ids, id)
+		idList = append(idList, id)
 	}
 	first, err := f.m.ListAdmins(ctx, ListAdminsInput{Size: 2})
-	if err != nil || len(first.Admins) != 2 || first.Admins[0].ID != ids[2] || first.Admins[1].ID != ids[1] || first.Next == nil {
+	if err != nil || len(first.Admins) != 2 || first.Admins[0].ID != idList[2] || first.Admins[1].ID != idList[1] || first.Next == nil {
 		t.Fatalf("first page = %+v, %v", first, err)
 	}
 	last, err := f.m.ListAdmins(ctx, ListAdminsInput{After: first.Next, Size: 2})
-	if err != nil || len(last.Admins) != 1 || last.Admins[0].ID != ids[0] || last.Admins[0].Email != "admin0@example.test" || last.Next != nil {
+	if err != nil || len(last.Admins) != 1 || last.Admins[0].ID != idList[0] || last.Admins[0].Email != "admin0@example.test" || last.Next != nil {
 		t.Fatalf("last page = %+v, %v", last, err)
 	}
 	if _, err := f.m.ListAdmins(ctx, ListAdminsInput{Size: -1}); err == nil {
@@ -487,30 +487,30 @@ func TestListAccounts(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	var ids []ids.AccountID
+	var idList []ids.AccountID
 	for i, email := range []string{"a_1@example.com", "b@example.com", "c@example.com"} {
 		user := "user_" + strconv.Itoa(i)
 		f.emails[user] = email
-		ids = append(ids, f.account(t, user))
+		idList = append(idList, f.account(t, user))
 		f.now = f.now.Add(time.Minute)
 	}
-	if err := f.m.GrantRole(ctx, GrantRoleInput{AccountID: ids[1], Role: RoleSeller}); err != nil {
+	if err := f.m.GrantRole(ctx, GrantRoleInput{AccountID: idList[1], Role: RoleSeller}); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.m.DeleteAccount(ctx, ids[2]); err != nil {
+	if err := f.m.DeleteAccount(ctx, idList[2]); err != nil {
 		t.Fatal(err)
 	}
 
 	page, err := f.m.ListAccounts(ctx, ListAccountsInput{Filter: AccountFilter{}, After: nil, Size: 1})
-	if err != nil || len(page.Accounts) != 1 || page.Accounts[0].ID != ids[1] || page.Next == nil || page.Total != 2 {
+	if err != nil || len(page.Accounts) != 1 || page.Accounts[0].ID != idList[1] || page.Next == nil || page.Total != 2 {
 		t.Fatalf("第一頁 = %+v, %v（刪除的帳號不列，新到舊）", page, err)
 	}
 	page, err = f.m.ListAccounts(ctx, ListAccountsInput{Filter: AccountFilter{}, After: page.Next, Size: 1})
-	if err != nil || len(page.Accounts) != 1 || page.Accounts[0].ID != ids[0] || page.Next != nil {
+	if err != nil || len(page.Accounts) != 1 || page.Accounts[0].ID != idList[0] || page.Next != nil {
 		t.Fatalf("第二頁 = %+v, %v", page, err)
 	}
 	page, err = f.m.ListAccounts(ctx, ListAccountsInput{Filter: AccountFilter{Role: RoleSeller}, After: nil, Size: 0})
-	if err != nil || len(page.Accounts) != 1 || page.Accounts[0].ID != ids[1] || page.Total != 1 ||
+	if err != nil || len(page.Accounts) != 1 || page.Accounts[0].ID != idList[1] || page.Total != 1 ||
 		!slices.Equal(page.Accounts[0].Roles, []Role{RoleSeller}) {
 		t.Fatalf("賣家 = %+v, %v", page, err)
 	}
@@ -528,11 +528,11 @@ func TestListAccountsByExactEmail(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	var ids []ids.AccountID
+	var idList []ids.AccountID
 	for i, email := range []string{"Shop@Example.com", "myshop@example.com", "x_y@example.com", "xzy@example.com"} {
 		user := "user_" + strconv.Itoa(i)
 		f.emails[user] = email
-		ids = append(ids, f.account(t, user))
+		idList = append(idList, f.account(t, user))
 		f.now = f.now.Add(time.Minute)
 	}
 	list := func(email string) AccountPage {
@@ -543,10 +543,10 @@ func TestListAccountsByExactEmail(t *testing.T) {
 		}
 		return page
 	}
-	if page := list("  shop@EXAMPLE.com "); len(page.Accounts) != 1 || page.Accounts[0].ID != ids[0] || page.Total != 1 {
+	if page := list("  shop@EXAMPLE.com "); len(page.Accounts) != 1 || page.Accounts[0].ID != idList[0] || page.Total != 1 {
 		t.Fatalf("完全相符 = %+v", page)
 	}
-	if page := list("x_y@example.com"); len(page.Accounts) != 1 || page.Accounts[0].ID != ids[2] || page.Total != 1 {
+	if page := list("x_y@example.com"); len(page.Accounts) != 1 || page.Accounts[0].ID != idList[2] || page.Total != 1 {
 		t.Fatalf("含底線 = %+v", page)
 	}
 	for _, partial := range []string{"shop@example", "hop@example.com", "example.com", "nobody@example.com"} {

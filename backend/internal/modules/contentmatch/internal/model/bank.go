@@ -94,7 +94,7 @@ type Clearance struct {
 	ID         uuid.UUID
 	Basis      pdq.Hash
 	AccountIDs []ids.AccountID
-	AdminID    uuid.UUID
+	AdminID    ids.AdminID
 }
 
 type PriorClearance struct {

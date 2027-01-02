@@ -58,7 +58,7 @@ type rematchHit struct {
 type liftPlan struct {
 	entry        sanction.CorrectionEntry
 	reason       sanction.CorrectionReason
-	adminID      uuid.UUID
+	adminID      ids.AdminID
 	event        contentmatch.MatchEvent
 	measureID    *uuid.UUID
 	reviewID     *uuid.UUID
@@ -127,7 +127,7 @@ func (r *replacement) replacedBy() uuid.UUID {
 	return r.measureID
 }
 
-func (s *Service) prepareMeasureLift(ctx context.Context, entry sanction.CorrectionEntry, adminID *uuid.UUID, in sanction.CorrectionInput, measureID uuid.UUID, revokeFindings bool) (*liftPlan, error) {
+func (s *Service) prepareMeasureLift(ctx context.Context, entry sanction.CorrectionEntry, adminID *ids.AdminID, in sanction.CorrectionInput, measureID uuid.UUID, revokeFindings bool) (*liftPlan, error) {
 	q := store.New(s.d.DB.Conn(ctx))
 	row, err := q.MeasureByID(ctx, measureID)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -154,7 +154,7 @@ func (s *Service) prepareMeasureLift(ctx context.Context, entry sanction.Correct
 	return plan, s.completeLift(ctx, q, plan, review.MatchEventID, append(measureIDs(closure.measures), row.ID))
 }
 
-func (s *Service) prepareReviewLift(ctx context.Context, adminID uuid.UUID, in sanction.CorrectionInput, reviewID uuid.UUID) (*liftPlan, error) {
+func (s *Service) prepareReviewLift(ctx context.Context, adminID ids.AdminID, in sanction.CorrectionInput, reviewID uuid.UUID) (*liftPlan, error) {
 	q := store.New(s.d.DB.Conn(ctx))
 	review, err := q.MatchReviewByID(ctx, reviewID)
 	if errors.Is(err, pgx.ErrNoRows) {

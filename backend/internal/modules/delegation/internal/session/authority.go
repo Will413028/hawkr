@@ -20,7 +20,7 @@ import (
 )
 
 type authorityIn struct {
-	AdminID            uuid.UUID
+	AdminID            ids.AdminID
 	StoreID            ids.StoreID
 	Now                time.Time
 	Permission         bool

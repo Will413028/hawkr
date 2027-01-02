@@ -9,9 +9,9 @@ import (
 	"sync"
 	"testing"
 	"time"
-	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -20,7 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-func (f *fixture) admin(t *testing.T, subject, email string) (uuid.UUID, string) {
+func (f *fixture) admin(t *testing.T, subject, email string) (ids.AdminID, string) {
 	t.Helper()
 	f.admins.users[subject] = AdminIdentity{Email: email}
 	tok := token(adminIssuer, subject)
@@ -40,11 +40,11 @@ func (f *fixture) adminRoles(t *testing.T, tok string) []adminperm.Role {
 	return a.Principal.AdminRoles
 }
 
-func (f *fixture) roleEvents(t *testing.T, adminID uuid.UUID) int {
+func (f *fixture) roleEvents(t *testing.T, adminID ids.AdminID) int {
 	return f.count(t, `SELECT count(*) FROM identity.admin_role_events WHERE admin_id = $1`, adminID)
 }
 
-func change(adminID uuid.UUID) AdminRoleChangeInput {
+func change(adminID ids.AdminID) AdminRoleChangeInput {
 	return AdminRoleChangeInput{AdminID: adminID, Role: adminperm.RoleOwner, Reason: "  上線前授予自己  ", Source: AdminRoleSourceCLI, OSUser: "will"}
 }
 
@@ -274,7 +274,7 @@ func TestAdminAllowsReadsRolesInsideTheCallersTransaction(t *testing.T) {
 	err := f.db.InTx(ctx, func(ctx context.Context) error {
 		for _, tc := range []struct {
 			name  string
-			admin uuid.UUID
+			admin ids.AdminID
 			perm  adminperm.Permission
 			want  bool
 		}{
@@ -316,7 +316,7 @@ func TestAdminAllowsNowDoesNotWaitForARoleRowLock(t *testing.T) {
 	defer cancel()
 	for _, tc := range []struct {
 		name  string
-		admin uuid.UUID
+		admin ids.AdminID
 		want  bool
 	}{{"OWNER", owner, true}, {"零角色", zero, false}, {"不存在的管理員", idfixture.Admin(9999), false}} {
 		got, err := f.m.AdminAllowsNow(readCtx, tc.admin, adminperm.DelegationSessionsCreate)

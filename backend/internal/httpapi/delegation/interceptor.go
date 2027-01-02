@@ -14,12 +14,13 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 const DelegationSessionHeader = rpc.DelegationSessionHeader
 
 type Sessions interface {
-	OwnDelegationSession(ctx context.Context, sessionID uuid.UUID, adminID uuid.UUID) (moddelegation.DelegationSession, error)
+	OwnDelegationSession(ctx context.Context, sessionID uuid.UUID, adminID ids.AdminID) (moddelegation.DelegationSession, error)
 	TouchDelegation(ctx context.Context, sessionID uuid.UUID) error
 	AuthorizeDelegated(ctx context.Context, c moddelegation.DelegatedCaller) error
 }

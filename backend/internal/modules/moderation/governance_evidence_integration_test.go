@@ -386,4 +386,6 @@ func TestMeasureCreateAndNoteResponsesEqualTheStoredRows(t *testing.T) {
 	}
 }
 
-func sameAdmin(a, b *uuid.UUID) bool { return a == nil && b == nil || a != nil && b != nil && *a == *b }
+func sameAdmin(a, b *ids.AdminID) bool {
+	return a == nil && b == nil || a != nil && b != nil && *a == *b
+}

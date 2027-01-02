@@ -612,12 +612,12 @@ func TestMeasureListStateFilterAgreesWithStateOfForTakedowns(t *testing.T) {
 		}
 		admin, err := f.module.AdminMeasures(ctx, AdminMeasureListInput{State: &state, PageSize: 50})
 		must(t, err)
-		adminIDs := make([]uuid.UUID, 0, len(admin.Items))
+		listed := make([]uuid.UUID, 0, len(admin.Items))
 		for _, m := range admin.Items {
-			adminIDs = append(adminIDs, m.ID)
+			listed = append(listed, m.ID)
 		}
-		if !slices.Equal(sortedUUIDs(ids), sortedUUIDs(adminIDs)) {
-			t.Errorf("state=%s：帳號列表 %v 與後台列表 %v 不一致", state, ids, adminIDs)
+		if !slices.Equal(sortedUUIDs(ids), sortedUUIDs(listed)) {
+			t.Errorf("state=%s：帳號列表 %v 與後台列表 %v 不一致", state, ids, listed)
 		}
 		return sortedUUIDs(ids)
 	}

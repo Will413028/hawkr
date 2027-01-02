@@ -92,7 +92,7 @@ func atMicrosecond(t *time.Time) *time.Time {
 }
 
 func checkActor(a adminaudit.Actor) error {
-	if a.AdminID == uuid.Nil() || a.Action == "" {
+	if a.AdminID.IsZero() || a.Action == "" {
 		return errors.New("moderation：買家措施的 Actor 沒有管理員或 procedure 名稱")
 	}
 	return nil
@@ -490,7 +490,7 @@ func (s *Service) Update(ctx context.Context, in UpdateInput) (Measure, error) {
 			return err
 		}
 		updated, err := ledger.Revise(ctx, s.q(ctx), store.AdvanceMeasureRevisionParams{
-			ID: row.ID, ExpectedVersion: row.Version, Statement: row.Statement, EndsAt: in.Period.EndsAt, AdminID: &in.Actor.AdminID, Now: now,
+			ID: row.ID, ExpectedVersion: row.Version, Statement: row.Statement, EndsAt: in.Period.EndsAt, AdminID: ids.UUIDPtr(&in.Actor.AdminID), Now: now,
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return errVersion()
@@ -558,7 +558,7 @@ func (s *Service) Revoke(ctx context.Context, in RevokeInput) (Measure, error) {
 	return out, err
 }
 
-func (s *Service) revokeLocked(ctx context.Context, l locked, reason sanction.RevokeReason, adminID uuid.UUID, decide func(context.Context) error) error {
+func (s *Service) revokeLocked(ctx context.Context, l locked, reason sanction.RevokeReason, adminID ids.AdminID, decide func(context.Context) error) error {
 	row := l.row
 	kind, buyerID := Kind(row.Kind), *row.BuyerID
 	if reasons := viewOf(row, s.now()).RevokeUnavailableReasons(); len(reasons) > 0 {
@@ -588,15 +588,15 @@ func (s *Service) revokeLocked(ctx context.Context, l locked, reason sanction.Re
 	if err != nil {
 		return err
 	}
-	ids := make([]uuid.UUID, len(findings))
+	findingIDs := make([]uuid.UUID, len(findings))
 	for i, f := range findings {
-		ids[i] = f.ID
+		findingIDs[i] = f.ID
 	}
-	if _, err := q.RevokeViolations(ctx, store.RevokeViolationsParams{Ids: ids, Reason: string(reason), AdminID: &adminID, Now: now}); err != nil {
+	if _, err := q.RevokeViolations(ctx, store.RevokeViolationsParams{Ids: findingIDs, Reason: string(reason), AdminID: ids.UUIDPtr(&adminID), Now: now}); err != nil {
 		return fmt.Errorf("moderation：撤銷買家認定：%w", err)
 	}
 	if _, err := q.RevokeMeasure(ctx, store.RevokeMeasureParams{
-		ID: row.ID, ExpectedVersion: row.Version, Reason: string(reason), AdminID: &adminID, Now: now,
+		ID: row.ID, ExpectedVersion: row.Version, Reason: string(reason), AdminID: ids.UUIDPtr(&adminID), Now: now,
 	}); errors.Is(err, pgx.ErrNoRows) {
 		return errVersion()
 	} else if err != nil {
@@ -607,7 +607,7 @@ func (s *Service) revokeLocked(ctx context.Context, l locked, reason sanction.Re
 			return err
 		}
 	}
-	closed, err := q.CloseRequests(ctx, store.CloseRequestsParams{MeasureIds: []uuid.UUID{row.ID}, AdminID: &adminID, Now: now})
+	closed, err := q.CloseRequests(ctx, store.CloseRequestsParams{MeasureIds: []uuid.UUID{row.ID}, AdminID: ids.UUIDPtr(&adminID), Now: now})
 	if err != nil {
 		return fmt.Errorf("moderation：關閉待決的申覆：%w", err)
 	}

@@ -39,6 +39,11 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "BuyerID"
+          - column: "coupon.coupon_campaigns.issuer_admin_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AdminID"
+              pointer: true
           - column: "coupon.coupon_campaigns.issuer_store_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -53,6 +58,11 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "BuyerID"
+              pointer: true
+          - column: "coupon.coupon_redemption_logs.operator_admin_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AdminID"
               pointer: true
           - column: "coupon.coupon_redemption_logs.operator_store_id"
             go_type:

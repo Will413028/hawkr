@@ -25,12 +25,12 @@ type Governance interface {
 	StartDelegation(ctx context.Context, in moddelegation.StartDelegationInput) (moddelegation.StartedDelegation, error)
 	DelegationSessions(ctx context.Context, f moddelegation.DelegationSessionFilter, p moddelegation.DelegationPaging) (moddelegation.DelegationSessionPage, error)
 	RevokeDelegation(ctx context.Context, in moddelegation.RevokeDelegationInput) (moddelegation.DelegationSession, error)
-	OwnDelegationSession(ctx context.Context, sessionID uuid.UUID, adminID uuid.UUID) (moddelegation.DelegationSession, error)
-	EndOwnDelegationSession(ctx context.Context, sessionID uuid.UUID, adminID uuid.UUID) (moddelegation.DelegationSession, error)
+	OwnDelegationSession(ctx context.Context, sessionID uuid.UUID, adminID ids.AdminID) (moddelegation.DelegationSession, error)
+	EndOwnDelegationSession(ctx context.Context, sessionID uuid.UUID, adminID ids.AdminID) (moddelegation.DelegationSession, error)
 	DelegationSessionSummary(ctx context.Context, id uuid.UUID) (moddelegation.DelegationSummary, error)
 	DelegationAuditLogs(ctx context.Context, f moddelegation.AuditLogFilter, p moddelegation.DelegationPaging) (moddelegation.AuditLogPage, error)
 	DelegationAuthorizations(ctx context.Context, in moddelegation.ListDelegationAuthorizationsInput) (moddelegation.DelegationAuthorizationPage, error)
-	DelegationAuthorizationOfStore(ctx context.Context, adminID uuid.UUID, storeID ids.StoreID) (moddelegation.DelegationAuthorizationPanel, error)
+	DelegationAuthorizationOfStore(ctx context.Context, adminID ids.AdminID, storeID ids.StoreID) (moddelegation.DelegationAuthorizationPanel, error)
 	GrantDelegationAuthorization(ctx context.Context, in moddelegation.DelegationAuthorizationChange) (moddelegation.GrantedAuthorization, error)
 	UpdateDelegationAuthorization(ctx context.Context, in moddelegation.DelegationAuthorizationChange) (moddelegation.DelegationAuthorization, error)
 	RevokeDelegationAuthorization(ctx context.Context, in moddelegation.DelegationAuthorizationRevocation) (moddelegation.RevokedAuthorization, error)
@@ -49,7 +49,7 @@ func NewAdmin(m Governance, d *db.DB, idem rpc.IdempotencyStore) *Admin {
 	return &Admin{m: m, db: d, idem: idem}
 }
 
-func idempotentWrite[Resp proto.Message](ctx context.Context, h *Admin, procedure string, adminID uuid.UUID, storeID ids.StoreID, requestID *uuid.UUID, msg proto.Message, newResp func() Resp, fn func(ctx context.Context) (Resp, error)) (Resp, error) {
+func idempotentWrite[Resp proto.Message](ctx context.Context, h *Admin, procedure string, adminID ids.AdminID, storeID ids.StoreID, requestID *uuid.UUID, msg proto.Message, newResp func() Resp, fn func(ctx context.Context) (Resp, error)) (Resp, error) {
 	var zero Resp
 	hash, err := rpc.RequestHash(msg)
 	if err != nil {
@@ -59,7 +59,7 @@ func idempotentWrite[Resp proto.Message](ctx context.Context, h *Admin, procedur
 	return out, err
 }
 
-func actorScoped(procedure string, adminID uuid.UUID) string {
+func actorScoped(procedure string, adminID ids.AdminID) string {
 	return procedure + "#admin=" + adminID.String()
 }
 
@@ -142,6 +142,17 @@ func optionalUUID(path, raw string) (*uuid.UUID, error) {
 	return &id, nil
 }
 
+func optionalAdminID(path, raw string) (*ids.AdminID, error) {
+	if raw == "" {
+		return nil, nil
+	}
+	id, err := rpc.ParseEntityUUID[ids.AdminID](path, raw)
+	if err != nil {
+		return nil, err
+	}
+	return &id, nil
+}
+
 func optionalTime(t *timestamppb.Timestamp) *time.Time {
 	if t == nil {
 		return nil
@@ -157,7 +168,7 @@ func timePB(t *time.Time) *timestamppb.Timestamp {
 	return timestamppb.New(*t)
 }
 
-func idPB(id *uuid.UUID) *string {
+func idPB(id *ids.AdminID) *string {
 	if id == nil {
 		return nil
 	}
@@ -307,7 +318,7 @@ func (h *Admin) ListSessions(ctx context.Context, req *connect.Request[adminpb.L
 		return nil, err
 	}
 	msg := req.Msg
-	adminFilter, err := optionalUUID("admin_id", msg.GetAdminId())
+	adminFilter, err := optionalAdminID("admin_id", msg.GetAdminId())
 	if err != nil {
 		return nil, err
 	}
@@ -439,7 +450,7 @@ func (h *Admin) ListAuditLogs(ctx context.Context, req *connect.Request[adminpb.
 	if err != nil {
 		return nil, err
 	}
-	adminFilter, err := optionalUUID("admin_id", msg.GetAdminId())
+	adminFilter, err := optionalAdminID("admin_id", msg.GetAdminId())
 	if err != nil {
 		return nil, err
 	}
@@ -591,7 +602,7 @@ func (h *Admin) GetAuthorization(ctx context.Context, req *connect.Request[admin
 	return connect.NewResponse(out), nil
 }
 
-func authorizationChange(ctx context.Context, adminID uuid.UUID, id *uuid.UUID, storeID string, source adminpb.AuthorizationSource, ref string, caps []dpb.Capability, until *timestamppb.Timestamp, reason string) (moddelegation.DelegationAuthorizationChange, error) {
+func authorizationChange(ctx context.Context, adminID ids.AdminID, id *uuid.UUID, storeID string, source adminpb.AuthorizationSource, ref string, caps []dpb.Capability, until *timestamppb.Timestamp, reason string) (moddelegation.DelegationAuthorizationChange, error) {
 	store, err := rpc.ParseEntityID[ids.StoreID]("store_id", storeID)
 	if err != nil {
 		return moddelegation.DelegationAuthorizationChange{}, err

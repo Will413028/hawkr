@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -23,7 +24,7 @@ type InsertEvidenceAccessParams struct {
 	SubmissionSeq *int16
 	RequestID     *uuid.UUID
 	Position      int32
-	AdminID       uuid.UUID
+	AdminID       ids.AdminID
 	Now           time.Time
 }
 
@@ -50,7 +51,7 @@ type InsertSnapshotImageAccessParams struct {
 	SnapshotOwnerKind string
 	SnapshotID        uuid.UUID
 	AssetID           uuid.UUID
-	AdminID           uuid.UUID
+	AdminID           ids.AdminID
 	Now               time.Time
 }
 

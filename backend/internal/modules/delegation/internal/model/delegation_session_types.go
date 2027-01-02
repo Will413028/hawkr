@@ -15,7 +15,7 @@ type DelegationTarget struct {
 }
 
 type DelegationActor struct {
-	AdminID     uuid.UUID
+	AdminID     ids.AdminID
 	DisplayName string
 }
 
@@ -36,7 +36,7 @@ type DelegationSession struct {
 
 	Revision         int32
 	RevokedAt        *time.Time
-	RevokedByAdminID *uuid.UUID
+	RevokedByAdminID *ids.AdminID
 
 	RevokedByDisplayName *string
 	RevokeReason         *string
@@ -45,7 +45,7 @@ type DelegationSession struct {
 }
 
 type DelegationPreflightInput struct {
-	AdminID uuid.UUID
+	AdminID ids.AdminID
 	StoreID ids.StoreID
 }
 
@@ -65,7 +65,7 @@ type DelegationPreflight struct {
 }
 
 type StartDelegationInput struct {
-	AdminID uuid.UUID
+	AdminID ids.AdminID
 
 	AdminDisplayName string
 	StoreID          ids.StoreID
@@ -86,14 +86,14 @@ type StartedDelegation struct {
 type RevokeDelegationInput struct {
 	SessionID uuid.UUID
 
-	AdminID uuid.UUID
+	AdminID ids.AdminID
 
 	Reason string
 }
 
 type RevokeStoreSessionsInput struct {
 	StoreID ids.StoreID
-	AdminID uuid.UUID
+	AdminID ids.AdminID
 	Now     time.Time
 }
 

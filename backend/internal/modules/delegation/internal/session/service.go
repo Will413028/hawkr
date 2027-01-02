@@ -21,7 +21,7 @@ type Deps struct {
 	Identity *identity.Module
 	NewID    func() uuid.UUID
 
-	RoleAllows func(ctx context.Context, adminID uuid.UUID, perm adminperm.Permission) (bool, error)
+	RoleAllows func(ctx context.Context, adminID ids.AdminID, perm adminperm.Permission) (bool, error)
 
 	StoreState func(ctx context.Context, storeID ids.StoreID) (model.StoreState, error)
 

@@ -449,7 +449,7 @@ func TestSharedContactKeyNeedsConfirmationThenIsRemembered(t *testing.T) {
 	if got := f.distinctPairs(t); !slices.Equal(got, [][2]uuid.UUID{{holder.ID, second.ID}}) {
 		t.Fatalf("pairs=%v", got)
 	}
-	var admin uuid.UUID
+	var admin ids.AdminID
 	must(t, f.db.Conn(ctx).QueryRow(ctx, "SELECT confirmed_by_admin_id FROM prospect.prospect_distinct_pairs").Scan(&admin))
 	if admin != prospectAdmin {
 		t.Fatalf("confirmed by %s", admin)
@@ -1583,7 +1583,7 @@ func TestMarkProspectsDistinctDismissesACandidatePair(t *testing.T) {
 	if got, want := f.duplicatePairs(t), [][2]uuid.UUID{{a.ID, b.ID}, {e.ID, g.ID}}; !slices.Equal(got, want) {
 		t.Fatalf("pairs=%v, want %v", got, want)
 	}
-	mark := func(admin uuid.UUID, x, y uuid.UUID) error {
+	mark := func(admin ids.AdminID, x, y uuid.UUID) error {
 		return f.module.MarkProspectsDistinct(ctx, MarkProspectsDistinctInput{FirstID: x, SecondID: y, AdminID: admin})
 	}
 	must(t, mark(prospectAdmin, b.ID, a.ID))
@@ -1594,12 +1594,12 @@ func TestMarkProspectsDistinctDismissesACandidatePair(t *testing.T) {
 	if got, want := f.distinctPairs(t), [][2]uuid.UUID{{a.ID, b.ID}, {e.ID, g.ID}}; !slices.Equal(got, want) {
 		t.Fatalf("pairs=%v, want %v", got, want)
 	}
-	var firstAdmin uuid.UUID
+	var firstAdmin ids.AdminID
 	var firstAt time.Time
 	row := f.db.Conn(ctx).QueryRow(ctx, "SELECT confirmed_by_admin_id, confirmed_at FROM prospect.prospect_distinct_pairs WHERE low_prospect_id = $1", a.ID)
 	must(t, row.Scan(&firstAdmin, &firstAt))
 	must(t, mark(idfixture.Admin(9002), a.ID, b.ID))
-	var admin2 uuid.UUID
+	var admin2 ids.AdminID
 	var at2 time.Time
 	row = f.db.Conn(ctx).QueryRow(ctx, "SELECT confirmed_by_admin_id, confirmed_at FROM prospect.prospect_distinct_pairs WHERE low_prospect_id = $1", a.ID)
 	must(t, row.Scan(&admin2, &at2))

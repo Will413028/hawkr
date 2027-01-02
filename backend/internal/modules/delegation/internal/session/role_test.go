@@ -7,7 +7,6 @@ import (
 	"slices"
 	"testing"
 	"time"
-	"uuid"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -15,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -45,10 +45,10 @@ type roleSource struct {
 	allows bool
 	err    error
 	asked  []adminperm.Permission
-	admins []uuid.UUID
+	admins []ids.AdminID
 }
 
-func (r *roleSource) allow(_ context.Context, adminID uuid.UUID, perm adminperm.Permission) (bool, error) {
+func (r *roleSource) allow(_ context.Context, adminID ids.AdminID, perm adminperm.Permission) (bool, error) {
 	r.admins, r.asked = append(r.admins, adminID), append(r.asked, perm)
 	return r.allows, r.err
 }
@@ -69,7 +69,7 @@ func TestFulfilmentNeedsBothTheStoreGrantAndTheAdminRole(t *testing.T) {
 	if err != nil || !slices.Equal(got, heldForShipping) {
 		t.Fatalf("role and grant = %v, %v", got, err)
 	}
-	if !slices.Equal(roles.asked, []adminperm.Permission{adminperm.DelegationOrdersFulfill}) || !slices.Equal(roles.admins, []uuid.UUID{idfixture.Admin(42)}) {
+	if !slices.Equal(roles.asked, []adminperm.Permission{adminperm.DelegationOrdersFulfill}) || !slices.Equal(roles.admins, []ids.AdminID{idfixture.Admin(42)}) {
 		t.Fatalf("asked %v for admins %v", roles.asked, roles.admins)
 	}
 

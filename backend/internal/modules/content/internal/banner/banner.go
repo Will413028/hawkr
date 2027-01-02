@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/content/internal/images"
 	"github.com/Will413028/hawkr/backend/internal/modules/content/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/content/internal/validation"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"github.com/jackc/pgx/v5"
 
@@ -255,7 +256,7 @@ func (m *Service) Banner(ctx context.Context, id uuid.UUID) (model.Banner, error
 	return toBanner(row), nil
 }
 
-func (m *Service) CreateBanner(ctx context.Context, adminID uuid.UUID, in model.BannerInput) (model.Banner, error) {
+func (m *Service) CreateBanner(ctx context.Context, adminID ids.AdminID, in model.BannerInput) (model.Banner, error) {
 	if in.PreviewImageToken == "" || in.PopupImageToken == "" {
 		var fields []string
 		if in.PreviewImageToken == "" {

@@ -16,7 +16,7 @@ const (
 
 func Account(n int64) ids.AccountID { return ids.From[ids.AccountID](numbered(accountKind, n)) }
 
-func Admin(n int64) uuid.UUID { return numbered(adminKind, n) }
+func Admin(n int64) ids.AdminID { return ids.From[ids.AdminID](numbered(adminKind, n)) }
 
 func Store(n int64) ids.StoreID { return ids.From[ids.StoreID](numbered(storeKind, n)) }
 

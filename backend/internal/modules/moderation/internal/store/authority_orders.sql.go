@@ -163,7 +163,7 @@ WHERE registered_by_admin_id = $1 AND request_id = $2
 `
 
 type AuthorityOrderByRequestParams struct {
-	AdminID   uuid.UUID
+	AdminID   ids.AdminID
 	RequestID *uuid.UUID
 }
 
@@ -276,7 +276,7 @@ type AuthorityOrderTargetsRow struct {
 	NoticeNote              *string
 	RecheckOn               *time.Time
 	NoticeRecordedAt        *time.Time
-	NoticeRecordedByAdminID *uuid.UUID
+	NoticeRecordedByAdminID *ids.AdminID
 	PrevPosition            *int16
 	ClearingStarted         bool
 }
@@ -586,7 +586,7 @@ type InsertAuthorityOrderParams struct {
 	DueAt       time.Time
 	HoldUntil   time.Time
 	Now         time.Time
-	AdminID     uuid.UUID
+	AdminID     ids.AdminID
 	RequestID   *uuid.UUID
 	RequestHash []byte
 }
@@ -830,7 +830,7 @@ type ReplaceWithheldAuthorityTargetNoticeParams struct {
 	NoticeNote *string
 	RecheckOn  *time.Time
 	Now        *time.Time
-	AdminID    *uuid.UUID
+	AdminID    *ids.AdminID
 	OrderID    uuid.UUID
 	Position   int16
 }
@@ -950,7 +950,7 @@ type SetAuthorityTargetNoticeParams struct {
 	NoticeNote *string
 	RecheckOn  *time.Time
 	Now        *time.Time
-	AdminID    *uuid.UUID
+	AdminID    *ids.AdminID
 	OrderID    uuid.UUID
 	Position   int16
 }

@@ -23,6 +23,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -406,7 +407,7 @@ func TestSecureUpload_ChunkOfAnotherUploaderOrUnknownTokenIsNotFound(t *testing.
 		token string
 	}{
 		"other-user":   {other, b.Token},
-		"admin-twin":   {media.Uploader{AdminID: owner.AccountID.UUID()}, b.Token},
+		"admin-twin":   {media.Uploader{AdminID: ids.From[ids.AdminID](owner.AccountID.UUID())}, b.Token},
 		"bad-token":    {owner, "not-a-token"},
 		"unknown-form": {owner, strings.Repeat("A", 43)},
 	} {
@@ -1041,7 +1042,7 @@ func TestReadStagedSecure_OnlyTheUploaderCanPreviewBeforeConfirm(t *testing.T) {
 	}
 	_, err = f.m.ReadStagedSecure(t.Context(), other, res.Token)
 	wantKind(t, err, apperr.KindNotFound)
-	_, err = f.m.ReadStagedSecure(t.Context(), media.Uploader{AdminID: owner.AccountID.UUID()}, res.Token)
+	_, err = f.m.ReadStagedSecure(t.Context(), media.Uploader{AdminID: ids.From[ids.AdminID](owner.AccountID.UUID())}, res.Token)
 	wantKind(t, err, apperr.KindNotFound)
 	_, err = f.m.ReadStagedSecure(t.Context(), owner, "not-a-token")
 	wantKind(t, err, apperr.KindNotFound)

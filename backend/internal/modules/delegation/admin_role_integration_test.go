@@ -12,10 +12,11 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-func roleChange(admin uuid.UUID) identity.AdminRoleChangeInput {
+func roleChange(admin ids.AdminID) identity.AdminRoleChangeInput {
 	return identity.AdminRoleChangeInput{AdminID: admin, Role: adminperm.RoleOwner, Reason: "測試撤銷", Source: identity.AdminRoleSourceCLI}
 }
 

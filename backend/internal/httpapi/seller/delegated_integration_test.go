@@ -24,7 +24,7 @@ import (
 type delegatedStorefront struct {
 	f       *fixture
 	storeID ids.StoreID
-	adminID uuid.UUID
+	adminID ids.AdminID
 	session uuid.UUID
 	client  sellerv1connect.SellerAppServiceClient
 }

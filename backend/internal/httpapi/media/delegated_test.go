@@ -11,6 +11,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"connectrpc.com/connect"
 
@@ -45,7 +46,7 @@ func (f *fakeSessions) TouchDelegation(_ context.Context, id uuid.UUID) error {
 	return nil
 }
 
-func (f *fakeSessions) OwnDelegationSession(_ context.Context, id uuid.UUID, _ uuid.UUID) (moddelegation.DelegationSession, error) {
+func (f *fakeSessions) OwnDelegationSession(_ context.Context, id uuid.UUID, _ ids.AdminID) (moddelegation.DelegationSession, error) {
 	v, ok := f.sessions[id.String()]
 	if !ok {
 		return moddelegation.DelegationSession{}, apperr.DeveloperOnly(apperr.KindNotFound, "delegation session not found")
@@ -149,7 +150,7 @@ func newDelegatedEnv(t *testing.T, caps ...moddelegation.Capability) *delegatedE
 	return &delegatedEnv{sessions: s, runner: r, begin: b, client: mediav1connect.NewMediaAppServiceClient(srv.Client(), srv.URL)}
 }
 
-func withAdmin(next http.Handler, adminID uuid.UUID) http.Handler {
+func withAdmin(next http.Handler, adminID ids.AdminID) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get(httpdelegation.DelegationSessionHeader) != "" {
 			r = r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: adminID}))

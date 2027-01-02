@@ -58,7 +58,7 @@ type fakeSessions struct {
 
 func (f *fakeSessions) TouchDelegation(context.Context, uuid.UUID) error { return nil }
 
-func (f *fakeSessions) OwnDelegationSession(_ context.Context, id uuid.UUID, _ uuid.UUID) (moddelegation.DelegationSession, error) {
+func (f *fakeSessions) OwnDelegationSession(_ context.Context, id uuid.UUID, _ ids.AdminID) (moddelegation.DelegationSession, error) {
 	v, ok := f.sessions[id.String()]
 	if !ok {
 		return moddelegation.DelegationSession{}, apperr.DeveloperOnly(apperr.KindNotFound, "delegation session not found")
@@ -291,7 +291,7 @@ func newDelegatedRig(t *testing.T, caps ...moddelegation.Capability) *delegatedR
 	return &delegatedRig{sessions: sessions, runner: runner, idem: idem, m: m, client: catalogv1connect.NewSellerCatalogAppServiceClient(srv.Client(), srv.URL)}
 }
 
-func asAdmin(next http.Handler, adminID uuid.UUID) http.Handler {
+func asAdmin(next http.Handler, adminID ids.AdminID) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get(httpdelegation.DelegationSessionHeader) != "" {
 			r = r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: adminID}))

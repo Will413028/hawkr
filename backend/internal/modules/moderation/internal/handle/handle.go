@@ -84,7 +84,7 @@ func Validate(in model.DecideInput) (model.DecideInput, error) {
 		return in, apperr.ForUser(apperr.KindInvalidInput, text.DecideCaseRequired()).On("CaseID")
 	case in.Version < 1:
 		return in, apperr.ForUser(apperr.KindInvalidInput, text.DecideVersionRequired()).On("Version")
-	case in.Actor.AdminID == uuid.Nil():
+	case in.Actor.AdminID.IsZero():
 		return in, errors.New("moderation：處理案件的 Actor.AdminID 不是正數，handler 沒有帶管理員")
 	case in.Actor.Action == "":
 		return in, errors.New("moderation：處理案件的 Actor.Action 空白，handler 沒有帶 procedure 名稱")
@@ -313,7 +313,7 @@ func (s *Service) caseLock(q *store.Queries, in model.DecideInput) func(context.
 			return errCaseModified()
 		}
 		if _, err := q.WithdrawOpenCaseInquiry(ctx, store.WithdrawOpenCaseInquiryParams{
-			Now: s.d.Now().UTC(), AdminID: in.Actor.AdminID, CaseID: in.CaseID,
+			Now: s.d.Now().UTC(), AdminID: in.Actor.AdminID.UUID(), CaseID: in.CaseID,
 		}); err != nil {
 			return fmt.Errorf("moderation：撤回案件 %s 的詢問：%w", in.CaseID, err)
 		}

@@ -3,6 +3,8 @@ package model
 import (
 	"time"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type BannerActionType string
@@ -67,7 +69,7 @@ type BannerInput struct {
 }
 
 type UpdateBannerInput struct {
-	AdminID uuid.UUID
+	AdminID ids.AdminID
 	ID      uuid.UUID
 	Version int64
 	Banner  BannerInput

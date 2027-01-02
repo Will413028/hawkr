@@ -20,14 +20,14 @@ import (
 
 type referenceAccounts struct {
 	AdminAccounts
-	admins   map[uuid.UUID]identity.Admin
+	admins   map[ids.AdminID]identity.Admin
 	accounts []identity.Account
 	calls    int
 }
 
-func (f *referenceAccounts) Admins(context.Context, []uuid.UUID) (map[uuid.UUID]identity.Admin, error) {
+func (f *referenceAccounts) Admins(context.Context, []ids.AdminID) (map[ids.AdminID]identity.Admin, error) {
 	f.calls++
-	out := map[uuid.UUID]identity.Admin{}
+	out := map[ids.AdminID]identity.Admin{}
 	for id, a := range f.admins {
 		out[id] = a
 	}
@@ -96,7 +96,7 @@ func TestBatchGetAdminsRejectsBadIDLists(t *testing.T) {
 
 func TestBatchGetAdminsKeepsRequestOrderOnceAndSkipsUnknown(t *testing.T) {
 	first, second := idfixture.Admin(1), idfixture.Admin(2)
-	fake := &referenceAccounts{admins: map[uuid.UUID]identity.Admin{
+	fake := &referenceAccounts{admins: map[ids.AdminID]identity.Admin{
 		first:  {ID: first, Email: "first@example.test"},
 		second: {ID: second, Email: "second@example.test"},
 	}}

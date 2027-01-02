@@ -8,11 +8,11 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
@@ -47,7 +47,7 @@ func (f *fixture) record(t *testing.T, e adminaudit.Entry) {
 	must(t, f.db.InTx(context.Background(), func(ctx context.Context) error { return f.log.Record(ctx, e) }))
 }
 
-func entry(admin uuid.UUID, action, targetID string) adminaudit.Entry {
+func entry(admin ids.AdminID, action, targetID string) adminaudit.Entry {
 	return adminaudit.Entry{Actor: adminaudit.Actor{AdminID: admin, Action: action}, TargetType: "payment_account", TargetID: targetID, Detail: map[string]any{"requested": true}}
 }
 

@@ -23,7 +23,7 @@ type OffboardingRequestAttempt struct {
 	ID              uuid.UUID
 	RequestID       uuid.UUID
 	Requester       string
-	OperatorAdminID *uuid.UUID
+	OperatorAdminID *ids.AdminID
 	Reason          string
 	AttemptedAt     time.Time
 }

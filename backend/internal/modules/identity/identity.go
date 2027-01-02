@@ -279,7 +279,7 @@ func (m *Module) ListAccounts(ctx context.Context, in ListAccountsInput) (Accoun
 	return m.account.ListAccounts(ctx, in)
 }
 
-func (m *Module) Admin(ctx context.Context, id uuid.UUID) (Admin, error) {
+func (m *Module) Admin(ctx context.Context, id ids.AdminID) (Admin, error) {
 	return m.admin.Admin(ctx, id)
 }
 
@@ -287,11 +287,11 @@ func (m *Module) ListAdmins(ctx context.Context, in ListAdminsInput) (AdminPage,
 	return m.admin.ListAdmins(ctx, in)
 }
 
-func (m *Module) AdminIDOfSubject(ctx context.Context, subject string) (uuid.UUID, bool, error) {
+func (m *Module) AdminIDOfSubject(ctx context.Context, subject string) (ids.AdminID, bool, error) {
 	return m.admin.IDBySubject(ctx, subject)
 }
 
-func (m *Module) Admins(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]Admin, error) {
+func (m *Module) Admins(ctx context.Context, ids []ids.AdminID) (map[ids.AdminID]Admin, error) {
 	return m.admin.Admins(ctx, ids)
 }
 
@@ -303,11 +303,11 @@ func (m *Module) RevokeAdminRole(ctx context.Context, in AdminRoleChangeInput) (
 	return m.admin.RevokeRole(ctx, in)
 }
 
-func (m *Module) AdminAllows(ctx context.Context, adminID uuid.UUID, perm adminperm.Permission) (bool, error) {
+func (m *Module) AdminAllows(ctx context.Context, adminID ids.AdminID, perm adminperm.Permission) (bool, error) {
 	return m.admin.AdminAllows(ctx, adminID, perm)
 }
 
-func (m *Module) AdminAllowsNow(ctx context.Context, adminID uuid.UUID, perm adminperm.Permission) (bool, error) {
+func (m *Module) AdminAllowsNow(ctx context.Context, adminID ids.AdminID, perm adminperm.Permission) (bool, error) {
 	return m.admin.AdminAllowsNow(ctx, adminID, perm)
 }
 

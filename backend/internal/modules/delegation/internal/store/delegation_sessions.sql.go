@@ -71,7 +71,7 @@ SELECT EXISTS (
 ) AS taken
 `
 
-func (q *Queries) DelegationActorSlotTaken(ctx context.Context, actorAdminID uuid.UUID) (bool, error) {
+func (q *Queries) DelegationActorSlotTaken(ctx context.Context, actorAdminID ids.AdminID) (bool, error) {
 	row := q.db.QueryRow(ctx, delegationActorSlotTaken, actorAdminID)
 	var taken bool
 	err := row.Scan(&taken)
@@ -87,7 +87,7 @@ SELECT EXISTS (
 
 type DelegationSessionOwnedByAnotherParams struct {
 	ID           uuid.UUID
-	ActorAdminID uuid.UUID
+	ActorAdminID ids.AdminID
 }
 
 func (q *Queries) DelegationSessionOwnedByAnother(ctx context.Context, arg DelegationSessionOwnedByAnotherParams) (bool, error) {
@@ -224,7 +224,7 @@ WHERE actor_admin_id = $1
 `
 
 type GetActiveDelegationSessionOfActorParams struct {
-	ActorAdminID uuid.UUID
+	ActorAdminID ids.AdminID
 	Now          time.Time
 	IdleSince    time.Time
 }
@@ -353,7 +353,7 @@ WHERE id = $1 AND actor_admin_id = $2
 
 type GetOwnDelegationSessionParams struct {
 	ID           uuid.UUID
-	ActorAdminID uuid.UUID
+	ActorAdminID ids.AdminID
 }
 
 func (q *Queries) GetOwnDelegationSession(ctx context.Context, arg GetOwnDelegationSessionParams) (DelegationDelegatedOperationSession, error) {
@@ -456,7 +456,7 @@ RETURNING id, display_code, actor_admin_id, actor_display_name, target_store_id,
 type InsertDelegationSessionParams struct {
 	ID                    uuid.UUID
 	DisplayCode           string
-	ActorAdminID          uuid.UUID
+	ActorAdminID          ids.AdminID
 	ActorDisplayName      string
 	TargetStoreID         ids.StoreID
 	TargetSellerAccountID ids.AccountID
@@ -676,7 +676,7 @@ ORDER BY id
 `
 
 type ListUnrevokedDelegationSessionIDsOfActorParams struct {
-	ActorAdminID uuid.UUID
+	ActorAdminID ids.AdminID
 	Ids          []uuid.UUID
 }
 

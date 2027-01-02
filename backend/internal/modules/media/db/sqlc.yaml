@@ -21,6 +21,11 @@ sql:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AccountID"
               pointer: true
+          - column: "media.staged_uploads.uploader_admin_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AdminID"
+              pointer: true
           - db_type: "uuid"
             go_type:
               import: "uuid"

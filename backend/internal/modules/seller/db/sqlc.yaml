@@ -63,6 +63,20 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "StoreID"
+          - column: "seller.kyc_document_accesses.admin_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AdminID"
+          - column: "seller.kyc_registration_checks.requested_by_admin_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AdminID"
+              pointer: true
+          - column: "seller.kyc_reviews.reviewer_admin_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AdminID"
+              pointer: true
           - column: "seller.payout_capabilities.store_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"

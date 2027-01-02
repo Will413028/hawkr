@@ -8,24 +8,26 @@ VALUES (
 );
 
 -- name: MatchCorrectionByID :one
-SELECT sqlc.embed(c), r.admin_id AS reactivated_by_admin_id, r.created_at AS reactivated_at
+SELECT c.*
 FROM moderation.match_corrections c
-LEFT JOIN moderation.match_correction_reactivations r ON r.correction_id = c.id
 WHERE c.id = sqlc.arg(id);
 
 -- name: MatchCorrectionsOfMeasure :many
-SELECT sqlc.embed(c), r.admin_id AS reactivated_by_admin_id, r.created_at AS reactivated_at
+SELECT c.*
 FROM moderation.match_corrections c
-LEFT JOIN moderation.match_correction_reactivations r ON r.correction_id = c.id
 WHERE c.measure_id = sqlc.arg(measure_id)::uuid
 ORDER BY c.created_at, c.id;
 
 -- name: MatchCorrectionsOfReview :many
-SELECT sqlc.embed(c), r.admin_id AS reactivated_by_admin_id, r.created_at AS reactivated_at
+SELECT c.*
 FROM moderation.match_corrections c
-LEFT JOIN moderation.match_correction_reactivations r ON r.correction_id = c.id
 WHERE c.match_review_id = sqlc.arg(match_review_id)::uuid
 ORDER BY c.created_at, c.id;
+
+-- name: MatchCorrectionReactivations :many
+SELECT r.*
+FROM moderation.match_correction_reactivations r
+WHERE r.correction_id = ANY(sqlc.arg(correction_ids)::uuid[]);
 
 -- name: InsertMatchCorrectionReactivation :execrows
 INSERT INTO moderation.match_correction_reactivations (correction_id, admin_id, created_at)

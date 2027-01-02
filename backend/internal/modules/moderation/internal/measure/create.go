@@ -499,7 +499,7 @@ func (s *Service) prepareContentMatch(ctx context.Context, input sanction.Create
 	return contentMatchMeasure{in: in, target: target}, nil
 }
 
-func actorRequest(in sanction.MeasureActor) (adminID *uuid.UUID, systemCause *string) {
+func actorRequest(in sanction.MeasureActor) (adminID *ids.AdminID, systemCause *string) {
 	if in.AdminID != nil {
 		adminID = in.AdminID
 	}

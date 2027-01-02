@@ -163,7 +163,7 @@ func (s *Service) referenced(ctx context.Context, uploader model.Uploader, token
 }
 
 func checkUploader(ctx context.Context, u model.Uploader) error {
-	if (!u.AccountID.IsZero()) == (u.AdminID != uuid.Nil()) || !u.Store.IsZero() && u.AdminID == uuid.Nil() {
+	if (!u.AccountID.IsZero()) == (!u.AdminID.IsZero()) || !u.Store.IsZero() && u.AdminID.IsZero() {
 		return apperr.ForUser(apperr.KindInvalidInput, text.MediaUploaderInvalid(loc(ctx))).On("uploader")
 	}
 	return nil
@@ -183,8 +183,8 @@ func uploaderAccount(u model.Uploader) *ids.AccountID {
 	return &u.AccountID
 }
 
-func uploaderAdmin(u model.Uploader) *uuid.UUID {
-	if u.AdminID == uuid.Nil() {
+func uploaderAdmin(u model.Uploader) *ids.AdminID {
+	if u.AdminID.IsZero() {
 		return nil
 	}
 	return &u.AdminID
@@ -197,9 +197,9 @@ func accountOf(row store.MediaStagedUpload) ids.AccountID {
 	return *row.UploaderAccountID
 }
 
-func adminOf(row store.MediaStagedUpload) uuid.UUID {
+func adminOf(row store.MediaStagedUpload) ids.AdminID {
 	if row.UploaderAdminID == nil {
-		return uuid.Nil()
+		return ids.AdminID{}
 	}
 	return *row.UploaderAdminID
 }

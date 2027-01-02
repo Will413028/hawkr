@@ -11,6 +11,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
@@ -40,7 +41,7 @@ type delegatedSessions struct {
 
 func (s *delegatedSessions) TouchDelegation(context.Context, uuid.UUID) error { return nil }
 
-func (s *delegatedSessions) OwnDelegationSession(_ context.Context, id uuid.UUID, adminID uuid.UUID) (moddelegation.DelegationSession, error) {
+func (s *delegatedSessions) OwnDelegationSession(_ context.Context, id uuid.UUID, adminID ids.AdminID) (moddelegation.DelegationSession, error) {
 	if id != uuid.MustParse(delegatedRef) || adminID != idfixture.Admin(31) {
 		return moddelegation.DelegationSession{}, apperr.DeveloperOnly(apperr.KindNotFound, "delegation session not found")
 	}
@@ -96,7 +97,7 @@ func newDelegatedRig(t *testing.T, caps ...moddelegation.Capability) *delegatedR
 	return &delegatedRig{sessions: sessions, runner: runner, acting: acting, module: module, app: app, client: sellerv1connect.NewSellerAppServiceClient(srv.Client(), srv.URL)}
 }
 
-func asAdmin(next http.Handler, adminID uuid.UUID) http.Handler {
+func asAdmin(next http.Handler, adminID ids.AdminID) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get(httpdelegation.DelegationSessionHeader) != "" {
 			r = r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: adminID}))

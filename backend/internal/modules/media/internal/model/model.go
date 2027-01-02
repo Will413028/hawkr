@@ -3,7 +3,6 @@ package model
 import (
 	"errors"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
@@ -14,7 +13,7 @@ var ErrNoKeyring = errors.New("media：沒有設定 KEK，不能處理機敏資�
 
 type Uploader struct {
 	AccountID ids.AccountID
-	AdminID   uuid.UUID
+	AdminID   ids.AdminID
 
 	Store ids.StoreID
 }

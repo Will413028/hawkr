@@ -24,7 +24,7 @@ func authorizationEffective(a store.DelegationSellerDelegationAuthorization, now
 	return model.IsAuthorizationEffective(a.RevokedAt, a.EffectiveFrom, a.EffectiveUntil, now)
 }
 
-func toDelegationAuthorization(a store.DelegationSellerDelegationAuthorization, admins map[uuid.UUID]identity.Admin, now time.Time) model.DelegationAuthorization {
+func toDelegationAuthorization(a store.DelegationSellerDelegationAuthorization, admins map[ids.AdminID]identity.Admin, now time.Time) model.DelegationAuthorization {
 	out := model.DelegationAuthorization{
 		ID:                    a.ID,
 		StoreID:               a.TargetStoreID,
@@ -78,8 +78,8 @@ func toAuthorizationAuditEntry(e store.DelegationDelegationAuthorizationAuditLog
 	return out
 }
 
-func (m *Module) governingAdmin(ctx context.Context, adminID uuid.UUID) (identity.Admin, error) {
-	if adminID == uuid.Nil() {
+func (m *Module) governingAdmin(ctx context.Context, adminID ids.AdminID) (identity.Admin, error) {
+	if adminID.IsZero() {
 		return identity.Admin{}, model.DenyDeveloper(model.DenialAdminRequired, "admin identity is missing")
 	}
 	a, err := m.d.Identity.Admin(ctx, adminID)
@@ -89,8 +89,8 @@ func (m *Module) governingAdmin(ctx context.Context, adminID uuid.UUID) (identit
 	return a, nil
 }
 
-func (m *Module) authorizationAdmins(ctx context.Context, rows []store.DelegationSellerDelegationAuthorization) (map[uuid.UUID]identity.Admin, error) {
-	ids := make([]uuid.UUID, 0, len(rows)*2)
+func (m *Module) authorizationAdmins(ctx context.Context, rows []store.DelegationSellerDelegationAuthorization) (map[ids.AdminID]identity.Admin, error) {
+	ids := make([]ids.AdminID, 0, len(rows)*2)
 	for _, row := range rows {
 		ids = append(ids, row.ApprovedByAdminID)
 		if row.RevokedByAdminID != nil {
@@ -150,7 +150,7 @@ func (m *Module) DelegationAuthorizations(ctx context.Context, in model.ListDele
 	return page, nil
 }
 
-func (m *Module) DelegationAuthorizationOfStore(ctx context.Context, adminID uuid.UUID, storeID ids.StoreID) (model.DelegationAuthorizationPanel, error) {
+func (m *Module) DelegationAuthorizationOfStore(ctx context.Context, adminID ids.AdminID, storeID ids.StoreID) (model.DelegationAuthorizationPanel, error) {
 	q := m.q(ctx)
 	if _, err := m.governingAdmin(ctx, adminID); err != nil {
 		return model.DelegationAuthorizationPanel{}, err
@@ -336,7 +336,7 @@ func (m *Module) RevokeDelegationAuthorization(ctx context.Context, in model.Del
 			return model.Deny(model.DenialAuthorizationNotFound, text.DelegationAdminAuthorizationNotFound())
 		}
 		revoked, err := q.RevokeDelegationAuthorization(ctx, store.RevokeDelegationAuthorizationParams{
-			Now: now, RevokedByAdminID: in.AdminID, RevokeReason: in.Reason, TargetStoreID: in.StoreID.UUID(),
+			Now: now, RevokedByAdminID: in.AdminID.UUID(), RevokeReason: in.Reason, TargetStoreID: in.StoreID.UUID(),
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
 			out = model.RevokedAuthorization{AlreadyRevoked: true, RevokedSessions: []uuid.UUID{}}

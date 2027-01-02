@@ -34,7 +34,7 @@ type InsertExternalPayoutParams struct {
 	Currency       string
 	TransferredOn  time.Time
 	Reference      string
-	AdminID        uuid.UUID
+	AdminID        ids.AdminID
 	Now            time.Time
 }
 

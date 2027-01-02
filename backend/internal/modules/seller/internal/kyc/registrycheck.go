@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/gcis"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -53,7 +54,7 @@ func (s *Service) enqueueRegistryCheck(ctx context.Context, checkID uuid.UUID) (
 	return s.d.Jobs.EnqueueReport(ctx, args, &opts)
 }
 
-func (s *Service) requestRegistryCheck(ctx context.Context, q *store.Queries, applicationID uuid.UUID, kind model.RegistrationRequestKind, adminID *uuid.UUID, now time.Time) (store.SellerKycRegistrationCheck, error) {
+func (s *Service) requestRegistryCheck(ctx context.Context, q *store.Queries, applicationID uuid.UUID, kind model.RegistrationRequestKind, adminID *ids.AdminID, now time.Time) (store.SellerKycRegistrationCheck, error) {
 	row, err := q.InsertKYCRegistrationCheck(ctx, store.InsertKYCRegistrationCheckParams{
 		CheckID: uuid.NewV7(), ApplicationID: applicationID, RequestKind: string(kind), RequestedByAdminID: adminID, Now: now,
 		DeadlineAt: registryCheckDeadline(now),

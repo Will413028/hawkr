@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
@@ -118,7 +119,7 @@ func TestCaseChecksRejectIllegalStates(t *testing.T) {
 	closed := opened.Add(time.Hour)
 	admin := idfixture.Admin(1)
 	var none *string
-	insert := func(decision, note *string, adminID *uuid.UUID, closedAt *time.Time) error {
+	insert := func(decision, note *string, adminID *ids.AdminID, closedAt *time.Time) error {
 		_, err := f.db.Conn(context.Background()).Exec(context.Background(), `INSERT INTO moderation.cases
 			(id, target_kind, content_id, subject_buyer_id, severity, due_at, opened_at, decision, decision_note, decided_by_admin_id, closed_at)
 			VALUES ($1, 'COMMENT', $2, '00000000-0000-7000-800b-000000000001', 'MEDIUM', $3, $3, $4, $5, $6, $7)`, uuid.NewV7(), uuid.NewV7(), opened, decision, note, adminID, closedAt)
@@ -127,7 +128,7 @@ func TestCaseChecksRejectIllegalStates(t *testing.T) {
 	violation, noViolation := ptr("VIOLATION"), ptr("NO_VIOLATION")
 	for name, c := range map[string]struct {
 		decision, note *string
-		admin          *uuid.UUID
+		admin          *ids.AdminID
 		closedAt       *time.Time
 	}{
 		"決定沒有管理員與結案時間": {noViolation, none, nil, nil},

@@ -55,7 +55,7 @@ func fromCapabilities(caps []Capability) []string {
 
 var testStore = idfixture.Store(2685914682)
 
-func (f *fixture) delegationAdmin(t *testing.T, email string, owner bool) uuid.UUID {
+func (f *fixture) delegationAdmin(t *testing.T, email string, owner bool) ids.AdminID {
 	t.Helper()
 	id := f.admin(t, email)
 	if owner {
@@ -97,7 +97,7 @@ func fixedFn(status seller.Status, suspended bool) func(ids.StoreID) (seller.Sto
 	return func(id ids.StoreID) (seller.Store, error) { return storeOf(id, status, suspended), nil }
 }
 
-func (f *fixture) grant(t *testing.T, admin uuid.UUID, storeID ids.StoreID, caps ...Capability) GrantedAuthorization {
+func (f *fixture) grant(t *testing.T, admin ids.AdminID, storeID ids.StoreID, caps ...Capability) GrantedAuthorization {
 	t.Helper()
 	if len(caps) == 0 {
 		caps = []Capability{model.CapabilityProductsRead, CapabilityProductsWrite, model.CapabilityPostsRead, model.CapabilityPostsWrite, model.CapabilityPostsPublish, model.CapabilityOrdersRead}
@@ -112,7 +112,7 @@ func (f *fixture) grant(t *testing.T, admin uuid.UUID, storeID ids.StoreID, caps
 	return g
 }
 
-func startInput(admin uuid.UUID, storeID ids.StoreID, key string, caps ...Capability) StartDelegationInput {
+func startInput(admin ids.AdminID, storeID ids.StoreID, key string, caps ...Capability) StartDelegationInput {
 	if len(caps) == 0 {
 		caps = []Capability{model.CapabilityProductsRead, CapabilityProductsWrite}
 	}
@@ -211,7 +211,7 @@ func TestPreflightDenials(t *testing.T) {
 	admin := f.delegationAdmin(t, "ops@hawkr.example", true)
 	other := f.delegationAdmin(t, "other@hawkr.example", true)
 	outsider := f.delegationAdmin(t, "outsider@hawkr.example", false)
-	preflight := func(adminID uuid.UUID, storeID ids.StoreID) DelegationPreflight {
+	preflight := func(adminID ids.AdminID, storeID ids.StoreID) DelegationPreflight {
 		t.Helper()
 		p, err := f.m.DelegationPreflight(ctx, DelegationPreflightInput{AdminID: adminID, StoreID: storeID})
 		if err != nil {
@@ -849,7 +849,7 @@ func TestMissingRevokerDoesNotBreakSessionReads(t *testing.T) {
 	}
 }
 
-func (f *fixture) history(t *testing.T, admin uuid.UUID, storeID ids.StoreID) AuthorizationHistoryPage {
+func (f *fixture) history(t *testing.T, admin ids.AdminID, storeID ids.StoreID) AuthorizationHistoryPage {
 	t.Helper()
 	h, err := f.m.DelegationAuthorizationHistory(context.Background(), DelegationAuthorizationHistoryInput{AdminID: admin, StoreID: storeID, Paging: DelegationPaging{}})
 	if err != nil {
@@ -858,7 +858,7 @@ func (f *fixture) history(t *testing.T, admin uuid.UUID, storeID ids.StoreID) Au
 	return h
 }
 
-func change(admin uuid.UUID, storeID ids.StoreID, key string, caps ...Capability) DelegationAuthorizationChange {
+func change(admin ids.AdminID, storeID ids.StoreID, key string, caps ...Capability) DelegationAuthorizationChange {
 	return DelegationAuthorizationChange{
 		AdminID: admin, StoreID: storeID, Source: model.AuthorizationContract, SourceReference: "CT-2026-0927",
 		Capabilities: caps, OperationReason: "合約簽署", RequestID: "req", CorrelationID: "corr",

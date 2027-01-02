@@ -74,7 +74,7 @@ func (s *Service) DecideRemediation(ctx context.Context, in sanction.DecideRemed
 		decide := func(ctx context.Context) error {
 			var err error
 			decided, err = q.DecideRequest(ctx, store.DecideRequestParams{
-				ID: requestID, State: string(in.Outcome), Reason: reason, AdminID: in.AdminID, Now: now,
+				ID: requestID, State: string(in.Outcome), Reason: reason, AdminID: in.AdminID.UUID(), Now: now,
 			})
 			if errors.Is(err, pgx.ErrNoRows) {
 				return apperr.ForUser(apperr.KindFailedPrecondition, text.MeasureNoPendingRemediation())

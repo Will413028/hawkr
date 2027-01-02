@@ -7,11 +7,11 @@ import (
 	"fmt"
 	"io"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/config"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 const adminAuditUsage = "用法：admin-audit [-admin <ID>] [-action <procedure 名稱>] [-target-type <種類>] [-target-id <ID>] [-since <時間>] [-until <時間>] [-limit <筆數>]（時間是 RFC 3339 或 YYYY-MM-DD，Since 含、Until 不含）"
@@ -36,10 +36,10 @@ func parseAdminAudit(args []string) (adminaudit.Filter, error) {
 	if *limit < 0 {
 		return f, errors.New("admin-audit 的 -limit 不得為負")
 	}
-	var adminID uuid.UUID
+	var adminID ids.AdminID
 	if *admin != "" {
-		id, err := uuid.Parse(*admin)
-		if err != nil || len(*admin) != 36 || id == uuid.Nil() {
+		id, err := ids.Parse[ids.AdminID](*admin)
+		if err != nil || len(*admin) != 36 || id.IsZero() {
 			return f, fmt.Errorf("admin-audit 的 -admin %q 不是管理員 ID（%s）", *admin, adminAuditUsage)
 		}
 		adminID = id

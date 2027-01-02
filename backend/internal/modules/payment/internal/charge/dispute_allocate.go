@@ -8,12 +8,13 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type disputeShare struct {
 	orderID    uuid.UUID
 	weight     int64
-	assignedBy *uuid.UUID
+	assignedBy *ids.AdminID
 }
 
 func (s *Service) allocateDispute(ctx context.Context, q *store.Queries, pay store.PaymentPayment, d store.PaymentDispute) error {

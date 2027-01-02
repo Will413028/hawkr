@@ -19,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func errSessionInvalid(ctx context.Context) error { return session.Invalid(ctx) }
@@ -69,7 +70,7 @@ func (m *Service) authenticateAdmin(ctx context.Context, a model.AdminIdentity) 
 		return model.Authenticated{}, fmt.Errorf("identity：讀取管理員：%w", err)
 	}
 	id, err := m.q(ctx).InsertAdmin(ctx, store.InsertAdminParams{
-		ID: m.d.NewID(), AccessSubject: a.Subject, Email: a.Email, Now: m.d.Now(),
+		ID: ids.New[ids.AdminID](m.d.NewID), AccessSubject: a.Subject, Email: a.Email, Now: m.d.Now(),
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		if row, err = m.q(ctx).ResolveAdmin(ctx, a.Subject); err != nil {
@@ -84,7 +85,7 @@ func (m *Service) authenticateAdmin(ctx context.Context, a model.AdminIdentity) 
 	return adminAuthenticated(id, nil), nil
 }
 
-func adminAuthenticated(id uuid.UUID, roles []string) model.Authenticated {
+func adminAuthenticated(id ids.AdminID, roles []string) model.Authenticated {
 	adminRoles := make([]adminperm.Role, len(roles))
 	for i, r := range roles {
 		adminRoles[i] = adminperm.Role(r)

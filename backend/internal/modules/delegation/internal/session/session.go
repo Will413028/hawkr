@@ -213,7 +213,7 @@ var capabilityPermissions = map[model.Capability]adminperm.Permission{
 	model.CapabilityOrdersRefund:  adminperm.DelegationOrdersRefund,
 }
 
-func (m *Module) roleAllowed(ctx context.Context, adminID uuid.UUID, granted []model.Capability) ([]model.Capability, error) {
+func (m *Module) roleAllowed(ctx context.Context, adminID ids.AdminID, granted []model.Capability) ([]model.Capability, error) {
 	out := make([]model.Capability, 0, len(granted))
 	for _, c := range granted {
 		if perm, gated := capabilityPermissions[c]; gated {
@@ -230,7 +230,7 @@ func (m *Module) roleAllowed(ctx context.Context, adminID uuid.UUID, granted []m
 	return out, nil
 }
 
-func (m *Module) effectiveCapabilities(ctx context.Context, q *store.Queries, adminID uuid.UUID, storeID ids.StoreID, held []model.Capability, now time.Time) ([]model.Capability, error) {
+func (m *Module) effectiveCapabilities(ctx context.Context, q *store.Queries, adminID ids.AdminID, storeID ids.StoreID, held []model.Capability, now time.Time) ([]model.Capability, error) {
 	auth, err := q.GetDelegationAuthorizationOfStore(ctx, storeID.UUID())
 	if errors.Is(err, pgx.ErrNoRows) {
 		return []model.Capability{}, nil
@@ -279,7 +279,7 @@ func (m *Module) RevokeDelegation(ctx context.Context, in model.RevokeDelegation
 			row = rows[0]
 		} else {
 			row, err = q.MarkEndedDelegationRevoked(ctx, store.MarkEndedDelegationRevokedParams{
-				Now: now, RevokeReason: in.Reason, RevokedByAdminID: in.AdminID, ID: in.SessionID,
+				Now: now, RevokeReason: in.Reason, RevokedByAdminID: in.AdminID.UUID(), ID: in.SessionID,
 			})
 			if errors.Is(err, pgx.ErrNoRows) {
 				row, err = q.GetDelegationSession(ctx, in.SessionID)
@@ -297,7 +297,7 @@ func (m *Module) RevokeDelegation(ctx context.Context, in model.RevokeDelegation
 	return out, err
 }
 
-func (m *Module) EndDelegationsOfAdmin(ctx context.Context, adminID uuid.UUID) error {
+func (m *Module) EndDelegationsOfAdmin(ctx context.Context, adminID ids.AdminID) error {
 	rows, err := m.finish(ctx, finishInput{Scope: scopeLive, Reason: model.OperatorSignedOut, ActorAdminID: &adminID})
 	if err != nil {
 		return fmt.Errorf("delegation：結束管理員進行中的代行：%w", err)
@@ -330,7 +330,7 @@ func (m *Module) OnAdminRoleRevoked(ctx context.Context, e identity.AdminRoleRev
 	return m.revokeDelegationsOfAdmin(ctx, e.AdminID)
 }
 
-func (m *Module) revokeDelegationsOfAdmin(ctx context.Context, adminID uuid.UUID) error {
+func (m *Module) revokeDelegationsOfAdmin(ctx context.Context, adminID ids.AdminID) error {
 	if err := m.cancelSchedulesOfAdmin(ctx, adminID); err != nil {
 		return err
 	}
@@ -347,7 +347,7 @@ func (m *Module) revokeDelegationsOfAdmin(ctx context.Context, adminID uuid.UUID
 	return nil
 }
 
-func (m *Module) cancelSchedulesOfAdmin(ctx context.Context, adminID uuid.UUID) error {
+func (m *Module) cancelSchedulesOfAdmin(ctx context.Context, adminID ids.AdminID) error {
 	pending, err := m.d.PendingScheduleSessionIDs(ctx)
 	if err != nil {
 		return err

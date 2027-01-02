@@ -39,7 +39,7 @@ type unusedProducts struct{ productCards }
 type delegatedShipping struct {
 	*quoteWorld
 	delegation *delegation.Module
-	admin      uuid.UUID
+	admin      ids.AdminID
 	owner      ids.AccountID
 	client     orderingv1connect.OrderingAppServiceClient
 }

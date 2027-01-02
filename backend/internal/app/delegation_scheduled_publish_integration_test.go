@@ -11,6 +11,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -26,7 +27,7 @@ func TestNewDelegationWritesScheduledPublishAudit(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(d.Close)
-	var adminID uuid.UUID
+	var adminID ids.AdminID
 	var sessionID uuid.UUID
 	if err := d.Pool().QueryRow(ctx, `INSERT INTO identity.admins (id, access_subject, email) VALUES (uuidv7(), 'sub-1', 'ops@example.com') RETURNING id`).Scan(&adminID); err != nil {
 		t.Fatal(err)

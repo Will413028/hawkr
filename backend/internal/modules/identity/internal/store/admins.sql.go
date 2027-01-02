@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -17,12 +18,12 @@ SELECT id, email FROM identity.admins WHERE id = ANY($1::uuid[])
 `
 
 type AdminsByIDsRow struct {
-	ID    uuid.UUID
+	ID    ids.AdminID
 	Email string
 }
 
-func (q *Queries) AdminsByIDs(ctx context.Context, ids []uuid.UUID) ([]AdminsByIDsRow, error) {
-	rows, err := q.db.Query(ctx, adminsByIDs, ids)
+func (q *Queries) AdminsByIDs(ctx context.Context, argIds []uuid.UUID) ([]AdminsByIDsRow, error) {
+	rows, err := q.db.Query(ctx, adminsByIDs, argIds)
 	if err != nil {
 		return nil, err
 	}
@@ -45,7 +46,7 @@ const getAdmin = `-- name: GetAdmin :one
 SELECT id, access_subject, email, created_at, updated_at FROM identity.admins WHERE id = $1
 `
 
-func (q *Queries) GetAdmin(ctx context.Context, id uuid.UUID) (IdentityAdmin, error) {
+func (q *Queries) GetAdmin(ctx context.Context, id ids.AdminID) (IdentityAdmin, error) {
 	row := q.db.QueryRow(ctx, getAdmin, id)
 	var i IdentityAdmin
 	err := row.Scan(
@@ -66,20 +67,20 @@ RETURNING id
 `
 
 type InsertAdminParams struct {
-	ID            uuid.UUID
+	ID            ids.AdminID
 	AccessSubject string
 	Email         string
 	Now           time.Time
 }
 
-func (q *Queries) InsertAdmin(ctx context.Context, arg InsertAdminParams) (uuid.UUID, error) {
+func (q *Queries) InsertAdmin(ctx context.Context, arg InsertAdminParams) (ids.AdminID, error) {
 	row := q.db.QueryRow(ctx, insertAdmin,
 		arg.ID,
 		arg.AccessSubject,
 		arg.Email,
 		arg.Now,
 	)
-	var id uuid.UUID
+	var id ids.AdminID
 	err := row.Scan(&id)
 	return id, err
 }
@@ -100,7 +101,7 @@ type ListAdminsParams struct {
 }
 
 type ListAdminsRow struct {
-	ID        uuid.UUID
+	ID        ids.AdminID
 	Email     string
 	CreatedAt time.Time
 }
@@ -138,7 +139,7 @@ WHERE a.access_subject = $1
 `
 
 type ResolveAdminRow struct {
-	ID    uuid.UUID
+	ID    ids.AdminID
 	Roles []string
 }
 

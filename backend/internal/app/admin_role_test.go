@@ -10,6 +10,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -19,25 +20,25 @@ func TestParseAdminRole(t *testing.T) {
 		name   string
 		args   []string
 		action adminRoleAction
-		id     uuid.UUID
+		id     ids.AdminID
 		email  string
 		valid  bool
 	}{
 		{"以 ID 授予", []string{"grant", "-admin", seven.String(), "-role", "OWNER", "-reason", "上線前授予自己"}, adminRoleGrant, seven, "", true},
-		{"以 email 撤銷", []string{"revoke", "-admin", "ops@gmail.com", "-role", "OWNER", "-reason", "離職"}, adminRoleRevoke, uuid.Nil(), "ops@gmail.com", true},
-		{"沒有子命令", nil, "", uuid.Nil(), "", false},
-		{"不認得的子命令", []string{"list", "-admin", seven.String(), "-role", "OWNER", "-reason", "x"}, "", uuid.Nil(), "", false},
-		{"沒有 -admin", []string{"grant", "-role", "OWNER", "-reason", "x"}, "", uuid.Nil(), "", false},
-		{"-admin 不是 ID 也不是 email", []string{"grant", "-admin", "ops", "-role", "OWNER", "-reason", "x"}, "", uuid.Nil(), "", false},
-		{"-admin 是數字", []string{"grant", "-admin", "7", "-role", "OWNER", "-reason", "x"}, "", uuid.Nil(), "", false},
-		{"-admin 沒有連字號", []string{"grant", "-admin", strings.ReplaceAll(seven.String(), "-", ""), "-role", "OWNER", "-reason", "x"}, "", uuid.Nil(), "", false},
-		{"-admin 是零值 ID", []string{"grant", "-admin", uuid.Nil().String(), "-role", "OWNER", "-reason", "x"}, "", uuid.Nil(), "", false},
-		{"沒有 -role（沒有預設）", []string{"grant", "-admin", seven.String(), "-reason", "x"}, "", uuid.Nil(), "", false},
-		{"-role 不是角色", []string{"grant", "-admin", seven.String(), "-role", "VIEWER", "-reason", "x"}, "", uuid.Nil(), "", false},
-		{"沒有 -reason", []string{"grant", "-admin", seven.String(), "-role", "OWNER"}, "", uuid.Nil(), "", false},
-		{"-reason 只有空白", []string{"grant", "-admin", seven.String(), "-role", "OWNER", "-reason", "  "}, "", uuid.Nil(), "", false},
-		{"多餘的參數", []string{"grant", "-admin", seven.String(), "-role", "OWNER", "-reason", "x", "extra"}, "", uuid.Nil(), "", false},
-		{"不認得的旗標", []string{"grant", "-admin", seven.String(), "-role", "OWNER", "-reason", "x", "-by", "me"}, "", uuid.Nil(), "", false},
+		{"以 email 撤銷", []string{"revoke", "-admin", "ops@gmail.com", "-role", "OWNER", "-reason", "離職"}, adminRoleRevoke, ids.AdminID{}, "ops@gmail.com", true},
+		{"沒有子命令", nil, "", ids.AdminID{}, "", false},
+		{"不認得的子命令", []string{"list", "-admin", seven.String(), "-role", "OWNER", "-reason", "x"}, "", ids.AdminID{}, "", false},
+		{"沒有 -admin", []string{"grant", "-role", "OWNER", "-reason", "x"}, "", ids.AdminID{}, "", false},
+		{"-admin 不是 ID 也不是 email", []string{"grant", "-admin", "ops", "-role", "OWNER", "-reason", "x"}, "", ids.AdminID{}, "", false},
+		{"-admin 是數字", []string{"grant", "-admin", "7", "-role", "OWNER", "-reason", "x"}, "", ids.AdminID{}, "", false},
+		{"-admin 沒有連字號", []string{"grant", "-admin", strings.ReplaceAll(seven.String(), "-", ""), "-role", "OWNER", "-reason", "x"}, "", ids.AdminID{}, "", false},
+		{"-admin 是零值 ID", []string{"grant", "-admin", uuid.Nil().String(), "-role", "OWNER", "-reason", "x"}, "", ids.AdminID{}, "", false},
+		{"沒有 -role（沒有預設）", []string{"grant", "-admin", seven.String(), "-reason", "x"}, "", ids.AdminID{}, "", false},
+		{"-role 不是角色", []string{"grant", "-admin", seven.String(), "-role", "VIEWER", "-reason", "x"}, "", ids.AdminID{}, "", false},
+		{"沒有 -reason", []string{"grant", "-admin", seven.String(), "-role", "OWNER"}, "", ids.AdminID{}, "", false},
+		{"-reason 只有空白", []string{"grant", "-admin", seven.String(), "-role", "OWNER", "-reason", "  "}, "", ids.AdminID{}, "", false},
+		{"多餘的參數", []string{"grant", "-admin", seven.String(), "-role", "OWNER", "-reason", "x", "extra"}, "", ids.AdminID{}, "", false},
+		{"不認得的旗標", []string{"grant", "-admin", seven.String(), "-role", "OWNER", "-reason", "x", "-by", "me"}, "", ids.AdminID{}, "", false},
 	} {
 		action, in, err := parseAdminRole(tc.args, "will")
 		if (err == nil) != tc.valid {

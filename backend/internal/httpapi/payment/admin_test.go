@@ -273,7 +273,7 @@ func (m *paymentAdminModule) ResolveAnomaly(_ context.Context, actor payment.Adm
 	return m.err
 }
 
-func adminCtx(id uuid.UUID) context.Context {
+func adminCtx(id ids.AdminID) context.Context {
 	return rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: id})
 }
 

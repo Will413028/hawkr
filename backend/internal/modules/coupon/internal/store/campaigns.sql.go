@@ -219,7 +219,7 @@ type InsertCampaignParams struct {
 	TargetType        string
 	StoreID           *ids.StoreID
 	IssuerType        string
-	IssuerAdminID     *uuid.UUID
+	IssuerAdminID     *ids.AdminID
 	IssuerStoreID     *ids.StoreID
 	StartAt           time.Time
 	EndAt             time.Time

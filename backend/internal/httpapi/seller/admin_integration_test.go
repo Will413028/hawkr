@@ -96,7 +96,7 @@ type adminFixture struct {
 	db                 *db.DB
 	bus                *events.Bus
 	dev                *identity.DevAuth
-	adminID            uuid.UUID
+	adminID            ids.AdminID
 	customerID         ids.AccountID
 	users              int
 	server             *httptest.Server
@@ -536,7 +536,7 @@ func TestDeleteAccountClosesBuyerStoreAndAccountTogetherAndRecordsTheAdmin(t *te
 		t.Fatalf("state=%+v", got)
 	}
 	var requester, reason string
-	var operator uuid.UUID
+	var operator ids.AdminID
 	f.scan(t, &requester, "SELECT requester FROM offboarding.request_attempts ORDER BY attempted_at DESC LIMIT 1")
 	f.scan(t, &operator, "SELECT operator_admin_id FROM offboarding.request_attempts ORDER BY attempted_at DESC LIMIT 1")
 	f.scan(t, &reason, "SELECT reason FROM offboarding.request_attempts ORDER BY attempted_at DESC LIMIT 1")

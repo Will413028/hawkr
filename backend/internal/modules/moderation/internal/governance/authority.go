@@ -433,7 +433,7 @@ func uuidIDs(idList []string) ([]uuid.UUID, error) {
 	return out, nil
 }
 
-func (s *Service) replayAuthorityOrder(ctx context.Context, q *store.Queries, adminID uuid.UUID, requestID *uuid.UUID, hash []byte) (sanction.CreateAuthorityOrderResult, bool, error) {
+func (s *Service) replayAuthorityOrder(ctx context.Context, q *store.Queries, adminID ids.AdminID, requestID *uuid.UUID, hash []byte) (sanction.CreateAuthorityOrderResult, bool, error) {
 	if requestID == nil {
 		return sanction.CreateAuthorityOrderResult{}, false, nil
 	}
@@ -614,7 +614,7 @@ func (s *Service) CompleteAuthorityOrder(ctx context.Context, in sanction.Comple
 			}
 		}
 		if _, err := q.CompleteAuthorityOrder(ctx, store.CompleteAuthorityOrderParams{
-			ID: in.ID, ExpectedVersion: order.Version, Now: now, AdminID: in.AdminID, ResolutionSummary: summary, HoldUntil: hold,
+			ID: in.ID, ExpectedVersion: order.Version, Now: now, AdminID: in.AdminID.UUID(), ResolutionSummary: summary, HoldUntil: hold,
 		}); errors.Is(err, pgx.ErrNoRows) {
 			return errAuthorityOrderVersion()
 		} else if err != nil {
@@ -634,7 +634,7 @@ func (s *Service) CompleteAuthorityOrder(ctx context.Context, in sanction.Comple
 		}
 		if extended {
 			if err := q.InsertAuthorityHoldExtension(ctx, store.InsertAuthorityHoldExtensionParams{
-				OrderID: in.ID, FromUntil: order.HoldUntil, ToUntil: hold, Cause: string(sanction.HoldExtensionDataProvided), AdminID: in.AdminID, Now: now,
+				OrderID: in.ID, FromUntil: order.HoldUntil, ToUntil: hold, Cause: string(sanction.HoldExtensionDataProvided), AdminID: in.AdminID.UUID(), Now: now,
 			}); err != nil {
 				return err
 			}
@@ -710,7 +710,7 @@ func (s *Service) ExtendAuthorityOrderHold(ctx context.Context, in sanction.Exte
 			return err
 		}
 		if err := q.InsertAuthorityHoldExtension(ctx, store.InsertAuthorityHoldExtensionParams{
-			OrderID: in.ID, FromUntil: order.HoldUntil, ToUntil: to, Cause: string(sanction.HoldExtensionAdmin), Reason: &reason, AdminID: in.AdminID, Now: now,
+			OrderID: in.ID, FromUntil: order.HoldUntil, ToUntil: to, Cause: string(sanction.HoldExtensionAdmin), Reason: &reason, AdminID: in.AdminID.UUID(), Now: now,
 		}); err != nil {
 			return err
 		}
@@ -747,7 +747,7 @@ func (s *Service) RecordAuthorityTargetNotice(ctx context.Context, in sanction.R
 			return err
 		}
 		if err := q.InsertAuthorityTargetNoticeHistory(ctx, store.InsertAuthorityTargetNoticeHistoryParams{
-			OrderID: in.ID, Position: int16(in.Position), Now: now, AdminID: in.AdminID, //nolint:gosec // 位置已檢查在 0 到 len(Targets)（最多 20）之內
+			OrderID: in.ID, Position: int16(in.Position), Now: now, AdminID: in.AdminID.UUID(), //nolint:gosec // 位置已檢查在 0 到 len(Targets)（最多 20）之內
 		}); err != nil {
 			return err
 		}
@@ -813,7 +813,7 @@ func (s *Service) RevokeAuthorityOrder(ctx context.Context, in sanction.RevokeAu
 			return err
 		}
 		if _, err := q.RevokeAuthorityOrder(ctx, store.RevokeAuthorityOrderParams{
-			ID: in.ID, ExpectedVersion: row.Version, Now: now, AdminID: in.AdminID, Reason: reason,
+			ID: in.ID, ExpectedVersion: row.Version, Now: now, AdminID: in.AdminID.UUID(), Reason: reason,
 		}); errors.Is(err, pgx.ErrNoRows) {
 			return errAuthorityOrderVersion()
 		} else if err != nil {
@@ -832,7 +832,7 @@ func (s *Service) RevokeAuthorityOrder(ctx context.Context, in sanction.RevokeAu
 	return result, err
 }
 
-func (s *Service) auditOrder(ctx context.Context, adminID uuid.UUID, action string, orderID uuid.UUID, detail map[string]any) error {
+func (s *Service) auditOrder(ctx context.Context, adminID ids.AdminID, action string, orderID uuid.UUID, detail map[string]any) error {
 	return s.d.Audit.Record(ctx, adminaudit.Entry{
 		Actor: adminaudit.Actor{AdminID: adminID, Action: action}, TargetType: "authority_order", TargetID: orderID.String(), Detail: detail,
 	})

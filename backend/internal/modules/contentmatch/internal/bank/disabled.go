@@ -87,7 +87,7 @@ func (s *Service) RecordClearance(ctx context.Context, in model.Clearance) error
 	if err := requireWrite(ctx); err != nil {
 		return err
 	}
-	if in.ID == uuid.Nil() || len(in.AccountIDs) == 0 || in.AdminID == uuid.Nil() {
+	if in.ID == uuid.Nil() || len(in.AccountIDs) == 0 || in.AdminID.IsZero() {
 		return errors.New("contentmatch: invalid image clearance")
 	}
 	return s.queries(ctx).InsertImageClearance(ctx, store.InsertImageClearanceParams{
@@ -95,11 +95,11 @@ func (s *Service) RecordClearance(ctx context.Context, in model.Clearance) error
 	})
 }
 
-func (s *Service) WithdrawClearance(ctx context.Context, id uuid.UUID, adminID uuid.UUID) error {
+func (s *Service) WithdrawClearance(ctx context.Context, id uuid.UUID, adminID ids.AdminID) error {
 	if err := requireWrite(ctx); err != nil {
 		return err
 	}
-	_, err := s.queries(ctx).WithdrawImageClearance(ctx, store.WithdrawImageClearanceParams{At: s.now().UTC(), AdminID: adminID, ID: id})
+	_, err := s.queries(ctx).WithdrawImageClearance(ctx, store.WithdrawImageClearanceParams{At: s.now().UTC(), AdminID: adminID.UUID(), ID: id})
 	return err
 }
 

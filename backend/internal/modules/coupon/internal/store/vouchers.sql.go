@@ -181,7 +181,7 @@ type InsertLogParams struct {
 	BuyerID         *ids.BuyerID
 	Action          string
 	OrderNo         *string
-	OperatorAdminID *uuid.UUID
+	OperatorAdminID *ids.AdminID
 	OperatorStoreID *ids.StoreID
 	Reason          *string
 	VoidedCount     *int32

@@ -52,7 +52,7 @@ var delegatedSessID = uuid.MustParse(goodSession)
 type fakeSessions struct {
 	sessions map[string]moddelegation.DelegationSession
 	resolved []string
-	admins   []uuid.UUID
+	admins   []ids.AdminID
 	denied   []string
 	touched  []uuid.UUID
 }
@@ -62,7 +62,7 @@ func (f *fakeSessions) TouchDelegation(_ context.Context, id uuid.UUID) error {
 	return nil
 }
 
-func (f *fakeSessions) OwnDelegationSession(_ context.Context, id uuid.UUID, adminID uuid.UUID) (moddelegation.DelegationSession, error) {
+func (f *fakeSessions) OwnDelegationSession(_ context.Context, id uuid.UUID, adminID ids.AdminID) (moddelegation.DelegationSession, error) {
 	f.resolved = append(f.resolved, id.String())
 	f.admins = append(f.admins, adminID)
 	v, ok := f.sessions[id.String()]
@@ -445,7 +445,7 @@ func TestEveryDelegatedMethodReachesTheComponentWithAGoodSession(t *testing.T) {
 			t.Errorf("代行的 %s 傳給 social 的代行者 = %+v，預期元件交來的那一個", m, a)
 		}
 	}
-	if len(e.sessions.resolved) != len(all) || slices.ContainsFunc(e.sessions.admins, func(id uuid.UUID) bool { return id != delegatedAdmin }) {
+	if len(e.sessions.resolved) != len(all) || slices.ContainsFunc(e.sessions.admins, func(id ids.AdminID) bool { return id != delegatedAdmin }) {
 		t.Fatalf("解析 %v（管理員 %v），預期每個請求以登入的管理員解析 1 次", e.sessions.resolved, e.sessions.admins)
 	}
 	if len(e.sessions.touched) != len(all) {

@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 
 	"connectrpc.com/connect"
@@ -58,7 +59,7 @@ func TestAuthorizeChecksTheCallerAgainstTheAudience(t *testing.T) {
 		admin  = "/hawkr.admin.content.v1.ContentAdminService/GetBanner"
 	)
 	buyer := &identity.Principal{Kind: identity.PrincipalAccount, AccountID: idfixture.Account(7)}
-	staff := &identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Account(7).UUID()}
+	staff := &identity.Principal{Kind: identity.PrincipalAdmin, AdminID: ids.From[ids.AdminID](idfixture.Account(7).UUID())}
 	cases := []struct {
 		name      string
 		procedure string
@@ -98,7 +99,7 @@ func TestADelegationHeaderIsAcceptedOnlyFromAnAdminOnADelegableMethod(t *testing
 		other     = "/hawkr.ordering.v1.OrderingAppService/GetOrder"
 	)
 	owner := &identity.Principal{Kind: identity.PrincipalAccount, AccountID: idfixture.Account(7)}
-	staff := &identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Account(7).UUID()}
+	staff := &identity.Principal{Kind: identity.PrincipalAdmin, AdminID: ids.From[ids.AdminID](idfixture.Account(7).UUID())}
 	i := &interceptor{log: slog.New(slog.DiscardHandler), delegable: NewDelegable(delegable)}
 	header := http.Header{}
 	header.Set(DelegationSessionHeader, "1")

@@ -8,6 +8,7 @@ import (
 	"testing"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
@@ -21,7 +22,7 @@ type noSuchSession struct {
 	asked []uuid.UUID
 }
 
-func (s *noSuchSession) OwnDelegationSession(ctx context.Context, id uuid.UUID, _ uuid.UUID) (moddelegation.DelegationSession, error) {
+func (s *noSuchSession) OwnDelegationSession(ctx context.Context, id uuid.UUID, _ ids.AdminID) (moddelegation.DelegationSession, error) {
 	s.asked = append(s.asked, id)
 	return moddelegation.DelegationSession{}, moddelegation.DenySessionNotFound(ctx)
 }

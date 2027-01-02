@@ -90,7 +90,7 @@ type AdminStyle struct {
 }
 
 type Actor struct {
-	AdminID uuid.UUID
+	AdminID ids.AdminID
 	Action  string
 }
 

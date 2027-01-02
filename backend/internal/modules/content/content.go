@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
 )
 
@@ -122,7 +123,7 @@ func (m *Module) Banner(ctx context.Context, id uuid.UUID) (Banner, error) {
 	return m.banner.Banner(ctx, id)
 }
 
-func (m *Module) CreateBanner(ctx context.Context, adminID uuid.UUID, in BannerInput) (Banner, error) {
+func (m *Module) CreateBanner(ctx context.Context, adminID ids.AdminID, in BannerInput) (Banner, error) {
 	return m.banner.CreateBanner(ctx, adminID, in)
 }
 

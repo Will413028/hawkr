@@ -889,7 +889,7 @@ func TestRevokeAuthorityOrderReleasesTheHoldAndKeepsTheRecord(t *testing.T) {
 	if len(o.Availability.Revoke) != 0 || !o.HoldActive {
 		t.Fatalf("新來函可以撤銷：%+v", o.Availability)
 	}
-	revoke := func(adminID uuid.UUID, version int64, reason string) (RevokeAuthorityOrderResult, error) {
+	revoke := func(adminID ids.AdminID, version int64, reason string) (RevokeAuthorityOrderResult, error) {
 		return f.module.RevokeAuthorityOrder(ctx, RevokeAuthorityOrderInput{ID: o.ID, AdminID: adminID, Action: "/test/RevokeAuthorityOrder", ExpectedVersion: version, Reason: reason})
 	}
 	_, err := revoke(authorityRegistrar, o.Version, "  ")
@@ -1023,7 +1023,7 @@ func TestTwoAdminsRevokingConcurrentlyGetOneSuccessAndOneFailedPrecondition(t *t
 	ctx := context.Background()
 	accountID, _ := f.open(t)
 	o := f.holdOrder(t, accountID)
-	admins := []uuid.UUID{authorityRegistrar, authorityCompleter}
+	admins := []ids.AdminID{authorityRegistrar, authorityCompleter}
 	errs := make([]error, len(admins))
 	var wg sync.WaitGroup
 	for i, admin := range admins {

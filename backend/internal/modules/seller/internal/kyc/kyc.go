@@ -527,7 +527,7 @@ func (s *Service) missingStoreFields(ctx context.Context, q *store.Queries, stor
 	return model.MissingStoreFields(stint.ToStore(row).Profile), nil
 }
 
-func reviewParams(applicationID uuid.UUID, action model.ReviewAction, admin *uuid.UUID, text, internalNote string, registrationCheckID *uuid.UUID, now time.Time) store.InsertKYCReviewParams {
+func reviewParams(applicationID uuid.UUID, action model.ReviewAction, admin *ids.AdminID, text, internalNote string, registrationCheckID *uuid.UUID, now time.Time) store.InsertKYCReviewParams {
 	p := store.InsertKYCReviewParams{
 		ReviewID: uuid.NewV7(), ApplicationID: applicationID, Action: string(action), ReviewerAdminID: admin,
 		RegistrationCheckID: registrationCheckID, Now: now,

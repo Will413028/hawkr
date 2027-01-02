@@ -1,0 +1,13 @@
+{
+ "mutants": [
+  {
+   "id": "correction-reactivation-dropped-on-read",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/moderation/internal/measure/correction_admin.go",
+   "old": "s.correctionView(ctx, row, reactivations[row.ID])",
+   "new": "s.correctionView(ctx, row, reactivations[uuid.UUID{}])",
+   "test": "internal/modules/moderation ^TestReactivatingSamplesWithdrawsTheVerdictAndTheBackfillOnlyOpensReviews$",
+   "why": "拆成第二支查詢後，讀取判錯紀錄不再帶啟用者與啟用時間"
+  }
+ ]
+}

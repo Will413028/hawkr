@@ -58,7 +58,7 @@ type CaseLink struct {
 	CaseID    uuid.UUID
 	MeasureID uuid.UUID
 	Relation  model.CaseRelation
-	AdminID   uuid.UUID
+	AdminID   ids.AdminID
 	At        time.Time
 }
 
@@ -109,14 +109,14 @@ func measureOf(row store.InsertMeasureRow) store.ModerationMeasure {
 		CurrentRevision:             row.CurrentRevision,
 		RequestID:                   row.RequestID,
 		RequestHash:                 row.RequestHash,
-		CreatedByAdminID:            row.CreatedByAdminID,
+		CreatedByAdminID:            ids.FromPtr[ids.AdminID](row.CreatedByAdminID),
 		SystemCause:                 row.SystemCause,
 		AutomatedDetection:          row.AutomatedDetection,
 		AutomatedDecision:           row.AutomatedDecision,
 		CreatedAt:                   row.CreatedAt,
 		UpdatedAt:                   row.UpdatedAt,
 		RevokedReason:               row.RevokedReason,
-		RevokedByAdminID:            row.RevokedByAdminID,
+		RevokedByAdminID:            ids.FromPtr[ids.AdminID](row.RevokedByAdminID),
 		RevokedBySystemCause:        row.RevokedBySystemCause,
 		RevokedAt:                   row.RevokedAt,
 		RevokedCascadeFromMeasureID: row.RevokedCascadeFromMeasureID,

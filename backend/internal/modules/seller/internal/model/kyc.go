@@ -184,7 +184,7 @@ type KYCApplication struct {
 type KYCReview struct {
 	ID              uuid.UUID
 	Action          ReviewAction
-	ReviewerAdminID *uuid.UUID
+	ReviewerAdminID *ids.AdminID
 	Reason          *string
 
 	Issues       []KYCIssue
@@ -197,7 +197,7 @@ type KYCReview struct {
 
 type KYCDocumentAccess struct {
 	ID         uuid.UUID
-	AdminID    uuid.UUID
+	AdminID    ids.AdminID
 	Position   int
 	AssetID    string
 	AccessedAt time.Time
@@ -242,11 +242,11 @@ func (a KYCAdminApplication) RegistrationCheckSeq() int64 {
 
 type RequeryKYCRegistrationInput struct {
 	ApplicationID uuid.UUID
-	AdminID       uuid.UUID
+	AdminID       ids.AdminID
 }
 
 type ReadKYCDocumentInput struct {
-	AdminID       uuid.UUID
+	AdminID       ids.AdminID
 	ApplicationID uuid.UUID
 	Position      int
 }
@@ -293,14 +293,14 @@ type CancelKYCInput struct {
 type ApproveKYCInput struct {
 	ApplicationID                     uuid.UUID
 	ExpectedVersion, ExpectedCheckSeq int64
-	AdminID                           uuid.UUID
+	AdminID                           ids.AdminID
 	Comment                           string
 }
 
 type RejectKYCInput struct {
 	ApplicationID                     uuid.UUID
 	ExpectedVersion, ExpectedCheckSeq int64
-	AdminID                           uuid.UUID
+	AdminID                           ids.AdminID
 	Reason                            string
 	Issues                            []KYCIssue
 	InternalNote                      string

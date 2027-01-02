@@ -23,6 +23,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
@@ -439,7 +440,7 @@ func TestCompleteUpload_RejectsNonUploader(t *testing.T) {
 	f := setup(t)
 	res := begin(t, f, owner)
 	wantKind(t, f.m.CompleteUpload(t.Context(), other, res.Token), apperr.KindInvalidInput)
-	wantKind(t, f.m.CompleteUpload(t.Context(), media.Uploader{AdminID: owner.AccountID.UUID()}, res.Token), apperr.KindInvalidInput)
+	wantKind(t, f.m.CompleteUpload(t.Context(), media.Uploader{AdminID: ids.From[ids.AdminID](owner.AccountID.UUID())}, res.Token), apperr.KindInvalidInput)
 	if got := uploadState(t, f, res.ID); got != "PENDING" {
 		t.Fatalf("state = %s，預期 PENDING", got)
 	}
@@ -741,7 +742,7 @@ func TestConfirm_RejectsNonUploader(t *testing.T) {
 	res := ready(t, f, owner)
 	_, err := confirmInTx(f, other, res.Token)
 	wantKind(t, err, apperr.KindNotFound)
-	_, err = confirmInTx(f, media.Uploader{AdminID: owner.AccountID.UUID()}, res.Token)
+	_, err = confirmInTx(f, media.Uploader{AdminID: ids.From[ids.AdminID](owner.AccountID.UUID())}, res.Token)
 	wantKind(t, err, apperr.KindNotFound)
 	if got := uploadState(t, f, res.ID); got != "READY" {
 		t.Fatalf("非上傳者之後 state = %s，預期仍是 READY", got)

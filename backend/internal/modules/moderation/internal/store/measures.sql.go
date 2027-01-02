@@ -1525,7 +1525,7 @@ type InsertGovernanceNoteParams struct {
 	NoteID       uuid.UUID
 	MeasureID    *uuid.UUID
 	CaseID       *uuid.UUID
-	AdminID      uuid.UUID
+	AdminID      ids.AdminID
 	Body         string
 	SeverityFrom *string
 	SeverityTo   *string
@@ -1597,7 +1597,7 @@ type InsertMeasureParams struct {
 	SourceAuthorityOrderID *uuid.UUID
 	RequestID              *uuid.UUID
 	RequestHash            []byte
-	AdminID                *uuid.UUID
+	AdminID                *ids.AdminID
 	SystemCause            *string
 	AutomatedDetection     bool
 	AutomatedDecision      string
@@ -1843,7 +1843,7 @@ type InsertMeasureWithAdminRequestParams struct {
 	SourceAuthorityOrderID *uuid.UUID
 	RequestID              *uuid.UUID
 	RequestHash            []byte
-	AdminID                *uuid.UUID
+	AdminID                *ids.AdminID
 	SystemCause            *string
 	AutomatedDetection     bool
 	AutomatedDecision      string
@@ -1996,7 +1996,7 @@ type InsertMeasureWithSystemRequestParams struct {
 	SourceAuthorityOrderID *uuid.UUID
 	RequestID              *uuid.UUID
 	RequestHash            []byte
-	AdminID                *uuid.UUID
+	AdminID                *ids.AdminID
 	SystemCause            *string
 	AutomatedDetection     bool
 	AutomatedDecision      string
@@ -2152,7 +2152,7 @@ type InsertViolationParams struct {
 	Severity        string
 	EscalatedFrom   *string
 	OriginMeasureID uuid.UUID
-	AdminID         uuid.UUID
+	AdminID         ids.AdminID
 	Now             time.Time
 }
 
@@ -2405,7 +2405,7 @@ WHERE created_by_admin_id = $1
 `
 
 type MeasureByAdminRequestParams struct {
-	AdminID   *uuid.UUID
+	AdminID   *ids.AdminID
 	RequestID *uuid.UUID
 }
 

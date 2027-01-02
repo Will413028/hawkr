@@ -385,7 +385,7 @@ func (s *Service) supplement(ctx context.Context, q *store.Queries, in model.Sub
 	return s.result(ctx, q, report, false, true)
 }
 
-func clearedMark(r store.ModerationReport) (*string, *time.Time, *uuid.UUID) {
+func clearedMark(r store.ModerationReport) (*string, *time.Time, *ids.AdminID) {
 	if r.Mark != nil && model.ReportMark(*r.Mark) == model.MarkInsufficient {
 		return nil, nil, nil
 	}

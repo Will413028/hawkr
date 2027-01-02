@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"slices"
 	"time"
-	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
@@ -17,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/auditreason"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func (m *Service) GrantRole(ctx context.Context, in model.AdminRoleChangeInput) (model.AdminRoleChange, error) {
@@ -86,7 +86,7 @@ func (m *Service) RevokeRole(ctx context.Context, in model.AdminRoleChangeInput)
 	return out, err
 }
 
-func (m *Service) AdminAllows(ctx context.Context, adminID uuid.UUID, perm adminperm.Permission) (bool, error) {
+func (m *Service) AdminAllows(ctx context.Context, adminID ids.AdminID, perm adminperm.Permission) (bool, error) {
 	if _, ok := db.TxFrom(ctx); !ok {
 		return false, errors.New("identity：AdminAllows 必須在呼叫方的 transaction 內呼叫")
 	}
@@ -101,7 +101,7 @@ func (m *Service) AdminAllows(ctx context.Context, adminID uuid.UUID, perm admin
 	return adminperm.Allows(roles, perm), nil
 }
 
-func (m *Service) AdminAllowsNow(ctx context.Context, adminID uuid.UUID, perm adminperm.Permission) (bool, error) {
+func (m *Service) AdminAllowsNow(ctx context.Context, adminID ids.AdminID, perm adminperm.Permission) (bool, error) {
 	rows, err := m.q(ctx).ListAdminRoles(ctx, adminID)
 	if err != nil {
 		return false, fmt.Errorf("identity：讀取管理員的角色：%w", err)
@@ -115,7 +115,7 @@ func (m *Service) AdminAllowsNow(ctx context.Context, adminID uuid.UUID, perm ad
 
 func (m *Service) validate(in model.AdminRoleChangeInput) (string, error) {
 	switch {
-	case (in.AdminID != uuid.Nil()) == (in.Email != ""):
+	case (!in.AdminID.IsZero()) == (in.Email != ""):
 		return "", apperr.DeveloperOnly(apperr.KindInvalidInput, "specify the admin by exactly one of ID or email").On("AdminID", "Email")
 	case !slices.Contains(adminperm.Roles(), in.Role):
 		return "", apperr.DeveloperOnly(apperr.KindInvalidInput, fmt.Sprintf("%q is not an admin role", in.Role)).On("Role")
@@ -125,30 +125,30 @@ func (m *Service) validate(in model.AdminRoleChangeInput) (string, error) {
 	return auditreason.Required(in.Reason, "Reason")
 }
 
-func (m *Service) resolve(ctx context.Context, in model.AdminRoleChangeInput) (uuid.UUID, error) {
+func (m *Service) resolve(ctx context.Context, in model.AdminRoleChangeInput) (ids.AdminID, error) {
 	q := m.q(ctx)
-	if in.AdminID != uuid.Nil() {
+	if !in.AdminID.IsZero() {
 		if _, err := q.GetAdmin(ctx, in.AdminID); errors.Is(err, pgx.ErrNoRows) {
-			return uuid.Nil(), apperr.DeveloperOnly(apperr.KindNotFound, fmt.Sprintf("admin %s does not exist", in.AdminID))
+			return ids.AdminID{}, apperr.DeveloperOnly(apperr.KindNotFound, fmt.Sprintf("admin %s does not exist", in.AdminID))
 		} else if err != nil {
-			return uuid.Nil(), fmt.Errorf("identity：讀取管理員：%w", err)
+			return ids.AdminID{}, fmt.Errorf("identity：讀取管理員：%w", err)
 		}
 		return in.AdminID, nil
 	}
-	ids, err := q.AdminIDsByEmail(ctx, in.Email)
+	adminIDs, err := q.AdminIDsByEmail(ctx, in.Email)
 	if err != nil {
-		return uuid.Nil(), fmt.Errorf("identity：以 email 讀取管理員：%w", err)
+		return ids.AdminID{}, fmt.Errorf("identity：以 email 讀取管理員：%w", err)
 	}
-	switch len(ids) {
+	switch len(adminIDs) {
 	case 0:
-		return uuid.Nil(), apperr.DeveloperOnly(apperr.KindNotFound, fmt.Sprintf("no admin has email %s; sign in through Access once first", in.Email))
+		return ids.AdminID{}, apperr.DeveloperOnly(apperr.KindNotFound, fmt.Sprintf("no admin has email %s; sign in through Access once first", in.Email))
 	case 1:
-		return ids[0], nil
+		return adminIDs[0], nil
 	}
-	return uuid.Nil(), apperr.DeveloperOnly(apperr.KindInvalidInput, fmt.Sprintf("email %s matches more than one admin; use the ID instead", in.Email)).On("Email")
+	return ids.AdminID{}, apperr.DeveloperOnly(apperr.KindInvalidInput, fmt.Sprintf("email %s matches more than one admin; use the ID instead", in.Email)).On("Email")
 }
 
-func (m *Service) insertEvent(ctx context.Context, adminID uuid.UUID, in model.AdminRoleChangeInput, action model.AdminRoleAction, reason string, now time.Time) error {
+func (m *Service) insertEvent(ctx context.Context, adminID ids.AdminID, in model.AdminRoleChangeInput, action model.AdminRoleAction, reason string, now time.Time) error {
 	var osUser *string
 	if in.OSUser != "" {
 		osUser = &in.OSUser

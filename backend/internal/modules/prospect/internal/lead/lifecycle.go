@@ -216,7 +216,7 @@ func (s *Service) Merge(ctx context.Context, in model.MergeProspectsInput) (mode
 }
 
 func (s *Service) Convert(ctx context.Context, in model.ConvertProspectInput) (model.Prospect, error) {
-	if err := cmp.Or(model.NonNil(in.ProspectID, in.AdminID), model.Positive(in.StoreID)); err != nil {
+	if err := cmp.Or(model.NonNil(in.ProspectID), model.NonNil(in.AdminID), model.Positive(in.StoreID)); err != nil {
 		return model.Prospect{}, err
 	}
 	if in.ExpectedVersion <= 0 {

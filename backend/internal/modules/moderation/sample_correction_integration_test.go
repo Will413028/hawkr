@@ -478,6 +478,10 @@ func TestReactivatingSamplesWithdrawsTheVerdictAndTheBackfillOnlyOpensReviews(t 
 	if _, err := w.module.ReactivateSamples(ctx, in); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("重複啟用要被拒絕：%v", err)
 	}
+	reread := mustV[[]SampleCorrection](t)(w.module.SampleCorrections(ctx, measure))
+	if len(reread) != 1 || reread[0].ReactivatedByAdminID == nil || *reread[0].ReactivatedByAdminID != idfixture.Admin(9) || reread[0].ReactivatedAt == nil {
+		t.Fatalf("重讀的判錯紀錄要帶啟用者與時間：%+v", reread)
+	}
 	if w.disabledSamples() != 0 || w.cleared(w.near(5)) {
 		t.Fatal("重新啟用要啟用樣本並撤回判定")
 	}

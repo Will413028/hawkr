@@ -119,7 +119,7 @@ func (f *fixture) submitChat(t *testing.T, messageID uuid.UUID, reporterStoreID 
 	return mustV[SubmitResult](t)(f.module.SubmitReport(context.Background(), SubmitInput{RequestID: new(uuid.New()), ReporterStoreID: reporterStoreID, Target: Target{Kind: TargetChatMessage, ContentID: messageID}, Category: policy.Harassment}))
 }
 
-func (f *fixture) readImage(admin uuid.UUID, snapshot, asset uuid.UUID) ([]byte, error) {
+func (f *fixture) readImage(admin ids.AdminID, snapshot, asset uuid.UUID) ([]byte, error) {
 	content, err := f.module.ReadSnapshotImage(context.Background(), ReadSnapshotImageInput{AdminID: admin, SnapshotID: snapshot, AssetID: asset})
 	if err != nil {
 		return nil, err
@@ -282,7 +282,7 @@ func TestSnapshotImageAccessesRejectBadRows(t *testing.T) {
 	f := setup(t)
 	for name, row := range map[string]struct {
 		owner string
-		admin *uuid.UUID
+		admin *ids.AdminID
 	}{"unknown owner kind": {"ORDER", new(idfixture.Admin(9))}, "no admin": {"SOCIAL", nil}} {
 		_, err := f.db.Conn(context.Background()).Exec(context.Background(), `INSERT INTO moderation.snapshot_image_accesses (access_id, snapshot_owner_kind, snapshot_id, asset_id, admin_id, accessed_at)
 			VALUES ($1, $2, $3, $4, $5, $6)`, uuid.NewV7(), row.owner, uuid.NewV7(), uuid.NewV7(), row.admin, f.clock())

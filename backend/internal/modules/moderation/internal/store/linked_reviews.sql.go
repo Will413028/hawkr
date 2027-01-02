@@ -23,7 +23,7 @@ type MarkLinkedAccountReviewedParams struct {
 	MeasureID uuid.UUID
 	AccountID ids.AccountID
 	Now       time.Time
-	AdminID   uuid.UUID
+	AdminID   ids.AdminID
 }
 
 func (q *Queries) MarkLinkedAccountReviewed(ctx context.Context, arg MarkLinkedAccountReviewedParams) (int64, error) {

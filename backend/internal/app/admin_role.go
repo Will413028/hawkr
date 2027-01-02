@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/config"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
@@ -47,8 +48,8 @@ func parseAdminRole(args []string, osUser string) (adminRoleAction, identity.Adm
 	if flags.NArg() != 0 {
 		return "", in, fmt.Errorf("admin-role 不能有多餘參數（%s）", adminRoleUsage)
 	}
-	switch id, err := uuid.Parse(*admin); {
-	case err == nil && len(*admin) == 36 && id != uuid.Nil():
+	switch id, err := ids.Parse[ids.AdminID](*admin); {
+	case err == nil && len(*admin) == 36 && !id.IsZero():
 		in.AdminID = id
 	case strings.Contains(*admin, "@"):
 		in.Email = strings.TrimSpace(*admin)

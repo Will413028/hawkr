@@ -57,7 +57,7 @@ type MediaStagedUpload struct {
 	ID                  uuid.UUID
 	TokenHash           []byte
 	UploaderAccountID   *ids.AccountID
-	UploaderAdminID     *uuid.UUID
+	UploaderAdminID     *ids.AdminID
 	DelegatedStoreID    *ids.StoreID
 	Visibility          string
 	DeclaredSize        int64

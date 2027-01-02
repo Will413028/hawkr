@@ -143,44 +143,67 @@ func (s *Service) sampleView(ctx context.Context, q *store.Queries, sample conte
 }
 
 func (s *Service) Corrections(ctx context.Context, measureID uuid.UUID) ([]sanction.SampleCorrection, error) {
-	rows, err := store.New(s.d.DB.Conn(ctx)).MatchCorrectionsOfMeasure(ctx, measureID)
+	q := store.New(s.d.DB.Conn(ctx))
+	rows, err := q.MatchCorrectionsOfMeasure(ctx, measureID)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]sanction.SampleCorrection, len(rows))
-	for i, row := range rows {
-		if out[i], err = s.correctionView(ctx, row.ModerationMatchCorrection, row.ReactivatedByAdminID, row.ReactivatedAt); err != nil {
-			return nil, err
-		}
-	}
-	return out, nil
+	return s.correctionViews(ctx, q, rows)
 }
 
 func (s *Service) ReviewCorrections(ctx context.Context, reviewID uuid.UUID) ([]sanction.SampleCorrection, error) {
-	rows, err := store.New(s.d.DB.Conn(ctx)).MatchCorrectionsOfReview(ctx, reviewID)
+	q := store.New(s.d.DB.Conn(ctx))
+	rows, err := q.MatchCorrectionsOfReview(ctx, reviewID)
+	if err != nil {
+		return nil, err
+	}
+	return s.correctionViews(ctx, q, rows)
+}
+
+func (s *Service) correctionViews(ctx context.Context, q *store.Queries, rows []store.ModerationMatchCorrection) ([]sanction.SampleCorrection, error) {
+	reactivations, err := reactivationsOf(ctx, q, rows...)
 	if err != nil {
 		return nil, err
 	}
 	out := make([]sanction.SampleCorrection, len(rows))
 	for i, row := range rows {
-		if out[i], err = s.correctionView(ctx, row.ModerationMatchCorrection, row.ReactivatedByAdminID, row.ReactivatedAt); err != nil {
+		if out[i], err = s.correctionView(ctx, row, reactivations[row.ID]); err != nil {
 			return nil, err
 		}
 	}
 	return out, nil
 }
 
-func (s *Service) correctionView(ctx context.Context, row store.ModerationMatchCorrection, reactivatedBy *uuid.UUID, reactivatedAt *time.Time) (sanction.SampleCorrection, error) {
-	out := toCorrection(row, reactivatedBy, reactivatedAt)
+func reactivationsOf(ctx context.Context, q *store.Queries, rows ...store.ModerationMatchCorrection) (map[uuid.UUID]*store.ModerationMatchCorrectionReactivation, error) {
+	correctionIDs := make([]uuid.UUID, len(rows))
+	for i, row := range rows {
+		correctionIDs[i] = row.ID
+	}
+	found, err := q.MatchCorrectionReactivations(ctx, correctionIDs)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[uuid.UUID]*store.ModerationMatchCorrectionReactivation, len(found))
+	for _, reactivation := range found {
+		out[reactivation.CorrectionID] = &reactivation
+	}
+	return out, nil
+}
+
+func (s *Service) correctionView(ctx context.Context, row store.ModerationMatchCorrection, reactivation *store.ModerationMatchCorrectionReactivation) (sanction.SampleCorrection, error) {
+	out := toCorrection(row)
+	if reactivation != nil {
+		out.ReactivatedByAdminID, out.ReactivatedAt = &reactivation.AdminID, &reactivation.CreatedAt
+	}
 	samples, err := s.d.ContentMatch.SamplesDisabledBy(ctx, row.ID)
 	out.ReactivatableSamples = len(samples)
 	return out, err
 }
 
-func toCorrection(row store.ModerationMatchCorrection, reactivatedBy *uuid.UUID, reactivatedAt *time.Time) sanction.SampleCorrection {
+func toCorrection(row store.ModerationMatchCorrection) sanction.SampleCorrection {
 	return sanction.SampleCorrection{
 		ID: row.ID, Entry: sanction.CorrectionEntry(row.Entry), Reason: sanction.CorrectionReason(row.Reason), DisabledSampleIDs: row.DisabledSampleIds,
-		AdminID: row.AdminID, CreatedAt: row.CreatedAt, ReactivatedByAdminID: reactivatedBy, ReactivatedAt: reactivatedAt,
+		AdminID: row.AdminID, CreatedAt: row.CreatedAt,
 	}
 }
 
@@ -194,21 +217,24 @@ func (s *Service) DisabledSamples(ctx context.Context, correctionID uuid.UUID) (
 
 func (s *Service) ReactivateSamples(ctx context.Context, in sanction.ReactivateSamplesInput) (sanction.SampleCorrection, error) {
 	var out sanction.SampleCorrection
-	if in.AdminID == uuid.Nil() || in.Action == "" {
+	if in.AdminID.IsZero() || in.Action == "" {
 		return out, apperr.DeveloperOnly(apperr.KindInvalidInput, "admin and action are required").On("AdminID")
 	}
 	err := s.retryScope(ctx, func() error {
 		return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 			q := store.New(s.d.DB.Conn(ctx))
-			row, err := q.MatchCorrectionByID(ctx, in.CorrectionID)
+			correction, err := q.MatchCorrectionByID(ctx, in.CorrectionID)
 			if errors.Is(err, pgx.ErrNoRows) {
 				return errNotReactivatable()
 			}
 			if err != nil {
 				return err
 			}
-			correction := row.ModerationMatchCorrection
-			view, err := s.correctionView(ctx, correction, row.ReactivatedByAdminID, row.ReactivatedAt)
+			reactivations, err := reactivationsOf(ctx, q, correction)
+			if err != nil {
+				return err
+			}
+			view, err := s.correctionView(ctx, correction, reactivations[correction.ID])
 			if err != nil {
 				return err
 			}
@@ -246,7 +272,8 @@ func (s *Service) ReactivateSamples(ctx context.Context, in sanction.ReactivateS
 					return err
 				}
 			}
-			out = toCorrection(correction, &in.AdminID, &now)
+			out = toCorrection(correction)
+			out.ReactivatedByAdminID, out.ReactivatedAt = &in.AdminID, &now
 			event, err := s.d.ContentMatch.MatchEventByID(ctx, correction.MatchEventID)
 			if err != nil {
 				return err

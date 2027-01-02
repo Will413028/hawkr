@@ -52,7 +52,7 @@ func Report(r store.ModerationReport, submissions []store.ModerationReportSubmis
 	out := model.Report{
 		ID: r.ID, CaseID: r.CaseID, ReporterBuyerID: deref(r.ReporterBuyerID), ReporterStoreID: deref(r.ReporterStoreID),
 		CreatedAt: r.CreatedAt, Submissions: make([]model.Submission, len(submissions)),
-		MarkedAt: r.MarkedAt, MarkedByAdmin: derefID(r.MarkedByAdminID),
+		MarkedAt: r.MarkedAt, MarkedByAdmin: deref(r.MarkedByAdminID),
 	}
 	if r.Mark != nil {
 		out.Mark = model.ReportMark(*r.Mark)
@@ -584,13 +584,6 @@ func (r Reader) OpenReportCounts(ctx context.Context, postIDs []uuid.UUID) (map[
 		out[*row.PostID] = row.Reports
 	}
 	return out, nil
-}
-
-func derefID(p *uuid.UUID) uuid.UUID {
-	if p == nil {
-		return uuid.Nil()
-	}
-	return *p
 }
 
 func deref[T any](p *T) T {

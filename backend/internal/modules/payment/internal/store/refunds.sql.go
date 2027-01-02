@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/jackc/pgx/v5/pgtype"
 	"uuid"
 )
@@ -281,7 +282,7 @@ type InsertRefundClosureParams struct {
 	ID            uuid.UUID
 	RefundID      uuid.UUID
 	Kind          string
-	AdminID       uuid.UUID
+	AdminID       ids.AdminID
 	Reason        *string
 	Reference     *string
 	DisputeID     *uuid.UUID

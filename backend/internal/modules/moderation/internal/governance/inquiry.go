@@ -101,7 +101,7 @@ func readInquiry(ctx context.Context, q *store.Queries, id uuid.UUID) (sanction.
 
 func requireActor(actor adminaudit.Actor) error {
 	switch {
-	case actor.AdminID == uuid.Nil():
+	case actor.AdminID.IsZero():
 		return errors.New("moderation：Actor.AdminID 是空的，handler 沒有帶管理員")
 	case actor.Action == "":
 		return errors.New("moderation：Actor.Action 空白，handler 沒有帶 procedure 名稱")
@@ -319,7 +319,7 @@ func (s *Service) RecordInquiryReply(ctx context.Context, in sanction.RecordCase
 			received = inquiry.CreatedAt
 		}
 		if _, err := q.RecordCaseInquiryReply(ctx, store.RecordCaseInquiryReplyParams{
-			Body: body, Channel: string(in.Channel), ReceivedAt: received, Now: now, AdminID: in.AdminID, ID: inquiry.ID,
+			Body: body, Channel: string(in.Channel), ReceivedAt: received, Now: now, AdminID: in.AdminID.UUID(), ID: inquiry.ID,
 		}); err != nil {
 			return err
 		}
@@ -369,7 +369,7 @@ func (s *Service) WithdrawInquiry(ctx context.Context, in sanction.WithdrawCaseI
 			return err
 		}
 		now := s.now()
-		if _, err := q.WithdrawCaseInquiry(ctx, store.WithdrawCaseInquiryParams{Now: now, AdminID: in.AdminID, ID: inquiry.ID}); err != nil {
+		if _, err := q.WithdrawCaseInquiry(ctx, store.WithdrawCaseInquiryParams{Now: now, AdminID: in.AdminID.UUID(), ID: inquiry.ID}); err != nil {
 			return err
 		}
 		if err := s.resume(ctx, q, c, now); err != nil {

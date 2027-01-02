@@ -27,6 +27,18 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AccountID"
+          - column: "identity.admin_role_events.admin_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AdminID"
+          - column: "identity.admin_roles.admin_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AdminID"
+          - column: "identity.admins.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AdminID"
           - column: "identity.login_flows.link_account_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"

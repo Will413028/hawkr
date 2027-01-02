@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -222,7 +223,7 @@ type InsertKYCRegistrationCheckParams struct {
 	CheckID            uuid.UUID
 	ApplicationID      uuid.UUID
 	RequestKind        string
-	RequestedByAdminID *uuid.UUID
+	RequestedByAdminID *ids.AdminID
 	Now                time.Time
 	DeadlineAt         time.Time
 }

@@ -11,6 +11,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/prospect/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/prospect/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type imageKind struct {
@@ -73,7 +74,7 @@ func parseUploads(in model.UpdateProspectInput) ([]imageUpload, error) {
 	return uploads, nil
 }
 
-func (s *Service) confirmUploads(ctx context.Context, adminID uuid.UUID, uploads []imageUpload) error {
+func (s *Service) confirmUploads(ctx context.Context, adminID ids.AdminID, uploads []imageUpload) error {
 	items := make([]model.ConfirmItem, len(uploads))
 	for i, u := range uploads {
 		items[i] = model.ConfirmItem{Field: u.kind.field + ".StagedToken", Token: u.token}

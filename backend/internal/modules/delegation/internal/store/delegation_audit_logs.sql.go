@@ -228,7 +228,7 @@ INSERT INTO delegation.admin_operation_audit_logs (
 type InsertFailedAuditLogParams struct {
 	ID                    uuid.UUID
 	SessionID             uuid.UUID
-	ActorAdminID          uuid.UUID
+	ActorAdminID          ids.AdminID
 	ActorDisplayName      string
 	TargetStoreID         ids.StoreID
 	TargetSellerAccountID ids.AccountID
@@ -295,7 +295,7 @@ INSERT INTO delegation.admin_operation_audit_logs (
 type InsertOperationAuditLogParams struct {
 	ID                    uuid.UUID
 	SessionID             uuid.UUID
-	ActorAdminID          uuid.UUID
+	ActorAdminID          ids.AdminID
 	ActorDisplayName      string
 	TargetStoreID         ids.StoreID
 	TargetSellerAccountID ids.AccountID
@@ -364,7 +364,7 @@ INSERT INTO delegation.admin_operation_audit_logs (
 type InsertScheduledPublishAuditLogParams struct {
 	ID                    uuid.UUID
 	SessionID             uuid.UUID
-	ActorAdminID          uuid.UUID
+	ActorAdminID          ids.AdminID
 	ActorDisplayName      string
 	TargetStoreID         ids.StoreID
 	TargetSellerAccountID ids.AccountID

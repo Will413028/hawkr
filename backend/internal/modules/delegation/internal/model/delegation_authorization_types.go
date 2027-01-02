@@ -69,11 +69,11 @@ type DelegationAuthorization struct {
 	Capabilities          []Capability
 	EffectiveFrom         time.Time
 	EffectiveUntil        *time.Time
-	ApprovedByAdminID     uuid.UUID
+	ApprovedByAdminID     ids.AdminID
 	ApprovedByDisplayName string
 	ApprovedAt            time.Time
 	RevokedAt             *time.Time
-	RevokedByAdminID      *uuid.UUID
+	RevokedByAdminID      *ids.AdminID
 
 	RevokedByDisplayName *string
 	RevokeReason         *string
@@ -88,7 +88,7 @@ type AuthorizationAuditEntry struct {
 	AuthorizationID uuid.UUID
 	StoreID         ids.StoreID
 	Action          AuthorizationAction
-	ActorAdminID    uuid.UUID
+	ActorAdminID    ids.AdminID
 
 	ActorDisplayName string
 	OperationReason  string
@@ -110,13 +110,13 @@ type DelegationAuthorizationFilter struct {
 }
 
 type ListDelegationAuthorizationsInput struct {
-	AdminID uuid.UUID
+	AdminID ids.AdminID
 	Filter  DelegationAuthorizationFilter
 	Paging  DelegationPaging
 }
 
 type DelegationAuthorizationHistoryInput struct {
-	AdminID uuid.UUID
+	AdminID ids.AdminID
 	StoreID ids.StoreID
 	Paging  DelegationPaging
 }
@@ -136,7 +136,7 @@ type DelegationAuthorizationPanel struct {
 }
 
 type DelegationAuthorizationChange struct {
-	AdminID         uuid.UUID
+	AdminID         ids.AdminID
 	StoreID         ids.StoreID
 	Source          AuthorizationSource
 	SourceReference string
@@ -155,7 +155,7 @@ type GrantedAuthorization struct {
 }
 
 type DelegationAuthorizationRevocation struct {
-	AdminID uuid.UUID
+	AdminID ids.AdminID
 	StoreID ids.StoreID
 
 	Reason        string

@@ -240,7 +240,7 @@ type Case struct {
 	OpenedAt       time.Time
 	Decision       *Decision
 	DecisionNote   string
-	DecidedByAdmin *uuid.UUID
+	DecidedByAdmin *ids.AdminID
 	ClosedAt       *time.Time
 	Severity       policy.Severity
 	SeveritySetAt  *time.Time
@@ -319,7 +319,7 @@ type Report struct {
 	Submissions        []Submission
 	Mark               ReportMark
 	MarkedAt           *time.Time
-	MarkedByAdmin      uuid.UUID
+	MarkedByAdmin      ids.AdminID
 }
 
 type SubmitInput struct {

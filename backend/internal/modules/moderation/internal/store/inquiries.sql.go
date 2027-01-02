@@ -190,7 +190,7 @@ WHERE created_by_admin_id = $1 AND request_id = $2
 `
 
 type CaseInquiryByRequestParams struct {
-	AdminID   uuid.UUID
+	AdminID   ids.AdminID
 	RequestID *uuid.UUID
 }
 
@@ -281,7 +281,7 @@ type InsertCaseInquiryParams struct {
 	Kind        string
 	Message     string
 	Now         time.Time
-	AdminID     uuid.UUID
+	AdminID     ids.AdminID
 	DueAt       time.Time
 	RequestID   *uuid.UUID
 	RequestHash []byte
@@ -356,7 +356,7 @@ type InsertInquiryEvidenceAccessParams struct {
 	AccessID  uuid.UUID
 	InquiryID *uuid.UUID
 	Position  int32
-	AdminID   uuid.UUID
+	AdminID   ids.AdminID
 	Now       time.Time
 }
 

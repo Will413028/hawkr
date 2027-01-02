@@ -10,6 +10,7 @@ import (
 	"testing"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 
 	"connectrpc.com/connect"
@@ -601,7 +602,7 @@ func TestMarkProspectsDistinctRemovesTheNameOnlyPairFromTheDuplicatesList(t *tes
 	}
 	var n int64
 	f.scan(t, &n, `SELECT count(*) FROM prospect.prospect_distinct_pairs`)
-	var admin uuid.UUID
+	var admin ids.AdminID
 	f.scan(t, &admin, `SELECT confirmed_by_admin_id FROM prospect.prospect_distinct_pairs`)
 	if n != 1 || admin != f.adminID {
 		t.Fatalf("pairs=%d admin=%s", n, admin)

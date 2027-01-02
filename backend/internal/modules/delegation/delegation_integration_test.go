@@ -169,9 +169,9 @@ func (f *fixture) deps() ports {
 
 func (f *fixture) newDelegation() *Module { return newModule(f.deps()) }
 
-func (f *fixture) admin(t *testing.T, email string) uuid.UUID {
+func (f *fixture) admin(t *testing.T, email string) ids.AdminID {
 	t.Helper()
-	var id uuid.UUID
+	var id ids.AdminID
 	err := f.db.Pool().QueryRow(context.Background(), `INSERT INTO identity.admins (id, access_subject, email) VALUES (uuidv7(), $1, $2) RETURNING id`, uuid.NewV7().String(), email).Scan(&id)
 	if err != nil {
 		t.Fatal(err)
@@ -179,7 +179,7 @@ func (f *fixture) admin(t *testing.T, email string) uuid.UUID {
 	return id
 }
 
-func (f *fixture) grantOwner(t *testing.T, id uuid.UUID) {
+func (f *fixture) grantOwner(t *testing.T, id ids.AdminID) {
 	t.Helper()
 	_, err := f.identity.GrantAdminRole(context.Background(), identity.AdminRoleChangeInput{
 		AdminID: id, Role: adminperm.RoleOwner, Reason: "測試的管理員", Source: identity.AdminRoleSourceCLI,
@@ -189,7 +189,7 @@ func (f *fixture) grantOwner(t *testing.T, id uuid.UUID) {
 	}
 }
 
-func (f *fixture) deleteAdmin(t *testing.T, id uuid.UUID) {
+func (f *fixture) deleteAdmin(t *testing.T, id ids.AdminID) {
 	t.Helper()
 	ctx := context.Background()
 	for _, q := range []string{

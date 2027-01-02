@@ -35,7 +35,7 @@ type AdminDisputeOrdersRow struct {
 	Allocated        bool
 	Weight           *int64
 	SettlementAmount *int64
-	AssignedBy       *uuid.UUID
+	AssignedBy       *ids.AdminID
 	Deduction        int64
 }
 
@@ -343,7 +343,7 @@ type PutDisputeOrderParams struct {
 	PaymentOrderID   uuid.UUID
 	Weight           int64
 	SettlementAmount *int64
-	AssignedBy       *uuid.UUID
+	AssignedBy       *ids.AdminID
 }
 
 func (q *Queries) PutDisputeOrder(ctx context.Context, arg PutDisputeOrderParams) error {

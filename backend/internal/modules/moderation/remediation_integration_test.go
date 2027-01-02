@@ -67,7 +67,7 @@ func (f *fixture) remediate(t *testing.T, accountID ids.AccountID, id uuid.UUID,
 	return f.measureOf(t, id)
 }
 
-func (f *fixture) decideRemediation(id uuid.UUID, adminID uuid.UUID, outcome RequestState, reason string) (Measure, error) {
+func (f *fixture) decideRemediation(id uuid.UUID, adminID ids.AdminID, outcome RequestState, reason string) (Measure, error) {
 	current, err := f.module.Measure(context.Background(), id)
 	if err != nil {
 		return Measure{}, err

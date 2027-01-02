@@ -11,6 +11,10 @@ sql:
         emit_empty_slices: true
         emit_pointers_for_null_types: true
         overrides:
+          - column: "notification.announcements.admin_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AdminID"
           - column: "notification.deliveries.account_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"

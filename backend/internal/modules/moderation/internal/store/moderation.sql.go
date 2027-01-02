@@ -490,7 +490,7 @@ WHERE id = $5 AND closed_at IS NULL AND version = $6
 type CloseCaseParams struct {
 	Decision *string
 	Note     *string
-	AdminID  *uuid.UUID
+	AdminID  *ids.AdminID
 	ClosedAt *time.Time
 	ID       uuid.UUID
 	Version  int64
@@ -756,7 +756,7 @@ type InsertCaseMeasureParams struct {
 	CaseID    uuid.UUID
 	MeasureID uuid.UUID
 	Relation  string
-	AdminID   uuid.UUID
+	AdminID   ids.AdminID
 	LinkedAt  time.Time
 }
 
@@ -2016,7 +2016,7 @@ WHERE id = $4
 type SetReportMarkParams struct {
 	Mark     *string
 	MarkedAt *time.Time
-	AdminID  *uuid.UUID
+	AdminID  *ids.AdminID
 	ID       uuid.UUID
 }
 

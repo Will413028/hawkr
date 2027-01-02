@@ -30,7 +30,7 @@ func (s *Service) Revoke(ctx context.Context, in sanction.RevokeMeasureInput) (s
 	if actor.AdminID == nil && actor.SystemCause == nil {
 		adminID := in.AdminID
 		actor.AdminID = &adminID
-	} else if in.AdminID != uuid.Nil() {
+	} else if !in.AdminID.IsZero() {
 		return sanction.Measure{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "only one revoker can be set").On("Revoker")
 	}
 	if (actor.AdminID == nil) == (actor.SystemCause == nil) {
@@ -654,20 +654,20 @@ func (s *Service) writeRevocation(ctx context.Context, q *store.Queries, plan re
 	}
 	if len(plan.rootFindings) > 0 {
 		if _, err := q.RevokeViolations(ctx, store.RevokeViolationsParams{
-			Ids: plan.rootFindings, Reason: string(reason), AdminID: adminID, SystemCause: systemCause, Now: now,
+			Ids: plan.rootFindings, Reason: string(reason), AdminID: ids.UUIDPtr(adminID), SystemCause: systemCause, Now: now,
 		}); err != nil {
 			return store.ModerationMeasure{}, err
 		}
 	}
 	if len(plan.cascadeFindings) > 0 {
 		if _, err := q.RevokeViolations(ctx, store.RevokeViolationsParams{
-			Ids: plan.cascadeFindings, Reason: string(sanction.RevokeCascaded), AdminID: adminID, SystemCause: systemCause,
+			Ids: plan.cascadeFindings, Reason: string(sanction.RevokeCascaded), AdminID: ids.UUIDPtr(adminID), SystemCause: systemCause,
 			CascadeFromMeasureID: &row.ID, Now: now,
 		}); err != nil {
 			return store.ModerationMeasure{}, err
 		}
 	}
-	revoked, err := q.RevokeMeasure(ctx, store.RevokeMeasureParams{ID: row.ID, ExpectedVersion: row.Version, Reason: string(reason), AdminID: adminID, SystemCause: systemCause, Now: now})
+	revoked, err := q.RevokeMeasure(ctx, store.RevokeMeasureParams{ID: row.ID, ExpectedVersion: row.Version, Reason: string(reason), AdminID: ids.UUIDPtr(adminID), SystemCause: systemCause, Now: now})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return revoked, errMeasureVersion()
 	}
@@ -677,7 +677,7 @@ func (s *Service) writeRevocation(ctx context.Context, q *store.Queries, plan re
 	written := []store.ModerationMeasure{revoked}
 	if len(plan.cascaded) > 0 {
 		cascaded, err := q.CascadeRevokeMeasures(ctx, store.CascadeRevokeMeasuresParams{
-			Ids: measureIDs(plan.cascaded), Reason: string(sanction.RevokeCascaded), AdminID: adminID, SystemCause: systemCause,
+			Ids: measureIDs(plan.cascaded), Reason: string(sanction.RevokeCascaded), AdminID: ids.UUIDPtr(adminID), SystemCause: systemCause,
 			CascadeFromMeasureID: row.ID, Now: now,
 		})
 		if err != nil {
@@ -692,7 +692,7 @@ func (s *Service) writeRevocation(ctx context.Context, q *store.Queries, plan re
 	if err := runOwnRows(ctx, rows.review); err != nil {
 		return revoked, err
 	}
-	if _, err := q.VoidOpenMatchReviews(ctx, store.VoidOpenMatchReviewsParams{AffectedIds: idList, SkipID: skip, AdminID: adminID, SystemCause: systemCause, Now: &now}); err != nil {
+	if _, err := q.VoidOpenMatchReviews(ctx, store.VoidOpenMatchReviewsParams{AffectedIds: idList, SkipID: skip, AdminID: ids.UUIDPtr(adminID), SystemCause: systemCause, Now: &now}); err != nil {
 		return revoked, err
 	}
 	if len(plan.reopenReviewIDs) > 0 {
@@ -731,7 +731,7 @@ func (s *Service) reopenReviews(ctx context.Context, q *store.Queries, idList []
 	return q.ReopenMatchReviewsByIDs(ctx, store.ReopenMatchReviewsByIDsParams{Ids: locked, OpenedAt: now, DueAt: dueAt})
 }
 
-func revokerArgs(actor sanction.MeasureActor) (*uuid.UUID, *string) {
+func revokerArgs(actor sanction.MeasureActor) (*ids.AdminID, *string) {
 	if actor.AdminID != nil {
 		return actor.AdminID, nil
 	}
@@ -742,8 +742,8 @@ func revokerArgs(actor sanction.MeasureActor) (*uuid.UUID, *string) {
 	return nil, nil
 }
 
-func (s *Service) closePendingOfRevoked(ctx context.Context, q *store.Queries, measures []store.ModerationMeasure, adminID *uuid.UUID, now time.Time) error {
-	closed, err := q.CloseRequests(ctx, store.CloseRequestsParams{MeasureIds: measureIDs(measures), AdminID: adminID, Now: now})
+func (s *Service) closePendingOfRevoked(ctx context.Context, q *store.Queries, measures []store.ModerationMeasure, adminID *ids.AdminID, now time.Time) error {
+	closed, err := q.CloseRequests(ctx, store.CloseRequestsParams{MeasureIds: measureIDs(measures), AdminID: ids.UUIDPtr(adminID), Now: now})
 	if err != nil {
 		return err
 	}

@@ -169,7 +169,7 @@ func TestSharedBankAccountLeavesTheQueueOnlyWhenMarkedReviewedOrNoLongerApplicab
 	f.tick(time.Hour)
 	must(t, f.module.MarkLinkedAccountReviewed(ctx, MarkLinkedAccountReviewedInput{Action: "test", MeasureID: m.ID, AccountID: accountO, AdminID: idfixture.Admin(10)}))
 	var at time.Time
-	var admin uuid.UUID
+	var admin ids.AdminID
 	must(t, f.db.Conn(ctx).QueryRow(ctx, "SELECT reviewed_at, reviewed_by_admin_id FROM moderation.measure_linked_reviews WHERE measure_id = $1 AND account_id = $2", m.ID, accountO).Scan(&at, &admin))
 	if !at.Equal(first) || admin != idfixture.Admin(9) {
 		t.Fatalf("重複標記不改原來的時間與管理員：%s %s，預期 %s %s", at, admin, first, idfixture.Admin(9))

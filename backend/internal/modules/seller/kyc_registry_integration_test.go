@@ -140,15 +140,15 @@ func TestCompanySubmitCreatesAPendingCheckAndEnqueuesTheJob(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	_, _, sub := f.companySubmission(t, nil)
-	ids := f.checkIDs(t, sub.ID)
-	if len(ids) != 1 {
-		t.Fatalf("checks=%v", ids)
+	idList := f.checkIDs(t, sub.ID)
+	if len(idList) != 1 {
+		t.Fatalf("checks=%v", idList)
 	}
 	var outcome, kind string
 	var seq int64
-	var admin *uuid.UUID
+	var admin *ids.AdminID
 	must(t, f.db.Conn(context.Background()).QueryRow(context.Background(),
-		"SELECT outcome, request_kind, seq, requested_by_admin_id FROM seller.kyc_registration_checks WHERE check_id=$1", ids[0]).Scan(&outcome, &kind, &seq, &admin))
+		"SELECT outcome, request_kind, seq, requested_by_admin_id FROM seller.kyc_registration_checks WHERE check_id=$1", idList[0]).Scan(&outcome, &kind, &seq, &admin))
 	if outcome != "PENDING" || kind != "SUBMIT" || seq != 1 || admin != nil {
 		t.Fatalf("outcome=%s kind=%s seq=%d admin=%v", outcome, kind, seq, admin)
 	}
@@ -382,14 +382,14 @@ func TestAdminViewShowsTheLatestCompletedCheckAndRequerySupersedesAPendingOne(t 
 	first := f.checkIDs(t, sub.ID)[0]
 	before := f.jobs.count("seller.kyc_registry_check")
 	must(t, f.requery(ctx, RequeryKYCRegistrationInput{ApplicationID: sub.ID, AdminID: idfixture.Admin(7)}))
-	ids := f.checkIDs(t, sub.ID)
-	if len(ids) != 2 || f.jobs.count("seller.kyc_registry_check") != before+1 {
-		t.Fatalf("checks=%v jobs=%d", ids, f.jobs.count("seller.kyc_registry_check"))
+	idList := f.checkIDs(t, sub.ID)
+	if len(idList) != 2 || f.jobs.count("seller.kyc_registry_check") != before+1 {
+		t.Fatalf("checks=%v jobs=%d", idList, f.jobs.count("seller.kyc_registry_check"))
 	}
 	if got := f.checkOutcome(t, first); got != "CANCELLED" {
 		t.Fatalf("被取代的查詢：%s", got)
 	}
-	second := ids[1]
+	second := idList[1]
 	view := f.adminView(t, sub.ID)
 	if view.RegistrationCheck != nil || view.PendingRegistrationCheck == nil {
 		t.Fatalf("第二個查詢中：check=%+v pending=%v", view.RegistrationCheck, (view.PendingRegistrationCheck != nil))
@@ -532,7 +532,7 @@ func TestRequeryRegistrationRules(t *testing.T) {
 		t.Fatalf("checks=%v jobs=%d", got, f.jobs.count("seller.kyc_registry_check"))
 	}
 	var kind string
-	var admin uuid.UUID
+	var admin ids.AdminID
 	must(t, f.db.Conn(ctx).QueryRow(ctx, "SELECT request_kind, requested_by_admin_id FROM seller.kyc_registration_checks WHERE seq=2 AND application_id=$1", sub.ID).Scan(&kind, &admin))
 	if kind != "ADMIN_REQUERY" || admin != idfixture.Admin(7) {
 		t.Fatalf("kind=%s admin=%s", kind, admin)
@@ -691,14 +691,14 @@ func TestRegistryCheckJobsAreUniqueByCheckIDAndDuplicateDeliveryIsHarmless(t *te
 	if args := (KYCRegistryCheckArgs{}).InsertOpts(); !args.UniqueOpts.ByArgs || slices.Contains(args.UniqueOpts.ByState, "discarded") {
 		t.Fatalf("唯一鍵：%+v", args.UniqueOpts)
 	}
-	ids := f.checkIDs(t, sub.ID)
+	idList := f.checkIDs(t, sub.ID)
 	f.now = f.now.Add(4 * time.Minute)
 	_, resynced, err := f.module.SweepKYCRegistryChecks(ctx)
 	must(t, err)
 	if resynced != 0 || f.count(t, registryJobs) != 2 {
 		t.Fatalf("job 還在，補排被唯一鍵略過、不該新增也不該計入：resynced=%d jobs=%d", resynced, f.count(t, registryJobs))
 	}
-	if _, err := f.db.Conn(ctx).Exec(ctx, "UPDATE river.river_job SET state='discarded', finalized_at=now() WHERE kind='seller.kyc_registry_check' AND args->>'check_id' = $1", ids[1].String()); err != nil {
+	if _, err := f.db.Conn(ctx).Exec(ctx, "UPDATE river.river_job SET state='discarded', finalized_at=now() WHERE kind='seller.kyc_registry_check' AND args->>'check_id' = $1", idList[1].String()); err != nil {
 		t.Fatal(err)
 	}
 	_, resynced, err = f.module.SweepKYCRegistryChecks(ctx)
@@ -706,10 +706,10 @@ func TestRegistryCheckJobsAreUniqueByCheckIDAndDuplicateDeliveryIsHarmless(t *te
 	if resynced != 1 {
 		t.Fatalf("被丟棄的 job 補排一個：resynced=%d", resynced)
 	}
-	if n := f.count(t, "SELECT count(*) FROM river.river_job WHERE kind='seller.kyc_registry_check' AND args->>'check_id' = '"+ids[1].String()+"' AND state='available'"); n != 1 {
+	if n := f.count(t, "SELECT count(*) FROM river.river_job WHERE kind='seller.kyc_registry_check' AND args->>'check_id' = '"+idList[1].String()+"' AND state='available'"); n != 1 {
 		t.Fatalf("被丟棄的 job 沒有補排：%d", n)
 	}
-	id := ids[1]
+	id := idList[1]
 	f.registry.reply(matchingRegistration(), true, nil)
 	f.runCheck(t, id)
 	other := matchingRegistration()
@@ -809,9 +809,9 @@ func TestResubmittedApplicationDoesNotShowThePreviousRoundsSnapshot(t *testing.T
 		t.Fatal("第一輪沒有快照")
 	}
 	again := f.resubmit(t, accountID, sub)
-	ids := f.checkIDs(t, sub.ID)
-	if len(ids) != 2 {
-		t.Fatalf("checks=%v", ids)
+	idList := f.checkIDs(t, sub.ID)
+	if len(idList) != 2 {
+		t.Fatalf("checks=%v", idList)
 	}
 	view := f.adminView(t, again.ID)
 	if view.RegistrationCheck != nil || view.RegistrationCheckSeq() != 0 || view.PendingRegistrationCheck == nil {
@@ -891,9 +891,9 @@ func TestRequeryAfterResubmitIsNotBlockedByThePreviousRoundsPendingCheck(t *test
 	ctx := context.Background()
 	accountID, _, sub := f.companySubmission(t, nil)
 	f.resubmit(t, accountID, sub)
-	ids := f.checkIDs(t, sub.ID)
-	if len(ids) != 2 {
-		t.Fatalf("checks=%v", ids)
+	idList := f.checkIDs(t, sub.ID)
+	if len(idList) != 2 {
+		t.Fatalf("checks=%v", idList)
 	}
 	must(t, f.requery(ctx, RequeryKYCRegistrationInput{ApplicationID: sub.ID, AdminID: idfixture.Admin(7)}))
 	got := f.checkIDs(t, sub.ID)
@@ -961,17 +961,17 @@ func TestPendingFlagIgnoresThePreviousRoundsPendingCheck(t *testing.T) {
 	ctx := context.Background()
 	accountID, _, sub := f.companySubmission(t, nil)
 	f.resubmit(t, accountID, sub)
-	ids := f.checkIDs(t, sub.ID)
+	idList := f.checkIDs(t, sub.ID)
 	f.registry.reply(gcis.Registration{}, false, gcis.ErrUnavailable)
-	must(t, f.module.RunKYCRegistryCheck(ctx, ids[1], true))
-	if f.checkOutcome(t, ids[0]) != "PENDING" {
+	must(t, f.module.RunKYCRegistryCheck(ctx, idList[1], true))
+	if f.checkOutcome(t, idList[0]) != "PENDING" {
 		t.Fatal("測試前提：上一輪的查詢仍是 PENDING")
 	}
 	v := f.adminView(t, sub.ID)
 	if v.RegistrationCheck == nil || v.RegistrationCheck.Seq != 2 || v.PendingRegistrationCheck != nil {
 		t.Fatalf("check=%+v pending=%v", v.RegistrationCheck, (v.PendingRegistrationCheck != nil))
 	}
-	if _, err := f.db.Conn(ctx).Exec(ctx, "UPDATE seller.kyc_registration_checks SET outcome='CANCELLED' WHERE check_id = $1", ids[1]); err != nil {
+	if _, err := f.db.Conn(ctx).Exec(ctx, "UPDATE seller.kyc_registration_checks SET outcome='CANCELLED' WHERE check_id = $1", idList[1]); err != nil {
 		t.Fatal(err)
 	}
 	if v := f.adminView(t, sub.ID); v.RegistrationCheck != nil || v.PendingRegistrationCheck != nil {
@@ -1014,12 +1014,12 @@ func TestRequeryReturnsTheNewPendingCheckAndSupersedesTheRunningOne(t *testing.T
 	if got.Seq != 2 || got.Outcome != RegistrationPending || !got.RequestedAt.Equal(f.now) || got.Deadline == nil || !got.Deadline.After(got.RequestedAt) {
 		t.Fatalf("requery=%+v", got)
 	}
-	ids := f.checkIDs(t, sub.ID)
-	if len(ids) != 2 || got.ID != ids[1] {
-		t.Fatalf("ids=%v requery=%v", ids, got.ID)
+	idList := f.checkIDs(t, sub.ID)
+	if len(idList) != 2 || got.ID != idList[1] {
+		t.Fatalf("ids=%v requery=%v", idList, got.ID)
 	}
-	if f.checkOutcome(t, first) != "CANCELLED" || f.checkOutcome(t, ids[1]) != "PENDING" {
-		t.Fatalf("outcomes=%s %s", f.checkOutcome(t, first), f.checkOutcome(t, ids[1]))
+	if f.checkOutcome(t, first) != "CANCELLED" || f.checkOutcome(t, idList[1]) != "PENDING" {
+		t.Fatalf("outcomes=%s %s", f.checkOutcome(t, first), f.checkOutcome(t, idList[1]))
 	}
 	if p := f.adminView(t, sub.ID).PendingRegistrationCheck; p == nil || p.Seq != 2 || !p.Deadline.Equal(*got.Deadline) {
 		t.Fatalf("pending=%+v", p)

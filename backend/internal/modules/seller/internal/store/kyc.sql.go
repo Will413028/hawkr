@@ -455,7 +455,7 @@ type InsertKYCDocumentAccessParams struct {
 	ApplicationID uuid.UUID
 	Position      int32
 	AssetID       uuid.UUID
-	AdminID       uuid.UUID
+	AdminID       ids.AdminID
 	Now           time.Time
 }
 
@@ -491,7 +491,7 @@ type InsertKYCReviewParams struct {
 	ReviewID            uuid.UUID
 	ApplicationID       uuid.UUID
 	Action              string
-	ReviewerAdminID     *uuid.UUID
+	ReviewerAdminID     *ids.AdminID
 	Reason              *string
 	InternalNote        *string
 	Now                 time.Time
@@ -830,7 +830,7 @@ type ListKYCDocumentAccessesParams struct {
 
 type ListKYCDocumentAccessesRow struct {
 	AccessID   uuid.UUID
-	AdminID    uuid.UUID
+	AdminID    ids.AdminID
 	Position   int32
 	AssetID    uuid.UUID
 	AccessedAt time.Time

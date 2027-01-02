@@ -11,10 +11,24 @@ sql:
         emit_empty_slices: true
         emit_pointers_for_null_types: true
         overrides:
+          - column: "prospect.prospect_distinct_pairs.confirmed_by_admin_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AdminID"
           - column: "prospect.prospects.converted_store_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "StoreID"
+              pointer: true
+          - column: "prospect.prospects.created_by_admin_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AdminID"
+              pointer: true
+          - column: "prospect.prospects.updated_by_admin_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AdminID"
               pointer: true
           - db_type: "uuid"
             go_type:

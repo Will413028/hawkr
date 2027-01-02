@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/imageai/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 )
 
@@ -252,6 +253,6 @@ func (s *Service) DeleteStyle(ctx context.Context, actor model.Actor, id uuid.UU
 	})
 }
 
-func confirmThumbnail(ctx context.Context, m model.Media, adminID uuid.UUID, token string) (media.ConfirmedAsset, error) {
+func confirmThumbnail(ctx context.Context, m model.Media, adminID ids.AdminID, token string) (media.ConfirmedAsset, error) {
 	return media.ConfirmField(ctx, m, media.Uploader{AdminID: adminID}, "ThumbnailToken", token, media.VisibilityPublic)
 }

@@ -25,6 +25,15 @@ sql:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AccountID"
               slice: true
+          - column: "contentmatch.image_clearances.admin_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AdminID"
+          - column: "contentmatch.image_clearances.withdrawn_by_admin_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AdminID"
+              pointer: true
           - column: "contentmatch.match_events.owner_account_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"

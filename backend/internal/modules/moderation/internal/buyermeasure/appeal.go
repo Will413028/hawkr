@@ -188,7 +188,7 @@ func (s *Service) pendingAppeal(ctx context.Context, requestID uuid.UUID) (store
 
 func (s *Service) decideRequest(ctx context.Context, in sanction.DecideAppealInput) error {
 	_, err := s.q(ctx).DecideRequest(ctx, store.DecideRequestParams{
-		ID: in.RequestID, State: string(in.Outcome), Reason: in.Reason, AdminID: in.AdminID, Now: s.now(),
+		ID: in.RequestID, State: string(in.Outcome), Reason: in.Reason, AdminID: in.AdminID.UUID(), Now: s.now(),
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return errNoPendingAppeal()

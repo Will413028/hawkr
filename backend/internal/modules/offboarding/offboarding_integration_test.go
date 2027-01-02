@@ -608,7 +608,7 @@ func TestAdminAttemptAfterOwnerPendingIsRecorded(t *testing.T) {
 	got := map[string]int{}
 	for rows.Next() {
 		var requester, reason string
-		var operator *uuid.UUID
+		var operator *ids.AdminID
 		if err := rows.Scan(&requester, &operator, &reason); err != nil {
 			t.Fatal(err)
 		}
@@ -648,7 +648,7 @@ func TestRequestConstraints(t *testing.T) {
 	}
 	for _, attempt := range []struct {
 		requester string
-		operator  *uuid.UUID
+		operator  *ids.AdminID
 		reason    string
 	}{{"UNKNOWN", nil, ""}, {"ADMIN", nil, "原因"}, {"ADMIN", new(idfixture.Admin(1)), ""}, {"ACCOUNT_OWNER", new(idfixture.Admin(1)), ""}, {"ACCOUNT_OWNER", nil, strings.Repeat("a", 1001)}} {
 		_, err := f.db.Conn(ctx).Exec(ctx, "INSERT INTO offboarding.request_attempts (id,request_id,requester,operator_admin_id,reason,attempted_at) VALUES ($1,$2,$3,$4,$5,now())", uuid.NewV7(), requestID, attempt.requester, attempt.operator, attempt.reason)

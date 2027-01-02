@@ -54,7 +54,7 @@ SELECT id, audiences, title, body, admin_id, request_id, inbox_count, inbox_done
 `
 
 type AnnouncementByRequestParams struct {
-	AdminID   uuid.UUID
+	AdminID   ids.AdminID
 	RequestID *uuid.UUID
 }
 
@@ -118,7 +118,7 @@ type InsertAnnouncementParams struct {
 	Audiences []string
 	Title     string
 	Body      string
-	AdminID   uuid.UUID
+	AdminID   ids.AdminID
 	RequestID *uuid.UUID
 	CreatedAt time.Time
 }
