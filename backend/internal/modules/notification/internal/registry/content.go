@@ -129,7 +129,7 @@ var (
 	examplePostID  = uuid.MustParse("0190a000-0000-7000-8000-0000000000c3")
 	exampleStore   = Loaded{StoreCode: 20260001}
 	exampleStoreID = ids.MustParse[ids.StoreID]("0190a000-0000-7000-8000-0000000000d7")
-	exampleBuyerID = ids.New[ids.BuyerID](func() uuid.UUID { return uuid.MustParse("0190a000-0000-7000-8000-0000000000d9") })
+	exampleBuyerID = ids.MustParse[ids.BuyerID]("0190a000-0000-7000-8000-0000000000d9")
 )
 
 var (

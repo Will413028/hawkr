@@ -69,7 +69,7 @@ const (
 
 var (
 	exampleBuyerMeasureID = uuid.MustParse("0190a000-0000-7000-8000-000000000001")
-	exampleAccountID      = ids.New[ids.AccountID](func() uuid.UUID { return uuid.MustParse("0190a000-0000-7000-8000-000000000008") })
+	exampleAccountID      = ids.MustParse[ids.AccountID]("0190a000-0000-7000-8000-000000000008")
 	exampleAt             = time.Date(2026, 11, 23, 4, 30, 0, 0, time.UTC)
 )
 
