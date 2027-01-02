@@ -7,7 +7,6 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/filebody"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
@@ -26,9 +25,9 @@ const (
 var errEvidenceHidden = errors.New("httpapi/ordering: evidence is not visible to this account")
 
 type EvidenceModule interface {
-	EvidenceAsset(ctx context.Context, evidenceID uuid.UUID) (ids.AssetID, ids.BuyerID, ids.StoreID, error)
+	EvidenceAsset(ctx context.Context, evidenceID ids.AfterSaleEvidenceID) (ids.AssetID, ids.BuyerID, ids.StoreID, error)
 	ReadEvidence(ctx context.Context, assetID ids.AssetID) (io.ReadCloser, string, error)
-	StoreEvidenceHidden(ctx context.Context, evidenceID uuid.UUID) (bool, error)
+	StoreEvidenceHidden(ctx context.Context, evidenceID ids.AfterSaleEvidenceID) (bool, error)
 }
 
 type EvidenceFiles struct {
@@ -54,7 +53,7 @@ func (h *EvidenceFiles) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return
 	}
-	id, err := uuid.Parse(r.PathValue("evidence"))
+	id, err := ids.Parse[ids.AfterSaleEvidenceID](r.PathValue("evidence"))
 	if err != nil {
 		http.Error(w, "not found", http.StatusNotFound)
 		return
@@ -87,7 +86,7 @@ func (h *AdminEvidenceFiles) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return
 	}
-	id, err := uuid.Parse(r.PathValue("evidence"))
+	id, err := ids.Parse[ids.AfterSaleEvidenceID](r.PathValue("evidence"))
 	if err != nil {
 		http.Error(w, "not found", http.StatusNotFound)
 		return
@@ -114,7 +113,7 @@ func (h *EvidenceFiles) serve(w http.ResponseWriter, r *http.Request, assetID id
 	filebody.Send(w, r, h.log, body)
 }
 
-func (h *EvidenceFiles) visibleAsset(ctx context.Context, evidenceID uuid.UUID) (ids.AssetID, error) {
+func (h *EvidenceFiles) visibleAsset(ctx context.Context, evidenceID ids.AfterSaleEvidenceID) (ids.AssetID, error) {
 	assetID, buyerID, storeID, err := h.m.EvidenceAsset(ctx, evidenceID)
 	if err != nil {
 		return ids.AssetID{}, err

@@ -12,6 +12,7 @@ import (
 	paymentpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/payment/v1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 var disputePaths = rpc.FieldPaths{"OrderNo": "order_no", "PageSize": "page_size", "Reason": "reason"}
@@ -19,14 +20,14 @@ var disputePaths = rpc.FieldPaths{"OrderNo": "order_no", "PageSize": "page_size"
 func (h *Admin) ListPaymentDisputes(ctx context.Context, req *connect.Request[adminpb.ListPaymentDisputesRequest]) (*connect.Response[adminpb.ListPaymentDisputesResponse], error) {
 	f := payment.DisputeFilter{OrderNo: req.Msg.GetOrderNo(), NeedsAssignmentOnly: req.Msg.GetNeedsAssignmentOnly()}
 	if raw := req.Msg.GetDisputeId(); raw != "" {
-		id, err := rpc.ParseUUID("dispute_id", raw)
+		id, err := rpc.ParseEntityUUID[ids.DisputeID]("dispute_id", raw)
 		if err != nil {
 			return nil, err
 		}
 		f.DisputeID = &id
 	}
 	scope := rpc.FilterScope(paymentv1connect.PaymentAdminServiceListPaymentDisputesProcedure, f.OrderNo, strconv.FormatBool(f.NeedsAssignmentOnly), req.Msg.GetDisputeId())
-	after, err := pageCursor(scope, req.Msg.GetPageToken())
+	after, err := pageCursor[ids.DisputeID](scope, req.Msg.GetPageToken())
 	if err != nil {
 		return nil, err
 	}
@@ -97,11 +98,11 @@ func disputeActions(r payment.DisputeRecord) []adminpb.PaymentDisputeAction {
 }
 
 func (h *Admin) AssignPaymentDispute(ctx context.Context, req *connect.Request[adminpb.AssignPaymentDisputeRequest]) (*connect.Response[adminpb.AssignPaymentDisputeResponse], error) {
-	paymentOrderID, err := rpc.ParseUUID("payment_order_id", req.Msg.GetPaymentOrderId())
+	paymentOrderID, err := rpc.ParseEntityUUID[ids.PaymentOrderID]("payment_order_id", req.Msg.GetPaymentOrderId())
 	if err != nil {
 		return nil, err
 	}
-	id, actor, err := refundAction(ctx, req.Spec().Procedure, "dispute_id", req.Msg.GetDisputeId())
+	id, actor, err := refundAction[ids.DisputeID](ctx, req.Spec().Procedure, "dispute_id", req.Msg.GetDisputeId())
 	if err != nil {
 		return nil, err
 	}
@@ -112,7 +113,7 @@ func (h *Admin) AssignPaymentDispute(ctx context.Context, req *connect.Request[a
 }
 
 func (h *Admin) SetPaymentDisputeAbsorbed(ctx context.Context, req *connect.Request[adminpb.SetPaymentDisputeAbsorbedRequest]) (*connect.Response[adminpb.SetPaymentDisputeAbsorbedResponse], error) {
-	id, actor, err := refundAction(ctx, req.Spec().Procedure, "dispute_id", req.Msg.GetDisputeId())
+	id, actor, err := refundAction[ids.DisputeID](ctx, req.Spec().Procedure, "dispute_id", req.Msg.GetDisputeId())
 	if err != nil {
 		return nil, err
 	}

@@ -50,13 +50,13 @@ type Coupon interface {
 }
 
 type PendingCanceller interface {
-	CancelPendingByBuyer(ctx context.Context, checkoutID *uuid.UUID, orderID ids.OrderID) error
+	CancelPendingByBuyer(ctx context.Context, checkoutID *ids.CheckoutID, orderID ids.OrderID) error
 }
 
 type Payments interface {
 	RefundsByRequestKeys(ctx context.Context, requestKeys []string) ([]payment.PaymentRefund, error)
-	RefundByID(ctx context.Context, refundID uuid.UUID) (payment.PaymentRefund, error)
-	WaiveRefund(ctx context.Context, actor adminaudit.Actor, refundID uuid.UUID, reason string) error
+	RefundByID(ctx context.Context, refundID ids.RefundID) (payment.PaymentRefund, error)
+	WaiveRefund(ctx context.Context, actor adminaudit.Actor, refundID ids.RefundID, reason string) error
 	ReleaseOrderSettlement(ctx context.Context, orderNo string) (payment.SettlementRelease, error)
 	PaymentsByOrderNos(ctx context.Context, orderNos []string) ([]payment.OrderPayment, error)
 }
@@ -129,7 +129,7 @@ func statusInvalid() error {
 type order struct {
 	ID                 ids.OrderID
 	OrderNo            string
-	CheckoutID         *uuid.UUID
+	CheckoutID         *ids.CheckoutID
 	SourceKind         string
 	BuyerID            ids.BuyerID
 	StoreID            ids.StoreID
@@ -208,7 +208,7 @@ func (s *Service) ShipOrder(ctx context.Context, in ShipInput) (ShipResult, erro
 			return fmt.Errorf("ordering: calendar does not cover completion deadline for order %s", o.OrderNo)
 		}
 		if err := q.InsertShipment(ctx, store.InsertShipmentParams{
-			ID:          s.d.NewID(),
+			ID:          ids.New[ids.ShipmentID](s.d.NewID),
 			OrderID:     o.ID,
 			CarrierCode: string(in.Carrier),
 			CarrierName: storedName,
@@ -322,7 +322,7 @@ func (s *Service) withdrawNotReceived(ctx context.Context, o order, now time.Tim
 	}
 	return publish(ctx, s.d.Events, model.AfterSaleWithdrawn{
 		AfterSaleFacts: model.AfterSaleFacts{
-			AfterSaleID: id, OrderID: o.ID, OrderNo: o.OrderNo, BuyerID: o.BuyerID, StoreID: o.StoreID, Currency: o.Currency,
+			AfterSaleID: id.UUID(), OrderID: o.ID, OrderNo: o.OrderNo, BuyerID: o.BuyerID, StoreID: o.StoreID, Currency: o.Currency,
 			Amount: money.Refundable, At: now, Auto: true,
 		},
 		Type: model.AfterSaleNotReceived,

@@ -184,7 +184,7 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 `
 
 type InsertShippingRateParams struct {
-	ZoneID                uuid.UUID
+	ZoneID                ids.ShippingZoneID
 	OptionID              ids.ShippingOptionID
 	Kind                  string
 	Amount                int64
@@ -216,7 +216,7 @@ VALUES ($1, $2, $3, $4, $5)
 `
 
 type InsertShippingZoneParams struct {
-	ZoneID        uuid.UUID
+	ZoneID        ids.ShippingZoneID
 	ProfileID     ids.ShippingProfileID
 	Position      int32
 	Name          string
@@ -240,7 +240,7 @@ VALUES ($1, $2, $3, $4)
 `
 
 type InsertShippingZoneMemberParams struct {
-	ZoneID             uuid.UUID
+	ZoneID             ids.ShippingZoneID
 	RegionCode         string
 	AdministrativeArea string
 	Locality           string

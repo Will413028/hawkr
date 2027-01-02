@@ -39,7 +39,7 @@ type ReportNotReceivedInput struct {
 
 type ShipReturnInput struct {
 	BuyerID     ids.BuyerID
-	ReturnID    uuid.UUID
+	ReturnID    ids.ReturnRequestID
 	Carrier     model.Carrier
 	CarrierName string
 	TrackingNo  string
@@ -77,10 +77,10 @@ func (s *Service) confirmEvidence(ctx context.Context, accountID ids.AccountID, 
 	return media.ConfirmFields(ctx, s.d.Media, media.Uploader{AccountID: accountID}, items, media.VisibilitySecure)
 }
 
-func (s *Service) insertEvidence(ctx context.Context, returnID uuid.UUID, role model.EvidenceRole, assets []media.ConfirmedAsset) error {
+func (s *Service) insertEvidence(ctx context.Context, returnID ids.ReturnRequestID, role model.EvidenceRole, assets []media.ConfirmedAsset) error {
 	for _, a := range assets {
 		if err := s.q(ctx).InsertAfterSaleEvidence(ctx, store.InsertAfterSaleEvidenceParams{
-			ID: s.d.NewID(), ReturnRequestID: &returnID, AssetID: a.ID, Role: string(role),
+			ID: ids.New[ids.AfterSaleEvidenceID](s.d.NewID), ReturnRequestID: &returnID, AssetID: a.ID, Role: string(role),
 		}); err != nil {
 			return err
 		}
@@ -114,47 +114,48 @@ func (s *Service) acceptsAfterSale(ctx context.Context, o order) (int64, error) 
 	return money.Refundable, nil
 }
 
-func found(id uuid.UUID, err error) (uuid.UUID, bool, error) {
+func found[I any](id I, err error) (I, bool, error) {
 	if errors.Is(err, pgx.ErrNoRows) {
-		return uuid.UUID{}, false, nil
+		var zero I
+		return zero, false, nil
 	}
 	return id, err == nil, err
 }
 
-func (s *Service) replayedReturn(ctx context.Context, orderID ids.OrderID, requestID uuid.UUID) (uuid.UUID, bool, error) {
+func (s *Service) replayedReturn(ctx context.Context, orderID ids.OrderID, requestID uuid.UUID) (ids.ReturnRequestID, bool, error) {
 	return found(s.q(ctx).GetReturnRequestByRequestID(ctx, store.GetReturnRequestByRequestIDParams{OrderID: orderID, RequestID: requestID}))
 }
 
-func (s *Service) replayedReport(ctx context.Context, orderID ids.OrderID, requestID uuid.UUID) (uuid.UUID, bool, error) {
+func (s *Service) replayedReport(ctx context.Context, orderID ids.OrderID, requestID uuid.UUID) (ids.NotReceivedReportID, bool, error) {
 	return found(s.q(ctx).GetNotReceivedReportByRequestID(ctx, store.GetNotReceivedReportByRequestIDParams{OrderID: orderID, RequestID: requestID}))
 }
 
-func (s *Service) CreateReturnRequest(ctx context.Context, in CreateReturnInput) (uuid.UUID, error) {
+func (s *Service) CreateReturnRequest(ctx context.Context, in CreateReturnInput) (ids.ReturnRequestID, error) {
 	orderNo := trimtext.Trim(in.OrderNo)
 	if in.Owner.BuyerID.IsZero() || orderNo == "" {
-		return uuid.UUID{}, orderNotFound(ctx)
+		return ids.ReturnRequestID{}, orderNotFound(ctx)
 	}
 	if !in.Reason.Valid() {
-		return uuid.UUID{}, apperr.ForUser(apperr.KindInvalidInput, text.OrderingReturnReasonRequired(uitext.LocaleFrom(ctx))).On("reason")
+		return ids.ReturnRequestID{}, apperr.ForUser(apperr.KindInvalidInput, text.OrderingReturnReasonRequired(uitext.LocaleFrom(ctx))).On("reason")
 	}
 	if in.RequestID == (uuid.UUID{}) {
-		return uuid.UUID{}, apperr.ForUser(apperr.KindInvalidInput, text.OrderingRequestIdRequired(uitext.LocaleFrom(ctx))).On("request_id")
+		return ids.ReturnRequestID{}, apperr.ForUser(apperr.KindInvalidInput, text.OrderingRequestIdRequired(uitext.LocaleFrom(ctx))).On("request_id")
 	}
 	description, err := optionalText(uitext.LocaleFrom(ctx), "description", in.Description, model.MaxCreateReturnRequestRequestDescriptionRunes)
 	if err != nil {
-		return uuid.UUID{}, err
+		return ids.ReturnRequestID{}, err
 	}
 	if err := checkEvidenceTokens(uitext.LocaleFrom(ctx), in.EvidenceTokens); err != nil {
-		return uuid.UUID{}, err
+		return ids.ReturnRequestID{}, err
 	}
 	ref, err := s.orderRef(ctx, orderNo, buyerIs(in.Owner.BuyerID))
 	if err != nil {
-		return uuid.UUID{}, err
+		return ids.ReturnRequestID{}, err
 	}
 	if id, ok, err := s.replayedReturn(ctx, ref.ID, in.RequestID); err != nil || ok {
 		return id, err
 	}
-	var id uuid.UUID
+	var id ids.ReturnRequestID
 	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		assets, err := s.confirmEvidence(ctx, in.Owner.AccountID, in.EvidenceTokens)
 		if err != nil {
@@ -182,7 +183,7 @@ func (s *Service) CreateReturnRequest(ctx context.Context, in CreateReturnInput)
 		}
 		now := s.now()
 		due := now.Add(model.ReturnRespondWindow)
-		id = s.d.NewID()
+		id = ids.New[ids.ReturnRequestID](s.d.NewID)
 		if err := s.q(ctx).InsertReturnRequest(ctx, store.InsertReturnRequestParams{
 			ID: id, OrderID: o.ID, RequestID: in.RequestID, ReasonCode: string(in.Reason), Description: description,
 			RequestedAt: now, RespondDueAt: due,
@@ -192,7 +193,7 @@ func (s *Service) CreateReturnRequest(ctx context.Context, in CreateReturnInput)
 		if err := s.insertEvidence(ctx, id, model.EvidenceBuyerClaim, assets); err != nil {
 			return err
 		}
-		facts := s.facts(o, id, now)
+		facts := s.facts(o, id.UUID(), now)
 		facts.Amount, facts.Reason, facts.DueAt = refundable, string(in.Reason), &due
 		return publish(ctx, s, o, model.ReturnRequestOpened{AfterSaleFacts: facts})
 	})
@@ -200,28 +201,28 @@ func (s *Service) CreateReturnRequest(ctx context.Context, in CreateReturnInput)
 		if existing, ok, lookupErr := s.replayedReturn(ctx, ref.ID, in.RequestID); lookupErr == nil && ok {
 			return existing, nil
 		}
-		return uuid.UUID{}, err
+		return ids.ReturnRequestID{}, err
 	}
 	return id, nil
 }
 
-func (s *Service) ReportNotReceived(ctx context.Context, in ReportNotReceivedInput) (uuid.UUID, error) {
+func (s *Service) ReportNotReceived(ctx context.Context, in ReportNotReceivedInput) (ids.NotReceivedReportID, error) {
 	orderNo := trimtext.Trim(in.OrderNo)
 	if in.Owner.BuyerID.IsZero() || orderNo == "" {
-		return uuid.UUID{}, orderNotFound(ctx)
+		return ids.NotReceivedReportID{}, orderNotFound(ctx)
 	}
 	if in.RequestID == (uuid.UUID{}) {
-		return uuid.UUID{}, apperr.ForUser(apperr.KindInvalidInput, text.OrderingRequestIdRequired(uitext.LocaleFrom(ctx))).On("request_id")
+		return ids.NotReceivedReportID{}, apperr.ForUser(apperr.KindInvalidInput, text.OrderingRequestIdRequired(uitext.LocaleFrom(ctx))).On("request_id")
 	}
 	description, err := optionalText(uitext.LocaleFrom(ctx), "description", in.Description, model.MaxReportNotReceivedRequestDescriptionRunes)
 	if err != nil {
-		return uuid.UUID{}, err
+		return ids.NotReceivedReportID{}, err
 	}
 	ref, err := s.orderRef(ctx, orderNo, buyerIs(in.Owner.BuyerID))
 	if err != nil {
-		return uuid.UUID{}, err
+		return ids.NotReceivedReportID{}, err
 	}
-	var id uuid.UUID
+	var id ids.NotReceivedReportID
 	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		o, err := s.lockOrder(ctx, ref.ID)
 		if err != nil {
@@ -256,24 +257,24 @@ func (s *Service) ReportNotReceived(ctx context.Context, in ReportNotReceivedInp
 				WithMetadata("reportableAt", reportable.UTC().Format(time.RFC3339))
 		}
 		due := now.Add(model.ReturnRespondWindow)
-		id = s.d.NewID()
+		id = ids.New[ids.NotReceivedReportID](s.d.NewID)
 		if err := s.q(ctx).InsertNotReceivedReport(ctx, store.InsertNotReceivedReportParams{
 			ID: id, OrderID: o.ID, RequestID: in.RequestID, Description: description, ReportedAt: now, RespondDueAt: due,
 		}); err != nil {
 			return err
 		}
-		facts := s.facts(o, id, now)
+		facts := s.facts(o, id.UUID(), now)
 		facts.Amount, facts.DueAt = refundable, &due
 		return publish(ctx, s, o, model.NotReceivedOpened{AfterSaleFacts: facts})
 	})
 	if err != nil {
-		return uuid.UUID{}, err
+		return ids.NotReceivedReportID{}, err
 	}
 	return id, nil
 }
 
-func (s *Service) WithdrawAfterSale(ctx context.Context, buyerID ids.BuyerID, id uuid.UUID) error {
-	ref, err := s.afterSaleRef(ctx, id, buyerIs(buyerID))
+func (s *Service) WithdrawAfterSale(ctx context.Context, buyerID ids.BuyerID, id ids.AfterSaleCaseID) error {
+	ref, err := s.afterSaleRef(ctx, id.UUID(), buyerIs(buyerID))
 	if err != nil {
 		return err
 	}
@@ -284,41 +285,41 @@ func (s *Service) WithdrawAfterSale(ctx context.Context, buyerID ids.BuyerID, id
 		}
 		q := s.q(ctx)
 		now := s.now()
-		kind := model.AfterSaleReturn
-		r, err := q.LockReturnRequest(ctx, id)
+		locked, err := s.lockCase(ctx, id)
+		if err != nil {
+			return err
+		}
+		var kind model.AfterSaleType
 		switch {
-		case errors.Is(err, pgx.ErrNoRows):
-			report, err := s.lockReport(ctx, id)
-			if err != nil {
-				return err
-			}
+		case locked.report != nil:
+			report := locked.report
 			if model.NotReceivedStatus(report.Status) == model.NotReceivedWithdrawn {
 				return nil
 			}
 			if !model.NotReceivedStatus(report.Status).Open() || !now.Before(report.RespondDueAt) {
 				return statusInvalid()
 			}
-			if err := changed(q.WithdrawNotReceivedReport(ctx, store.WithdrawNotReceivedReportParams{ID: id, At: &now})); err != nil {
+			if err := changed(q.WithdrawNotReceivedReport(ctx, store.WithdrawNotReceivedReportParams{ID: report.ID, At: &now})); err != nil {
 				return err
 			}
 			kind = model.AfterSaleNotReceived
-		case err != nil:
-			return err
 		default:
+			r := locked.request
 			if model.ReturnStatus(r.Status) == model.ReturnWithdrawn {
 				return nil
 			}
 			if model.ReturnStatus(r.Status) != model.ReturnRequested || !now.Before(r.RespondDueAt) {
 				return statusInvalid()
 			}
-			if err := changed(q.WithdrawReturnRequest(ctx, store.WithdrawReturnRequestParams{ID: id, At: &now})); err != nil {
+			if err := changed(q.WithdrawReturnRequest(ctx, store.WithdrawReturnRequestParams{ID: r.ID, At: &now})); err != nil {
 				return err
 			}
+			kind = model.AfterSaleReturn
 		}
 		if err := s.extendCompletion(ctx, o, model.CompletionAfterSaleClosed, now); err != nil {
 			return err
 		}
-		facts, err := s.openFacts(ctx, o, id, now)
+		facts, err := s.openFacts(ctx, o, id.UUID(), now)
 		if err != nil {
 			return err
 		}
@@ -373,7 +374,7 @@ func (s *Service) ShipReturn(ctx context.Context, in ShipReturnInput) error {
 		if err := changed(s.q(ctx).ShipReturnRequest(ctx, params)); err != nil {
 			return err
 		}
-		facts, err := s.openFacts(ctx, o, r.ID, now)
+		facts, err := s.openFacts(ctx, o, r.ID.UUID(), now)
 		if err != nil {
 			return err
 		}

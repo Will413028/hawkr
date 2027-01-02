@@ -32,7 +32,7 @@ import (
 )
 
 type paymentAdminModule struct {
-	payoutOrder      uuid.UUID
+	payoutOrder      ids.PaymentOrderID
 	payout           payment.ExternalPayout
 	paymentFilter    payment.PaymentFilter
 	refundFilter     payment.RefundFilter
@@ -40,10 +40,11 @@ type paymentAdminModule struct {
 	blockedFilter    payment.BlockedSettlementFilter
 	blockedAfter     *payment.BlockedCursor
 	blocked          payment.BlockedSettlementPage
-	retriedOrder     uuid.UUID
+	retriedOrder     ids.PaymentOrderID
 	retriedNote      string
 	waiting          int64
-	gotAfter         *payment.RecordCursor
+	gotAfter         *payment.RecordCursor[ids.PaymentID]
+	gotDisputeAfter  *payment.RecordCursor[ids.DisputeID]
 	gotSize          int32
 	payments         payment.PaymentRecordPage
 	movements        payment.MovementRecordPage
@@ -68,23 +69,23 @@ type paymentAdminModule struct {
 
 type disputeCall struct {
 	actor          payment.AdminActor
-	id             uuid.UUID
-	paymentOrderID uuid.UUID
+	id             ids.DisputeID
+	paymentOrderID ids.PaymentOrderID
 	absorbed       bool
 	reason         string
 }
 
-func (m *paymentAdminModule) ListDisputes(_ context.Context, f payment.DisputeFilter, after *payment.RecordCursor, size int32) (payment.DisputeRecordPage, error) {
-	m.disputeFilter, m.gotAfter, m.gotSize = f, after, size
+func (m *paymentAdminModule) ListDisputes(_ context.Context, f payment.DisputeFilter, after *payment.RecordCursor[ids.DisputeID], size int32) (payment.DisputeRecordPage, error) {
+	m.disputeFilter, m.gotDisputeAfter, m.gotSize = f, after, size
 	return m.disputes, m.err
 }
 
-func (m *paymentAdminModule) AssignDispute(_ context.Context, actor payment.AdminActor, id, paymentOrderID uuid.UUID, reason string) error {
+func (m *paymentAdminModule) AssignDispute(_ context.Context, actor payment.AdminActor, id ids.DisputeID, paymentOrderID ids.PaymentOrderID, reason string) error {
 	m.disputeCalls = append(m.disputeCalls, disputeCall{actor: actor, id: id, paymentOrderID: paymentOrderID, reason: reason})
 	return m.err
 }
 
-func (m *paymentAdminModule) SetDisputeAbsorbed(_ context.Context, actor payment.AdminActor, id uuid.UUID, absorbed bool, reason string) error {
+func (m *paymentAdminModule) SetDisputeAbsorbed(_ context.Context, actor payment.AdminActor, id ids.DisputeID, absorbed bool, reason string) error {
 	m.disputeCalls = append(m.disputeCalls, disputeCall{actor: actor, id: id, absorbed: absorbed, reason: reason})
 	return m.err
 }
@@ -232,13 +233,13 @@ type resolveCall struct {
 	evidence string
 }
 
-func (m *paymentAdminModule) ListPayments(_ context.Context, f payment.PaymentFilter, after *payment.RecordCursor, size int32) (payment.PaymentRecordPage, error) {
+func (m *paymentAdminModule) ListPayments(_ context.Context, f payment.PaymentFilter, after *payment.RecordCursor[ids.PaymentID], size int32) (payment.PaymentRecordPage, error) {
 	m.paymentFilter, m.gotAfter, m.gotSize = f, after, size
 	return m.payments, m.err
 }
 
-func (m *paymentAdminModule) ListPaymentMovements(_ context.Context, f payment.MovementFilter, after *payment.RecordCursor, size int32) (payment.MovementRecordPage, error) {
-	m.movementFilter, m.gotAfter, m.gotSize = f, after, size
+func (m *paymentAdminModule) ListPaymentMovements(_ context.Context, f payment.MovementFilter, _ *payment.RecordCursor[ids.MovementID], size int32) (payment.MovementRecordPage, error) {
+	m.movementFilter, m.gotSize = f, size
 	return m.movements, m.err
 }
 
@@ -247,13 +248,13 @@ func (m *paymentAdminModule) ListBlockedSettlements(_ context.Context, f payment
 	return m.blocked, m.err
 }
 
-func (m *paymentAdminModule) RetryOrderSettlement(_ context.Context, actor payment.AdminActor, id uuid.UUID, note string) error {
+func (m *paymentAdminModule) RetryOrderSettlement(_ context.Context, actor payment.AdminActor, id ids.PaymentOrderID, note string) error {
 	m.retriedOrder, m.retriedNote = id, note
 	m.actors = append(m.actors, actor)
 	return m.err
 }
 
-func (m *paymentAdminModule) RecordExternalPayout(_ context.Context, actor payment.AdminActor, id uuid.UUID, in payment.ExternalPayout) error {
+func (m *paymentAdminModule) RecordExternalPayout(_ context.Context, actor payment.AdminActor, id ids.PaymentOrderID, in payment.ExternalPayout) error {
 	m.payoutOrder, m.payout = id, in
 	m.actors = append(m.actors, actor)
 	return m.err
@@ -263,8 +264,8 @@ func (m *paymentAdminModule) OrdersWaitingForAccount(context.Context, ids.StoreI
 	return m.waiting, m.err
 }
 
-func (m *paymentAdminModule) ListPaymentRefunds(_ context.Context, f payment.RefundFilter, after *payment.RecordCursor, size int32) (payment.RefundRecordPage, error) {
-	m.refundFilter, m.gotAfter, m.gotSize = f, after, size
+func (m *paymentAdminModule) ListPaymentRefunds(_ context.Context, f payment.RefundFilter, _ *payment.RecordCursor[ids.RefundID], size int32) (payment.RefundRecordPage, error) {
+	m.refundFilter, m.gotSize = f, size
 	return m.refunds, m.err
 }
 
@@ -278,15 +279,15 @@ func adminCtx(id ids.AdminID) context.Context {
 }
 
 func TestListPaymentsMapsEveryFieldAndPaginatesWithAFilterBoundToken(t *testing.T) {
-	id := uuid.MustParse("01930000-0000-7000-8000-000000000001")
-	next := uuid.MustParse("01930000-0000-7000-8000-000000000000")
+	id := ids.MustParse[ids.PaymentID]("01930000-0000-7000-8000-000000000001")
+	next := ids.MustParse[ids.PaymentID]("01930000-0000-7000-8000-000000000000")
 	paid := time.Date(2026, 11, 20, 3, 0, 0, 0, time.UTC)
 	m := &paymentAdminModule{payments: payment.PaymentRecordPage{
 		Records: []payment.PaymentRecord{{
-			Payment:           payment.Payment{ID: id, Orders: []payment.PaymentOrderReceivable{{ID: uuid.MustParse("01930000-0000-7000-8000-0000000000d1"), OrderNo: "O1", StoreID: idfixture.Store(7), Amount: 70, Currency: "USD"}, {ID: uuid.MustParse("01930000-0000-7000-8000-0000000000d2"), OrderNo: "O2", StoreID: idfixture.Store(9), Amount: 50, Currency: "USD"}}, BuyerID: idfixture.Buyer(8), Amount: 120, Currency: "USD", Provider: "stripe", Status: payment.PaymentSucceeded, PaidAt: &paid, LastError: "card_declined", CreatedAt: paid},
+			Payment:           payment.Payment{ID: id, Orders: []payment.PaymentOrderReceivable{{ID: ids.MustParse[ids.PaymentOrderID]("01930000-0000-7000-8000-0000000000d1"), OrderNo: "O1", StoreID: idfixture.Store(7), Amount: 70, Currency: "USD"}, {ID: ids.MustParse[ids.PaymentOrderID]("01930000-0000-7000-8000-0000000000d2"), OrderNo: "O2", StoreID: idfixture.Store(9), Amount: 50, Currency: "USD"}}, BuyerID: idfixture.Buyer(8), Amount: 120, Currency: "USD", Provider: "stripe", Status: payment.PaymentSucceeded, PaidAt: &paid, LastError: "card_declined", CreatedAt: paid},
 			ExternalPaymentID: "pi_1", FailureReason: "", UpdatedAt: paid,
 		}},
-		Next: &payment.RecordCursor{ID: next},
+		Next: &payment.RecordCursor[ids.PaymentID]{ID: next},
 	}}
 	h := NewAdmin(m)
 	st := paymentpb.PaymentStatus_PAYMENT_STATUS_SUCCEEDED
@@ -330,11 +331,11 @@ func TestListPaymentsRejectsAnUnspecifiedStatusInsteadOfTreatingItAsNoFilter(t *
 }
 
 func TestListRefundsAndMovementsMapStatusesAndKinds(t *testing.T) {
-	rid := uuid.MustParse("01930000-0000-7000-8000-0000000000a1")
-	mid := uuid.MustParse("01930000-0000-7000-8000-0000000000c1")
-	target := uuid.MustParse("01930000-0000-7000-8000-0000000000c0")
-	oid := uuid.MustParse("01930000-0000-7000-8000-0000000000d1")
-	pid := uuid.MustParse("01930000-0000-7000-8000-0000000000e1")
+	rid := ids.MustParse[ids.RefundID]("01930000-0000-7000-8000-0000000000a1")
+	mid := ids.MustParse[ids.MovementID]("01930000-0000-7000-8000-0000000000c1")
+	target := ids.MustParse[ids.MovementID]("01930000-0000-7000-8000-0000000000c0")
+	oid := ids.MustParse[ids.PaymentOrderID]("01930000-0000-7000-8000-0000000000d1")
+	pid := ids.MustParse[ids.PaymentID]("01930000-0000-7000-8000-0000000000e1")
 	at := time.Date(2026, 11, 20, 3, 0, 0, 0, time.UTC)
 	m := &paymentAdminModule{
 		refunds: payment.RefundRecordPage{Records: []payment.RefundRecord{{
@@ -383,16 +384,16 @@ func TestListRefundsAndMovementsMapStatusesAndKinds(t *testing.T) {
 }
 
 func TestListBlockedSettlementsMapsTheOutstandingAmountAndTheLastRefusedMovement(t *testing.T) {
-	oid := uuid.MustParse("01930000-0000-7000-8000-0000000000d1")
-	pid := uuid.MustParse("01930000-0000-7000-8000-0000000000e1")
-	mid := uuid.MustParse("01930000-0000-7000-8000-0000000000c1")
+	oid := ids.MustParse[ids.PaymentOrderID]("01930000-0000-7000-8000-0000000000d1")
+	pid := ids.MustParse[ids.PaymentID]("01930000-0000-7000-8000-0000000000e1")
+	mid := ids.MustParse[ids.MovementID]("01930000-0000-7000-8000-0000000000c1")
 	at := time.Date(2026, 11, 20, 3, 0, 0, 0, time.UTC)
 	owed := int64(-30)
 	m := &paymentAdminModule{blocked: payment.BlockedSettlementPage{
 		Settlements: []payment.BlockedSettlement{
 			{PaymentOrderID: oid, PaymentID: pid, OrderNo: "O1", StoreID: idfixture.Store(7), Reason: payment.SettleProviderRefused, BlockedAt: at, Outstanding: &owed, SettlementCurrency: "USD",
 				LastRefused: &payment.PaymentMovement{ID: mid, PaymentOrderID: oid, StoreID: idfixture.Store(7), Kind: payment.MovementTransfer, Amount: 100, Currency: "USD", Status: payment.MovementFailed, ProviderErrorCode: "account_closed", CreatedAt: at}},
-			{PaymentOrderID: pid, PaymentID: pid, OrderNo: "O2", StoreID: idfixture.Store(8), Reason: payment.SettleFactsPending, BlockedAt: at},
+			{PaymentOrderID: ids.From[ids.PaymentOrderID](pid.UUID()), PaymentID: pid, OrderNo: "O2", StoreID: idfixture.Store(8), Reason: payment.SettleFactsPending, BlockedAt: at},
 		},
 		Next: &payment.BlockedCursor{BlockedAt: at, ID: oid},
 	}}
@@ -428,7 +429,7 @@ func TestListBlockedSettlementsMapsTheOutstandingAmountAndTheLastRefusedMovement
 }
 
 func TestRetryOrderSettlementPassesTheOrderTheTrimmedNoteAndTheCallingAdmin(t *testing.T) {
-	oid := uuid.MustParse("01930000-0000-7000-8000-0000000000d1")
+	oid := ids.MustParse[ids.PaymentOrderID]("01930000-0000-7000-8000-0000000000d1")
 	m := &paymentAdminModule{}
 	h := NewAdmin(m)
 	ctx := adminCtx(idfixture.Admin(77))
@@ -593,27 +594,27 @@ type refundCall struct {
 	decision  payment.DuplicateResolution
 }
 
-func (m *paymentAdminModule) RetryRefund(_ context.Context, actor payment.AdminActor, id uuid.UUID, confirmed bool, note string) error {
-	m.refundCalls = append(m.refundCalls, refundCall{name: "retry", actor: actor, id: id, confirmed: confirmed, text: note})
+func (m *paymentAdminModule) RetryRefund(_ context.Context, actor payment.AdminActor, id ids.RefundID, confirmed bool, note string) error {
+	m.refundCalls = append(m.refundCalls, refundCall{name: "retry", actor: actor, id: id.UUID(), confirmed: confirmed, text: note})
 	return m.err
 }
 
-func (m *paymentAdminModule) RecordExternalRefund(_ context.Context, actor payment.AdminActor, id uuid.UUID, on time.Time, reference string) error {
-	m.refundCalls = append(m.refundCalls, refundCall{name: "external", actor: actor, id: id, on: on, text: reference})
+func (m *paymentAdminModule) RecordExternalRefund(_ context.Context, actor payment.AdminActor, id ids.RefundID, on time.Time, reference string) error {
+	m.refundCalls = append(m.refundCalls, refundCall{name: "external", actor: actor, id: id.UUID(), on: on, text: reference})
 	return m.err
 }
 
-func (m *paymentAdminModule) RecordDisputeRecovery(_ context.Context, actor payment.AdminActor, id uuid.UUID, dispute string) error {
-	m.refundCalls = append(m.refundCalls, refundCall{name: "dispute", actor: actor, id: id, text: dispute})
+func (m *paymentAdminModule) RecordDisputeRecovery(_ context.Context, actor payment.AdminActor, id ids.RefundID, dispute string) error {
+	m.refundCalls = append(m.refundCalls, refundCall{name: "dispute", actor: actor, id: id.UUID(), text: dispute})
 	return m.err
 }
 
-func (m *paymentAdminModule) ResolveDuplicateRefund(_ context.Context, actor payment.AdminActor, id uuid.UUID, resolution payment.DuplicateResolution, note string) error {
-	m.refundCalls = append(m.refundCalls, refundCall{name: "duplicate", actor: actor, id: id, decision: resolution, text: note})
+func (m *paymentAdminModule) ResolveDuplicateRefund(_ context.Context, actor payment.AdminActor, id ids.RefundDuplicateID, resolution payment.DuplicateResolution, note string) error {
+	m.refundCalls = append(m.refundCalls, refundCall{name: "duplicate", actor: actor, id: id.UUID(), decision: resolution, text: note})
 	return m.err
 }
 
-func (m *paymentAdminModule) ListPaymentRefundDuplicates(_ context.Context, orderNo string, _ *payment.RecordCursor, _ int32) (payment.RefundDuplicatePage, error) {
+func (m *paymentAdminModule) ListPaymentRefundDuplicates(_ context.Context, orderNo string, _ *payment.RecordCursor[ids.RefundDuplicateID], _ int32) (payment.RefundDuplicatePage, error) {
 	m.duplicateOrderNo = orderNo
 	return m.duplicates, m.err
 }
@@ -681,10 +682,10 @@ func TestRefundActionHandlersRejectBadInputBeforeTheModule(t *testing.T) {
 
 func TestListRefundsOffersOnlyTheActionsTheRefundAccepts(t *testing.T) {
 	since := time.Date(2026, 12, 20, 3, 0, 0, 0, time.UTC)
-	attempt := uuid.MustParse("01930000-0000-7000-8000-0000000000a2")
+	attempt := ids.MustParse[ids.RefundAttemptID]("01930000-0000-7000-8000-0000000000a2")
 	row := func(status payment.PaymentRefundStatus, key string, dispute bool) payment.RefundRecord {
 		return payment.RefundRecord{
-			Refund:           payment.PaymentRefund{ID: uuid.NewV7(), RequestKey: key, Amount: 50, Currency: "USD", Status: status, CreatedAt: since},
+			Refund:           payment.PaymentRefund{ID: ids.New[ids.RefundID](uuid.NewV7), RequestKey: key, Amount: 50, Currency: "USD", Status: status, CreatedAt: since},
 			NeedsActionSince: &since, CurrentAttemptID: attempt, RetryRequiresConfirmation: true, HasOpenDispute: dispute,
 		}
 	}
@@ -720,8 +721,8 @@ func TestListRefundsOffersOnlyTheActionsTheRefundAccepts(t *testing.T) {
 }
 
 func TestListRefundDuplicatesMapsEveryField(t *testing.T) {
-	id := uuid.MustParse("01930000-0000-7000-8000-0000000000f1")
-	refund := uuid.MustParse("01930000-0000-7000-8000-0000000000a1")
+	id := ids.MustParse[ids.RefundDuplicateID]("01930000-0000-7000-8000-0000000000f1")
+	refund := ids.MustParse[ids.RefundID]("01930000-0000-7000-8000-0000000000a1")
 	at := time.Date(2026, 12, 20, 3, 0, 0, 0, time.UTC)
 	m := &paymentAdminModule{duplicates: payment.RefundDuplicatePage{Records: []payment.RefundDuplicateRecord{{
 		ID: id, RefundID: refund, OrderNo: "O1", Amount: 50, Currency: "USD", ExternalRefundID: "re_2", FoundAt: at,

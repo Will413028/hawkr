@@ -56,9 +56,9 @@ func mustUUID(t *testing.T) uuid.UUID {
 	return uuid.NewV7()
 }
 
-func insertCheckout(t *testing.T, ctx context.Context, conn db.DBTX, buyerID ids.BuyerID, key string) uuid.UUID {
+func insertCheckout(t *testing.T, ctx context.Context, conn db.DBTX, buyerID ids.BuyerID, key string) ids.CheckoutID {
 	t.Helper()
-	id := mustUUID(t)
+	id := ids.From[ids.CheckoutID](mustUUID(t))
 	h := sha256.Sum256([]byte(key))
 	now := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	if _, err := conn.Exec(ctx,
@@ -70,7 +70,7 @@ func insertCheckout(t *testing.T, ctx context.Context, conn db.DBTX, buyerID ids
 	return id
 }
 
-func insertCatalogOrder(ctx context.Context, conn db.DBTX, id, checkoutID uuid.UUID, orderNo string) error {
+func insertCatalogOrder(ctx context.Context, conn db.DBTX, id uuid.UUID, checkoutID ids.CheckoutID, orderNo string) error {
 	now := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	_, err := conn.Exec(ctx, `
 		INSERT INTO ordering.orders (

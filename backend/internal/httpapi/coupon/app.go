@@ -7,7 +7,6 @@ import (
 	"log/slog"
 	"slices"
 	"time"
-	"uuid"
 
 	"connectrpc.com/connect"
 
@@ -28,10 +27,10 @@ type Module interface {
 	ListVouchers(ctx context.Context, in coupon.VoucherListInput) (coupon.VoucherPage, error)
 	ListClaimable(ctx context.Context, in coupon.ClaimableInput) (coupon.CampaignPage, error)
 	GetVoucher(ctx context.Context, buyerID ids.BuyerID, id ids.VoucherID) (coupon.VoucherView, error)
-	Claim(ctx context.Context, campaignID uuid.UUID, buyerID ids.BuyerID, members coupon.MemberStores) (coupon.ClaimResult, error)
+	Claim(ctx context.Context, campaignID ids.CampaignID, buyerID ids.BuyerID, members coupon.MemberStores) (coupon.ClaimResult, error)
 	CreateCampaign(ctx context.Context, in coupon.CreateCampaignInput) (coupon.Campaign, error)
 	ListSellerCampaigns(ctx context.Context, in coupon.SellerListInput) (coupon.SellerCampaignPage, error)
-	GetSellerCampaign(ctx context.Context, storeID ids.StoreID, id uuid.UUID) (coupon.CampaignDetail, error)
+	GetSellerCampaign(ctx context.Context, storeID ids.StoreID, id ids.CampaignID) (coupon.CampaignDetail, error)
 	EndCampaign(ctx context.Context, in coupon.EndCampaignInput) (coupon.EndCampaignResult, error)
 }
 
@@ -157,26 +156,48 @@ func (h *App) requireCustomers(ctx context.Context, storeID ids.StoreID, raw []s
 	return nil
 }
 
-type cursor struct {
-	At time.Time `json:"a"`
-	ID uuid.UUID `json:"i"`
+type voucherCursor struct {
+	At time.Time     `json:"a"`
+	ID ids.VoucherID `json:"i"`
 }
 
-func (c cursor) Valid() bool { return c.ID != (uuid.UUID{}) && !c.At.IsZero() }
+func (c voucherCursor) Valid() bool { return !c.ID.IsZero() && !c.At.IsZero() }
 
-func decodeCursor(scope, token string) (*coupon.Cursor, error) {
-	c, err := rpc.ValidCursor[cursor](scope, token)
+func decodeVoucherCursor(scope, token string) (*coupon.VoucherCursor, error) {
+	c, err := rpc.ValidCursor[voucherCursor](scope, token)
 	if err != nil || c == nil {
 		return nil, err
 	}
-	return &coupon.Cursor{At: c.At, ID: c.ID}, nil
+	return &coupon.VoucherCursor{At: c.At, ID: c.ID}, nil
 }
 
-func nextToken(scope string, next *coupon.Cursor) string {
+func nextVoucherToken(scope string, next *coupon.VoucherCursor) string {
 	if next == nil {
 		return ""
 	}
-	return rpc.TokenFor(scope, cursor{At: next.At, ID: next.ID})
+	return rpc.TokenFor(scope, voucherCursor{At: next.At, ID: next.ID})
+}
+
+type campaignCursor struct {
+	At time.Time      `json:"a"`
+	ID ids.CampaignID `json:"i"`
+}
+
+func (c campaignCursor) Valid() bool { return !c.ID.IsZero() && !c.At.IsZero() }
+
+func decodeCampaignCursor(scope, token string) (*coupon.CampaignCursor, error) {
+	c, err := rpc.ValidCursor[campaignCursor](scope, token)
+	if err != nil || c == nil {
+		return nil, err
+	}
+	return &coupon.CampaignCursor{At: c.At, ID: c.ID}, nil
+}
+
+func nextCampaignToken(scope string, next *coupon.CampaignCursor) string {
+	if next == nil {
+		return ""
+	}
+	return rpc.TokenFor(scope, campaignCursor{At: next.At, ID: next.ID})
 }
 
 func pageSize(n int32) (int32, error) {
@@ -264,7 +285,7 @@ func (h *App) ListMyVouchers(ctx context.Context, req *connect.Request[pb.ListMy
 		return nil, err
 	}
 	scope := rpc.FilterScope(procedure, in.BuyerID.String(), fmt.Sprint(statusKeys), checkoutKey)
-	if in.After, err = decodeCursor(scope, msg.GetPageToken()); err != nil {
+	if in.After, err = decodeVoucherCursor(scope, msg.GetPageToken()); err != nil {
 		return nil, err
 	}
 	if in.Checkout != nil {
@@ -285,11 +306,11 @@ func (h *App) ListMyVouchers(ctx context.Context, req *connect.Request[pb.ListMy
 		}
 		out = append(out, voucher)
 	}
-	return connect.NewResponse(&pb.ListMyVouchersResponse{Vouchers: out, NextPageToken: nextToken(scope, page.Next)}), nil
+	return connect.NewResponse(&pb.ListMyVouchersResponse{Vouchers: out, NextPageToken: nextVoucherToken(scope, page.Next)}), nil
 }
 
 func (h *App) ClaimCoupon(ctx context.Context, req *connect.Request[pb.ClaimCouponRequest]) (*connect.Response[pb.ClaimCouponResponse], error) {
-	id, err := rpc.ParseUUID("campaign_id", req.Msg.GetCampaignId())
+	id, err := rpc.ParseEntityUUID[ids.CampaignID]("campaign_id", req.Msg.GetCampaignId())
 	if err != nil {
 		return nil, err
 	}
@@ -400,7 +421,7 @@ func (h *App) ListCampaigns(ctx context.Context, req *connect.Request[pb.ListCam
 	storeCard := h.sellerResponseStoreCard(ctx, st)
 	in.StoreID = st.StoreID
 	scope := rpc.FilterScope(procedure, st.StoreID.String(), statusKey)
-	if in.After, err = decodeCursor(scope, msg.GetPageToken()); err != nil {
+	if in.After, err = decodeCampaignCursor(scope, msg.GetPageToken()); err != nil {
 		return nil, err
 	}
 	page, err := h.module.ListSellerCampaigns(ctx, in)
@@ -414,12 +435,12 @@ func (h *App) ListCampaigns(ctx context.Context, req *connect.Request[pb.ListCam
 		}
 	}
 	return connect.NewResponse(&pb.ListCampaignsResponse{
-		Campaigns: out, NextPageToken: nextToken(scope, page.Next), MaxActiveCampaigns: page.MaxActive, ActiveCampaigns: page.CurrentActive,
+		Campaigns: out, NextPageToken: nextCampaignToken(scope, page.Next), MaxActiveCampaigns: page.MaxActive, ActiveCampaigns: page.CurrentActive,
 	}), nil
 }
 
 func (h *App) GetCampaign(ctx context.Context, req *connect.Request[pb.GetCampaignRequest]) (*connect.Response[pb.GetCampaignResponse], error) {
-	id, err := rpc.ParseUUID("campaign_id", req.Msg.GetCampaignId())
+	id, err := rpc.ParseEntityUUID[ids.CampaignID]("campaign_id", req.Msg.GetCampaignId())
 	if err != nil {
 		return nil, err
 	}
@@ -447,7 +468,7 @@ func (h *App) GetCampaign(ctx context.Context, req *connect.Request[pb.GetCampai
 }
 
 func (h *App) EndCampaign(ctx context.Context, req *connect.Request[pb.EndCampaignRequest]) (*connect.Response[pb.EndCampaignResponse], error) {
-	id, err := rpc.ParseUUID("campaign_id", req.Msg.GetCampaignId())
+	id, err := rpc.ParseEntityUUID[ids.CampaignID]("campaign_id", req.Msg.GetCampaignId())
 	if err != nil {
 		return nil, err
 	}

@@ -74,7 +74,7 @@ FOR UPDATE OF t
 `
 
 type LockTargetAccountsByBuyerRow struct {
-	CampaignID uuid.UUID
+	CampaignID ids.CampaignID
 	StoreID    *ids.StoreID
 }
 
@@ -111,7 +111,7 @@ type VoidAvailableVouchersByBuyerParams struct {
 
 type VoidAvailableVouchersByBuyerRow struct {
 	ID         ids.VoucherID
-	CampaignID uuid.UUID
+	CampaignID ids.CampaignID
 }
 
 func (q *Queries) VoidAvailableVouchersByBuyer(ctx context.Context, arg VoidAvailableVouchersByBuyerParams) ([]VoidAvailableVouchersByBuyerRow, error) {

@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
-	"uuid"
 )
 
 type ShippingShippingProfile struct {
@@ -24,7 +23,7 @@ type ShippingShippingProfile struct {
 }
 
 type ShippingShippingRate struct {
-	ZoneID                uuid.UUID
+	ZoneID                ids.ShippingZoneID
 	OptionID              ids.ShippingOptionID
 	Kind                  string
 	Amount                int64
@@ -36,7 +35,7 @@ type ShippingShippingRate struct {
 }
 
 type ShippingShippingZone struct {
-	ZoneID        uuid.UUID
+	ZoneID        ids.ShippingZoneID
 	ProfileID     ids.ShippingProfileID
 	Position      int32
 	Name          string
@@ -44,7 +43,7 @@ type ShippingShippingZone struct {
 }
 
 type ShippingShippingZoneMember struct {
-	ZoneID             uuid.UUID
+	ZoneID             ids.ShippingZoneID
 	RegionCode         string
 	AdministrativeArea string
 	Locality           string

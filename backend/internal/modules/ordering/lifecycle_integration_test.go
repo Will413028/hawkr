@@ -556,7 +556,7 @@ func TestStep4PaymentChangedSuccessMismatchPaidIdempotencyAndCancelledRefund(t *
 	f.setNow(ordA.PaymentDueAt.Add(-25 * time.Minute))
 
 	if err := publishInTx(ctx, f.d, f.bus, payment.PaymentChanged{
-		PaymentID: uuid.NewV7(),
+		PaymentID: ids.New[ids.PaymentID](uuid.NewV7),
 		Status:    payment.PaymentSucceeded, PaidAt: new(f.now),
 		Orders: []payment.PaymentOrderReceivable{
 			{OrderNo: ordA.OrderNo, Amount: ordA.PayableAmount, Currency: "TWD"},
@@ -570,7 +570,7 @@ func TestStep4PaymentChangedSuccessMismatchPaidIdempotencyAndCancelledRefund(t *
 	}
 
 	if err := publishInTx(ctx, f.d, f.bus, payment.PaymentChanged{
-		PaymentID: uuid.NewV7(),
+		PaymentID: ids.New[ids.PaymentID](uuid.NewV7),
 		Status:    payment.PaymentSucceeded, PaidAt: new(f.now),
 		Orders: []payment.PaymentOrderReceivable{{OrderNo: ordA.OrderNo, Amount: ordA.PayableAmount, Currency: "TWD"}},
 	}); err != nil {
@@ -584,7 +584,7 @@ func TestStep4PaymentChangedSuccessMismatchPaidIdempotencyAndCancelledRefund(t *
 		t.Fatal(err)
 	}
 	if err := publishInTx(ctx, f.d, f.bus, payment.PaymentChanged{
-		PaymentID: uuid.NewV7(),
+		PaymentID: ids.New[ids.PaymentID](uuid.NewV7),
 		Status:    payment.PaymentSucceeded, PaidAt: new(f.now),
 		Orders: []payment.PaymentOrderReceivable{{OrderNo: ordB.OrderNo, Amount: ordB.PayableAmount, Currency: "TWD"}},
 	}); err != nil {
@@ -603,7 +603,7 @@ func TestStep4PaymentChangedSuccessMismatchPaidIdempotencyAndCancelledRefund(t *
 type mismatchedPayment struct {
 	paid, mismatched CreatedOrder
 	buyerID          ids.BuyerID
-	paymentID        uuid.UUID
+	paymentID        ids.PaymentID
 }
 
 func payTwoStoresWithOneMismatch(t *testing.T, f *lifecycleFixture, key string) mismatchedPayment {

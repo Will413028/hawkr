@@ -47,10 +47,10 @@ type PaymentClosedStore struct {
 }
 
 type PaymentDispute struct {
-	ID                   uuid.UUID
+	ID                   ids.DisputeID
 	Provider             string
 	ExternalDisputeID    string
-	PaymentID            uuid.UUID
+	PaymentID            ids.PaymentID
 	ExternalPaymentID    string
 	Status               string
 	OpenedAt             time.Time
@@ -68,23 +68,23 @@ type PaymentDispute struct {
 }
 
 type PaymentDisputeDeduction struct {
-	DisputeID      uuid.UUID
-	PaymentOrderID uuid.UUID
+	DisputeID      ids.DisputeID
+	PaymentOrderID ids.PaymentOrderID
 	Closed         bool
 	AwaitingRecord bool
 	Amount         int64
 }
 
 type PaymentDisputeOrder struct {
-	DisputeID        uuid.UUID
-	PaymentOrderID   uuid.UUID
+	DisputeID        ids.DisputeID
+	PaymentOrderID   ids.PaymentOrderID
 	Weight           int64
 	SettlementAmount *int64
 	AssignedBy       *ids.AdminID
 }
 
 type PaymentDisputeState struct {
-	DisputeID       uuid.UUID
+	DisputeID       ids.DisputeID
 	Effective       bool
 	Outcome         string
 	AwaitingRecord  bool
@@ -93,8 +93,8 @@ type PaymentDisputeState struct {
 }
 
 type PaymentEarningsEntry struct {
-	ID             uuid.UUID
-	PaymentOrderID uuid.UUID
+	ID             ids.EarningsEntryID
+	PaymentOrderID ids.PaymentOrderID
 	StoreID        ids.StoreID
 	SourceKind     string
 	SourceID       uuid.UUID
@@ -109,15 +109,15 @@ type PaymentEarningsEntry struct {
 }
 
 type PaymentEarningsMismatch struct {
-	PaymentOrderID uuid.UUID
+	PaymentOrderID ids.PaymentOrderID
 	Recorded       int64
 	Expected       int64
 	FoundAt        time.Time
 }
 
 type PaymentExternalPayout struct {
-	ID             uuid.UUID
-	PaymentOrderID uuid.UUID
+	ID             ids.ExternalPayoutID
+	PaymentOrderID ids.PaymentOrderID
 	Amount         int64
 	Currency       string
 	TransferredOn  time.Time
@@ -127,10 +127,10 @@ type PaymentExternalPayout struct {
 }
 
 type PaymentMovement struct {
-	ID                   uuid.UUID
-	PaymentOrderID       uuid.UUID
+	ID                   ids.MovementID
+	PaymentOrderID       ids.PaymentOrderID
 	Kind                 string
-	TargetMovementID     *uuid.UUID
+	TargetMovementID     *ids.MovementID
 	Amount               int64
 	Currency             string
 	DestinationAccountID *string
@@ -147,7 +147,7 @@ type PaymentMovement struct {
 }
 
 type PaymentOrderEntitlement struct {
-	PaymentOrderID   uuid.UUID
+	PaymentOrderID   ids.PaymentOrderID
 	FactsKnown       bool
 	AwaitingRecord   bool
 	Conservative     int64
@@ -156,7 +156,7 @@ type PaymentOrderEntitlement struct {
 }
 
 type PaymentPayment struct {
-	ID                  uuid.UUID
+	ID                  ids.PaymentID
 	BuyerID             ids.BuyerID
 	Amount              int64
 	Currency            string
@@ -179,8 +179,8 @@ type PaymentPayment struct {
 }
 
 type PaymentPaymentAttempt struct {
-	ID                uuid.UUID
-	PaymentID         uuid.UUID
+	ID                ids.PaymentAttemptID
+	PaymentID         ids.PaymentID
 	Provider          string
 	ExternalPaymentID *string
 	CalledAt          *time.Time
@@ -193,8 +193,8 @@ type PaymentPaymentAttempt struct {
 }
 
 type PaymentPaymentOrder struct {
-	ID                  uuid.UUID
-	PaymentID           uuid.UUID
+	ID                  ids.PaymentOrderID
+	PaymentID           ids.PaymentID
 	OrderNo             string
 	StoreID             ids.StoreID
 	Amount              int64
@@ -210,8 +210,8 @@ type PaymentPaymentOrder struct {
 }
 
 type PaymentRefund struct {
-	ID              uuid.UUID
-	PaymentOrderID  uuid.UUID
+	ID              ids.RefundID
+	PaymentOrderID  ids.PaymentOrderID
 	RequestKey      string
 	Amount          int64
 	Currency        string
@@ -223,8 +223,8 @@ type PaymentRefund struct {
 }
 
 type PaymentRefundAttempt struct {
-	ID                  uuid.UUID
-	RefundID            uuid.UUID
+	ID                  ids.RefundAttemptID
+	RefundID            ids.RefundID
 	ExternalRefundID    *string
 	CalledAt            *time.Time
 	LookupFailures      int32
@@ -238,29 +238,29 @@ type PaymentRefundAttempt struct {
 }
 
 type PaymentRefundClosure struct {
-	ID            uuid.UUID
-	RefundID      uuid.UUID
+	ID            ids.RefundClosureID
+	RefundID      ids.RefundID
 	Kind          string
 	AdminID       ids.AdminID
 	Reason        *string
 	Reference     *string
-	DisputeID     *uuid.UUID
+	DisputeID     *ids.DisputeID
 	TransferredOn *time.Time
 	CreatedAt     time.Time
 	VoidedAt      *time.Time
 }
 
 type PaymentRefundCurrentAttempt struct {
-	RefundID         uuid.UUID
-	AttemptID        uuid.UUID
+	RefundID         ids.RefundID
+	AttemptID        ids.RefundAttemptID
 	ExternalRefundID *string
 	FailureReason    *string
 }
 
 type PaymentRefundDeduction struct {
-	ID               uuid.UUID
-	PaymentOrderID   uuid.UUID
-	PaymentID        uuid.UUID
+	ID               ids.RefundID
+	PaymentOrderID   ids.PaymentOrderID
+	PaymentID        ids.PaymentID
 	Amount           int64
 	Status           string
 	SettlementAmount *int64
@@ -269,16 +269,16 @@ type PaymentRefundDeduction struct {
 }
 
 type PaymentRefundDuplicate struct {
-	ID         uuid.UUID
-	RefundID   uuid.UUID
-	AttemptID  uuid.UUID
+	ID         ids.RefundDuplicateID
+	RefundID   ids.RefundID
+	AttemptID  ids.RefundAttemptID
 	FoundAt    time.Time
 	Resolution *string
 	ResolvedAt *time.Time
 }
 
 type PaymentSettleQueue struct {
-	PaymentOrderID uuid.UUID
+	PaymentOrderID ids.PaymentOrderID
 	Seq            int64
 	DueAt          time.Time
 	ClaimedUntil   *time.Time

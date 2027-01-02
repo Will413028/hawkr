@@ -83,30 +83,30 @@ func (f *fakeNames) StoreNames(_ context.Context, list []ids.StoreID) (map[ids.S
 }
 
 type fakeMismatches struct {
-	found map[uuid.UUID]payment.EarningsMismatch
-	calls [][]uuid.UUID
+	found map[ids.PaymentOrderID]payment.EarningsMismatch
+	calls [][]ids.PaymentOrderID
 }
 
-func (f *fakeMismatches) EarningsMismatchAmounts(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]payment.EarningsMismatch, error) {
+func (f *fakeMismatches) EarningsMismatchAmounts(_ context.Context, ids []ids.PaymentOrderID) (map[ids.PaymentOrderID]payment.EarningsMismatch, error) {
 	f.calls = append(f.calls, slices.Clone(ids))
 	return f.found, nil
 }
 
 func TestEarningsMismatchItemsCarryTheRecordedAndExpectedAmounts(t *testing.T) {
-	found, gone := uuid.NewV7(), uuid.NewV7()
+	found, gone := ids.New[ids.PaymentOrderID](uuid.NewV7), ids.New[ids.PaymentOrderID](uuid.NewV7)
 	store := idfixture.Store(1)
 	found1, found2 := "PO-1", "PO-2"
 	f := &fakeLister{items: []rq.Item{
 		{Kind: rq.PaymentEarningsMismatch, ItemID: found.String(), StoreID: &store, OrderNo: &found1, Start: now, Due: now.Add(24 * time.Hour)},
 		{Kind: rq.PaymentEarningsMismatch, ItemID: gone.String(), StoreID: &store, OrderNo: &found2, Start: now, Due: now.Add(25 * time.Hour)},
 	}}
-	mismatches := &fakeMismatches{found: map[uuid.UUID]payment.EarningsMismatch{found: {Recorded: 90, Expected: -10, Currency: "TWD"}}}
+	mismatches := &fakeMismatches{found: map[ids.PaymentOrderID]payment.EarningsMismatch{found: {Recorded: 90, Expected: -10, Currency: "TWD"}}}
 	h := NewAdmin(f, &fakeNames{}, mismatches, func() time.Time { return now })
 	resp, err := list(t, h, asOwner, &adminpb.ListReviewQueueRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(mismatches.calls) != 1 || !slices.Equal(mismatches.calls[0], []uuid.UUID{found, gone}) {
+	if len(mismatches.calls) != 1 || !slices.Equal(mismatches.calls[0], []ids.PaymentOrderID{found, gone}) {
 		t.Fatalf("查詢=%v", mismatches.calls)
 	}
 	first, second := resp.Items[0].GetPaymentEarningsMismatch(), resp.Items[1].GetPaymentEarningsMismatch()

@@ -3,15 +3,15 @@ package grouppaid
 import (
 	"context"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
-func Publish(ctx context.Context, d *db.DB, bus *events.Bus, checkoutID uuid.UUID, paidAt time.Time) error {
+func Publish(ctx context.Context, d *db.DB, bus *events.Bus, checkoutID ids.CheckoutID, paidAt time.Time) error {
 	q := store.New(d.Conn(ctx))
 	checkout, err := q.LockCheckout(ctx, checkoutID)
 	if err != nil {

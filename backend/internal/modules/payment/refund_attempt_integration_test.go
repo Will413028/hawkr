@@ -11,10 +11,11 @@ import (
 	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-func (f *chargeFixture) attemptSettlements(t *testing.T, refundID uuid.UUID) string {
+func (f *chargeFixture) attemptSettlements(t *testing.T, refundID ids.RefundID) string {
 	t.Helper()
 	return f.text(t, "SELECT string_agg(COALESCE(settlement_amount::text, '-'), ',' ORDER BY created_at, id) FROM payment.refund_attempts WHERE refund_id = $1", refundID)
 }

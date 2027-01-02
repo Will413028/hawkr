@@ -5,6 +5,7 @@ import (
 	"math"
 	"strconv"
 	"time"
+	"uuid"
 
 	"connectrpc.com/connect"
 	moneypb "google.golang.org/genproto/googleapis/type/money"
@@ -17,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -113,7 +115,7 @@ func (h *App) ListMyEarningsEntries(ctx context.Context, req *connect.Request[pb
 		return nil, err
 	}
 	scope := rpc.PageScope(sellerv1connect.SellerAppServiceListMyEarningsEntriesProcedure, s.StoreID)
-	after, err := rpc.ValidCursor[payment.TimeCursor](scope, req.Msg.GetPageToken())
+	after, err := rpc.ValidCursor[payment.TimeCursor[ids.EarningsEntryID]](scope, req.Msg.GetPageToken())
 	if err != nil {
 		return nil, err
 	}
@@ -158,7 +160,7 @@ func (h *App) ListMyPayoutTransfers(ctx context.Context, req *connect.Request[pb
 		return nil, err
 	}
 	scope := rpc.PageScope(sellerv1connect.SellerAppServiceListMyPayoutTransfersProcedure, s.StoreID)
-	after, err := rpc.ValidCursor[payment.TimeCursor](scope, req.Msg.GetPageToken())
+	after, err := rpc.ValidCursor[payment.TimeCursor[uuid.UUID]](scope, req.Msg.GetPageToken())
 	if err != nil {
 		return nil, err
 	}

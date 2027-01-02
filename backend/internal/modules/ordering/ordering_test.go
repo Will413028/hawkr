@@ -118,10 +118,10 @@ func (stubPayments) ReleaseOrderSettlement(context.Context, string) (payment.Set
 func (stubPayments) RefundsByRequestKeys(context.Context, []string) ([]payment.PaymentRefund, error) {
 	return nil, nil
 }
-func (stubPayments) RefundByID(context.Context, uuid.UUID) (payment.PaymentRefund, error) {
+func (stubPayments) RefundByID(context.Context, ids.RefundID) (payment.PaymentRefund, error) {
 	return payment.PaymentRefund{}, nil
 }
-func (stubPayments) WaiveRefund(context.Context, adminaudit.Actor, uuid.UUID, string) error {
+func (stubPayments) WaiveRefund(context.Context, adminaudit.Actor, ids.RefundID, string) error {
 	return nil
 }
 func (stubPayments) CloseOrderPayment(context.Context, string) (bool, error) { return true, nil }

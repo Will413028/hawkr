@@ -76,7 +76,7 @@ type EarningsFactTargetsRow struct {
 	OccurredAt     time.Time
 }
 
-func (q *Queries) EarningsFactTargets(ctx context.Context, paymentID uuid.UUID) ([]EarningsFactTargetsRow, error) {
+func (q *Queries) EarningsFactTargets(ctx context.Context, paymentID ids.PaymentID) ([]EarningsFactTargetsRow, error) {
 	rows, err := q.db.Query(ctx, earningsFactTargets, paymentID)
 	if err != nil {
 		return nil, err
@@ -117,7 +117,7 @@ WHERE m.payment_order_id = ANY($1::uuid[])
 `
 
 type EarningsMismatchAmountsRow struct {
-	PaymentOrderID uuid.UUID
+	PaymentOrderID ids.PaymentOrderID
 	Recorded       int64
 	Expected       int64
 	Currency       string
@@ -167,7 +167,7 @@ ORDER BY o.id
 `
 
 type EarningsPlatformTargetsRow struct {
-	PaymentOrderID uuid.UUID
+	PaymentOrderID ids.PaymentOrderID
 	StoreID        ids.StoreID
 	Currency       string
 	Net            int64
@@ -175,7 +175,7 @@ type EarningsPlatformTargetsRow struct {
 	Cleared        bool
 }
 
-func (q *Queries) EarningsPlatformTargets(ctx context.Context, paymentID uuid.UUID) ([]EarningsPlatformTargetsRow, error) {
+func (q *Queries) EarningsPlatformTargets(ctx context.Context, paymentID ids.PaymentID) ([]EarningsPlatformTargetsRow, error) {
 	rows, err := q.db.Query(ctx, earningsPlatformTargets, paymentID)
 	if err != nil {
 		return nil, err
@@ -208,8 +208,8 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 `
 
 type InsertEarningsEntryParams struct {
-	ID             uuid.UUID
-	PaymentOrderID uuid.UUID
+	ID             ids.EarningsEntryID
+	PaymentOrderID ids.PaymentOrderID
 	StoreID        ids.StoreID
 	SourceKind     string
 	SourceID       uuid.UUID
@@ -374,8 +374,8 @@ type SellerOrderSettlementParams struct {
 }
 
 type SellerOrderSettlementRow struct {
-	ID                  uuid.UUID
-	PaymentID           uuid.UUID
+	ID                  ids.PaymentOrderID
+	PaymentID           ids.PaymentID
 	Amount              int64
 	Currency            string
 	SettlementCurrency  *string
@@ -485,7 +485,7 @@ type StoreEarningsEntriesParams struct {
 }
 
 type StoreEarningsEntriesRow struct {
-	ID            uuid.UUID
+	ID            ids.EarningsEntryID
 	SourceKind    string
 	EntryKind     string
 	OrderNo       string

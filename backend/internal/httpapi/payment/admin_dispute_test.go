@@ -13,6 +13,7 @@ import (
 	paymentpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/payment/v1"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -25,7 +26,7 @@ const (
 func disputeOrders(n int, allocated bool) []payment.DisputeOrder {
 	out := make([]payment.DisputeOrder, n)
 	for i := range out {
-		out[i] = payment.DisputeOrder{PaymentOrderID: uuid.NewV7(), OrderNo: "O" + string(rune('A'+i)), StoreID: idfixture.Store(int64(7 + i)), OrderAmount: 100, Currency: "USD", Allocated: allocated}
+		out[i] = payment.DisputeOrder{PaymentOrderID: ids.New[ids.PaymentOrderID](uuid.NewV7), OrderNo: "O" + string(rune('A'+i)), StoreID: idfixture.Store(int64(7 + i)), OrderAmount: 100, Currency: "USD", Allocated: allocated}
 		if allocated {
 			debit := int64(30)
 			out[i].Debited, out[i].Deduction = &debit, 30
@@ -37,7 +38,7 @@ func disputeOrders(n int, allocated bool) []payment.DisputeOrder {
 func TestListDisputesOffersOnlyTheActionsTheDisputeAccepts(t *testing.T) {
 	now := time.Date(2026, 12, 24, 0, 0, 0, 0, time.UTC)
 	row := func(outcome payment.DisputeOutcome, allocation payment.DisputeAllocation, orders int, absorbed, superseded bool) payment.DisputeRecord {
-		r := payment.DisputeRecord{ID: uuid.NewV7(), Outcome: outcome, Allocation: allocation, OpenedAt: now, Orders: disputeOrders(orders, true), Superseded: superseded, SettlementCurrency: "USD"}
+		r := payment.DisputeRecord{ID: ids.New[ids.DisputeID](uuid.NewV7), Outcome: outcome, Allocation: allocation, OpenedAt: now, Orders: disputeOrders(orders, true), Superseded: superseded, SettlementCurrency: "USD"}
 		if absorbed {
 			r.PlatformAbsorbedAt = &now
 		}
@@ -80,7 +81,7 @@ func TestListDisputesMapsEveryFieldAndOnlyShowsWhatIsCharged(t *testing.T) {
 	closed := opened.Add(time.Hour)
 	amount, debited := int64(50), int64(45)
 	base := payment.DisputeRecord{
-		ID: uuid.NewV7(), PaymentID: uuid.NewV7(), ExternalDisputeID: "dp_1", Outcome: payment.DisputeOutcomeLost, OpenedAt: opened, ClosedAt: &closed,
+		ID: ids.New[ids.DisputeID](uuid.NewV7), PaymentID: ids.New[ids.PaymentID](uuid.NewV7), ExternalDisputeID: "dp_1", Outcome: payment.DisputeOutcomeLost, OpenedAt: opened, ClosedAt: &closed,
 		Amount: &amount, Currency: "USD", Debited: &debited, SettlementCurrency: "USD", Allocation: payment.DisputeAllocationManual,
 		NeedsAssignment: true, Orders: disputeOrders(1, true),
 	}
@@ -93,7 +94,7 @@ func TestListDisputesMapsEveryFieldAndOnlyShowsWhatIsCharged(t *testing.T) {
 	unallocated.Orders = disputeOrders(1, false)
 	unreadable := base
 	unreadable.DebitUnreadable, unreadable.DebitBlocked = true, true
-	next := payment.RecordCursor{ID: uuid.NewV7()}
+	next := payment.RecordCursor[ids.DisputeID]{ID: ids.New[ids.DisputeID](uuid.NewV7)}
 	m := &paymentAdminModule{disputes: payment.DisputeRecordPage{Records: []payment.DisputeRecord{base, won, absorbed, closedRow, superseded, unallocated, unreadable}, Next: &next}}
 	got, err := NewAdmin(m).ListPaymentDisputes(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListPaymentDisputesRequest{OrderNo: "O1", NeedsAssignmentOnly: true, PageSize: 6}))
 	if err != nil {
@@ -118,7 +119,7 @@ func TestListDisputesMapsEveryFieldAndOnlyShowsWhatIsCharged(t *testing.T) {
 	if !blocked.GetDebitBlocked() || blocked.GetDebitedAmount() != nil || blocked.GetOrders()[0].GetDeduction() != nil || d.GetDebitBlocked() {
 		t.Errorf("扣款讀不出來要標記且不帶過期金額：%v", blocked)
 	}
-	only := uuid.NewV7()
+	only := ids.New[ids.DisputeID](uuid.NewV7)
 	if _, err := NewAdmin(m).ListPaymentDisputes(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListPaymentDisputesRequest{DisputeId: only.String()})); err != nil {
 		t.Fatal(err)
 	}
@@ -126,8 +127,8 @@ func TestListDisputesMapsEveryFieldAndOnlyShowsWhatIsCharged(t *testing.T) {
 		t.Fatalf("dispute_id 沒帶到 %+v", m.disputeFilter)
 	}
 	after, err := NewAdmin(m).ListPaymentDisputes(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListPaymentDisputesRequest{OrderNo: "O1", NeedsAssignmentOnly: true, PageToken: got.Msg.GetNextPageToken()}))
-	if err != nil || after == nil || m.gotAfter == nil || m.gotAfter.ID != next.ID {
-		t.Fatalf("下一頁 cursor=%v err=%v", m.gotAfter, err)
+	if err != nil || after == nil || m.gotDisputeAfter == nil || m.gotDisputeAfter.ID != next.ID {
+		t.Fatalf("下一頁 cursor=%v err=%v", m.gotDisputeAfter, err)
 	}
 	if _, err := NewAdmin(m).ListPaymentDisputes(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListPaymentDisputesRequest{PageToken: got.Msg.GetNextPageToken()})); err == nil {
 		t.Fatal("換了篩選條件的 token 要拒絕")
@@ -137,7 +138,7 @@ func TestListDisputesMapsEveryFieldAndOnlyShowsWhatIsCharged(t *testing.T) {
 func TestDisputeWriteHandlersPassTheInputAndTheCallingAdmin(t *testing.T) {
 	m := &paymentAdminModule{}
 	h := NewAdmin(m)
-	id, order := uuid.NewV7(), uuid.NewV7()
+	id, order := ids.New[ids.DisputeID](uuid.NewV7), ids.New[ids.PaymentOrderID](uuid.NewV7)
 	ctx := adminCtx(idfixture.Admin(77))
 	if _, err := h.AssignPaymentDispute(ctx, connect.NewRequest(&adminpb.AssignPaymentDisputeRequest{DisputeId: id.String(), PaymentOrderId: order.String(), Reason: "指定"})); err != nil {
 		t.Fatal(err)

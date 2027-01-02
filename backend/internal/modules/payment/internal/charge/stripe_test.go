@@ -23,6 +23,7 @@ import (
 
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/stripe"
 )
 
@@ -184,7 +185,7 @@ func withID(obj map[string]any, id string) map[string]any {
 func stripeCalls(a *Stripe) map[string]func(context.Context) error {
 	return map[string]func(context.Context) error{
 		"CreatePayment": func(ctx context.Context) error {
-			_, err := a.CreatePayment(ctx, CreateInput{Currency: "TWD", PaymentID: uuid.NewV4(), OrderNos: []string{"order_A"}, Amount: 10000, TransferGroup: "group_A", IdempotencyKey: stripeTestAttemptID})
+			_, err := a.CreatePayment(ctx, CreateInput{Currency: "TWD", PaymentID: ids.New[ids.PaymentID](uuid.NewV4), OrderNos: []string{"order_A"}, Amount: 10000, TransferGroup: "group_A", IdempotencyKey: stripeTestAttemptID})
 			return err
 		},
 		"CreateRefund": func(ctx context.Context) error {
@@ -413,7 +414,7 @@ func TestStripeEveryOutboundCallCarriesADeadline(t *testing.T) {
 func TestStripeCreatePaymentSendsTWDInStripeMinorUnitsGroupMetadataAndKey(t *testing.T) {
 	pi := loadFixture(t, "payment_intent_confirmed_expanded")
 	rig := newStripeRig(t, fixed(pi))
-	pid := uuid.NewV4()
+	pid := ids.New[ids.PaymentID](uuid.NewV4)
 	snap, err := rig.adapter.CreatePayment(t.Context(), CreateInput{Currency: "TWD", PaymentID: pid, OrderNos: []string{"order_A", "order_B"}, Amount: 100, Description: "desc", TransferGroup: "group_A", IdempotencyKey: stripeTestAttemptID})
 	if err != nil {
 		t.Fatal(err)

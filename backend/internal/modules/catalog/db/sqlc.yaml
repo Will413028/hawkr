@@ -159,10 +159,23 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "SkuID"
+          - column: "catalog.stock_movements.operation_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "StockOperationID"
           - column: "catalog.stock_movements.sku_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "SkuID"
+          - column: "catalog.stock_operations.deduct_operation_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "StockOperationID"
+              pointer: true
+          - column: "catalog.stock_operations.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "StockOperationID"
           - column: "catalog.stock_operations.store_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"

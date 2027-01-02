@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"time"
 
-	"uuid"
-
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/model"
@@ -65,7 +63,7 @@ func lateOutcomeOf(row model.PaymentStatus, snap State) lateOutcome {
 	return lateRecord
 }
 
-func newPaymentParams(id uuid.UUID, buyerID ids.BuyerID, orders []Order, provider string, now time.Time) store.InsertPaymentParams {
+func newPaymentParams(id ids.PaymentID, buyerID ids.BuyerID, orders []Order, provider string, now time.Time) store.InsertPaymentParams {
 	return store.InsertPaymentParams{ID: id, BuyerID: buyerID, Amount: totalOf(orders), Currency: orders[0].Currency, Provider: provider, Description: paymentDescription(orders[0]), Now: now}
 }
 
@@ -123,7 +121,7 @@ func (s *Service) applyLate(ctx context.Context, q *store.Queries, locked store.
 
 func ptr[T any](v T) *T { return &v }
 
-func (s *Service) CancelAttempt(ctx context.Context, attemptID uuid.UUID) error {
+func (s *Service) CancelAttempt(ctx context.Context, attemptID ids.PaymentAttemptID) error {
 	if err := s.requireProvider(ctx); err != nil {
 		return err
 	}
@@ -156,7 +154,7 @@ func (s *Service) CancelAttempt(ctx context.Context, attemptID uuid.UUID) error 
 	})
 }
 
-func (s *Service) ExcessPaid(ctx context.Context, afterID uuid.UUID, limit int32) ([]model.ExcessPaid, error) {
+func (s *Service) ExcessPaid(ctx context.Context, afterID ids.PaymentAttemptID, limit int32) ([]model.ExcessPaid, error) {
 	rows, err := store.New(s.d.DB.Conn(ctx)).ExcessPaidAttempts(ctx, store.ExcessPaidAttemptsParams{AfterID: afterID, Batch: limit})
 	if err != nil {
 		return nil, err

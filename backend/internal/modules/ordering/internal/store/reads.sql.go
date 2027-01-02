@@ -117,7 +117,7 @@ type GetAfterSaleEvidenceOwnerRow struct {
 	StoreID ids.StoreID
 }
 
-func (q *Queries) GetAfterSaleEvidenceOwner(ctx context.Context, id uuid.UUID) (GetAfterSaleEvidenceOwnerRow, error) {
+func (q *Queries) GetAfterSaleEvidenceOwner(ctx context.Context, id ids.AfterSaleEvidenceID) (GetAfterSaleEvidenceOwnerRow, error) {
 	row := q.db.QueryRow(ctx, getAfterSaleEvidenceOwner, id)
 	var i GetAfterSaleEvidenceOwnerRow
 	err := row.Scan(
@@ -132,8 +132,8 @@ func (q *Queries) GetAfterSaleEvidenceOwner(ctx context.Context, id uuid.UUID) (
 const getAfterSaleOrder = `-- name: GetAfterSaleOrder :one
 SELECT o.order_no, o.id AS order_id, o.buyer_id, o.store_id
 FROM ordering.orders o
-WHERE o.id = (SELECT r.order_id FROM ordering.return_requests r WHERE r.id = $1
-    UNION ALL SELECT n.order_id FROM ordering.not_received_reports n WHERE n.id = $1)
+WHERE o.id = (SELECT r.order_id FROM ordering.return_requests r WHERE r.id = $1::uuid
+    UNION ALL SELECT n.order_id FROM ordering.not_received_reports n WHERE n.id = $1::uuid)
 `
 
 type GetAfterSaleOrderRow struct {
@@ -495,7 +495,7 @@ type ListBuyerAfterSalePageParams struct {
 }
 
 type ListBuyerAfterSalePageRow struct {
-	ID        uuid.UUID
+	ID        ids.AfterSaleCaseID
 	OrderID   ids.OrderID
 	CreatedAt time.Time
 }
@@ -785,7 +785,7 @@ ORDER BY e.id ASC
 
 type ListOrderAfterSaleEvidenceRow struct {
 	AfterSaleID uuid.UUID
-	ID          uuid.UUID
+	ID          ids.AfterSaleEvidenceID
 	AssetID     ids.AssetID
 	Role        string
 }
@@ -863,7 +863,7 @@ ORDER BY order_id ASC, reported_at ASC, id ASC
 
 type ListOrderNotReceivedReportsRow struct {
 	OrderID       ids.OrderID
-	ID            uuid.UUID
+	ID            ids.NotReceivedReportID
 	Status        string
 	ReasonCode    *string
 	Description   *string
@@ -922,7 +922,7 @@ ORDER BY order_id ASC, requested_at ASC, id ASC
 
 type ListOrderReturnRequestsRow struct {
 	OrderID                  ids.OrderID
-	ID                       uuid.UUID
+	ID                       ids.ReturnRequestID
 	Status                   string
 	ReasonCode               string
 	Description              *string
@@ -1015,7 +1015,7 @@ ORDER BY order_id ASC, created_at ASC, id ASC
 
 type ListOrderSellerRefundsRow struct {
 	OrderID   ids.OrderID
-	ID        uuid.UUID
+	ID        ids.SellerRefundID
 	Amount    int64
 	Reason    string
 	CreatedAt time.Time
@@ -1218,7 +1218,7 @@ type ListStoreAfterSalePageParams struct {
 }
 
 type ListStoreAfterSalePageRow struct {
-	ID        uuid.UUID
+	ID        ids.AfterSaleCaseID
 	OrderID   ids.OrderID
 	CreatedAt time.Time
 }

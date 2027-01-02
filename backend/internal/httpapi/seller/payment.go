@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"time"
+	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -46,8 +47,8 @@ type Payments interface {
 	OrderEarnings(ctx context.Context, storeID ids.StoreID, orderNo string) (payment.OrderEarnings, error)
 	StoreBalances(ctx context.Context, storeID ids.StoreID) (payment.StoreBalances, error)
 	EarningsSummary(ctx context.Context, storeID ids.StoreID, month payment.EarningsMonth) ([]payment.CurrencySummary, error)
-	EarningsEntries(ctx context.Context, storeID ids.StoreID, pageSize int32, after *payment.TimeCursor) (payment.EarningsEntryPage, error)
-	PayoutTransfers(ctx context.Context, storeID ids.StoreID, pageSize int32, after *payment.TimeCursor) (payment.PayoutTransferPage, error)
+	EarningsEntries(ctx context.Context, storeID ids.StoreID, pageSize int32, after *payment.TimeCursor[ids.EarningsEntryID]) (payment.EarningsEntryPage, error)
+	PayoutTransfers(ctx context.Context, storeID ids.StoreID, pageSize int32, after *payment.TimeCursor[uuid.UUID]) (payment.PayoutTransferPage, error)
 	CreatePayoutViewSession(ctx context.Context, storeID ids.StoreID, runtimes []payment.EmbeddedRuntime) (payment.StripeEmbeddedSession, error)
 }
 

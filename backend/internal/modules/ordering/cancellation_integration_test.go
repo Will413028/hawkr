@@ -174,7 +174,7 @@ func TestStep10BuyerCancelsAPaidOrderRestoringStockAndVoucherWithOneRefund(t *te
 	if err := json.Unmarshal(refunds[0], &args); err != nil {
 		t.Fatal(err)
 	}
-	var cancellationID uuid.UUID
+	var cancellationID ids.CancellationID
 	if err := f.d.Pool().QueryRow(ctx, `SELECT id FROM ordering.cancellations WHERE order_id = $1`, o.ID).Scan(&cancellationID); err != nil {
 		t.Fatal(err)
 	}
@@ -430,7 +430,7 @@ func TestStep10PaymentArrivingAfterTheBuyerCancelledShowsTheRefund(t *testing.T)
 		t.Fatalf("refund without a payment = %+v", r)
 	}
 
-	paymentID := uuid.NewV7()
+	paymentID := ids.New[ids.PaymentID](uuid.NewV7)
 	if err := publishInTx(ctx, f.d, f.bus, payment.PaymentChanged{
 		PaymentID: paymentID, Status: payment.PaymentSucceeded, PaidAt: new(f.now),
 		Orders: []payment.PaymentOrderReceivable{{OrderNo: ord.OrderNo, Amount: ord.PayableAmount, Currency: "TWD"}},

@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -32,7 +33,7 @@ type ClaimSettleParams struct {
 }
 
 type ClaimSettleRow struct {
-	PaymentOrderID uuid.UUID
+	PaymentOrderID ids.PaymentOrderID
 	Seq            int64
 	Attempts       int32
 }
@@ -71,7 +72,7 @@ type FailSettleParams struct {
 	DueAt          time.Time
 	LastError      *string
 	FailedAt       *time.Time
-	PaymentOrderID uuid.UUID
+	PaymentOrderID ids.PaymentOrderID
 	Seq            int64
 	ClaimToken     uuid.UUID
 }
@@ -96,7 +97,7 @@ DELETE FROM payment.settle_queue WHERE payment_order_id = $1 AND seq = $2 AND cl
 `
 
 type FinishSettleParams struct {
-	PaymentOrderID uuid.UUID
+	PaymentOrderID ids.PaymentOrderID
 	Seq            int64
 	ClaimToken     uuid.UUID
 }
@@ -119,7 +120,7 @@ WHERE id = $2 AND released_at IS NOT NULL
 
 type MarkSettleErroredParams struct {
 	Now time.Time
-	ID  uuid.UUID
+	ID  ids.PaymentOrderID
 }
 
 func (q *Queries) MarkSettleErrored(ctx context.Context, arg MarkSettleErroredParams) error {
@@ -135,7 +136,7 @@ WHERE payment_order_id = $3 AND claim_token = $4::uuid
 type RearmSettleParams struct {
 	DueAt          time.Time
 	Attempts       int32
-	PaymentOrderID uuid.UUID
+	PaymentOrderID ids.PaymentOrderID
 	ClaimToken     uuid.UUID
 }
 
@@ -210,7 +211,7 @@ WHERE payment_order_id = $1 AND claim_token = $2::uuid
 `
 
 type StartSettleParams struct {
-	PaymentOrderID uuid.UUID
+	PaymentOrderID ids.PaymentOrderID
 	ClaimToken     uuid.UUID
 }
 

@@ -31,7 +31,7 @@ func schemaColumns(t *testing.T) []string {
 			for _, c := range idcolumns.ParseColumns(string(raw)) {
 				found = append(found, c.Name)
 			}
-			for name := range idcolumns.ViewColumns {
+			for _, name := range idcolumns.ViewColumnNames() {
 				if strings.Contains(string(raw), "CREATE VIEW "+name[:strings.LastIndex(name, ".")]+" AS") {
 					found = append(found, name)
 				}
@@ -44,30 +44,35 @@ func schemaColumns(t *testing.T) []string {
 
 func TestEverySchemaUUIDColumnIsClassified(t *testing.T) {
 	t.Parallel()
-	for _, problem := range idcolumns.Problems(schemaColumns(t), idcolumns.Columns, idcolumns.Exceptions, idcolumns.ViewColumns) {
+	for _, problem := range idcolumns.Problems(schemaColumns(t), idcolumns.Columns, idcolumns.Exceptions, idcolumns.ViewColumns, idcolumns.UnionViewColumns) {
 		t.Error(problem)
 	}
 }
 
 func TestProblemsReportsEveryKindOfGap(t *testing.T) {
 	t.Parallel()
-	found := []string{"a.t.id", "a.t.owner", "a.v.id"}
-	columns := map[string]string{"a.t.id": "SkuID"}
+	found := []string{"a.t.id", "a.t.owner", "a.u.id", "a.v.id"}
+	columns := map[string]string{"a.t.id": "SkuID", "a.u.id": "StoreID"}
 	exceptions := map[string]string{"a.t.owner": "多型"}
 	views := map[string]string{"a.v.id": "a.t.id"}
-	if got := idcolumns.Problems(found, columns, exceptions, views); len(got) != 0 {
+	unions := map[string][]string{"a.u.id": {"a.t.id"}}
+	if got := idcolumns.Problems(found, columns, exceptions, views, unions); len(got) != 0 {
 		t.Fatalf("完整的對照表回報 %v", got)
 	}
 	for name, c := range map[string]struct {
 		columns, exceptions, views map[string]string
+		unions                     map[string][]string
 		want                       string
 	}{
-		"拿掉一個欄位":      {map[string]string{}, exceptions, map[string]string{"a.v.id": "a.t.owner"}, "a.t.id 是 uuid 欄位"},
-		"列在兩張表":       {columns, map[string]string{"a.t.owner": "多型", "a.t.id": "重複"}, views, "a.t.id 同時列在兩張表"},
-		"欄位已不存在":      {map[string]string{"a.t.id": "SkuID", "a.t.gone": "SkuID"}, exceptions, views, "列了 a.t.gone"},
-		"view 來源沒有分類": {columns, exceptions, map[string]string{"a.v.id": "a.t.missing"}, "來源 a.t.missing"},
+		"拿掉一個欄位":      {map[string]string{"a.u.id": "StoreID"}, exceptions, map[string]string{"a.v.id": "a.t.owner"}, unions, "a.t.id 是 uuid 欄位"},
+		"列在兩張表":       {columns, map[string]string{"a.t.owner": "多型", "a.t.id": "重複"}, views, unions, "a.t.id 同時列在兩張表"},
+		"欄位已不存在":      {map[string]string{"a.t.id": "SkuID", "a.u.id": "StoreID", "a.t.gone": "SkuID"}, exceptions, views, unions, "列了 a.t.gone"},
+		"view 來源沒有分類": {columns, exceptions, map[string]string{"a.v.id": "a.t.missing"}, unions, "來源 a.t.missing"},
+		"聯集欄位沒有自己的種類": {map[string]string{"a.t.id": "SkuID"}, exceptions, views, unions, "a.u.id 有自己的種類"},
+		"聯集沒有來源":      {columns, exceptions, views, map[string][]string{"a.u.id": nil}, "a.u.id 沒有列來源"},
+		"聯集來源沒有分類":    {columns, exceptions, views, map[string][]string{"a.u.id": {"a.t.owner"}}, "來源 a.t.owner"},
 	} {
-		got := idcolumns.Problems(found, c.columns, c.exceptions, c.views)
+		got := idcolumns.Problems(found, c.columns, c.exceptions, c.views, c.unions)
 		if !slices.ContainsFunc(got, func(p string) bool { return strings.Contains(p, c.want) }) {
 			t.Errorf("%s：%v 沒有提到 %q", name, got, c.want)
 		}
@@ -149,6 +154,30 @@ func TestSqlcOverridesMatchTheTable(t *testing.T) {
 	}
 }
 
+func TestOverrideTakesNullabilityOfAUnionViewColumnFromItsSources(t *testing.T) {
+	t.Parallel()
+	config := []byte("        overrides:\n")
+	found := []idcolumns.Column{{Name: "a.u.id"}}
+	columns := map[string]string{"a.u.id": "SkuID"}
+	unions := map[string][]string{"a.u.id": {"a.t.id", "a.t.maybe"}}
+	for _, c := range []struct {
+		maybeNotNull bool
+		pointer      bool
+	}{{true, false}, {false, true}} {
+		sources := map[string]idcolumns.Column{"a.t.id": {NotNull: true}, "a.t.maybe": {NotNull: c.maybeNotNull}}
+		got, err := idcolumns.Override(config, found, columns, nil, unions, []string{"SkuID"}, sources)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(got), "pointer: true") != c.pointer {
+			t.Errorf("來源 NotNull=%v：\n%s", c.maybeNotNull, got)
+		}
+	}
+	if _, err := idcolumns.Override(config, found, columns, nil, unions, []string{"SkuID"}, nil); err == nil {
+		t.Error("找不到來源欄位卻沒有回錯誤")
+	}
+}
+
 func TestOverrideReplacesOnlyColumnEntries(t *testing.T) {
 	t.Parallel()
 	config := []byte("    gen:\n      go:\n        overrides:\n          - column: \"a.t.old\"\n            go_type: string\n          - db_type: \"uuid\"\n            go_type: x\n        out: o\n")
@@ -157,7 +186,7 @@ func TestOverrideReplacesOnlyColumnEntries(t *testing.T) {
 		{Name: "a.t.refs", Array: true}, {Name: "a.t.other", NotNull: true},
 	}
 	columns := map[string]string{"a.t.id": "SkuID", "a.t.kept": "SkuID", "a.t.maybe": "SkuID", "a.t.refs": "SkuID", "a.t.other": "StoreID"}
-	got, err := idcolumns.Override(config, found, columns, nil, []string{"SkuID"}, nil)
+	got, err := idcolumns.Override(config, found, columns, nil, nil, []string{"SkuID"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

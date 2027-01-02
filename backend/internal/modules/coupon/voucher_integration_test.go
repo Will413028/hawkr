@@ -95,7 +95,7 @@ func TestClaimChecksTargetEligibility(t *testing.T) {
 	f.claim(des, buyer1)
 	_, err = f.m.Claim(context.Background(), des.ID, buyer3, f.facts(buyer3))
 	wantReason(t, err, coupon.ReasonCampaignNotFound)
-	_, missing := f.m.Claim(context.Background(), uuid.New(), buyer3, f.facts(buyer3))
+	_, missing := f.m.Claim(context.Background(), ids.New[ids.CampaignID](uuid.New), buyer3, f.facts(buyer3))
 	if err == nil || missing == nil || err.Error() != missing.Error() {
 		t.Fatalf("指定名單外要和不存在相同：%v，不存在是 %v", err, missing)
 	}

@@ -47,7 +47,7 @@ func (s *Service) EarningsSummary(ctx context.Context, storeID ids.StoreID, mont
 	return out, nil
 }
 
-func keysetStart(size int32, after *model.TimeCursor) (int32, *time.Time, *uuid.UUID, error) {
+func keysetStart[I comparable](size int32, after *model.TimeCursor[I]) (int32, *time.Time, *I, error) {
 	size, err := pagination.PageSize(size, model.DefaultRecordPageSize, model.MaxRecordPageSize)
 	if err != nil {
 		return 0, nil, nil, err
@@ -59,13 +59,13 @@ func keysetStart(size int32, after *model.TimeCursor) (int32, *time.Time, *uuid.
 	return size, &at, &id, nil
 }
 
-func (s *Service) EarningsEntries(ctx context.Context, storeID ids.StoreID, pageSize int32, after *model.TimeCursor) (model.EarningsEntryPage, error) {
+func (s *Service) EarningsEntries(ctx context.Context, storeID ids.StoreID, pageSize int32, after *model.TimeCursor[ids.EarningsEntryID]) (model.EarningsEntryPage, error) {
 	size, beforeTime, beforeID, err := keysetStart(pageSize, after)
 	if err != nil {
 		return model.EarningsEntryPage{}, err
 	}
 	rows, err := store.New(s.d.DB.Conn(ctx)).StoreEarningsEntries(ctx, store.StoreEarningsEntriesParams{
-		StoreID: storeID.UUID(), BeforeTime: beforeTime, BeforeID: beforeID, MaxRows: size + 1,
+		StoreID: storeID.UUID(), BeforeTime: beforeTime, BeforeID: ids.UUIDPtr(beforeID), MaxRows: size + 1,
 	})
 	if err != nil {
 		return model.EarningsEntryPage{}, fmt.Errorf("charge：讀店家收入明細：%w", err)
@@ -74,7 +74,7 @@ func (s *Service) EarningsEntries(ctx context.Context, storeID ids.StoreID, page
 	if len(rows) > int(size) {
 		rows = rows[:size]
 		last := rows[len(rows)-1]
-		out.Next = &model.TimeCursor{At: last.CreatedAt, ID: last.ID}
+		out.Next = &model.TimeCursor[ids.EarningsEntryID]{At: last.CreatedAt, ID: last.ID}
 	}
 	out.Entries = make([]model.EarningsEntry, len(rows))
 	for i, r := range rows {
@@ -87,7 +87,7 @@ func (s *Service) EarningsEntries(ctx context.Context, storeID ids.StoreID, page
 	return out, nil
 }
 
-func (s *Service) PayoutTransfers(ctx context.Context, storeID ids.StoreID, pageSize int32, after *model.TimeCursor) (model.PayoutTransferPage, error) {
+func (s *Service) PayoutTransfers(ctx context.Context, storeID ids.StoreID, pageSize int32, after *model.TimeCursor[uuid.UUID]) (model.PayoutTransferPage, error) {
 	size, beforeTime, beforeID, err := keysetStart(pageSize, after)
 	if err != nil {
 		return model.PayoutTransferPage{}, err
@@ -102,7 +102,7 @@ func (s *Service) PayoutTransfers(ctx context.Context, storeID ids.StoreID, page
 	if len(rows) > int(size) {
 		rows = rows[:size]
 		last := rows[len(rows)-1]
-		out.Next = &model.TimeCursor{At: last.HappenedAt, ID: last.ID}
+		out.Next = &model.TimeCursor[uuid.UUID]{At: last.HappenedAt, ID: last.ID}
 	}
 	out.Transfers = make([]model.PayoutTransfer, len(rows))
 	for i, r := range rows {

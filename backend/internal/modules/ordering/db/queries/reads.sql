@@ -227,8 +227,8 @@ WHERE e.id = @id;
 -- name: GetAfterSaleOrder :one
 SELECT o.order_no, o.id AS order_id, o.buyer_id, o.store_id
 FROM ordering.orders o
-WHERE o.id = (SELECT r.order_id FROM ordering.return_requests r WHERE r.id = @id
-    UNION ALL SELECT n.order_id FROM ordering.not_received_reports n WHERE n.id = @id);
+WHERE o.id = (SELECT r.order_id FROM ordering.return_requests r WHERE r.id = @id::uuid
+    UNION ALL SELECT n.order_id FROM ordering.not_received_reports n WHERE n.id = @id::uuid);
 
 -- name: ListBuyerAfterSalePage :many
 SELECT a.id, a.order_id, a.created_at

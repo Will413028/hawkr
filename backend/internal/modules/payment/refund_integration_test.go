@@ -11,13 +11,13 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-	"uuid"
 
 	"github.com/riverqueue/river"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/paymenttest"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -33,11 +33,11 @@ func (f *chargeFixture) createRefund(t *testing.T, orderNo, key string, amount i
 	return r
 }
 
-func (f *chargeFixture) runRefund(id uuid.UUID, final bool) error {
+func (f *chargeFixture) runRefund(id ids.RefundID, final bool) error {
 	return f.module.RefundPayment(context.Background(), id, final)
 }
 
-func (f *chargeFixture) syncRefund(t *testing.T, ctx context.Context, id uuid.UUID) bool {
+func (f *chargeFixture) syncRefund(t *testing.T, ctx context.Context, id ids.RefundID) bool {
 	t.Helper()
 	again, err := f.module.SyncPaymentRefund(ctx, id)
 	must(t, err)
@@ -65,7 +65,7 @@ func TestCreateRefundWritesThePendingRowAndTheJobEnforcesTheCapAndIsIdempotentBy
 	if r.Status != RefundPending || r.Amount != 40 || r.OrderNo != "RF-1" || r.Auto {
 		t.Fatalf("退款=%+v", r)
 	}
-	if ids := f.jobIDs(t, kindRefundCreate, "refund_id"); len(ids) != 1 || ids[0] != r.ID {
+	if ids := f.jobIDs(t, kindRefundCreate, "refund_id"); len(ids) != 1 || ids[0] != r.ID.UUID() {
 		t.Fatalf("job=%v", ids)
 	}
 	f.jobs.mu.Lock()
@@ -453,7 +453,7 @@ func TestARefundEventOnlyQueuesASyncThatRereadsTheProviderAndMarksTheEventProces
 	must(t, f.fake.SetRefundState(ext, ChargeRefundSucceeded, ""))
 	f.clearJobs()
 	f.receive(t, "evt-re-1", ext+"|failed")
-	if ids := f.jobIDs(t, kindRefundSync, "refund_id"); len(ids) != 1 || ids[0] != r.ID {
+	if ids := f.jobIDs(t, kindRefundSync, "refund_id"); len(ids) != 1 || ids[0] != r.ID.UUID() {
 		t.Fatalf("同步 job=%v", ids)
 	}
 	if f.refundText(t, "status", r.ID) != "REFUNDING" {
@@ -531,9 +531,9 @@ func TestTheSweepRequeuesIdleCallableAndRefundingRefundsButNotAnomalyOrFinalOnes
 	f.now = f.now.Add(time.Hour)
 	_, _, err = f.module.SweepPayments(ctx)
 	must(t, err)
-	got := map[uuid.UUID]bool{}
+	got := map[ids.RefundID]bool{}
 	for _, id := range f.jobIDs(t, kindRefundCreate, "refund_id") {
-		got[id] = true
+		got[ids.From[ids.RefundID](id)] = true
 	}
 	if len(got) != 1 || !got[pending] {
 		t.Fatalf("補排的退款 job=%v", got)
@@ -549,7 +549,7 @@ func TestTheSweepRequeuesIdleCallableAndRefundingRefundsButNotAnomalyOrFinalOnes
 	f.now = f.now.Add(time.Hour)
 	_, _, err = f.module.SweepPayments(ctx)
 	must(t, err)
-	if ids := f.jobIDs(t, kindRefundSync, "refund_id"); len(ids) != 1 || ids[0] != r.ID {
+	if ids := f.jobIDs(t, kindRefundSync, "refund_id"); len(ids) != 1 || ids[0] != r.ID.UUID() {
 		t.Fatalf("閒置的 REFUNDING 沒有補排同步：%v", ids)
 	}
 	ext := f.refundText(t, "external_refund_id", r.ID)
@@ -560,7 +560,7 @@ func TestTheSweepRequeuesIdleCallableAndRefundingRefundsButNotAnomalyOrFinalOnes
 	f.now = f.now.Add(5 * time.Minute)
 	_, _, err = f.module.SweepPayments(ctx)
 	must(t, err)
-	if ids := f.jobIDs(t, kindRefundSync, "refund_id"); len(ids) != 1 || ids[0] != r.ID {
+	if ids := f.jobIDs(t, kindRefundSync, "refund_id"); len(ids) != 1 || ids[0] != r.ID.UUID() {
 		t.Fatalf("有舊的未處理退款事件的退款沒有補排同步：%v", ids)
 	}
 }
@@ -581,9 +581,9 @@ func TestResolvingARefundStageAnomalyChecksTheProviderEvidenceAndHandsBackToTheS
 		t.Fatalf("前置：%s", f.refundText(t, "status", r.ID))
 	}
 	ext := f.fake.RefundIDs()[0]
-	err := f.module.ResolveAnomaly(ctx, f.admin(), AnomalyRefund, f.refundAttemptID(t, r.ID), AnomalySucceeded, ResolutionProviderExecutedNotRecorded, "核對 provider 之後確認已執行", "re_typo")
+	err := f.module.ResolveAnomaly(ctx, f.admin(), AnomalyRefund, f.refundAttemptID(t, r.ID).UUID(), AnomalySucceeded, ResolutionProviderExecutedNotRecorded, "核對 provider 之後確認已執行", "re_typo")
 	wantKind(t, err, apperr.KindFailedPrecondition, "亂貼的 ID")
-	err = f.module.ResolveAnomaly(ctx, f.admin(), AnomalyRefund, f.refundAttemptID(t, r.ID), AnomalySucceeded, ResolutionProviderExecutedNotRecorded, "核對 provider 之後確認已執行", ext)
+	err = f.module.ResolveAnomaly(ctx, f.admin(), AnomalyRefund, f.refundAttemptID(t, r.ID).UUID(), AnomalySucceeded, ResolutionProviderExecutedNotRecorded, "核對 provider 之後確認已執行", ext)
 	wantKind(t, err, apperr.KindFailedPrecondition, "金額不符")
 	if f.refundText(t, "status", r.ID) != "ANOMALY" || f.auditCount(t) != 0 {
 		t.Fatalf("被擋下的結案改動了列：%s", f.refundText(t, "status", r.ID))
@@ -592,14 +592,14 @@ func TestResolvingARefundStageAnomalyChecksTheProviderEvidenceAndHandsBackToTheS
 	f.release(t, "RZ-1")
 	f.clearJobs()
 	f.exec(t, "DELETE FROM payment.settle_queue")
-	must(t, f.module.ResolveAnomaly(ctx, f.admin(), AnomalyRefund, f.refundAttemptID(t, r.ID), AnomalySucceeded, ResolutionProviderExecutedNotRecorded, "核對 provider 之後確認已執行", ext))
+	must(t, f.module.ResolveAnomaly(ctx, f.admin(), AnomalyRefund, f.refundAttemptID(t, r.ID).UUID(), AnomalySucceeded, ResolutionProviderExecutedNotRecorded, "核對 provider 之後確認已執行", ext))
 	if n := f.count(t, "SELECT count(*) FROM payment.settle_queue"); n != 1 {
 		t.Fatalf("人工結案成已接受之後對平佇列 %d 筆，預期同一個 transaction 排進 1 筆", n)
 	}
 	if f.refundText(t, "status", r.ID) != "REFUNDING" || f.refundText(t, "external_refund_id", r.ID) != ext || f.auditCount(t) != 1 {
 		t.Fatalf("相符之後：%s", f.refundText(t, "status", r.ID))
 	}
-	if ids := f.jobIDs(t, kindRefundSync, "refund_id"); len(ids) != 1 || ids[0] != r.ID {
+	if ids := f.jobIDs(t, kindRefundSync, "refund_id"); len(ids) != 1 || ids[0] != r.ID.UUID() {
 		t.Fatalf("同步 job=%v", ids)
 	}
 	f.syncRefund(t, ctx, r.ID)
@@ -610,7 +610,7 @@ func TestResolvingARefundStageAnomalyChecksTheProviderEvidenceAndHandsBackToTheS
 	f.paidPayment(t, "RZ-2", 100)
 	bad := f.createRefund(t, "RZ-2", "k", 100, false)
 	f.setRefundStatus(t, bad.ID, "ANOMALY")
-	must(t, f.module.ResolveAnomaly(ctx, f.admin(), AnomalyRefund, f.refundAttemptID(t, bad.ID), AnomalyFailed, ResolutionProviderNotExecuted, "核對 provider 之後確認沒有執行", ""))
+	must(t, f.module.ResolveAnomaly(ctx, f.admin(), AnomalyRefund, f.refundAttemptID(t, bad.ID).UUID(), AnomalyFailed, ResolutionProviderNotExecuted, "核對 provider 之後確認沒有執行", ""))
 	if f.refundText(t, "status", bad.ID) != "NEEDS_ACTION" || f.refundText(t, "failure_reason", bad.ID) != "admin_resolved" {
 		t.Fatalf("結案成失敗：%s", f.refundText(t, "status", bad.ID))
 	}
@@ -715,7 +715,7 @@ func TestARefundOfAPaymentOfAnotherProviderIsNeitherRoutedNorSynced(t *testing.T
 func TestResolvingARefundStageAnomalyFailsWhenThePaymentExternalIDChangedAfterTheEvidence(t *testing.T) {
 	t.Parallel()
 	var f *chargeFixture
-	var paymentID uuid.UUID
+	var paymentID ids.PaymentID
 	f = setupChargeWith(t, func(fake *paymenttest.ChargeFake) ChargePort {
 		return &afterFindRefund{ChargePort: fake, after: func() {
 			f.exec(t, "UPDATE payment.payments SET external_payment_id = 'pi_changed' WHERE id = $1", paymentID)
@@ -732,7 +732,7 @@ func TestResolvingARefundStageAnomalyFailsWhenThePaymentExternalIDChangedAfterTh
 	must(t, f.runRefund(r.ID, false))
 	ext := f.fake.RefundIDs()[0]
 	must(t, f.fake.SetRefundAmount(ext, 100))
-	err := f.module.ResolveAnomaly(context.Background(), f.admin(), AnomalyRefund, f.refundAttemptID(t, r.ID), AnomalySucceeded, ResolutionProviderExecutedNotRecorded, "核對 provider 之後確認已執行", ext)
+	err := f.module.ResolveAnomaly(context.Background(), f.admin(), AnomalyRefund, f.refundAttemptID(t, r.ID).UUID(), AnomalySucceeded, ResolutionProviderExecutedNotRecorded, "核對 provider 之後確認已執行", ext)
 	wantKind(t, err, apperr.KindFailedPrecondition, "付款外部 ID 變了")
 	if f.refundText(t, "status", r.ID) != "ANOMALY" || f.auditCount(t) != 0 {
 		t.Fatalf("結案改動了列：%s", f.refundText(t, "status", r.ID))
@@ -898,7 +898,7 @@ func TestARefundLookupFailureIsNotPickedUpAgainByTheSweepWithinTheIdleTime(t *te
 	f.now = f.now.Add(time.Hour)
 	_, _, err = f.module.SweepPayments(context.Background())
 	must(t, err)
-	if ids := f.jobIDs(t, kindRefundCreate, "refund_id"); len(ids) != 1 || ids[0] != r.ID {
+	if ids := f.jobIDs(t, kindRefundCreate, "refund_id"); len(ids) != 1 || ids[0] != r.ID.UUID() {
 		t.Fatalf("閒置之後沒有補排：%v", ids)
 	}
 }
@@ -948,7 +948,7 @@ func TestRefundClosureStaysOpenUntilEveryRefundOfTheOrderSucceeded(t *testing.T)
 	}
 	first := f.createRefund(t, "RC-1", "rc-first", 10, false)
 	second := f.createRefund(t, "RC-1", "rc-second", 10, false)
-	succeed := func(id uuid.UUID, at time.Time) {
+	succeed := func(id ids.RefundID, at time.Time) {
 		f.setRefundStatus(t, id, "SUCCEEDED")
 		f.exec(t, "UPDATE payment.refunds SET status_changed_at = $2 WHERE id = $1", id, at)
 	}

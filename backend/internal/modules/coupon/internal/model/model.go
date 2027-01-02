@@ -76,7 +76,7 @@ const (
 )
 
 type Campaign struct {
-	ID                uuid.UUID
+	ID                ids.CampaignID
 	Title             string
 	DiscountType      DiscountType
 	DiscountAmount    int64
@@ -102,7 +102,7 @@ type Campaign struct {
 
 type Voucher struct {
 	ID         ids.VoucherID
-	CampaignID uuid.UUID
+	CampaignID ids.CampaignID
 	BuyerID    ids.BuyerID
 	Origin     Origin
 	Status     VoucherStatus
@@ -380,7 +380,7 @@ type VoucherExpiring struct {
 	OccurredAt    time.Time
 	BuyerID       ids.BuyerID
 	VoucherID     ids.VoucherID
-	CampaignID    uuid.UUID
+	CampaignID    ids.CampaignID
 	CampaignTitle string
 
 	ExpiresAt time.Time

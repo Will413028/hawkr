@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"slices"
-	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
@@ -42,13 +41,13 @@ func (s *Service) AdminRevealRecipient(ctx context.Context, actor adminaudit.Act
 	return out, nil
 }
 
-func (s *Service) AdminRevealReturnDetails(ctx context.Context, actor adminaudit.Actor, returnID uuid.UUID, grounds model.RevealGrounds) (model.RevealedReturn, error) {
+func (s *Service) AdminRevealReturnDetails(ctx context.Context, actor adminaudit.Actor, returnID ids.ReturnRequestID, grounds model.RevealGrounds) (model.RevealedReturn, error) {
 	if err := grounds.Validate(); err != nil {
 		return model.RevealedReturn{}, err
 	}
 	var out model.RevealedReturn
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
-		ref, err := s.q(ctx).GetAfterSaleOrder(ctx, returnID)
+		ref, err := s.q(ctx).GetAfterSaleOrder(ctx, returnID.UUID())
 		if errors.Is(err, pgx.ErrNoRows) {
 			return afterSaleNotFound(ctx)
 		}

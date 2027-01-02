@@ -31,22 +31,22 @@ type AdminModule interface {
 	RetryAccountCreate(ctx context.Context, actor payment.AdminActor, storeID ids.StoreID, acknowledgeNoProviderAccount bool) (payment.Account, error)
 	RetryAccountPurge(ctx context.Context, actor payment.AdminActor, storeID ids.StoreID) (payment.Account, error)
 	DeleteAccountMapping(ctx context.Context, actor payment.AdminActor, storeID ids.StoreID) error
-	ListPayments(ctx context.Context, f payment.PaymentFilter, after *payment.RecordCursor, size int32) (payment.PaymentRecordPage, error)
-	ListPaymentMovements(ctx context.Context, f payment.MovementFilter, after *payment.RecordCursor, size int32) (payment.MovementRecordPage, error)
+	ListPayments(ctx context.Context, f payment.PaymentFilter, after *payment.RecordCursor[ids.PaymentID], size int32) (payment.PaymentRecordPage, error)
+	ListPaymentMovements(ctx context.Context, f payment.MovementFilter, after *payment.RecordCursor[ids.MovementID], size int32) (payment.MovementRecordPage, error)
 	ListBlockedSettlements(ctx context.Context, f payment.BlockedSettlementFilter, after *payment.BlockedCursor, size int32) (payment.BlockedSettlementPage, error)
-	RetryOrderSettlement(ctx context.Context, actor payment.AdminActor, paymentOrderID uuid.UUID, note string) error
-	RecordExternalPayout(ctx context.Context, actor payment.AdminActor, paymentOrderID uuid.UUID, in payment.ExternalPayout) error
+	RetryOrderSettlement(ctx context.Context, actor payment.AdminActor, paymentOrderID ids.PaymentOrderID, note string) error
+	RecordExternalPayout(ctx context.Context, actor payment.AdminActor, paymentOrderID ids.PaymentOrderID, in payment.ExternalPayout) error
 	OrdersWaitingForAccount(ctx context.Context, storeID ids.StoreID) (int64, error)
-	ListPaymentRefunds(ctx context.Context, f payment.RefundFilter, after *payment.RecordCursor, size int32) (payment.RefundRecordPage, error)
+	ListPaymentRefunds(ctx context.Context, f payment.RefundFilter, after *payment.RecordCursor[ids.RefundID], size int32) (payment.RefundRecordPage, error)
 	ResolveAnomaly(ctx context.Context, actor payment.AdminActor, kind payment.AnomalyKind, id uuid.UUID, outcome payment.AnomalyOutcome, reason payment.AnomalyResolutionReason, note, evidence string) error
-	RetryRefund(ctx context.Context, actor payment.AdminActor, refundID uuid.UUID, confirmedAtProvider bool, note string) error
-	RecordExternalRefund(ctx context.Context, actor payment.AdminActor, refundID uuid.UUID, transferredOn time.Time, reference string) error
-	RecordDisputeRecovery(ctx context.Context, actor payment.AdminActor, refundID uuid.UUID, externalDisputeID string) error
-	ListPaymentRefundDuplicates(ctx context.Context, orderNo string, after *payment.RecordCursor, size int32) (payment.RefundDuplicatePage, error)
-	ResolveDuplicateRefund(ctx context.Context, actor payment.AdminActor, duplicateID uuid.UUID, resolution payment.DuplicateResolution, note string) error
-	ListDisputes(ctx context.Context, f payment.DisputeFilter, after *payment.RecordCursor, size int32) (payment.DisputeRecordPage, error)
-	AssignDispute(ctx context.Context, actor payment.AdminActor, disputeID, paymentOrderID uuid.UUID, reason string) error
-	SetDisputeAbsorbed(ctx context.Context, actor payment.AdminActor, disputeID uuid.UUID, absorbed bool, reason string) error
+	RetryRefund(ctx context.Context, actor payment.AdminActor, refundID ids.RefundID, confirmedAtProvider bool, note string) error
+	RecordExternalRefund(ctx context.Context, actor payment.AdminActor, refundID ids.RefundID, transferredOn time.Time, reference string) error
+	RecordDisputeRecovery(ctx context.Context, actor payment.AdminActor, refundID ids.RefundID, externalDisputeID string) error
+	ListPaymentRefundDuplicates(ctx context.Context, orderNo string, after *payment.RecordCursor[ids.RefundDuplicateID], size int32) (payment.RefundDuplicatePage, error)
+	ResolveDuplicateRefund(ctx context.Context, actor payment.AdminActor, duplicateID ids.RefundDuplicateID, resolution payment.DuplicateResolution, note string) error
+	ListDisputes(ctx context.Context, f payment.DisputeFilter, after *payment.RecordCursor[ids.DisputeID], size int32) (payment.DisputeRecordPage, error)
+	AssignDispute(ctx context.Context, actor payment.AdminActor, disputeID ids.DisputeID, paymentOrderID ids.PaymentOrderID, reason string) error
+	SetDisputeAbsorbed(ctx context.Context, actor payment.AdminActor, disputeID ids.DisputeID, absorbed bool, reason string) error
 }
 
 func actorFrom(ctx context.Context, procedure string) (payment.AdminActor, error) {
@@ -208,7 +208,7 @@ func toAdminPayment(r payment.PaymentRecord) (*adminpb.Payment, error) {
 	return out, nil
 }
 
-func ToAdminMovement(m payment.PaymentMovement, paymentID uuid.UUID, orderNo, externalID string) (*adminpb.PaymentMovement, error) {
+func ToAdminMovement(m payment.PaymentMovement, paymentID ids.PaymentID, orderNo, externalID string) (*adminpb.PaymentMovement, error) {
 	amounts := rpc.NewAmounts(m.Currency)
 	out := &adminpb.PaymentMovement{
 		Id: m.ID.String(), PaymentId: paymentID.String(), PaymentOrderId: m.PaymentOrderID.String(), OrderNo: orderNo, StoreId: m.StoreID.String(),
@@ -244,7 +244,7 @@ func ToAdminRefund(r payment.RefundRecord) (*adminpb.PaymentRefund, error) {
 		NeedsActionTime: optTimestamp(r.NeedsActionSince), RetryRequiresConfirmation: r.RetryRequiresConfirmation, HasOpenDispute: r.HasOpenDispute,
 		AvailableActions: refundActions(r),
 	}
-	if r.CurrentAttemptID != uuid.Nil() {
+	if !r.CurrentAttemptID.IsZero() {
 		out.CurrentAttemptId = r.CurrentAttemptID.String()
 	}
 	if err := amounts.Err(); err != nil {
@@ -268,8 +268,8 @@ func refundActions(r payment.RefundRecord) []adminpb.PaymentRefundAction {
 	return out
 }
 
-func pageCursor(scope, token string) (*payment.RecordCursor, error) {
-	return rpc.ValidCursor[payment.RecordCursor](scope, token)
+func pageCursor[I comparable](scope, token string) (*payment.RecordCursor[I], error) {
+	return rpc.ValidCursor[payment.RecordCursor[I]](scope, token)
 }
 
 func (h *Admin) ListPayments(ctx context.Context, req *connect.Request[adminpb.ListPaymentsRequest]) (*connect.Response[adminpb.ListPaymentsResponse], error) {
@@ -281,7 +281,7 @@ func (h *Admin) ListPayments(ctx context.Context, req *connect.Request[adminpb.L
 		}
 	}
 	scope := rpc.FilterScope(paymentv1connect.PaymentAdminServiceListPaymentsProcedure, string(f.Status), f.OrderNo)
-	after, err := pageCursor(scope, req.Msg.GetPageToken())
+	after, err := pageCursor[ids.PaymentID](scope, req.Msg.GetPageToken())
 	if err != nil {
 		return nil, err
 	}
@@ -316,7 +316,7 @@ func (h *Admin) ListPaymentMovements(ctx context.Context, req *connect.Request[a
 		}
 	}
 	scope := rpc.FilterScope(paymentv1connect.PaymentAdminServiceListPaymentMovementsProcedure, string(f.Status), string(f.Kind), f.OrderNo)
-	after, err := pageCursor(scope, req.Msg.GetPageToken())
+	after, err := pageCursor[ids.MovementID](scope, req.Msg.GetPageToken())
 	if err != nil {
 		return nil, err
 	}
@@ -390,7 +390,7 @@ func (h *Admin) RecordExternalSettlementPayout(ctx context.Context, req *connect
 	if on != nil {
 		in.TransferredOn = *on
 	}
-	id, actor, err := refundAction(ctx, req.Spec().Procedure, "payment_order_id", req.Msg.GetPaymentOrderId())
+	id, actor, err := refundAction[ids.PaymentOrderID](ctx, req.Spec().Procedure, "payment_order_id", req.Msg.GetPaymentOrderId())
 	if err != nil {
 		return nil, err
 	}
@@ -401,7 +401,7 @@ func (h *Admin) RecordExternalSettlementPayout(ctx context.Context, req *connect
 }
 
 func (h *Admin) RetryOrderSettlement(ctx context.Context, req *connect.Request[adminpb.RetryOrderSettlementRequest]) (*connect.Response[adminpb.RetryOrderSettlementResponse], error) {
-	id, err := rpc.ParseUUID("payment_order_id", req.Msg.GetPaymentOrderId())
+	id, err := rpc.ParseEntityUUID[ids.PaymentOrderID]("payment_order_id", req.Msg.GetPaymentOrderId())
 	if err != nil {
 		return nil, err
 	}
@@ -428,7 +428,7 @@ func (h *Admin) ListPaymentRefunds(ctx context.Context, req *connect.Request[adm
 		}
 	}
 	scope := rpc.FilterScope(paymentv1connect.PaymentAdminServiceListPaymentRefundsProcedure, string(f.Status), f.OrderNo, strconv.FormatBool(f.AnomalyOnly))
-	after, err := pageCursor(scope, req.Msg.GetPageToken())
+	after, err := pageCursor[ids.RefundID](scope, req.Msg.GetPageToken())
 	if err != nil {
 		return nil, err
 	}
@@ -500,10 +500,10 @@ func (h *Admin) ResolvePaymentAnomaly(ctx context.Context, req *connect.Request[
 
 var refundActionPaths = rpc.FieldPaths{"Note": "note", "Reference": "reference", "TransferredOn": "transferred_on", "DisputeID": "external_dispute_id", "Resolution": "resolution"}
 
-func refundAction(ctx context.Context, procedure, field, rawID string) (uuid.UUID, payment.AdminActor, error) {
-	id, err := rpc.ParseUUID(field, rawID)
+func refundAction[I any, P ids.Pointer[I]](ctx context.Context, procedure, field, rawID string) (I, payment.AdminActor, error) {
+	id, err := rpc.ParseEntityUUID[I, P](field, rawID)
 	if err != nil {
-		return uuid.Nil(), payment.AdminActor{}, err
+		return id, payment.AdminActor{}, err
 	}
 	actor, err := actorFrom(ctx, procedure)
 	return id, actor, err
@@ -514,7 +514,7 @@ func (h *Admin) RetryPaymentRefund(ctx context.Context, req *connect.Request[adm
 	if err != nil {
 		return nil, err
 	}
-	id, actor, err := refundAction(ctx, req.Spec().Procedure, "refund_id", req.Msg.GetRefundId())
+	id, actor, err := refundAction[ids.RefundID](ctx, req.Spec().Procedure, "refund_id", req.Msg.GetRefundId())
 	if err != nil {
 		return nil, err
 	}
@@ -532,7 +532,7 @@ func (h *Admin) RecordExternalPaymentRefund(ctx context.Context, req *connect.Re
 	if on == nil {
 		return nil, rpc.UserFieldError("transferred_on", text.PaymentTransferredOnRequired())
 	}
-	id, actor, err := refundAction(ctx, req.Spec().Procedure, "refund_id", req.Msg.GetRefundId())
+	id, actor, err := refundAction[ids.RefundID](ctx, req.Spec().Procedure, "refund_id", req.Msg.GetRefundId())
 	if err != nil {
 		return nil, err
 	}
@@ -543,7 +543,7 @@ func (h *Admin) RecordExternalPaymentRefund(ctx context.Context, req *connect.Re
 }
 
 func (h *Admin) RecordPaymentRefundDisputeRecovery(ctx context.Context, req *connect.Request[adminpb.RecordPaymentRefundDisputeRecoveryRequest]) (*connect.Response[adminpb.RecordPaymentRefundDisputeRecoveryResponse], error) {
-	id, actor, err := refundAction(ctx, req.Spec().Procedure, "refund_id", req.Msg.GetRefundId())
+	id, actor, err := refundAction[ids.RefundID](ctx, req.Spec().Procedure, "refund_id", req.Msg.GetRefundId())
 	if err != nil {
 		return nil, err
 	}
@@ -562,7 +562,7 @@ func (h *Admin) ResolvePaymentRefundDuplicate(ctx context.Context, req *connect.
 	if err != nil {
 		return nil, err
 	}
-	id, actor, err := refundAction(ctx, req.Spec().Procedure, "id", req.Msg.GetId())
+	id, actor, err := refundAction[ids.RefundDuplicateID](ctx, req.Spec().Procedure, "id", req.Msg.GetId())
 	if err != nil {
 		return nil, err
 	}
@@ -574,7 +574,7 @@ func (h *Admin) ResolvePaymentRefundDuplicate(ctx context.Context, req *connect.
 
 func (h *Admin) ListPaymentRefundDuplicates(ctx context.Context, req *connect.Request[adminpb.ListPaymentRefundDuplicatesRequest]) (*connect.Response[adminpb.ListPaymentRefundDuplicatesResponse], error) {
 	scope := rpc.FilterScope(paymentv1connect.PaymentAdminServiceListPaymentRefundDuplicatesProcedure, req.Msg.GetOrderNo())
-	after, err := pageCursor(scope, req.Msg.GetPageToken())
+	after, err := pageCursor[ids.RefundDuplicateID](scope, req.Msg.GetPageToken())
 	if err != nil {
 		return nil, err
 	}

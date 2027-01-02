@@ -60,15 +60,14 @@ func (m *paymentModule) EarningsSummary(_ context.Context, storeID ids.StoreID, 
 	return m.summaries, m.err
 }
 
-func (m *paymentModule) EarningsEntries(_ context.Context, storeID ids.StoreID, _ int32, after *payment.TimeCursor) (payment.EarningsEntryPage, error) {
+func (m *paymentModule) EarningsEntries(_ context.Context, storeID ids.StoreID, _ int32, after *payment.TimeCursor[ids.EarningsEntryID]) (payment.EarningsEntryPage, error) {
 	m.read(storeID)
 	m.after = after
 	return m.entries, m.err
 }
 
-func (m *paymentModule) PayoutTransfers(_ context.Context, storeID ids.StoreID, _ int32, after *payment.TimeCursor) (payment.PayoutTransferPage, error) {
+func (m *paymentModule) PayoutTransfers(_ context.Context, storeID ids.StoreID, _ int32, _ *payment.TimeCursor[uuid.UUID]) (payment.PayoutTransferPage, error) {
 	m.read(storeID)
-	m.after = after
 	return m.transfers, m.err
 }
 
@@ -238,13 +237,13 @@ func TestEarningsEntriesPageTokensBelongToTheirStoreAndList(t *testing.T) {
 	t.Parallel()
 	app, payments := ownershipFixture(t)
 	at := time.Date(2026, 12, 1, 3, 4, 5, 6000, time.UTC)
-	id := uuid.NewV7()
+	id := ids.New[ids.EarningsEntryID](uuid.NewV7)
 	payments.entries = payment.EarningsEntryPage{
 		Entries: []payment.EarningsEntry{
 			{ID: id, Source: payment.EarningsSourceCapture, Kind: "ORIGINAL", OrderNo: "A1", Currency: "TWD", Gross: 100, Fee: 3, Net: 97, OrderAmount: 100, OrderCurrency: "TWD", RecordedAt: at},
-			{ID: uuid.NewV7(), Source: "REFUND", Kind: "ADJUSTMENT", OrderNo: "A1", Currency: "TWD", Gross: -1, Net: -1, OrderAmount: 100, OrderCurrency: "TWD", RecordedAt: at},
+			{ID: ids.New[ids.EarningsEntryID](uuid.NewV7), Source: "REFUND", Kind: "ADJUSTMENT", OrderNo: "A1", Currency: "TWD", Gross: -1, Net: -1, OrderAmount: 100, OrderCurrency: "TWD", RecordedAt: at},
 		},
-		Next: &payment.TimeCursor{At: at, ID: id},
+		Next: &payment.TimeCursor[ids.EarningsEntryID]{At: at, ID: id},
 	}
 	list := func(storeID, token string) (*pb.ListMyEarningsEntriesResponse, error) {
 		got, err := app.ListMyEarningsEntries(declared(accountContext(idfixture.Account(7)), "ListMyEarningsEntries"), connect.NewRequest(&pb.ListMyEarningsEntriesRequest{StoreId: storeID, PageToken: token}))

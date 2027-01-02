@@ -66,7 +66,7 @@ WHERE a.attnum > 0 AND NOT a.attisdropped AND NOT c.relispartition
 		found = append(found, c.Name)
 	}
 	slices.Sort(found)
-	for _, problem := range idcolumns.Problems(slices.Compact(found), idcolumns.Columns, idcolumns.Exceptions, idcolumns.ViewColumns) {
+	for _, problem := range idcolumns.Problems(slices.Compact(found), idcolumns.Columns, idcolumns.Exceptions, idcolumns.ViewColumns, idcolumns.UnionViewColumns) {
 		t.Error(problem)
 	}
 	for _, declared := range parsedColumns(t, "schema.sql") {

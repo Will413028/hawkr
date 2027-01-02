@@ -236,7 +236,7 @@ func (f *purgeFixture) refundRecord(key string, status payment.PaymentRefundStat
 
 func (f *purgeFixture) sellerRefund(t *testing.T, orderID ids.OrderID, at time.Time) string {
 	t.Helper()
-	id := uuid.NewV7()
+	id := ids.New[ids.SellerRefundID](uuid.NewV7)
 	f.exec(t, `INSERT INTO ordering.seller_refunds (id, order_id, amount, reason, created_at) VALUES ($1, $2, 1, '補償', $3)`, id, orderID, at)
 	return model.SellerRefundKey(id)
 }
@@ -371,7 +371,7 @@ func TestPurgeIsBlockedByEveryUnfinishedMatter(t *testing.T) {
 	paymentInStatus := func(status payment.PaymentStatus) blocker {
 		return func(t *testing.T, o fulfillmentOrder) func() {
 			cancel(t, o, false)
-			p := payment.OrderPayment{ID: uuid.NewV7(), Status: status, Order: payment.PaymentOrderReceivable{OrderNo: o.No, Amount: o.Amount, Currency: "TWD"}}
+			p := payment.OrderPayment{ID: ids.New[ids.PaymentID](uuid.NewV7), Status: status, Order: payment.PaymentOrderReceivable{OrderNo: o.No, Amount: o.Amount, Currency: "TWD"}}
 			f.pay.payments[o.No] = p
 			return func() {
 				p.Status = payment.PaymentCanceled
@@ -418,7 +418,7 @@ func TestPurgeIsBlockedByEveryUnfinishedMatter(t *testing.T) {
 		"paid after cancellation without a refund": func(t *testing.T, o fulfillmentOrder) func() {
 			cancel(t, o, false)
 			paidAt := f.now.Add(time.Minute)
-			p := payment.OrderPayment{ID: uuid.NewV7(), Status: payment.PaymentSucceeded, PaidAt: &paidAt, Order: payment.PaymentOrderReceivable{OrderNo: o.No, Amount: o.Amount, Currency: "TWD"}}
+			p := payment.OrderPayment{ID: ids.New[ids.PaymentID](uuid.NewV7), Status: payment.PaymentSucceeded, PaidAt: &paidAt, Order: payment.PaymentOrderReceivable{OrderNo: o.No, Amount: o.Amount, Currency: "TWD"}}
 			f.pay.payments[o.No] = p
 			return func() { f.refundRecord(model.LatePaymentRefundKey(p.ID, o.No), payment.RefundSucceeded) }
 		},

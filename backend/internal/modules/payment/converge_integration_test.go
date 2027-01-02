@@ -12,6 +12,7 @@ import (
 	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -99,7 +100,7 @@ func TestACreateAnomalyHoldsTheOrderAndIsResolvedByAnAdmin(t *testing.T) {
 	if len(f.paymentIDs(t, kindChargeCreate)) != 0 {
 		t.Fatal("ANOMALY 的付款被補掃重排")
 	}
-	must(t, f.module.ResolveAnomaly(ctx, f.admin(), AnomalyPayment, p.ID, AnomalyFailed, ResolutionProviderNotExecuted, "核對 provider 之後確認沒有執行", ""))
+	must(t, f.module.ResolveAnomaly(ctx, f.admin(), AnomalyPayment, p.ID.UUID(), AnomalyFailed, ResolutionProviderNotExecuted, "核對 provider 之後確認沒有執行", ""))
 	if f.statusOf(t, "C-12") != PaymentCreateFailed || f.auditCount(t) != 1 {
 		t.Fatalf("失敗結案：%s", f.statusOf(t, "C-12"))
 	}
@@ -115,7 +116,7 @@ func TestACreateAnomalyHoldsTheOrderAndIsResolvedByAnAdmin(t *testing.T) {
 	}
 	evidence := f.fake.IntentFor("C-13")[0]
 	must(t, f.fake.SetAmount(evidence, 100))
-	must(t, f.module.ResolveAnomaly(ctx, f.admin(), AnomalyPayment, q.ID, AnomalySucceeded, ResolutionProviderExecutedNotRecorded, "核對 provider 之後確認已執行", evidence))
+	must(t, f.module.ResolveAnomaly(ctx, f.admin(), AnomalyPayment, q.ID.UUID(), AnomalySucceeded, ResolutionProviderExecutedNotRecorded, "核對 provider 之後確認已執行", evidence))
 	if f.statusOf(t, "C-13") != PaymentAwaitingPayment || f.externalOf(t, "C-13") != evidence || !containsID(f.paymentIDs(t, kindChargeSync), q.ID) {
 		t.Fatalf("成功結案：%s", f.statusOf(t, "C-13"))
 	}
@@ -131,13 +132,19 @@ func TestProviderCallingJobMethodsRefuseToRunInsideATransaction(t *testing.T) {
 	f := setupCharge(t)
 	ctx := context.Background()
 	for name, call := range map[string]func(context.Context) error{
-		"movement": func(ctx context.Context) error { return f.module.SendMovement(ctx, uuid.NewV7(), false) },
-		"create":   func(ctx context.Context) error { return f.module.CreatePaymentIntent(ctx, uuid.NewV7(), false) },
+		"movement": func(ctx context.Context) error {
+			return f.module.SendMovement(ctx, ids.New[ids.MovementID](uuid.NewV7), false)
+		},
+		"create": func(ctx context.Context) error {
+			return f.module.CreatePaymentIntent(ctx, ids.New[ids.PaymentID](uuid.NewV7), false)
+		},
 		"sync": func(ctx context.Context) error {
-			_, err := f.module.SyncPayment(ctx, uuid.NewV7())
+			_, err := f.module.SyncPayment(ctx, ids.New[ids.PaymentID](uuid.NewV7))
 			return err
 		},
-		"cancel": func(ctx context.Context) error { return f.module.CancelPaymentAttempt(ctx, uuid.NewV7()) },
+		"cancel": func(ctx context.Context) error {
+			return f.module.CancelPaymentAttempt(ctx, ids.New[ids.PaymentAttemptID](uuid.NewV7))
+		},
 		"sweep": func(ctx context.Context) error {
 			_, _, err := f.module.SweepPayments(ctx)
 			return err

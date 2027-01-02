@@ -4,15 +4,13 @@ import (
 	"context"
 	"time"
 
-	"uuid"
-
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type disputeShare struct {
-	paymentOrderID uuid.UUID
+	paymentOrderID ids.PaymentOrderID
 	weight         int64
 	assignedBy     *ids.AdminID
 }
@@ -65,7 +63,7 @@ func automaticShares(ctx context.Context, q *store.Queries, pay store.PaymentPay
 	if err != nil {
 		return nil, err
 	}
-	returned := make(map[uuid.UUID]int64, len(refunded))
+	returned := make(map[ids.PaymentOrderID]int64, len(refunded))
 	for _, r := range refunded {
 		returned[r.PaymentOrderID] = r.Amount
 	}

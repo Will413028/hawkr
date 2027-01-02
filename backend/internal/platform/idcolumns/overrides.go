@@ -51,7 +51,7 @@ func ConfigColumns(dir string, config []byte) ([]Column, error) {
 
 func viewColumns(sql string) []Column {
 	var out []Column
-	for name := range ViewColumns {
+	for _, name := range ViewColumnNames() {
 		view := name[:strings.LastIndex(name, ".")]
 		if strings.Contains(sql, "CREATE VIEW "+view+" AS") {
 			out = append(out, Column{Name: name})
@@ -60,11 +60,45 @@ func viewColumns(sql string) []Column {
 	return out
 }
 
-func Override(config []byte, found []Column, columns, views map[string]string, converted []string, sources map[string]Column) ([]byte, error) {
+func ViewColumnNames() []string {
+	return slices.Sorted(func(yield func(string) bool) {
+		for name := range ViewColumns {
+			if !yield(name) {
+				return
+			}
+		}
+		for name := range UnionViewColumns {
+			if !yield(name) {
+				return
+			}
+		}
+	})
+}
+
+func unionNotNull(name string, from []string, sources map[string]Column) (bool, error) {
+	notNull := true
+	for _, source := range from {
+		origin, known := sources[source]
+		if !known {
+			return false, fmt.Errorf("idcolumns：view 欄位 %s 的來源 %s 不在這份設定讀的 schema", name, source)
+		}
+		notNull = notNull && origin.NotNull
+	}
+	return notNull, nil
+}
+
+func Override(config []byte, found []Column, columns, views map[string]string, unions map[string][]string, converted []string, sources map[string]Column) ([]byte, error) {
 	var entries []Column
 	entity := map[string]string{}
 	for _, c := range found {
 		source := c.Name
+		if from, ok := unions[c.Name]; ok {
+			notNull, err := unionNotNull(c.Name, from, sources)
+			if err != nil {
+				return nil, err
+			}
+			c.NotNull = notNull
+		}
 		if from, ok := views[c.Name]; ok {
 			origin, known := sources[from]
 			if !known {
@@ -132,12 +166,13 @@ func Generate(dir string) (current, want []byte, err error) {
 		return nil, nil, err
 	}
 	sources := map[string]Column{}
+	views := ViewColumnNames()
 	for _, c := range found {
-		if _, view := ViewColumns[c.Name]; !view {
+		if !slices.Contains(views, c.Name) {
 			sources[c.Name] = c
 		}
 	}
-	want, err = Override(current, found, Columns, ViewColumns, Converted, sources)
+	want, err = Override(current, found, Columns, ViewColumns, UnionViewColumns, Converted, sources)
 	return current, want, err
 }
 

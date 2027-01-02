@@ -2,7 +2,6 @@ package aftersales
 
 import (
 	"context"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -36,7 +35,7 @@ func (s *Service) ReleaseOrderEvidence(ctx context.Context, orderID ids.OrderID)
 		if err != nil || len(rows) == 0 {
 			return err
 		}
-		idList := make([]uuid.UUID, len(rows))
+		idList := make([]ids.AfterSaleEvidenceID, len(rows))
 		assets := make([]ids.AssetID, len(rows))
 		for i, r := range rows {
 			idList[i], assets[i] = r.ID, r.AssetID
@@ -44,6 +43,6 @@ func (s *Service) ReleaseOrderEvidence(ctx context.Context, orderID ids.OrderID)
 		if err := s.d.Media.MarkDeleted(ctx, assets); err != nil {
 			return err
 		}
-		return q.DeleteAfterSaleEvidence(ctx, idList)
+		return q.DeleteAfterSaleEvidence(ctx, ids.UUIDs(idList))
 	})
 }

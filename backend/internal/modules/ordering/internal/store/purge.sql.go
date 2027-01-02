@@ -20,7 +20,7 @@ WHERE c.id = $1
   AND NOT EXISTS (SELECT 1 FROM ordering.orders o WHERE o.checkout_id = c.id AND o.personal_data_cleared_at IS NULL)
 `
 
-func (q *Queries) ClearCheckoutRequestHash(ctx context.Context, id uuid.UUID) error {
+func (q *Queries) ClearCheckoutRequestHash(ctx context.Context, id ids.CheckoutID) error {
 	_, err := q.db.Exec(ctx, clearCheckoutRequestHash, id)
 	return err
 }

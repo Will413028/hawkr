@@ -6,18 +6,18 @@ import (
 	"fmt"
 
 	"github.com/jackc/pgx/v5"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 const disputeAuditTarget = "payment_dispute"
 
-func (s *Service) ListDisputes(ctx context.Context, f model.DisputeFilter, after *model.RecordCursor, size int32) (model.DisputeRecordPage, error) {
+func (s *Service) ListDisputes(ctx context.Context, f model.DisputeFilter, after *model.RecordCursor[ids.DisputeID], size int32) (model.DisputeRecordPage, error) {
 	size, start, err := pageWindow(size, after, f.OrderNo)
 	if err != nil {
 		return model.DisputeRecordPage{}, err
@@ -25,7 +25,7 @@ func (s *Service) ListDisputes(ctx context.Context, f model.DisputeFilter, after
 	var out model.DisputeRecordPage
 	err = s.d.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
-		rows, err := q.AdminListDisputes(ctx, store.AdminListDisputesParams{OrderNo: f.OrderNo, NeedsAssignmentOnly: f.NeedsAssignmentOnly, DisputeID: f.DisputeID, AfterID: start, MaxRows: size + 1})
+		rows, err := q.AdminListDisputes(ctx, store.AdminListDisputesParams{OrderNo: f.OrderNo, NeedsAssignmentOnly: f.NeedsAssignmentOnly, DisputeID: ids.UUIDPtr(f.DisputeID), AfterID: start, MaxRows: size + 1})
 		if err != nil {
 			return fmt.Errorf("charge：列出爭議：%w", err)
 		}
@@ -34,10 +34,10 @@ func (s *Service) ListDisputes(ctx context.Context, f model.DisputeFilter, after
 			rows = rows[:size]
 		}
 		out = model.DisputeRecordPage{Records: make([]model.DisputeRecord, len(rows))}
-		ids := make([]uuid.UUID, len(rows))
-		index := make(map[uuid.UUID]int, len(rows))
+		disputeIDs := make([]ids.DisputeID, len(rows))
+		index := make(map[ids.DisputeID]int, len(rows))
 		for i, r := range rows {
-			ids[i], index[r.ID] = r.ID, i
+			disputeIDs[i], index[r.ID] = r.ID, i
 			out.Records[i] = model.DisputeRecord{
 				ID: r.ID, PaymentID: r.PaymentID, ExternalDisputeID: r.ExternalDisputeID, Status: r.Status, Outcome: model.DisputeOutcome(r.Outcome),
 				OpenedAt: r.OpenedAt, ClosedAt: r.ClosedAt, Amount: r.Amount, Currency: derefString(r.Currency),
@@ -49,7 +49,7 @@ func (s *Service) ListDisputes(ctx context.Context, f model.DisputeFilter, after
 			return nil
 		}
 		out.Next = next(more, rows[len(rows)-1].ID)
-		orders, err := q.AdminDisputeOrders(ctx, ids)
+		orders, err := q.AdminDisputeOrders(ctx, ids.UUIDs(disputeIDs))
 		if err != nil {
 			return fmt.Errorf("charge：列出爭議的訂單：%w", err)
 		}
@@ -68,7 +68,7 @@ func (s *Service) ListDisputes(ctx context.Context, f model.DisputeFilter, after
 	return out, nil
 }
 
-func (s *Service) AssignDispute(ctx context.Context, actor adminActor, disputeID, paymentOrderID uuid.UUID, reason string) error {
+func (s *Service) AssignDispute(ctx context.Context, actor adminActor, disputeID ids.DisputeID, paymentOrderID ids.PaymentOrderID, reason string) error {
 	reason, err := closureText(reason, "Reason", text.PaymentReasonInvalid(text.PaymentReasonInvalidArgs{Max: closureTextMax}))
 	if err != nil {
 		return err
@@ -122,7 +122,7 @@ func (s *Service) AssignDispute(ctx context.Context, actor adminActor, disputeID
 	})
 }
 
-func (s *Service) SetDisputeAbsorbed(ctx context.Context, actor adminActor, disputeID uuid.UUID, absorbed bool, reason string) error {
+func (s *Service) SetDisputeAbsorbed(ctx context.Context, actor adminActor, disputeID ids.DisputeID, absorbed bool, reason string) error {
 	reason, err := closureText(reason, "Reason", text.PaymentReasonInvalid(text.PaymentReasonInvalidArgs{Max: closureTextMax}))
 	if err != nil {
 		return err
@@ -142,7 +142,7 @@ func (s *Service) SetDisputeAbsorbed(ctx context.Context, actor adminActor, disp
 
 type disputeChange func(ctx context.Context, q *store.Queries, pay store.PaymentPayment, d store.PaymentDispute) (map[string]any, error)
 
-func (s *Service) changeDispute(ctx context.Context, actor adminActor, disputeID uuid.UUID, change disputeChange) error {
+func (s *Service) changeDispute(ctx context.Context, actor adminActor, disputeID ids.DisputeID, change disputeChange) error {
 	if _, ok := db.TxFrom(ctx); ok {
 		return errInTransaction
 	}

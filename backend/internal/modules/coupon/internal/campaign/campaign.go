@@ -98,7 +98,7 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (model.Campaign, e
 		return model.Campaign{}, model.Invalid(ctx, "EndAt", model.InvalidEndInPast)
 	}
 	p := store.InsertCampaignParams{
-		ID: s.d.NewID(), Title: title, DiscountType: string(in.DiscountType), ThresholdAmount: in.ThresholdAmount, Currency: in.Currency,
+		ID: ids.New[ids.CampaignID](s.d.NewID), Title: title, DiscountType: string(in.DiscountType), ThresholdAmount: in.ThresholdAmount, Currency: in.Currency,
 		TargetType: string(in.TargetType), StartAt: in.StartAt, EndAt: in.EndAt, Status: string(model.StatusDraft), Now: now,
 	}
 	if in.DiscountType == model.DiscountCash {
@@ -178,13 +178,15 @@ func (s *Service) SetQuota(ctx context.Context, storeID ids.StoreID, maxCount in
 	})
 }
 
-func (s *Service) Publish(ctx context.Context, id uuid.UUID) error { return s.publish(ctx, id, false) }
+func (s *Service) Publish(ctx context.Context, id ids.CampaignID) error {
+	return s.publish(ctx, id, false)
+}
 
-func (s *Service) PublishPlatform(ctx context.Context, id uuid.UUID) error {
+func (s *Service) PublishPlatform(ctx context.Context, id ids.CampaignID) error {
 	return s.publish(ctx, id, true)
 }
 
-func (s *Service) publish(ctx context.Context, id uuid.UUID, platformOnly bool) error {
+func (s *Service) publish(ctx context.Context, id ids.CampaignID, platformOnly bool) error {
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
 		now := s.d.Now()
@@ -222,7 +224,7 @@ func (s *Service) publish(ctx context.Context, id uuid.UUID, platformOnly bool) 
 }
 
 type EndInput struct {
-	CampaignID uuid.UUID
+	CampaignID ids.CampaignID
 
 	StoreID ids.StoreID
 

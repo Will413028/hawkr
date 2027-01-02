@@ -37,7 +37,7 @@ func TestListVouchersPagesNewestFirstWithoutGapsOrRepeats(t *testing.T) {
 		want = append([]ids.VoucherID{f.claim(f.campaign(), buyer1).ID}, want...)
 	}
 	var got []ids.VoucherID
-	var after *coupon.Cursor
+	var after *coupon.VoucherCursor
 	for pages := 0; ; pages++ {
 		if pages > 5 {
 			t.Fatal("翻頁沒有結束")
@@ -125,7 +125,7 @@ func TestListClaimableUsesTheClaimQualification(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := map[uuid.UUID]bool{}
+	got := map[ids.CampaignID]bool{}
 	for _, c := range p.Campaigns {
 		got[c.ID] = true
 		if _, err := f.m.Claim(context.Background(), c.ID, buyer1, f.facts(buyer1)); err != nil && c.ID != held.ID {
@@ -165,12 +165,12 @@ func TestListClaimableScopesToTheStoreAndFailsWhenAPortFails(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ids := []uuid.UUID{}
+	campaigns := []ids.CampaignID{}
 	for _, c := range p.Campaigns {
-		ids = append(ids, c.ID)
+		campaigns = append(campaigns, c.ID)
 	}
-	if len(ids) != 2 || !slices.Contains(ids, platform.ID) || !slices.Contains(ids, mine.ID) {
-		t.Fatalf("store_id=A 應是全平台與 A 店的活動：%v", ids)
+	if len(campaigns) != 2 || !slices.Contains(campaigns, platform.ID) || !slices.Contains(campaigns, mine.ID) {
+		t.Fatalf("store_id=A 應是全平台與 A 店的活動：%v", campaigns)
 	}
 	member := f.sellerCampaign(storeA, func(in *coupon.CreateCampaignInput) { in.TargetType = coupon.TargetMember })
 	has := func() bool {
@@ -220,7 +220,7 @@ func TestSellerCampaignsListAndDetailAreScopedToTheStore(t *testing.T) {
 		t.Fatalf("名單：%v %v", err, d2.TargetBuyers)
 	}
 	_, errOther := f.m.GetSellerCampaign(context.Background(), storeA, b1.ID)
-	_, errMissing := f.m.GetSellerCampaign(context.Background(), storeA, uuid.UUID{9})
+	_, errMissing := f.m.GetSellerCampaign(context.Background(), storeA, ids.From[ids.CampaignID](uuid.UUID{9}))
 	if coupon.ReasonOf(errOther) != coupon.ReasonCampaignNotFound || coupon.ReasonOf(errMissing) != coupon.ReasonCampaignNotFound {
 		t.Fatalf("別家與不存在要回同一個 NotFound：%v / %v", errOther, errMissing)
 	}

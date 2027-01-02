@@ -2,7 +2,6 @@ package coupon
 
 import (
 	"context"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/qualify"
@@ -14,7 +13,7 @@ func (m *Module) AdminCreateCampaign(ctx context.Context, actor adminaudit.Actor
 	return m.admin.CreateCampaign(ctx, actor, in)
 }
 
-func (m *Module) AdminPublishCampaign(ctx context.Context, actor adminaudit.Actor, id uuid.UUID) error {
+func (m *Module) AdminPublishCampaign(ctx context.Context, actor adminaudit.Actor, id ids.CampaignID) error {
 	return m.admin.PublishCampaign(ctx, actor, id)
 }
 
@@ -48,6 +47,6 @@ func (m *Module) AdminListCampaigns(ctx context.Context, in AdminListInput) (Adm
 	return m.read.ListCampaigns(ctx, in)
 }
 
-func (m *Module) AdminGetCampaign(ctx context.Context, id uuid.UUID) (CampaignDetail, error) {
+func (m *Module) AdminGetCampaign(ctx context.Context, id ids.CampaignID) (CampaignDetail, error) {
 	return m.read.GetCampaign(ctx, id)
 }

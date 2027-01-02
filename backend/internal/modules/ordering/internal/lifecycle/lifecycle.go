@@ -72,7 +72,7 @@ type repo interface {
 	MarkOrderPaid(ctx context.Context, arg store.MarkOrderPaidParams) (int64, error)
 	ListExpiredPendingOrders(ctx context.Context, arg store.ListExpiredPendingOrdersParams) ([]store.ListExpiredPendingOrdersRow, error)
 	ListPendingOrdersByStoreID(ctx context.Context, arg store.ListPendingOrdersByStoreIDParams) ([]store.ListPendingOrdersByStoreIDRow, error)
-	ListPendingOrdersByCheckoutID(ctx context.Context, checkoutID *uuid.UUID) ([]store.ListPendingOrdersByCheckoutIDRow, error)
+	ListPendingOrdersByCheckoutID(ctx context.Context, checkoutID *ids.CheckoutID) ([]store.ListPendingOrdersByCheckoutIDRow, error)
 	GetPendingOrderByID(ctx context.Context, id ids.OrderID) (store.GetPendingOrderByIDRow, error)
 	ListCatalogItemsByOrderIDs(ctx context.Context, orderIDs []ids.OrderID) ([]store.ListCatalogItemsByOrderIDsRow, error)
 	CancelPendingOrdersByIDs(ctx context.Context, arg store.CancelPendingOrdersByIDsParams) ([]store.CancelPendingOrdersByIDsRow, error)
@@ -82,7 +82,7 @@ type repo interface {
 	PublishOrderPaid(ctx context.Context, evt model.OrderPaid) error
 	PublishSellerOrdersChanged(ctx context.Context, storeID ids.StoreID) error
 	PublishOrderCancelled(ctx context.Context, evt model.OrderCancelled) error
-	PublishCheckoutPaid(ctx context.Context, checkoutID uuid.UUID, paidAt time.Time) error
+	PublishCheckoutPaid(ctx context.Context, checkoutID ids.CheckoutID, paidAt time.Time) error
 }
 
 type pgRepo struct {
@@ -124,7 +124,7 @@ func (r pgRepo) ListPendingOrdersByStoreID(ctx context.Context, arg store.ListPe
 	return r.q(ctx).ListPendingOrdersByStoreID(ctx, arg)
 }
 
-func (r pgRepo) ListPendingOrdersByCheckoutID(ctx context.Context, checkoutID *uuid.UUID) ([]store.ListPendingOrdersByCheckoutIDRow, error) {
+func (r pgRepo) ListPendingOrdersByCheckoutID(ctx context.Context, checkoutID *ids.CheckoutID) ([]store.ListPendingOrdersByCheckoutIDRow, error) {
 	return r.q(ctx).ListPendingOrdersByCheckoutID(ctx, checkoutID)
 }
 
@@ -155,7 +155,7 @@ func (r pgRepo) PublishOrderPaid(ctx context.Context, evt model.OrderPaid) error
 	return events.Publish(ctx, r.events, evt)
 }
 
-func (r pgRepo) PublishCheckoutPaid(ctx context.Context, checkoutID uuid.UUID, paidAt time.Time) error {
+func (r pgRepo) PublishCheckoutPaid(ctx context.Context, checkoutID ids.CheckoutID, paidAt time.Time) error {
 	return grouppaid.Publish(ctx, r.db, r.events, checkoutID, paidAt)
 }
 
@@ -215,7 +215,7 @@ func (s *Service) OnPaymentChanged(ctx context.Context, evt payment.PaymentChang
 	paidAt := evt.PaidAt.UTC()
 	return s.repo.InTx(ctx, func(ctx context.Context) error {
 		var cal *bizcalendar.Calendar
-		var paidCheckouts []uuid.UUID
+		var paidCheckouts []ids.CheckoutID
 		for _, po := range orders {
 			row, err := s.repo.GetOrderForUpdateByOrderNo(ctx, po.OrderNo)
 			if errors.Is(err, pgx.ErrNoRows) {
@@ -308,7 +308,7 @@ func (s *Service) OnPaymentChanged(ctx context.Context, evt payment.PaymentChang
 	})
 }
 
-func (s *Service) refundLatePayment(ctx context.Context, paymentID uuid.UUID, po payment.PaymentOrderReceivable) error {
+func (s *Service) refundLatePayment(ctx context.Context, paymentID ids.PaymentID, po payment.PaymentOrderReceivable) error {
 	args := SubmitRefundArgs{
 		OrderNo:    po.OrderNo,
 		Amount:     po.Amount,
@@ -393,7 +393,7 @@ func (s *Service) cancelEach(ctx context.Context, targets []cancelTarget, spec g
 		if err := s.cancelPendingGroup(ctx, target, spec, now); err != nil {
 			id := target.orderID.UUID()
 			if target.checkoutID != nil {
-				id = *target.checkoutID
+				id = target.checkoutID.UUID()
 			}
 			s.d.Logger.WarnContext(ctx, "ordering.pending_cancel_failed", "target_id", id, "error", err)
 			*failures = append(*failures, fmt.Errorf("pending cancel %s: %w", id, err))
@@ -422,14 +422,14 @@ func (s *Service) ClosePayment(ctx context.Context, orderNo string) error {
 }
 
 type cancelTarget struct {
-	checkoutID *uuid.UUID
+	checkoutID *ids.CheckoutID
 	orderID    ids.OrderID
 }
 
 type pendingCandidate struct {
 	id           ids.OrderID
 	orderNo      string
-	checkoutID   *uuid.UUID
+	checkoutID   *ids.CheckoutID
 	sourceKind   string
 	buyerID      ids.BuyerID
 	storeID      ids.StoreID
@@ -439,7 +439,7 @@ type pendingCandidate struct {
 
 func uniqueTargetsFromExpired(rows []store.ListExpiredPendingOrdersRow) []cancelTarget {
 	out := make([]cancelTarget, 0, len(rows))
-	seenCheckout := map[uuid.UUID]bool{}
+	seenCheckout := map[ids.CheckoutID]bool{}
 	seenOrder := map[ids.OrderID]bool{}
 	for _, r := range rows {
 		if r.CheckoutID != nil {
@@ -462,7 +462,7 @@ func uniqueTargetsFromExpired(rows []store.ListExpiredPendingOrdersRow) []cancel
 
 func uniqueTargetsFromStore(rows []store.ListPendingOrdersByStoreIDRow) []cancelTarget {
 	out := make([]cancelTarget, 0, len(rows))
-	seenCheckout := map[uuid.UUID]bool{}
+	seenCheckout := map[ids.CheckoutID]bool{}
 	seenOrder := map[ids.OrderID]bool{}
 	for _, r := range rows {
 		if r.CheckoutID != nil {
@@ -558,7 +558,7 @@ func systemGroupCancel(reason model.CancellationReason, triggeredStoreID ids.Sto
 	return groupCancel{role: model.RoleSystem, baseReason: reason, triggeredStoreID: triggeredStoreID, suspensionID: suspensionID}
 }
 
-func (s *Service) CancelPendingByBuyer(ctx context.Context, checkoutID *uuid.UUID, orderID ids.OrderID) error {
+func (s *Service) CancelPendingByBuyer(ctx context.Context, checkoutID *ids.CheckoutID, orderID ids.OrderID) error {
 	spec := groupCancel{role: model.RoleBuyer, baseReason: model.CancelReasonBuyerRequested, mustInclude: orderID}
 	err := s.cancelPendingGroup(ctx, cancelTarget{checkoutID: checkoutID, orderID: orderID}, spec, s.d.Now().UTC())
 	if errors.Is(err, errGroupStateChanged) {
@@ -615,7 +615,7 @@ func (s *Service) cancelPendingGroup(ctx context.Context, target cancelTarget, s
 				reason := reasonForCandidate(c, spec.baseReason, spec.triggeredStoreID, now)
 				reasonCode := string(reason)
 				if err := s.repo.InsertCancellation(ctx, store.InsertCancellationParams{
-					ID:         s.d.NewID(),
+					ID:         ids.New[ids.CancellationID](s.d.NewID),
 					OrderID:    c.id,
 					Role:       string(spec.role),
 					ReasonCode: &reasonCode,
@@ -645,7 +645,7 @@ func (s *Service) cancelPendingGroup(ctx context.Context, target cancelTarget, s
 					return err
 				}
 			}
-			checkouts := map[uuid.UUID]bool{}
+			checkouts := map[ids.CheckoutID]bool{}
 			for _, c := range candidates {
 				if c.checkoutID != nil && !checkouts[*c.checkoutID] {
 					checkouts[*c.checkoutID] = true

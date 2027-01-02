@@ -11,6 +11,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 const (
@@ -83,7 +84,7 @@ func (s *Service) applyDispute(ctx context.Context, provider, externalID string,
 		closedAt = &readAt
 	}
 	params := store.UpsertDisputeParams{
-		ID: s.d.NewID(), Provider: provider, ExternalDisputeID: externalID, PaymentID: pay.ID, ExternalPaymentID: snap.ExternalPaymentID,
+		ID: ids.New[ids.DisputeID](s.d.NewID), Provider: provider, ExternalDisputeID: externalID, PaymentID: pay.ID, ExternalPaymentID: snap.ExternalPaymentID,
 		Status: string(snap.Status), OpenedAt: snap.OpenedAt.UTC(),
 		ClosedAt: closedAt, FetchedAt: startedAt,
 	}

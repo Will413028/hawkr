@@ -205,7 +205,7 @@ func (s *Service) cancelPaid(ctx context.Context, o order, c paidCancel) error {
 		if n != 1 {
 			return errStateChanged
 		}
-		cancellationID := s.d.NewID()
+		cancellationID := ids.New[ids.CancellationID](s.d.NewID)
 		reasonCode := string(c.reason)
 		if err := q.InsertCancellation(ctx, store.InsertCancellationParams{
 			ID:         cancellationID,

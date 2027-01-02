@@ -66,7 +66,7 @@ func TestListMyVouchersPageTokenBindsTheWholeStoreListRegardlessOfOrder(t *testi
 	r := newRig(t)
 	r.module.vouchers = coupon.VoucherPage{
 		Vouchers: []coupon.VoucherView{{Voucher: coupon.Voucher{ID: voucherA, Status: coupon.VoucherAvailable, CreatedAt: now}, Campaign: campaign(), EstimatedDiscount: 50}},
-		Next:     &coupon.Cursor{At: now, ID: voucherA.UUID()},
+		Next:     &coupon.VoucherCursor{At: now, ID: voucherA},
 	}
 	list := func(token string, co *pb.Checkout) (string, error) {
 		res, err := r.app.ListMyVouchers(declared(signedIn(), "ListMyVouchers"), connect.NewRequest(&pb.ListMyVouchersRequest{Checkout: co, PageToken: token}))

@@ -256,7 +256,7 @@ func (s *Service) OrderAfterSales(ctx context.Context, orderIDs []ids.OrderID) (
 			RefundRevoked: r.RefundRevoked,
 		})
 		added := &a.ReturnRequests[len(a.ReturnRequests)-1]
-		for _, e := range evidence[r.ID] {
+		for _, e := range evidence[r.ID.UUID()] {
 			added.AddEvidence(e)
 		}
 		out[r.OrderID] = a

@@ -166,8 +166,8 @@ func TestAdminGetSellerQuotaIsScopedToStore(t *testing.T) {
 	}
 }
 
-func campaignIDs(p coupon.AdminCampaignPage) []uuid.UUID {
-	out := make([]uuid.UUID, len(p.Campaigns))
+func campaignIDs(p coupon.AdminCampaignPage) []ids.CampaignID {
+	out := make([]ids.CampaignID, len(p.Campaigns))
 	for i, c := range p.Campaigns {
 		out[i] = c.Campaign.ID
 	}
@@ -189,7 +189,7 @@ func TestAdminListCampaignsFiltersAndPages(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	list := func(in coupon.AdminListInput) []uuid.UUID {
+	list := func(in coupon.AdminListInput) []ids.CampaignID {
 		t.Helper()
 		p, err := f.m.AdminListCampaigns(ctx, in)
 		if err != nil {
@@ -197,26 +197,26 @@ func TestAdminListCampaignsFiltersAndPages(t *testing.T) {
 		}
 		return campaignIDs(p)
 	}
-	if got, want := list(coupon.AdminListInput{}), []uuid.UUID{draft.ID, shopB.ID, shopA.ID, platform.ID}; !slices.Equal(got, want) {
+	if got, want := list(coupon.AdminListInput{}), []ids.CampaignID{draft.ID, shopB.ID, shopA.ID, platform.ID}; !slices.Equal(got, want) {
 		t.Fatalf("全部（新到舊）= %v，預期 %v", got, want)
 	}
-	if got, want := list(coupon.AdminListInput{PlatformOnly: true}), []uuid.UUID{draft.ID, platform.ID}; !slices.Equal(got, want) {
+	if got, want := list(coupon.AdminListInput{PlatformOnly: true}), []ids.CampaignID{draft.ID, platform.ID}; !slices.Equal(got, want) {
 		t.Fatalf("平台 = %v，預期 %v", got, want)
 	}
-	if got, want := list(coupon.AdminListInput{StoreID: storeA}), []uuid.UUID{shopA.ID}; !slices.Equal(got, want) {
+	if got, want := list(coupon.AdminListInput{StoreID: storeA}), []ids.CampaignID{shopA.ID}; !slices.Equal(got, want) {
 		t.Fatalf("店家 A = %v，預期 %v", got, want)
 	}
-	if got, want := list(coupon.AdminListInput{Status: coupon.StatusEnded}), []uuid.UUID{shopB.ID}; !slices.Equal(got, want) {
+	if got, want := list(coupon.AdminListInput{Status: coupon.StatusEnded}), []ids.CampaignID{shopB.ID}; !slices.Equal(got, want) {
 		t.Fatalf("ENDED = %v，預期 %v", got, want)
 	}
-	if got, want := list(coupon.AdminListInput{Status: coupon.StatusDraft, PlatformOnly: true}), []uuid.UUID{draft.ID}; !slices.Equal(got, want) {
+	if got, want := list(coupon.AdminListInput{Status: coupon.StatusDraft, PlatformOnly: true}), []ids.CampaignID{draft.ID}; !slices.Equal(got, want) {
 		t.Fatalf("DRAFT 加平台 = %v，預期 %v", got, want)
 	}
 	if _, err := f.m.AdminListCampaigns(ctx, coupon.AdminListInput{PlatformOnly: true, StoreID: storeA}); err == nil {
 		t.Fatal("平台與店家同時篩選要被拒絕")
 	}
-	var got []uuid.UUID
-	var after *coupon.Cursor
+	var got []ids.CampaignID
+	var after *coupon.CampaignCursor
 	for pages := 0; ; pages++ {
 		if pages > 4 {
 			t.Fatal("翻頁沒有結束")
@@ -231,7 +231,7 @@ func TestAdminListCampaignsFiltersAndPages(t *testing.T) {
 		}
 		after = p.Next
 	}
-	if want := []uuid.UUID{draft.ID, shopB.ID, shopA.ID, platform.ID}; !slices.Equal(got, want) {
+	if want := []ids.CampaignID{draft.ID, shopB.ID, shopA.ID, platform.ID}; !slices.Equal(got, want) {
 		t.Fatalf("分頁累積 = %v，預期 %v", got, want)
 	}
 }
@@ -252,7 +252,7 @@ func TestAdminGetCampaignShowsLimitIssuedAndCounts(t *testing.T) {
 	if err != nil || l.Campaign.TotalLimit == nil || *l.Campaign.TotalLimit != 3 || l.Campaign.IssuedCount != 2 || l.Available != 1 || l.Locked != 1 {
 		t.Fatalf("明細 = %+v（%v），預期上限 3、已發 2、AVAILABLE 1、LOCKED 1", l, err)
 	}
-	if _, err := f.m.AdminGetCampaign(ctx, uuid.UUID{9}); coupon.ReasonOf(err) != coupon.ReasonCampaignNotFound {
+	if _, err := f.m.AdminGetCampaign(ctx, ids.From[ids.CampaignID](uuid.UUID{9})); coupon.ReasonOf(err) != coupon.ReasonCampaignNotFound {
 		t.Fatalf("不存在的活動：%v", err)
 	}
 }
@@ -374,7 +374,7 @@ func TestAdminPublishRejectsAStoreCampaign(t *testing.T) {
 	if n := f.auditRows("publish"); n != 0 {
 		t.Fatalf("失敗的發布不該留紀錄，有 %d 筆", n)
 	}
-	wantReason(t, f.m.AdminPublishCampaign(ctx, actor("publish"), uuid.New()), coupon.ReasonCampaignNotFound)
+	wantReason(t, f.m.AdminPublishCampaign(ctx, actor("publish"), ids.New[ids.CampaignID](uuid.New)), coupon.ReasonCampaignNotFound)
 	f.platformDesignated(buyer1)
 }
 

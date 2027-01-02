@@ -13,11 +13,14 @@ const (
 	MaxRecordPageSize     int32 = 100
 )
 
-type RecordCursor struct {
-	ID uuid.UUID `json:"id"`
+type RecordCursor[I comparable] struct {
+	ID I `json:"id"`
 }
 
-func (c RecordCursor) Valid() bool { return c.ID != uuid.UUID{} }
+func (c RecordCursor[I]) Valid() bool {
+	var zero I
+	return c.ID != zero
+}
 
 type PaymentRecord struct {
 	Payment
@@ -34,12 +37,12 @@ type PaymentFilter struct {
 
 type PaymentRecordPage struct {
 	Records []PaymentRecord
-	Next    *RecordCursor
+	Next    *RecordCursor[ids.PaymentID]
 }
 
 type MovementRecord struct {
 	Movement
-	PaymentID  uuid.UUID
+	PaymentID  ids.PaymentID
 	OrderNo    string
 	ExternalID string
 }
@@ -52,19 +55,19 @@ type MovementFilter struct {
 
 type MovementRecordPage struct {
 	Records []MovementRecord
-	Next    *RecordCursor
+	Next    *RecordCursor[ids.MovementID]
 }
 
 type BlockedCursor struct {
-	BlockedAt time.Time `json:"blocked_at"`
-	ID        uuid.UUID `json:"id"`
+	BlockedAt time.Time          `json:"blocked_at"`
+	ID        ids.PaymentOrderID `json:"id"`
 }
 
-func (c BlockedCursor) Valid() bool { return c.ID != uuid.UUID{} }
+func (c BlockedCursor) Valid() bool { return !c.ID.IsZero() }
 
 type BlockedSettlement struct {
-	PaymentOrderID uuid.UUID
-	PaymentID      uuid.UUID
+	PaymentOrderID ids.PaymentOrderID
+	PaymentID      ids.PaymentID
 	OrderNo        string
 	StoreID        ids.StoreID
 	Reason         SettleBlockedReason
@@ -97,19 +100,19 @@ type BlockedSettlementPage struct {
 
 type RefundRecord struct {
 	Refund
-	PaymentID        uuid.UUID
+	PaymentID        ids.PaymentID
 	OrderNo          string
 	ExternalRefundID string
 
 	NeedsActionSince          *time.Time
-	CurrentAttemptID          uuid.UUID
+	CurrentAttemptID          ids.RefundAttemptID
 	RetryRequiresConfirmation bool
 	HasOpenDispute            bool
 }
 
 type RefundDuplicateRecord struct {
-	ID               uuid.UUID
-	RefundID         uuid.UUID
+	ID               ids.RefundDuplicateID
+	RefundID         ids.RefundID
 	OrderNo          string
 	Amount           int64
 	Currency         string
@@ -119,7 +122,7 @@ type RefundDuplicateRecord struct {
 
 type RefundDuplicatePage struct {
 	Records []RefundDuplicateRecord
-	Next    *RecordCursor
+	Next    *RecordCursor[ids.RefundDuplicateID]
 }
 
 type RefundFilter struct {
@@ -130,7 +133,7 @@ type RefundFilter struct {
 
 type RefundRecordPage struct {
 	Records []RefundRecord
-	Next    *RecordCursor
+	Next    *RecordCursor[ids.RefundID]
 }
 
 type DisputeAllocation string
@@ -164,11 +167,11 @@ type SellerDispute struct {
 type DisputeFilter struct {
 	OrderNo             string
 	NeedsAssignmentOnly bool
-	DisputeID           *uuid.UUID
+	DisputeID           *ids.DisputeID
 }
 
 type DisputeOrder struct {
-	PaymentOrderID uuid.UUID
+	PaymentOrderID ids.PaymentOrderID
 	OrderNo        string
 	StoreID        ids.StoreID
 	OrderAmount    int64
@@ -181,8 +184,8 @@ type DisputeOrder struct {
 }
 
 type DisputeRecord struct {
-	ID                 uuid.UUID
-	PaymentID          uuid.UUID
+	ID                 ids.DisputeID
+	PaymentID          ids.PaymentID
 	ExternalDisputeID  string
 	Status             string
 	Outcome            DisputeOutcome
@@ -203,7 +206,7 @@ type DisputeRecord struct {
 
 type DisputeRecordPage struct {
 	Records []DisputeRecord
-	Next    *RecordCursor
+	Next    *RecordCursor[ids.DisputeID]
 }
 
 type EarningsMismatch struct {
@@ -302,15 +305,18 @@ type CurrencySummary struct {
 	Transferred     int64
 }
 
-type TimeCursor struct {
+type TimeCursor[I comparable] struct {
 	At time.Time `json:"at"`
-	ID uuid.UUID `json:"id"`
+	ID I         `json:"id"`
 }
 
-func (c TimeCursor) Valid() bool { return !c.At.IsZero() && c.ID != uuid.UUID{} }
+func (c TimeCursor[I]) Valid() bool {
+	var zero I
+	return !c.At.IsZero() && c.ID != zero
+}
 
 type EarningsEntry struct {
-	ID            uuid.UUID
+	ID            ids.EarningsEntryID
 	Source        EarningsSource
 	Kind          EarningsEntryKind
 	OrderNo       string
@@ -325,7 +331,7 @@ type EarningsEntry struct {
 
 type EarningsEntryPage struct {
 	Entries []EarningsEntry
-	Next    *TimeCursor
+	Next    *TimeCursor[ids.EarningsEntryID]
 }
 
 type PayoutTransfer struct {
@@ -340,7 +346,7 @@ type PayoutTransfer struct {
 
 type PayoutTransferPage struct {
 	Transfers []PayoutTransfer
-	Next      *TimeCursor
+	Next      *TimeCursor[uuid.UUID]
 }
 
 type StoreBalances struct {

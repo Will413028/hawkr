@@ -76,7 +76,7 @@ type Deps struct {
 
 type Service struct {
 	d           Deps
-	settleQueue *workqueue.Queue[uuid.UUID]
+	settleQueue *workqueue.Queue[ids.PaymentOrderID]
 }
 
 func detachedWrite(ctx context.Context) (context.Context, context.CancelFunc) {
@@ -94,7 +94,7 @@ func New(d Deps) *Service {
 		d.NewID = uuid.NewV7
 	}
 	s := &Service{d: d}
-	s.settleQueue = workqueue.New(settleQueueConfig, workqueue.Deps[uuid.UUID]{
+	s.settleQueue = workqueue.New(settleQueueConfig, workqueue.Deps[ids.PaymentOrderID]{
 		Store: settleStore{db: d.DB}, Tx: d.DB, Now: d.Now, NewID: d.NewID, Logger: d.Logger,
 	})
 	if d.Provider != nil {
@@ -183,12 +183,12 @@ func (s *Service) ensureRowOnce(ctx context.Context, buyerID ids.BuyerID, orders
 			if err := sameCurrency(l, orders); err != nil {
 				return err
 			}
-			paymentID := s.d.NewID()
+			paymentID := ids.New[ids.PaymentID](s.d.NewID)
 			if err := q.InsertPayment(ctx, newPaymentParams(paymentID, buyerID, orders, s.d.Provider.Name(), now)); err != nil {
 				return err
 			}
 			for _, order := range orders {
-				n, err := q.InsertPaymentOrder(ctx, store.InsertPaymentOrderParams{ID: s.d.NewID(), PaymentID: paymentID, OrderNo: order.OrderNo, StoreID: order.StoreID, Amount: order.Amount, Currency: order.Currency, Now: now})
+				n, err := q.InsertPaymentOrder(ctx, store.InsertPaymentOrderParams{ID: ids.New[ids.PaymentOrderID](s.d.NewID), PaymentID: paymentID, OrderNo: order.OrderNo, StoreID: order.StoreID, Amount: order.Amount, Currency: order.Currency, Now: now})
 				if err != nil {
 					return err
 				}
@@ -242,7 +242,7 @@ func (s *Service) ensureRowOnce(ctx context.Context, buyerID ids.BuyerID, orders
 			return apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentOrderChanged(l))
 		}
 		if row.Status == string(model.PaymentCreating) {
-			if err := q.EnsureEffectiveAttempt(ctx, store.EnsureEffectiveAttemptParams{ID: s.d.NewID(), PaymentID: row.ID, Now: now}); err != nil {
+			if err := q.EnsureEffectiveAttempt(ctx, store.EnsureEffectiveAttemptParams{ID: ids.New[ids.PaymentAttemptID](s.d.NewID), PaymentID: row.ID, Now: now}); err != nil {
 				return err
 			}
 			return enqueueCreateAt(ctx, s.d.Jobs, row.ID, now.Add(createJobDelay))
@@ -252,11 +252,11 @@ func (s *Service) ensureRowOnce(ctx context.Context, buyerID ids.BuyerID, orders
 	return row, err
 }
 
-type existingPayment struct{ paymentID uuid.UUID }
+type existingPayment struct{ paymentID ids.PaymentID }
 
 func existingGroup(ctx context.Context, q *store.Queries, orders []Order) (*existingPayment, error) {
 	l := uitext.LocaleFrom(ctx)
-	var paymentID uuid.UUID
+	var paymentID ids.PaymentID
 	found := 0
 	for _, order := range orders {
 		o, err := q.PaymentOrderByOrderNo(ctx, order.OrderNo)
