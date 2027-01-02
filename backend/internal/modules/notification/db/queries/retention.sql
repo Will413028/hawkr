@@ -41,7 +41,7 @@ WHERE id = sqlc.arg(id) AND params <> '{}'::jsonb AND recipient_account_id IS NU
 -- name: ClaimIntentRecipient :execrows
 UPDATE notification.intents
 SET recipient_account_id = sqlc.arg(account_id), recipient_store_id = sqlc.narg(store_id)
-WHERE id = sqlc.arg(id) AND recipient_account_id IS NULL;
+WHERE id = sqlc.arg(id) AND recipient_account_id IS NULL AND params <> '{}'::jsonb;
 
 -- name: LockRecipientIntents :many
 SELECT s.id, s.recipient_store_id

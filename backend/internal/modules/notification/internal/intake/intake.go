@@ -128,6 +128,9 @@ func (s *Service) Process(ctx context.Context, intentID uuid.UUID) error {
 	if err != nil {
 		return fmt.Errorf("讀取通知意圖：%w", err)
 	}
+	if intent.RecipientAccountID != nil {
+		return nil
+	}
 	e, ok := s.d.Registry.Lookup(intent.Type)
 	if !ok {
 		err := fmt.Errorf("通知型別 %q 沒有註冊", intent.Type)

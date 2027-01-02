@@ -594,6 +594,28 @@ func TestOverlappingRunDoesNotRestoreADeletedInboxItem(t *testing.T) {
 	if n := f.inboxCount(t, acct); n != 0 {
 		t.Fatalf("重疊的執行重建了使用者刪掉的收件匣項目：%d", n)
 	}
+	if n := f.count(t, `SELECT count(*) FROM notification.deliveries WHERE account_id = $1`, acct); n != 2 {
+		t.Fatalf("投遞紀錄 %d 列，預期 2", n)
+	}
+}
+
+func TestOverlappingRunDoesNotDeliverAScrubbedIntent(t *testing.T) {
+	f := setupIntake(t)
+	acct := f.newAccount(t)
+	f.accept(t, "test_push", pushParams{AccountID: acct, EventID: "scrubbed"})
+	id := f.intentID(t, "test_push:scrubbed")
+	f.hook.arm("account", 0, func() {
+		f.mustExec(t, `UPDATE notification.intents SET params = '{}'::jsonb, recipient_account_id = NULL, recipient_store_id = NULL WHERE id = $1`, id)
+	})
+
+	f.process(t, id)
+
+	if inbox, sent := f.inboxCount(t, acct), f.count(t, `SELECT count(*) FROM notification.deliveries WHERE account_id = $1`, acct); inbox != 0 || sent != 0 {
+		t.Fatalf("參數已清掉的意圖仍寫了收件匣 %d 列、投遞紀錄 %d 列", inbox, sent)
+	}
+	if n := f.count(t, `SELECT count(*) FROM notification.intents WHERE id = $1 AND recipient_account_id IS NULL`, id); n != 1 {
+		t.Fatal("參數已清掉的意圖又記下了收件人")
+	}
 }
 
 func TestProcessDoesNothingWhenTheIntentExpiredMeanwhile(t *testing.T) {
@@ -626,6 +648,9 @@ func TestProcessLeavesAnIntentAnotherRunClaimed(t *testing.T) {
 	}
 	if n := f.inboxCount(t, acct); n != 0 {
 		t.Fatalf("收件匣 %d 列，預期 0", n)
+	}
+	if n := f.count(t, `SELECT count(*) FROM notification.deliveries WHERE account_id = $1`, acct); n != 0 {
+		t.Fatalf("投遞紀錄 %d 列，預期 0", n)
 	}
 }
 

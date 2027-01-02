@@ -26,7 +26,7 @@ func (q *Queries) BlankInboxItemsByID(ctx context.Context, argIds []uuid.UUID) e
 const claimIntentRecipient = `-- name: ClaimIntentRecipient :execrows
 UPDATE notification.intents
 SET recipient_account_id = $1, recipient_store_id = $2
-WHERE id = $3 AND recipient_account_id IS NULL
+WHERE id = $3 AND recipient_account_id IS NULL AND params <> '{}'::jsonb
 `
 
 type ClaimIntentRecipientParams struct {
