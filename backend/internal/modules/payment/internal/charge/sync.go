@@ -6,15 +6,14 @@ import (
 	"net/http"
 	"time"
 
-	"uuid"
-
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
 )
 
-func (s *Service) Sync(ctx context.Context, paymentID uuid.UUID) (again bool, err error) {
+func (s *Service) Sync(ctx context.Context, paymentID ids.PaymentID) (again bool, err error) {
 	if s.d.Provider == nil {
 		return false, nil
 	}
@@ -46,7 +45,7 @@ func (s *Service) Sync(ctx context.Context, paymentID uuid.UUID) (again bool, er
 	return again, errors.Join(errs...)
 }
 
-func (s *Service) syncAttempt(ctx context.Context, p Provider, paymentID uuid.UUID, att store.PaymentPaymentAttempt) (again bool, err error) {
+func (s *Service) syncAttempt(ctx context.Context, p Provider, paymentID ids.PaymentID, att store.PaymentPaymentAttempt) (again bool, err error) {
 	external := *att.ExternalPaymentID
 	startedAt := s.d.Now().UTC()
 	callCtx, cancel := context.WithTimeout(ctx, callTimeout)

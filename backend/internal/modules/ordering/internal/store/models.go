@@ -34,22 +34,22 @@ type BuyerPubInactiveBuyer struct {
 }
 
 type OrderingAfterSaleCase struct {
-	ID        uuid.UUID
+	ID        ids.ReturnRequestID
 	OrderID   ids.OrderID
 	CreatedAt time.Time
 	IsOpen    bool
 }
 
 type OrderingAfterSaleEvidence struct {
-	ID                  uuid.UUID
-	ReturnRequestID     *uuid.UUID
-	NotReceivedReportID *uuid.UUID
+	ID                  ids.AfterSaleEvidenceID
+	ReturnRequestID     *ids.ReturnRequestID
+	NotReceivedReportID *ids.NotReceivedReportID
 	AssetID             ids.AssetID
 	Role                string
 }
 
 type OrderingCancellation struct {
-	ID               uuid.UUID
+	ID               ids.CancellationID
 	OrderID          ids.OrderID
 	Role             string
 	ReasonCode       *string
@@ -59,7 +59,7 @@ type OrderingCancellation struct {
 }
 
 type OrderingCheckout struct {
-	ID             uuid.UUID
+	ID             ids.CheckoutID
 	BuyerID        ids.BuyerID
 	IdempotencyKey string
 	RequestHash    []byte
@@ -67,7 +67,7 @@ type OrderingCheckout struct {
 }
 
 type OrderingNotReceivedReport struct {
-	ID               uuid.UUID
+	ID               ids.NotReceivedReportID
 	OrderID          ids.OrderID
 	Status           string
 	ReasonCode       *string
@@ -86,7 +86,7 @@ type OrderingNotReceivedReport struct {
 type OrderingOrder struct {
 	ID                     ids.OrderID
 	SourceKind             string
-	CheckoutID             *uuid.UUID
+	CheckoutID             *ids.CheckoutID
 	QuoteAcceptanceID      *ids.QuoteAcceptanceID
 	OrderNo                string
 	BuyerID                ids.BuyerID
@@ -160,7 +160,7 @@ type OrderingOrderRefund struct {
 }
 
 type OrderingOrderShippingProfile struct {
-	ID                  uuid.UUID
+	ID                  ids.OrderShippingProfileID
 	OrderID             ids.OrderID
 	ProfileID           ids.ShippingProfileID
 	ProfileVersion      int64
@@ -177,7 +177,7 @@ type OrderingOrderShippingProfile struct {
 }
 
 type OrderingReturnRequest struct {
-	ID                       uuid.UUID
+	ID                       ids.ReturnRequestID
 	OrderID                  ids.OrderID
 	Status                   string
 	ReasonCode               string
@@ -213,7 +213,7 @@ type OrderingReturnRequest struct {
 }
 
 type OrderingSellerRefund struct {
-	ID               uuid.UUID
+	ID               ids.SellerRefundID
 	OrderID          ids.OrderID
 	Amount           int64
 	Reason           string
@@ -223,7 +223,7 @@ type OrderingSellerRefund struct {
 }
 
 type OrderingShipment struct {
-	ID          uuid.UUID
+	ID          ids.ShipmentID
 	OrderID     ids.OrderID
 	CarrierCode string
 	CarrierName *string

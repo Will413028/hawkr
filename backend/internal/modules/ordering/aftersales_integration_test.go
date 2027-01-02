@@ -47,7 +47,7 @@ func (f *lifecycleFixture) clearStoreAddress(t *testing.T, storeID ids.StoreID) 
 	}
 }
 
-func (f *lifecycleFixture) requestReturn(t *testing.T, o shippedOrder, reason ReturnReasonCode) uuid.UUID {
+func (f *lifecycleFixture) requestReturn(t *testing.T, o shippedOrder, reason ReturnReasonCode) ids.ReturnRequestID {
 	t.Helper()
 	id, err := f.ordering.CreateReturnRequest(context.Background(), CreateReturnRequestInput{Owner: o.Owner, OrderNo: o.No, Reason: reason, RequestID: uuid.NewV4()})
 	if err != nil {
@@ -65,24 +65,24 @@ func (f *lifecycleFixture) afterSale(t *testing.T, id uuid.UUID) AfterSale {
 	return v.AfterSale
 }
 
-func (f *lifecycleFixture) returnAddressInput(o shippedOrder, id uuid.UUID) ApproveReturnRequestInput {
+func (f *lifecycleFixture) returnAddressInput(o shippedOrder, id ids.ReturnRequestID) ApproveReturnRequestInput {
 	return ApproveReturnRequestInput{
 		StoreID: o.StoreID, ReturnID: id, Payer: ShippingPaidByBuyer,
 		Address: ShippingRecipient{ReceiverName: "倉管", ReceiverPhone: "0987654321", Destination: checkoutTWDest()},
 	}
 }
 
-func (f *lifecycleFixture) sellerPaidInput(o shippedOrder, id uuid.UUID, token string) ApproveReturnRequestInput {
+func (f *lifecycleFixture) sellerPaidInput(o shippedOrder, id ids.ReturnRequestID, token string) ApproveReturnRequestInput {
 	in := f.returnAddressInput(o, id)
 	in.AccountID, in.Payer = idfixture.Account(1), ShippingPaidBySeller
 	in.Label = &ReturnLabelInput{StagedToken: token, Carrier: CarrierBlackCat, TrackingNo: "LABEL-1"}
 	return in
 }
 
-func (f *lifecycleFixture) approveReturn(t *testing.T, o shippedOrder, id uuid.UUID) {
+func (f *lifecycleFixture) approveReturn(t *testing.T, o shippedOrder, id ids.ReturnRequestID) {
 	t.Helper()
 	in := f.returnAddressInput(o, id)
-	if r := f.afterSale(t, id).Return; !r.Reason.Rejectable() {
+	if r := f.afterSale(t, id.UUID()).Return; !r.Reason.Rejectable() {
 		in = f.sellerPaidInput(o, id, "label-"+id.String())
 	}
 	if err := f.ordering.ApproveReturnRequest(context.Background(), in); err != nil {
@@ -90,10 +90,10 @@ func (f *lifecycleFixture) approveReturn(t *testing.T, o shippedOrder, id uuid.U
 	}
 }
 
-func (f *lifecycleFixture) shipReturn(t *testing.T, o shippedOrder, id uuid.UUID) {
+func (f *lifecycleFixture) shipReturn(t *testing.T, o shippedOrder, id ids.ReturnRequestID) {
 	t.Helper()
 	in := ShipReturnInput{BuyerID: o.Owner.BuyerID, ReturnID: id}
-	if f.afterSale(t, id).Return.Label == nil {
+	if f.afterSale(t, id.UUID()).Return.Label == nil {
 		in.Carrier, in.TrackingNo = CarrierBlackCat, "BACK-1"
 	}
 	if err := f.ordering.ShipReturn(context.Background(), in); err != nil {
@@ -101,7 +101,7 @@ func (f *lifecycleFixture) shipReturn(t *testing.T, o shippedOrder, id uuid.UUID
 	}
 }
 
-func (f *lifecycleFixture) confirmInput(o shippedOrder, id uuid.UUID, amount int64, reason string, tokens ...string) ConfirmReturnReceiptInput {
+func (f *lifecycleFixture) confirmInput(o shippedOrder, id ids.ReturnRequestID, amount int64, reason string, tokens ...string) ConfirmReturnReceiptInput {
 	return ConfirmReturnReceiptInput{StoreID: o.StoreID, AccountID: idfixture.Account(1), ReturnID: id, Currency: "TWD", Amount: amount, Reason: reason, EvidenceTokens: tokens}
 }
 
@@ -149,14 +149,14 @@ func TestB8AfterSaleReturnPathRefundsOnceAndReplaysWithoutSideEffects(t *testing
 	if !f.media.IsConfirmed(mediatest.AssetFor("claim-1")) {
 		t.Fatal("claim photo must be registered")
 	}
-	r := f.afterSale(t, id).Return
+	r := f.afterSale(t, id.UUID()).Return
 	if r.Status != ReturnRequested || !r.RespondDueAt.Equal(f.now.Add(72*time.Hour)) || len(r.Evidence) != 1 || r.Evidence[0].Role != EvidenceBuyerClaim {
 		t.Fatalf("return = %+v", r)
 	}
 	wantReason(t, f.ordering.RejectReturnRequest(ctx, o.StoreID, id, "不收"), apperr.ReasonReturnRejectionNotAllowed)
 	f.approveReturn(t, o, id)
 	f.approveReturn(t, o, id)
-	r = f.afterSale(t, id).Return
+	r = f.afterSale(t, id.UUID()).Return
 	if r.Status != ReturnApproved || !r.ShipBackDueAt.Equal(f.now.Add(7*24*time.Hour)) || r.ReturnAddress == nil || r.ShippingPayer != ShippingPaidBySeller {
 		t.Fatalf("approved = %+v", r)
 	}
@@ -173,7 +173,7 @@ func TestB8AfterSaleReturnPathRefundsOnceAndReplaysWithoutSideEffects(t *testing
 			t.Fatal(err)
 		}
 	}
-	r = f.afterSale(t, id).Return
+	r = f.afterSale(t, id.UUID()).Return
 	if r.Status != ReturnReceived || r.RefundAmount == nil || *r.RefundAmount != minimum || r.ReceivedBy != "SELLER" {
 		t.Fatalf("received = %+v", r)
 	}
@@ -191,7 +191,7 @@ func TestB8AfterSaleReturnPathRefundsOnceAndReplaysWithoutSideEffects(t *testing
 			t.Fatalf("%s must be released", token)
 		}
 	}
-	if left := f.afterSale(t, id).Return.Evidence; len(left) != 0 {
+	if left := f.afterSale(t, id.UUID()).Return.Evidence; len(left) != 0 {
 		t.Fatalf("evidence rows left = %+v", left)
 	}
 	f.assertLockOrderClean(t)
@@ -216,7 +216,7 @@ func TestB8AfterSaleLimitsOpenRequestsAttemptsAndOwnership(t *testing.T) {
 	wantReason(t, err, apperr.ReasonAfterSaleAlreadyOpen)
 	_, err = f.ordering.RefundSellerOrder(ctx, RefundSellerOrderInput{StoreID: o.StoreID, OrderNo: o.No, Currency: "TWD", Amount: 1, Reason: "x"})
 	wantReason(t, err, apperr.ReasonAfterSaleAlreadyOpen)
-	wantNotFound(t, f.ordering.WithdrawAfterSale(ctx, other.BuyerID, first))
+	wantNotFound(t, f.ordering.WithdrawAfterSale(ctx, other.BuyerID, first.UUID()))
 	wantNotFound(t, f.ordering.RejectReturnRequest(ctx, ids.New[ids.StoreID](uuid.NewV7), first, "不"))
 	wantNotFound(t, f.ordering.ExtendReturnConfirmation(ctx, ids.New[ids.StoreID](uuid.NewV7), first))
 	for range 2 {
@@ -226,7 +226,7 @@ func TestB8AfterSaleLimitsOpenRequestsAttemptsAndOwnership(t *testing.T) {
 	}
 	second := f.requestReturn(t, o, ReturnReasonOther)
 	for range 2 {
-		if err := f.ordering.WithdrawAfterSale(ctx, o.Owner.BuyerID, second); err != nil {
+		if err := f.ordering.WithdrawAfterSale(ctx, o.Owner.BuyerID, second.UUID()); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -263,9 +263,9 @@ func TestB8AfterSaleRespondDeadlineFollowsTheReturnReason(t *testing.T) {
 		}
 	}
 	start := f.now
-	ids := make([]uuid.UUID, len(cases))
+	requests := make([]ids.ReturnRequestID, len(cases))
 	for i, c := range cases {
-		ids[i] = f.requestReturn(t, orders[i], c.reason)
+		requests[i] = f.requestReturn(t, orders[i], c.reason)
 	}
 
 	f.setNow(start.Add(72*time.Hour - time.Second))
@@ -273,13 +273,13 @@ func TestB8AfterSaleRespondDeadlineFollowsTheReturnReason(t *testing.T) {
 		t.Fatal(err)
 	}
 	for i, c := range cases {
-		if got := f.afterSale(t, ids[i]).Return.Status; got != ReturnRequested {
+		if got := f.afterSale(t, requests[i].UUID()).Return.Status; got != ReturnRequested {
 			t.Fatalf("%s before the deadline = %s", c.key, got)
 		}
 	}
 	f.setNow(start.Add(72 * time.Hour))
-	wantReason(t, f.ordering.ApproveReturnRequest(ctx, f.sellerPaidInput(orders[0], ids[0], "label-late")), apperr.ReasonAfterSaleStatusInvalid)
-	wantReason(t, f.ordering.RefundReturnWithoutShipping(ctx, orders[5].StoreID, ids[5]), apperr.ReasonAfterSaleStatusInvalid)
+	wantReason(t, f.ordering.ApproveReturnRequest(ctx, f.sellerPaidInput(orders[0], requests[0], "label-late")), apperr.ReasonAfterSaleStatusInvalid)
+	wantReason(t, f.ordering.RefundReturnWithoutShipping(ctx, orders[5].StoreID, requests[5]), apperr.ReasonAfterSaleStatusInvalid)
 	for range 2 {
 		if err := f.ordering.RespondOverdueAfterSales(ctx); err != nil {
 			t.Fatal(err)
@@ -287,7 +287,7 @@ func TestB8AfterSaleRespondDeadlineFollowsTheReturnReason(t *testing.T) {
 	}
 	refunds := 0
 	for i, c := range cases {
-		got := f.afterSale(t, ids[i]).Return
+		got := f.afterSale(t, requests[i].UUID()).Return
 		if c.withBuyer {
 			if got.Status != ReturnApproved || got.ReturnAddress == nil || got.ReturnAddress.ReceiverName != "倉管" ||
 				got.ShippingPayer != ShippingPaidByBuyer || got.RespondedAt != nil || got.Label != nil {
@@ -323,7 +323,7 @@ func TestB8AfterSaleSellerPaidApprovalNeedsOneReturnLabel(t *testing.T) {
 	if err := f.ordering.ApproveReturnRequest(ctx, missing); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("approval without a label = %v", err)
 	}
-	if r := f.afterSale(t, id).Return; r.Status != ReturnRequested || r.Label != nil {
+	if r := f.afterSale(t, id.UUID()).Return; r.Status != ReturnRequested || r.Label != nil {
 		t.Fatalf("after a rejected approval = %+v", r)
 	}
 	in := f.sellerPaidInput(o, id, "label-a")
@@ -332,7 +332,7 @@ func TestB8AfterSaleSellerPaidApprovalNeedsOneReturnLabel(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	r := f.afterSale(t, id).Return
+	r := f.afterSale(t, id.UUID()).Return
 	if r.Status != ReturnApproved || r.Label == nil || r.Label.AssetID != mediatest.AssetFor("label-a") || len(r.Evidence) != 0 ||
 		r.ReturnCarrier != CarrierBlackCat || r.ReturnTrackingNo != "LABEL-1" || r.ShippedBackAt != nil {
 		t.Fatalf("approved = %+v", r)
@@ -357,7 +357,7 @@ func TestB8AfterSaleSellerPaidApprovalNeedsOneReturnLabel(t *testing.T) {
 		t.Fatalf("shipping with own tracking = %v", err)
 	}
 	f.shipReturn(t, o, id)
-	r = f.afterSale(t, id).Return
+	r = f.afterSale(t, id.UUID()).Return
 	if r.Status != ReturnShippedBack || r.ReturnCarrier != CarrierBlackCat || r.ReturnTrackingNo != "LABEL-1" {
 		t.Fatalf("shipped = %+v", r)
 	}
@@ -365,7 +365,7 @@ func TestB8AfterSaleSellerPaidApprovalNeedsOneReturnLabel(t *testing.T) {
 	if err := f.ordering.ReleaseOrderEvidence(ctx, o.ID); err != nil {
 		t.Fatal(err)
 	}
-	if !f.media.IsDeleted(mediatest.AssetFor("label-a")) || f.afterSale(t, id).Return.Label != nil {
+	if !f.media.IsDeleted(mediatest.AssetFor("label-a")) || f.afterSale(t, id.UUID()).Return.Label != nil {
 		t.Fatal("the return label must be released")
 	}
 	f.assertLockOrderClean(t)
@@ -382,7 +382,7 @@ func TestB8AfterSaleBuyerPaidApprovalTakesNoReturnLabel(t *testing.T) {
 	if err := f.ordering.ApproveReturnRequest(ctx, in); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("approval with a label = %v", err)
 	}
-	if r := f.afterSale(t, id).Return; r.Status != ReturnRequested || r.Label != nil {
+	if r := f.afterSale(t, id.UUID()).Return; r.Status != ReturnRequested || r.Label != nil {
 		t.Fatalf("after a rejected approval = %+v", r)
 	}
 	f.approveReturn(t, o, id)
@@ -405,13 +405,13 @@ func TestB8AfterSaleShipBackAndConfirmDeadlines(t *testing.T) {
 	f.approveReturn(t, lapsing, a)
 	f.approveReturn(t, confirming, b)
 	f.shipReturn(t, confirming, b)
-	confirmDue := *f.afterSale(t, b).Return.ConfirmDueAt
+	confirmDue := *f.afterSale(t, b.UUID()).Return.ConfirmDueAt
 
 	f.setNow(start.Add(7*24*time.Hour - time.Second))
 	if err := f.ordering.LapseUnshippedReturns(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if got := f.afterSale(t, a).Return.Status; got != ReturnApproved {
+	if got := f.afterSale(t, a.UUID()).Return.Status; got != ReturnApproved {
 		t.Fatalf("before ship-back deadline = %s", got)
 	}
 	f.setNow(start.Add(7 * 24 * time.Hour))
@@ -419,7 +419,7 @@ func TestB8AfterSaleShipBackAndConfirmDeadlines(t *testing.T) {
 	if err := f.ordering.LapseUnshippedReturns(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if got := f.afterSale(t, a).Return.Status; got != ReturnLapsed {
+	if got := f.afterSale(t, a.UUID()).Return.Status; got != ReturnLapsed {
 		t.Fatalf("after ship-back deadline = %s", got)
 	}
 
@@ -429,14 +429,14 @@ func TestB8AfterSaleShipBackAndConfirmDeadlines(t *testing.T) {
 		}
 	}
 	extended := confirmDue.Add(14 * 24 * time.Hour)
-	if got := *f.afterSale(t, b).Return.ConfirmDueAt; !got.Equal(extended) {
+	if got := *f.afterSale(t, b.UUID()).Return.ConfirmDueAt; !got.Equal(extended) {
 		t.Fatalf("confirm due = %v, want %v", got, extended)
 	}
 	f.setNow(extended.Add(-time.Second))
 	if err := f.ordering.ConfirmOverdueReturns(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if got := f.afterSale(t, b).Return.Status; got != ReturnShippedBack {
+	if got := f.afterSale(t, b.UUID()).Return.Status; got != ReturnShippedBack {
 		t.Fatalf("before confirm deadline = %s", got)
 	}
 	f.setNow(extended)
@@ -444,7 +444,7 @@ func TestB8AfterSaleShipBackAndConfirmDeadlines(t *testing.T) {
 	if err := f.ordering.ConfirmOverdueReturns(ctx); err != nil {
 		t.Fatal(err)
 	}
-	got := f.afterSale(t, b).Return
+	got := f.afterSale(t, b.UUID()).Return
 	if got.Status != ReturnReceived || *got.RefundAmount != confirming.Amount || got.ReceivedBy != "DEADLINE" {
 		t.Fatalf("after confirm deadline = %+v", got)
 	}
@@ -518,7 +518,7 @@ func TestB8AfterSaleNotReceivedReportableDateRejectionAndReceiptWithdrawal(t *te
 			t.Fatal(err)
 		}
 	}
-	if got := f.afterSale(t, second).NotReceived.Status; got != NotReceivedWithdrawn || *withdrawn != 1 {
+	if got := f.afterSale(t, second.UUID()).NotReceived.Status; got != NotReceivedWithdrawn || *withdrawn != 1 {
 		t.Fatalf("status = %s, withdrawn events = %d", got, *withdrawn)
 	}
 	_, err = f.ordering.ReportNotReceived(ctx, ReportNotReceivedInput{Owner: o.Owner, OrderNo: o.No, RequestID: uuid.NewV4()})
@@ -537,7 +537,7 @@ func TestB8AfterSaleNotReceivedReportsAreCappedSoTheyCannotHoldThePayout(t *test
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := f.ordering.WithdrawAfterSale(ctx, o.Owner.BuyerID, id); err != nil {
+		if err := f.ordering.WithdrawAfterSale(ctx, o.Owner.BuyerID, id.UUID()); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -563,7 +563,7 @@ func TestB8AfterSaleNotReceivedSilenceRefundsInFull(t *testing.T) {
 	if err := f.ordering.RespondOverdueAfterSales(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if got := f.afterSale(t, id).NotReceived.Status; got != NotReceivedReported {
+	if got := f.afterSale(t, id.UUID()).NotReceived.Status; got != NotReceivedReported {
 		t.Fatalf("before deadline = %s", got)
 	}
 	f.setNow(start.Add(72 * time.Hour))
@@ -571,7 +571,7 @@ func TestB8AfterSaleNotReceivedSilenceRefundsInFull(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantReason(t, f.ordering.ApproveNotReceivedReport(ctx, o.StoreID, id), apperr.ReasonAfterSaleStatusInvalid)
-	got := f.afterSale(t, id).NotReceived
+	got := f.afterSale(t, id.UUID()).NotReceived
 	if got.Status != NotReceivedApproved || got.RefundAmount == nil || *got.RefundAmount != o.Amount || f.jobCount(t, "ordering.submit_refund") != 1 {
 		t.Fatalf("report = %+v", got)
 	}
@@ -680,7 +680,7 @@ func TestB8AfterSaleDeadlineJobAndSellerActionHaveOneWinner(t *testing.T) {
 	if sellerErr != nil {
 		wantReason(t, sellerErr, apperr.ReasonAfterSaleStatusInvalid)
 	}
-	if got := f.afterSale(t, id).Return.Status; got != ReturnReceived {
+	if got := f.afterSale(t, id.UUID()).Return.Status; got != ReturnReceived {
 		t.Fatalf("status = %s", got)
 	}
 	if *approved != 0 || *confirmed != 1 || f.jobCount(t, "ordering.submit_refund") != 1 {
@@ -710,7 +710,7 @@ func TestB8AfterSaleAdminRevealNeedsAReasonAndLeavesARecord(t *testing.T) {
 	if _, err := f.ordering.AdminRevealReturnDetails(ctx, actor, id, RevealGrounds{}); apperr.KindOf(err) != apperr.KindInvalidInput || records() != 0 {
 		t.Fatalf("reveal without a reason = %v, %d records", err, records())
 	}
-	if _, err := f.ordering.AdminRevealReturnDetails(ctx, actor, uuid.NewV7(), RevealGrounds{Reason: RevealReasonLegalRequest}); !errors.Is(err, ErrAfterSaleNotFound) {
+	if _, err := f.ordering.AdminRevealReturnDetails(ctx, actor, ids.New[ids.ReturnRequestID](uuid.NewV7), RevealGrounds{Reason: RevealReasonLegalRequest}); !errors.Is(err, ErrAfterSaleNotFound) {
 		t.Fatalf("unknown return request = %v", err)
 	}
 	got, err := f.ordering.AdminRevealReturnDetails(ctx, actor, id, RevealGrounds{Reason: RevealReasonLegalRequest})

@@ -23,7 +23,7 @@ import (
 func (f *chargeFixture) entryPages(t *testing.T, storeID ids.StoreID, size int32) []model.EarningsEntry {
 	t.Helper()
 	var out []model.EarningsEntry
-	var after *model.TimeCursor
+	var after *model.TimeCursor[ids.EarningsEntryID]
 	for {
 		page, err := f.module.EarningsEntries(context.Background(), storeID, size, after)
 		must(t, err)
@@ -38,7 +38,7 @@ func (f *chargeFixture) entryPages(t *testing.T, storeID ids.StoreID, size int32
 func (f *chargeFixture) transferPages(t *testing.T, storeID ids.StoreID, size int32) []model.PayoutTransfer {
 	t.Helper()
 	var out []model.PayoutTransfer
-	var after *model.TimeCursor
+	var after *model.TimeCursor[uuid.UUID]
 	for {
 		page, err := f.module.PayoutTransfers(context.Background(), storeID, size, after)
 		must(t, err)
@@ -134,12 +134,12 @@ func TestListsPageThroughRowsThatShareOneInstantWithoutGapsOrRepeats(t *testing.
 SELECT $1, id, 'TRANSFER', 5, 'TWD', 'acct_x', 'FAILED', 'PROVIDER_REFUSED', $2, $2 FROM payment.payment_orders WHERE order_no = 'Q-1'`, uuid.NewV7(), f.now)
 
 	entries := f.entryPages(t, idfixture.Store(7), 1)
-	var entryIDs []uuid.UUID
+	var entryIDs []ids.EarningsEntryID
 	for _, e := range entries {
 		entryIDs = append(entryIDs, e.ID)
 	}
 	all := f.entryPages(t, idfixture.Store(7), 100)
-	if len(all) != 3 || len(entryIDs) != 3 || !slices.Equal(entryIDs, []uuid.UUID{all[0].ID, all[1].ID, all[2].ID}) {
+	if len(all) != 3 || len(entryIDs) != 3 || !slices.Equal(entryIDs, []ids.EarningsEntryID{all[0].ID, all[1].ID, all[2].ID}) {
 		t.Fatalf("逐筆翻頁=%v，一次讀=%+v", entryIDs, all)
 	}
 

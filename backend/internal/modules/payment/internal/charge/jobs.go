@@ -6,26 +6,26 @@ import (
 	"time"
 
 	"github.com/riverqueue/river"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
 type CreateArgs struct {
-	PaymentID uuid.UUID `json:"payment_id" river:"unique"`
+	PaymentID ids.PaymentID `json:"payment_id" river:"unique"`
 }
 
 func (CreateArgs) Kind() string { return "payment.charge_create" }
 
 func (CreateArgs) InsertOpts() river.InsertOpts { return jobs.UniqueByArgs(maxAttempts) }
 
-func enqueueCreate(ctx context.Context, jc jobs.Enqueuer, id uuid.UUID) error {
+func enqueueCreate(ctx context.Context, jc jobs.Enqueuer, id ids.PaymentID) error {
 	return enqueueCreateAt(ctx, jc, id, time.Time{})
 }
 
-func enqueueCreateAt(ctx context.Context, jc jobs.Enqueuer, id uuid.UUID, at time.Time) error {
+func enqueueCreateAt(ctx context.Context, jc jobs.Enqueuer, id ids.PaymentID, at time.Time) error {
 	args := CreateArgs{PaymentID: id}
 	opts := args.InsertOpts()
 	if !at.IsZero() {
@@ -35,28 +35,28 @@ func enqueueCreateAt(ctx context.Context, jc jobs.Enqueuer, id uuid.UUID, at tim
 }
 
 type SyncArgs struct {
-	PaymentID uuid.UUID `json:"payment_id" river:"unique"`
+	PaymentID ids.PaymentID `json:"payment_id" river:"unique"`
 }
 
 func (SyncArgs) Kind() string { return "payment.charge_sync" }
 
 func (SyncArgs) InsertOpts() river.InsertOpts { return jobs.UniqueByArgs(maxAttempts) }
 
-func enqueueSync(ctx context.Context, jc jobs.Enqueuer, id uuid.UUID) error {
+func enqueueSync(ctx context.Context, jc jobs.Enqueuer, id ids.PaymentID) error {
 	args := SyncArgs{PaymentID: id}
 	opts := args.InsertOpts()
 	return jc.Enqueue(ctx, args, &opts)
 }
 
 type SettlementReadArgs struct {
-	PaymentID uuid.UUID `json:"payment_id" river:"unique"`
+	PaymentID ids.PaymentID `json:"payment_id" river:"unique"`
 }
 
 func (SettlementReadArgs) Kind() string { return "payment.charge_settlement_read" }
 
 func (SettlementReadArgs) InsertOpts() river.InsertOpts { return jobs.UniqueByArgs(maxAttempts) }
 
-func enqueueSettlementRead(ctx context.Context, jc jobs.Enqueuer, id uuid.UUID, at time.Time) error {
+func enqueueSettlementRead(ctx context.Context, jc jobs.Enqueuer, id ids.PaymentID, at time.Time) error {
 	args := SettlementReadArgs{PaymentID: id}
 	opts := args.InsertOpts()
 	opts.ScheduledAt = at
@@ -64,14 +64,14 @@ func enqueueSettlementRead(ctx context.Context, jc jobs.Enqueuer, id uuid.UUID, 
 }
 
 type RefundSettlementReadArgs struct {
-	RefundID uuid.UUID `json:"refund_id" river:"unique"`
+	RefundID ids.RefundID `json:"refund_id" river:"unique"`
 }
 
 func (RefundSettlementReadArgs) Kind() string { return "payment.refund_settlement_read" }
 
 func (RefundSettlementReadArgs) InsertOpts() river.InsertOpts { return jobs.UniqueByArgs(maxAttempts) }
 
-func enqueueRefundSettlementRead(ctx context.Context, jc jobs.Enqueuer, id uuid.UUID, at time.Time) error {
+func enqueueRefundSettlementRead(ctx context.Context, jc jobs.Enqueuer, id ids.RefundID, at time.Time) error {
 	args := RefundSettlementReadArgs{RefundID: id}
 	opts := args.InsertOpts()
 	opts.ScheduledAt = at
@@ -79,28 +79,28 @@ func enqueueRefundSettlementRead(ctx context.Context, jc jobs.Enqueuer, id uuid.
 }
 
 type CancelArgs struct {
-	AttemptID uuid.UUID `json:"attempt_id" river:"unique"`
+	AttemptID ids.PaymentAttemptID `json:"attempt_id" river:"unique"`
 }
 
 func (CancelArgs) Kind() string { return "payment.charge_cancel" }
 
 func (CancelArgs) InsertOpts() river.InsertOpts { return jobs.UniqueByArgs(maxAttempts) }
 
-func enqueueCancel(ctx context.Context, jc jobs.Enqueuer, attemptID uuid.UUID) error {
+func enqueueCancel(ctx context.Context, jc jobs.Enqueuer, attemptID ids.PaymentAttemptID) error {
 	args := CancelArgs{AttemptID: attemptID}
 	opts := args.InsertOpts()
 	return jc.Enqueue(ctx, args, &opts)
 }
 
 type MovementArgs struct {
-	MovementID uuid.UUID `json:"movement_id" river:"unique"`
+	MovementID ids.MovementID `json:"movement_id" river:"unique"`
 }
 
 func (MovementArgs) Kind() string { return "payment.movement_send" }
 
 func (MovementArgs) InsertOpts() river.InsertOpts { return jobs.UniqueByArgs(maxAttempts) }
 
-func enqueueMovement(ctx context.Context, jc jobs.Enqueuer, id uuid.UUID) error {
+func enqueueMovement(ctx context.Context, jc jobs.Enqueuer, id ids.MovementID) error {
 	args := MovementArgs{MovementID: id}
 	opts := args.InsertOpts()
 	return jc.Enqueue(ctx, args, &opts)
@@ -113,14 +113,14 @@ func (SettleRunArgs) Kind() string { return "payment.settle_run" }
 func (SettleRunArgs) InsertOpts() river.InsertOpts { return jobs.UniqueByArgs(1) }
 
 type RefundArgs struct {
-	RefundID uuid.UUID `json:"refund_id" river:"unique"`
+	RefundID ids.RefundID `json:"refund_id" river:"unique"`
 }
 
 func (RefundArgs) Kind() string { return "payment.refund_create" }
 
 func (RefundArgs) InsertOpts() river.InsertOpts { return jobs.UniqueByArgs(maxAttempts) }
 
-func enqueueRefund(ctx context.Context, jc jobs.Enqueuer, id uuid.UUID) error {
+func enqueueRefund(ctx context.Context, jc jobs.Enqueuer, id ids.RefundID) error {
 	args := RefundArgs{RefundID: id}
 	opts := args.InsertOpts()
 	return jc.Enqueue(ctx, args, &opts)
@@ -152,14 +152,14 @@ func (w *refundAdoptWorker) Work(ctx context.Context, job *river.Job[RefundAdopt
 func (w *refundAdoptWorker) Timeout(*river.Job[RefundAdoptArgs]) time.Duration { return jobTimeout }
 
 type RefundSyncArgs struct {
-	RefundID uuid.UUID `json:"refund_id" river:"unique"`
+	RefundID ids.RefundID `json:"refund_id" river:"unique"`
 }
 
 func (RefundSyncArgs) Kind() string { return "payment.refund_sync" }
 
 func (RefundSyncArgs) InsertOpts() river.InsertOpts { return jobs.UniqueByArgs(maxAttempts) }
 
-func enqueueRefundSync(ctx context.Context, jc jobs.Enqueuer, id uuid.UUID) error {
+func enqueueRefundSync(ctx context.Context, jc jobs.Enqueuer, id ids.RefundID) error {
 	args := RefundSyncArgs{RefundID: id}
 	opts := args.InsertOpts()
 	return jc.Enqueue(ctx, args, &opts)
@@ -436,108 +436,105 @@ func (s *Service) Sweep(ctx context.Context) (created, synced int, err error) {
 	if _, ok := db.TxFrom(ctx); ok {
 		return 0, 0, errInTransaction
 	}
-	queue := func(enqueue func(context.Context, jobs.Enqueuer, uuid.UUID) error, id uuid.UUID) error {
-		return s.d.DB.InTx(ctx, func(ctx context.Context) error { return enqueue(ctx, s.d.Jobs, id) })
-	}
 	now := s.d.Now().UTC()
 	createBefore, readBefore := now.Add(-createIdle), now.Add(-readIdle)
-	var after uuid.UUID
+	var afterPayment ids.PaymentID
 	for {
-		ids, err := store.New(s.d.DB.Conn(ctx)).CreatingPaymentIDs(ctx, store.CreatingPaymentIDsParams{IdleBefore: &createBefore, AfterID: after, Batch: sweepBatch})
+		ids, err := store.New(s.d.DB.Conn(ctx)).CreatingPaymentIDs(ctx, store.CreatingPaymentIDsParams{IdleBefore: &createBefore, AfterID: afterPayment, Batch: sweepBatch})
 		if err != nil {
 			return created, synced, err
 		}
 		for _, id := range ids {
-			if err := queue(enqueueCreate, id); err != nil {
+			if err := enqueueInTx(ctx, s, enqueueCreate, id); err != nil {
 				return created, synced, err
 			}
 			created++
-			after = id
+			afterPayment = id
 		}
 		if len(ids) < sweepBatch {
 			break
 		}
 	}
-	after = uuid.Nil()
+	var afterMovement ids.MovementID
 	for {
-		ids, err := store.New(s.d.DB.Conn(ctx)).CallingMovementIDs(ctx, store.CallingMovementIDsParams{IdleBefore: createBefore, AfterID: after, Batch: sweepBatch})
+		ids, err := store.New(s.d.DB.Conn(ctx)).CallingMovementIDs(ctx, store.CallingMovementIDsParams{IdleBefore: createBefore, AfterID: afterMovement, Batch: sweepBatch})
 		if err != nil {
 			return created, synced, err
 		}
 		for _, id := range ids {
-			if err := queue(enqueueMovement, id); err != nil {
+			if err := enqueueInTx(ctx, s, enqueueMovement, id); err != nil {
 				return created, synced, err
 			}
 			created++
-			after = id
+			afterMovement = id
 		}
 		if len(ids) < sweepBatch {
 			break
 		}
 	}
-	after = uuid.Nil()
+	var afterRefund ids.RefundID
 	for {
-		ids, err := store.New(s.d.DB.Conn(ctx)).CallableRefundIDs(ctx, store.CallableRefundIDsParams{IdleBefore: createBefore, AfterID: after, Batch: sweepBatch})
+		ids, err := store.New(s.d.DB.Conn(ctx)).CallableRefundIDs(ctx, store.CallableRefundIDsParams{IdleBefore: createBefore, AfterID: afterRefund, Batch: sweepBatch})
 		if err != nil {
 			return created, synced, err
 		}
 		for _, id := range ids {
-			if err := queue(enqueueRefund, id); err != nil {
+			if err := enqueueInTx(ctx, s, enqueueRefund, id); err != nil {
 				return created, synced, err
 			}
 			created++
-			after = id
+			afterRefund = id
 		}
 		if len(ids) < sweepBatch {
 			break
 		}
 	}
-	after = uuid.Nil()
+	var afterRefund2 ids.RefundID
 	for {
-		ids, err := store.New(s.d.DB.Conn(ctx)).RefundingRefundIDs(ctx, store.RefundingRefundIDsParams{IdleBefore: readBefore, AfterID: after, Batch: sweepBatch})
+		ids, err := store.New(s.d.DB.Conn(ctx)).RefundingRefundIDs(ctx, store.RefundingRefundIDsParams{IdleBefore: readBefore, AfterID: afterRefund2, Batch: sweepBatch})
 		if err != nil {
 			return created, synced, err
 		}
 		for _, id := range ids {
-			if err := queue(enqueueRefundSync, id); err != nil {
+			if err := enqueueInTx(ctx, s, enqueueRefundSync, id); err != nil {
 				return created, synced, err
 			}
 			synced++
-			after = id
+			afterRefund2 = id
 		}
 		if len(ids) < sweepBatch {
 			break
 		}
 	}
-	after = uuid.Nil()
+	var afterPayment2 ids.PaymentID
 	for {
-		ids, err := store.New(s.d.DB.Conn(ctx)).PollablePaymentIDs(ctx, store.PollablePaymentIDsParams{ReadBefore: &readBefore, AfterID: after, Batch: sweepBatch})
+		ids, err := store.New(s.d.DB.Conn(ctx)).PollablePaymentIDs(ctx, store.PollablePaymentIDsParams{ReadBefore: &readBefore, AfterID: afterPayment2, Batch: sweepBatch})
 		if err != nil {
 			return created, synced, err
 		}
 		for _, id := range ids {
-			if err := queue(enqueueSync, id); err != nil {
+			if err := enqueueInTx(ctx, s, enqueueSync, id); err != nil {
 				return created, synced, err
 			}
 			synced++
-			after = id
+			afterPayment2 = id
 		}
 		if len(ids) < sweepBatch {
 			break
 		}
 	}
-	after = uuid.Nil()
+	var afterPayment3 ids.PaymentID
 	for {
-		ids, err := store.New(s.d.DB.Conn(ctx)).StaleAttemptPaymentIDs(ctx, store.StaleAttemptPaymentIDsParams{ReadBefore: readBefore, AfterID: after, Batch: sweepBatch})
+		ids, err := store.New(s.d.DB.Conn(ctx)).StaleAttemptPaymentIDs(ctx, store.StaleAttemptPaymentIDsParams{ReadBefore: readBefore, AfterID: afterPayment3, Batch: sweepBatch})
 		if err != nil {
 			return created, synced, err
 		}
 		for _, id := range ids {
-			if err := queue(enqueueSync, id); err != nil {
+			if err := enqueueInTx(ctx, s, enqueueSync, id); err != nil {
 				return created, synced, err
 			}
 			synced++
-			after = id
+			afterPayment3 = id
 		}
 		if len(ids) < sweepBatch {
 			break
@@ -545,37 +542,37 @@ func (s *Service) Sweep(ctx context.Context) (created, synced int, err error) {
 	}
 	overdueBefore := now.Add(-SettlementOverdueAfter)
 	youngIdle, oldIdle := now.Add(-settlementWaitDelay), now.Add(-settlementOverdueDelay)
-	after = uuid.Nil()
+	var afterPayment4 ids.PaymentID
 	for {
 		ids, err := store.New(s.d.DB.Conn(ctx)).SettlementMissingPaymentIDs(ctx, store.SettlementMissingPaymentIDsParams{
-			AfterID: after, OverdueBefore: overdueBefore, YoungIdleBefore: youngIdle, OldIdleBefore: oldIdle, Batch: sweepBatch,
+			AfterID: afterPayment4, OverdueBefore: overdueBefore, YoungIdleBefore: youngIdle, OldIdleBefore: oldIdle, Batch: sweepBatch,
 		})
 		if err != nil {
 			return created, synced, err
 		}
 		for _, id := range ids {
-			if err := queue(enqueueSync, id); err != nil {
+			if err := enqueueInTx(ctx, s, enqueueSync, id); err != nil {
 				return created, synced, err
 			}
 			synced++
-			after = id
+			afterPayment4 = id
 		}
 		if len(ids) < sweepBatch {
 			break
 		}
 	}
-	after = uuid.Nil()
+	var afterRefund3 ids.RefundID
 	for {
-		ids, err := store.New(s.d.DB.Conn(ctx)).SettlementMissingRefundIDs(ctx, store.SettlementMissingRefundIDsParams{IdleBefore: youngIdle, AfterID: after, Batch: sweepBatch})
+		ids, err := store.New(s.d.DB.Conn(ctx)).SettlementMissingRefundIDs(ctx, store.SettlementMissingRefundIDsParams{IdleBefore: youngIdle, AfterID: afterRefund3, Batch: sweepBatch})
 		if err != nil {
 			return created, synced, err
 		}
 		for _, id := range ids {
-			if err := queue(enqueueRefundSync, id); err != nil {
+			if err := enqueueInTx(ctx, s, enqueueRefundSync, id); err != nil {
 				return created, synced, err
 			}
 			synced++
-			after = id
+			afterRefund3 = id
 		}
 		if len(ids) < sweepBatch {
 			break
@@ -627,4 +624,8 @@ func (w *earningsCheckWorker) Work(ctx context.Context, _ *river.Job[EarningsChe
 
 func (w *earningsCheckWorker) Timeout(*river.Job[EarningsCheckArgs]) time.Duration {
 	return 5 * time.Minute
+}
+
+func enqueueInTx[I any](ctx context.Context, s *Service, enqueue func(context.Context, jobs.Enqueuer, I) error, id I) error {
+	return s.d.DB.InTx(ctx, func(ctx context.Context) error { return enqueue(ctx, s.d.Jobs, id) })
 }

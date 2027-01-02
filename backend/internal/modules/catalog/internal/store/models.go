@@ -186,17 +186,17 @@ type CatalogSalesOrder struct {
 }
 
 type CatalogStockMovement struct {
-	OperationID uuid.UUID
+	OperationID ids.StockOperationID
 	SkuID       ids.SkuID
 	Delta       int32
 }
 
 type CatalogStockOperation struct {
-	ID                uuid.UUID
+	ID                ids.StockOperationID
 	IdempotencyKey    *string
 	Kind              string
 	StoreID           *ids.StoreID
-	DeductOperationID *uuid.UUID
+	DeductOperationID *ids.StockOperationID
 	CreatedAt         time.Time
 }
 

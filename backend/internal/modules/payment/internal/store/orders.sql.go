@@ -17,7 +17,7 @@ const clearSettleRetry = `-- name: ClearSettleRetry :exec
 UPDATE payment.payment_orders SET settle_retry_at = NULL WHERE id = $1
 `
 
-func (q *Queries) ClearSettleRetry(ctx context.Context, id uuid.UUID) error {
+func (q *Queries) ClearSettleRetry(ctx context.Context, id ids.PaymentOrderID) error {
 	_, err := q.db.Exec(ctx, clearSettleRetry, id)
 	return err
 }
@@ -78,7 +78,7 @@ WHERE id = $1
 FOR UPDATE
 `
 
-func (q *Queries) LockPaymentOrder(ctx context.Context, id uuid.UUID) (PaymentPaymentOrder, error) {
+func (q *Queries) LockPaymentOrder(ctx context.Context, id ids.PaymentOrderID) (PaymentPaymentOrder, error) {
 	row := q.db.QueryRow(ctx, lockPaymentOrder, id)
 	var i PaymentPaymentOrder
 	err := row.Scan(
@@ -135,7 +135,7 @@ FROM payment.order_entitlements
 WHERE payment_order_id = $1
 `
 
-func (q *Queries) OrderEntitlement(ctx context.Context, paymentOrderID uuid.UUID) (PaymentOrderEntitlement, error) {
+func (q *Queries) OrderEntitlement(ctx context.Context, paymentOrderID ids.PaymentOrderID) (PaymentOrderEntitlement, error) {
 	row := q.db.QueryRow(ctx, orderEntitlement, paymentOrderID)
 	var i PaymentOrderEntitlement
 	err := row.Scan(
@@ -155,7 +155,7 @@ FROM payment.payment_orders
 WHERE id = $1
 `
 
-func (q *Queries) PaymentOrderByID(ctx context.Context, id uuid.UUID) (PaymentPaymentOrder, error) {
+func (q *Queries) PaymentOrderByID(ctx context.Context, id ids.PaymentOrderID) (PaymentPaymentOrder, error) {
 	row := q.db.QueryRow(ctx, paymentOrderByID, id)
 	var i PaymentPaymentOrder
 	err := row.Scan(
@@ -212,7 +212,7 @@ WHERE payment_id = $1
 ORDER BY id
 `
 
-func (q *Queries) PaymentOrdersOfPayment(ctx context.Context, paymentID uuid.UUID) ([]PaymentPaymentOrder, error) {
+func (q *Queries) PaymentOrdersOfPayment(ctx context.Context, paymentID ids.PaymentID) ([]PaymentPaymentOrder, error) {
 	rows, err := q.db.Query(ctx, paymentOrdersOfPayment, paymentID)
 	if err != nil {
 		return nil, err
@@ -256,7 +256,7 @@ RETURNING id, payment_id, order_no, store_id, amount, currency, settlement_curre
 
 type ReleasePaymentOrderParams struct {
 	Now time.Time
-	ID  uuid.UUID
+	ID  ids.PaymentOrderID
 }
 
 func (q *Queries) ReleasePaymentOrder(ctx context.Context, arg ReleasePaymentOrderParams) (PaymentPaymentOrder, error) {
@@ -295,15 +295,15 @@ type RetryDueOrderIDsParams struct {
 	Batch   int32
 }
 
-func (q *Queries) RetryDueOrderIDs(ctx context.Context, arg RetryDueOrderIDsParams) ([]uuid.UUID, error) {
+func (q *Queries) RetryDueOrderIDs(ctx context.Context, arg RetryDueOrderIDsParams) ([]ids.PaymentOrderID, error) {
 	rows, err := q.db.Query(ctx, retryDueOrderIDs, arg.Now, arg.AfterID, arg.Batch)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.PaymentOrderID{}
 	for rows.Next() {
-		var id uuid.UUID
+		var id ids.PaymentOrderID
 		if err := rows.Scan(&id); err != nil {
 			return nil, err
 		}
@@ -331,7 +331,7 @@ type SetSettleStateParams struct {
 	Reason  *string
 	Now     time.Time
 	RetryAt *time.Time
-	ID      uuid.UUID
+	ID      ids.PaymentOrderID
 }
 
 func (q *Queries) SetSettleState(ctx context.Context, arg SetSettleStateParams) error {
@@ -350,7 +350,7 @@ FROM payment.refund_deductions r
 WHERE r.payment_order_id = $1
 `
 
-func (q *Queries) WithheldRefundAmount(ctx context.Context, paymentOrderID uuid.UUID) (int64, error) {
+func (q *Queries) WithheldRefundAmount(ctx context.Context, paymentOrderID ids.PaymentOrderID) (int64, error) {
 	row := q.db.QueryRow(ctx, withheldRefundAmount, paymentOrderID)
 	var withheld int64
 	err := row.Scan(&withheld)

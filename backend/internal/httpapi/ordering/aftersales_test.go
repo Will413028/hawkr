@@ -37,7 +37,7 @@ func (m *refundingModule) RefundSellerOrder(_ context.Context, in modordering.Re
 	return modordering.SellerRefund{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "over").On("refund_amount").WithReason(apperr.ReasonRefundAmountExceeded)
 }
 
-func (m *refundingModule) RejectReturnRequest(_ context.Context, storeID ids.StoreID, _ uuid.UUID, _ string) error {
+func (m *refundingModule) RejectReturnRequest(_ context.Context, storeID ids.StoreID, _ ids.ReturnRequestID, _ string) error {
 	m.rejected = append(m.rejected, storeID)
 	return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "no").WithReason(apperr.ReasonReturnRejectionNotAllowed)
 }
@@ -121,9 +121,9 @@ func TestSellerOrderDetailMasksTheReturnAddressForADelegatedOperator(t *testing.
 	now := time.Date(2026, 3, 2, 0, 0, 0, 0, time.UTC)
 	address := &modordering.ShippingRecipient{ReceiverName: "王小明", ReceiverPhone: "0912345678", Destination: postaladdr.Address{RegionCode: "TW", PostalCode: "106", Lines: []string{"信義路 1 號"}}}
 	f.m.afterSales = map[ids.OrderID]modordering.AfterSales{id: {ReturnRequests: []modordering.ReturnRequest{{
-		ID: uuid.NewV7(), Status: "APPROVED", Reason: "OTHER", Description: "私人說明", RequestedAt: now, RespondDueAt: now, ShipBackDueAt: &now,
+		ID: ids.New[ids.ReturnRequestID](uuid.NewV7), Status: "APPROVED", Reason: "OTHER", Description: "私人說明", RequestedAt: now, RespondDueAt: now, ShipBackDueAt: &now,
 		ReturnAddress: address, ShippingPayer: modordering.ShippingPaidByBuyer,
-		Evidence: []modordering.AfterSaleEvidence{{ID: uuid.NewV7(), Role: modordering.EvidenceBuyerClaim}},
+		Evidence: []modordering.AfterSaleEvidence{{ID: ids.New[ids.AfterSaleEvidenceID](uuid.NewV7), Role: modordering.EvidenceBuyerClaim}},
 	}}}}
 	member, err := f.app.GetSellerOrder(accessCtx("GetSellerOrder", accountCtx(idfixture.Account(5))), connect.NewRequest(&pb.GetSellerOrderRequest{OrderNo: "O1"}))
 	if err != nil {
@@ -184,9 +184,9 @@ func TestReturnLabelLinkIsGivenToThePartiesButNotToADelegatedOperator(t *testing
 	id := f.m.page.Orders[0].ID
 	f.m.detail.ID = id
 	now := time.Date(2026, 3, 2, 0, 0, 0, 0, time.UTC)
-	label := uuid.NewV7()
+	label := ids.New[ids.AfterSaleEvidenceID](uuid.NewV7)
 	f.m.afterSales = map[ids.OrderID]modordering.AfterSales{id: {ReturnRequests: []modordering.ReturnRequest{{
-		ID: uuid.NewV7(), Status: "APPROVED", Reason: "DEFECTIVE", RequestedAt: now, RespondDueAt: now, ShipBackDueAt: &now,
+		ID: ids.New[ids.ReturnRequestID](uuid.NewV7), Status: "APPROVED", Reason: "DEFECTIVE", RequestedAt: now, RespondDueAt: now, ShipBackDueAt: &now,
 		ShippingPayer: modordering.ShippingPaidBySeller, ReturnCarrier: modordering.CarrierBlackCat, ReturnTrackingNo: "R-1",
 		Label: &modordering.AfterSaleEvidence{ID: label, Role: modordering.EvidenceReturnLabel},
 	}}}}
@@ -244,7 +244,7 @@ func TestEvidenceFilesOtherThanImagesAreDownloadedInsteadOfOpened(t *testing.T) 
 
 type fakeEvidence struct{}
 
-func (fakeEvidence) EvidenceAsset(context.Context, uuid.UUID) (ids.AssetID, ids.BuyerID, ids.StoreID, error) {
+func (fakeEvidence) EvidenceAsset(context.Context, ids.AfterSaleEvidenceID) (ids.AssetID, ids.BuyerID, ids.StoreID, error) {
 	return ids.New[ids.AssetID](uuid.NewV7), idfixture.Buyer(50), idfixture.Store(700), nil
 }
 
@@ -252,11 +252,15 @@ func (fakeEvidence) ReadEvidence(context.Context, ids.AssetID) (io.ReadCloser, s
 	return io.NopCloser(strings.NewReader("photo")), "image/jpeg", nil
 }
 
-func (fakeEvidence) StoreEvidenceHidden(context.Context, uuid.UUID) (bool, error) { return false, nil }
+func (fakeEvidence) StoreEvidenceHidden(context.Context, ids.AfterSaleEvidenceID) (bool, error) {
+	return false, nil
+}
 
 type hiddenEvidence struct{ fakeEvidence }
 
-func (hiddenEvidence) StoreEvidenceHidden(context.Context, uuid.UUID) (bool, error) { return true, nil }
+func (hiddenEvidence) StoreEvidenceHidden(context.Context, ids.AfterSaleEvidenceID) (bool, error) {
+	return true, nil
+}
 
 func TestEvidenceFileIsOnlyServedToTheOrderBuyerAndStore(t *testing.T) {
 	t.Parallel()
@@ -340,7 +344,7 @@ func TestHiddenEvidenceIsNotServedToTheStore(t *testing.T) {
 func TestAfterSaleMessagesOfAnOrderWithoutPersonalDataOmitIt(t *testing.T) {
 	at := time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)
 	order := modordering.Order{ID: ids.New[ids.OrderID](uuid.NewV7), OrderNo: "O1", Currency: "TWD", PersonalDataClearedAt: &at}
-	evidence := []modordering.AfterSaleEvidence{{ID: uuid.NewV7(), Role: modordering.EvidenceBuyerClaim}}
+	evidence := []modordering.AfterSaleEvidence{{ID: ids.New[ids.AfterSaleEvidenceID](uuid.NewV7), Role: modordering.EvidenceBuyerClaim}}
 	for name, a := range map[string]modordering.AfterSale{
 		"return": {ID: uuid.NewV7(), OrderNo: "O1", Type: modordering.AfterSaleReturn, Return: &modordering.ReturnRequest{
 			Description: "壞了", ReturnAddress: &modordering.ShippingRecipient{ReceiverName: "店"}, Evidence: evidence, Label: &evidence[0],

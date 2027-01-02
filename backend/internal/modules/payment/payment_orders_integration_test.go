@@ -7,10 +7,10 @@ import (
 	"errors"
 	"testing"
 	"time"
-	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -28,9 +28,9 @@ func (f *chargeFixture) paidGroup(t *testing.T) Payment {
 	return p
 }
 
-func (f *chargeFixture) paymentOrderID(t *testing.T, orderNo string) uuid.UUID {
+func (f *chargeFixture) paymentOrderID(t *testing.T, orderNo string) ids.PaymentOrderID {
 	t.Helper()
-	return uuid.MustParse(f.text(t, "SELECT id::text FROM payment.payment_orders WHERE order_no = $1", orderNo))
+	return ids.MustParse[ids.PaymentOrderID](f.text(t, "SELECT id::text FROM payment.payment_orders WHERE order_no = $1", orderNo))
 }
 
 func TestAPaymentOfTwoOrdersChargesTheTotalOnceAndKeepsOneReceivablePerOrder(t *testing.T) {
@@ -203,13 +203,13 @@ func TestResolvingAnAnomalyRecordsTheReasonAndNoteInTheAuditRowAndRejectsBadOnes
 		"空白備註":       {AnomalyFailed, ResolutionProviderNotExecuted, " \t "},
 		"過長的備註":      {AnomalyFailed, ResolutionProviderNotExecuted, string(long)},
 	} {
-		err := f.module.ResolveAnomaly(ctx, f.admin(), AnomalyMovement, tr, c.outcome, c.reason, c.note, "")
+		err := f.module.ResolveAnomaly(ctx, f.admin(), AnomalyMovement, tr.UUID(), c.outcome, c.reason, c.note, "")
 		wantKind(t, err, apperr.KindInvalidInput, name)
 	}
 	if f.auditCount(t) != 0 || f.movementText(t, "status", tr) != "ANOMALY" {
 		t.Fatal("被拒絕的結案改動了列或寫了紀錄")
 	}
-	must(t, f.module.ResolveAnomaly(ctx, f.admin(), AnomalyMovement, tr, AnomalyFailed, ResolutionProviderNotExecuted, "  Stripe dashboard 查無這筆轉帳  ", ""))
+	must(t, f.module.ResolveAnomaly(ctx, f.admin(), AnomalyMovement, tr.UUID(), AnomalyFailed, ResolutionProviderNotExecuted, "  Stripe dashboard 查無這筆轉帳  ", ""))
 	if f.auditCount(t) != 1 {
 		t.Fatalf("後台紀錄 %d 筆，預期 1 筆", f.auditCount(t))
 	}

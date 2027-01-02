@@ -93,12 +93,12 @@ type fakeRepo struct {
 	markedPaid   []ids.OrderID
 	paidEvents   []model.OrderPaid
 	expiredRows  []store.ListExpiredPendingOrdersRow
-	byCheckout   map[uuid.UUID][]store.ListPendingOrdersByCheckoutIDRow
+	byCheckout   map[ids.CheckoutID][]store.ListPendingOrdersByCheckoutIDRow
 	itemsByID    []store.ListCatalogItemsByOrderIDsRow
 	cancelHook   func() []store.CancelPendingOrdersByIDsRow
 	cancels      []store.InsertCancellationParams
 	cancelEvts   []model.OrderCancelled
-	checkoutPaid []uuid.UUID
+	checkoutPaid []ids.CheckoutID
 	reopened     []ids.OrderID
 	accepted     []store.MarkRefundAcceptedParams
 }
@@ -117,7 +117,7 @@ func (f *fakeRepo) PublishSellerOrdersChanged(context.Context, ids.StoreID) erro
 	return nil
 }
 
-func (f *fakeRepo) PublishCheckoutPaid(_ context.Context, checkoutID uuid.UUID, _ time.Time) error {
+func (f *fakeRepo) PublishCheckoutPaid(_ context.Context, checkoutID ids.CheckoutID, _ time.Time) error {
 	f.checkoutPaid = append(f.checkoutPaid, checkoutID)
 	return nil
 }
@@ -125,7 +125,7 @@ func (f *fakeRepo) PublishCheckoutPaid(_ context.Context, checkoutID uuid.UUID, 
 func newFakeRepo() *fakeRepo {
 	return &fakeRepo{
 		ordersByNo: map[string]store.GetOrderForUpdateByOrderNoRow{},
-		byCheckout: map[uuid.UUID][]store.ListPendingOrdersByCheckoutIDRow{},
+		byCheckout: map[ids.CheckoutID][]store.ListPendingOrdersByCheckoutIDRow{},
 	}
 }
 
@@ -166,7 +166,7 @@ func (f *fakeRepo) ListPendingOrdersByStoreID(context.Context, store.ListPending
 	return nil, nil
 }
 
-func (f *fakeRepo) ListPendingOrdersByCheckoutID(_ context.Context, checkoutID *uuid.UUID) ([]store.ListPendingOrdersByCheckoutIDRow, error) {
+func (f *fakeRepo) ListPendingOrdersByCheckoutID(_ context.Context, checkoutID *ids.CheckoutID) ([]store.ListPendingOrdersByCheckoutIDRow, error) {
 	if checkoutID == nil {
 		return nil, nil
 	}
@@ -250,7 +250,7 @@ func TestOnPaymentChangedHandlesMismatchPaidIdempotencyAndCancelledRefund(t *tes
 		Logger:   logger,
 	}, r)
 
-	pid := uuid.NewV7()
+	pid := ids.New[ids.PaymentID](uuid.NewV7)
 	err := svc.OnPaymentChanged(context.Background(), payment.PaymentChanged{
 		PaymentID: pid,
 		Status:    payment.PaymentSucceeded,
@@ -294,16 +294,16 @@ func TestOnPaymentChangedHandlesMismatchPaidIdempotencyAndCancelledRefund(t *tes
 func TestSubmitRefundMarksItsSourceOnlyAfterPaymentTookTheCommand(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 10, 8, 10, 0, 0, time.UTC)
-	source, paymentID := uuid.NewV7(), uuid.NewV7()
+	source, paymentID := uuid.NewV7(), ids.New[ids.PaymentID](uuid.NewV7)
 	for _, tc := range []struct {
 		key  string
 		kind string
 		id   uuid.UUID
 	}{
-		{key: model.CancellationRefundKey(source), kind: "cancel", id: source},
-		{key: model.ReturnRefundKey(source), kind: "return", id: source},
-		{key: model.NotReceivedRefundKey(source), kind: "notreceived", id: source},
-		{key: model.SellerRefundKey(source), kind: "sellerrefund", id: source},
+		{key: model.CancellationRefundKey(ids.From[ids.CancellationID](source)), kind: "cancel", id: source},
+		{key: model.ReturnRefundKey(ids.From[ids.ReturnRequestID](source)), kind: "return", id: source},
+		{key: model.NotReceivedRefundKey(ids.From[ids.NotReceivedReportID](source)), kind: "notreceived", id: source},
+		{key: model.SellerRefundKey(ids.From[ids.SellerRefundID](source)), kind: "sellerrefund", id: source},
 		{key: model.LatePaymentRefundKey(paymentID, "O1"), kind: "late_pay", id: uuid.Nil()},
 	} {
 		r := newFakeRepo()
@@ -360,7 +360,7 @@ func TestOnPaymentChangedRefundsOnlyTheMismatchedOrderOfAMultiStorePayment(t *te
 		Now:      func() time.Time { return now },
 		Logger:   slog.New(slog.DiscardHandler),
 	}, r)
-	pid := uuid.NewV7()
+	pid := ids.New[ids.PaymentID](uuid.NewV7)
 	evt := payment.PaymentChanged{
 		PaymentID: pid,
 		Status:    payment.PaymentSucceeded,
@@ -401,7 +401,7 @@ func TestOnPaymentChangedRefundsOnlyTheMismatchedOrderOfAMultiStorePayment(t *te
 func TestCancelPendingByBuyerLeavesAGroupThatKeepsChangingToTheCallerToReread(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 10, 8, 10, 0, 0, time.UTC)
-	checkoutID, orderID := uuid.NewV7(), ids.New[ids.OrderID](uuid.NewV7)
+	checkoutID, orderID := ids.New[ids.CheckoutID](uuid.NewV7), ids.New[ids.OrderID](uuid.NewV7)
 	r := newFakeRepo()
 	r.byCheckout[checkoutID] = []store.ListPendingOrdersByCheckoutIDRow{{ID: orderID, OrderNo: "O1", CheckoutID: &checkoutID, BuyerID: idfixture.Buyer(1), StoreID: idfixture.Store(11)}}
 	attempts := 0
@@ -431,7 +431,7 @@ func TestCancelPendingByBuyerLeavesAGroupThatKeepsChangingToTheCallerToReread(t 
 func TestCancelPendingByBuyerRecordsTheBuyerReasonOnEveryOrderOfTheGroup(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 10, 8, 10, 0, 0, time.UTC)
-	checkoutID, first, second := uuid.NewV7(), ids.New[ids.OrderID](uuid.NewV7), ids.New[ids.OrderID](uuid.NewV7)
+	checkoutID, first, second := ids.New[ids.CheckoutID](uuid.NewV7), ids.New[ids.OrderID](uuid.NewV7), ids.New[ids.OrderID](uuid.NewV7)
 	r := newFakeRepo()
 	r.byCheckout[checkoutID] = []store.ListPendingOrdersByCheckoutIDRow{
 		{ID: first, OrderNo: "O1", CheckoutID: &checkoutID, BuyerID: idfixture.Buyer(1), StoreID: idfixture.Store(11), PaymentDueAt: now.Add(time.Hour)},
@@ -476,7 +476,7 @@ func TestOnPaymentChangedRejectsASucceededPaymentWithoutAPaidTime(t *testing.T) 
 	r := &noTxRepo{}
 	svc := &Service{d: Deps{Now: time.Now, Logger: slog.New(slog.DiscardHandler)}, repo: r}
 	err := svc.OnPaymentChanged(context.Background(), payment.PaymentChanged{
-		PaymentID: uuid.NewV7(),
+		PaymentID: ids.New[ids.PaymentID](uuid.NewV7),
 		Status:    payment.PaymentSucceeded,
 		Orders:    []payment.PaymentOrderReceivable{{OrderNo: "O-1", Amount: 1, Currency: "TWD"}},
 	})

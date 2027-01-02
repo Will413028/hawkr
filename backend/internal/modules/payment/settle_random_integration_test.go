@@ -166,7 +166,7 @@ func (w *randomWorld) progressRefunds(t *testing.T) {
 	rows, err := f.db.Conn(ctx).Query(ctx, "SELECT r.id, r.status, COALESCE(c.external_refund_id, '') FROM payment.refunds r LEFT JOIN payment.refund_current_attempts c ON c.refund_id = r.id WHERE r.status IN ('PENDING', 'REFUNDING') ORDER BY r.id")
 	must(t, err)
 	type r struct {
-		id     uuid.UUID
+		id     ids.RefundID
 		status string
 		ext    string
 	}
@@ -199,7 +199,7 @@ func (w *randomWorld) failASucceededRefund(t *testing.T) {
 	t.Helper()
 	f := w.f
 	ctx := context.Background()
-	var id uuid.UUID
+	var id ids.RefundID
 	var ext string
 	err := f.db.Conn(ctx).QueryRow(ctx, "SELECT r.id, c.external_refund_id FROM payment.refunds r JOIN payment.refund_current_attempts c ON c.refund_id = r.id WHERE r.status = 'SUCCEEDED' ORDER BY r.id LIMIT 1 OFFSET $1", w.rng.IntN(3)).Scan(&id, &ext)
 	if err != nil {
@@ -216,14 +216,14 @@ func (w *randomWorld) driveCalling(t *testing.T) {
 	ctx := context.Background()
 	rows, err := f.db.Conn(ctx).Query(ctx, "SELECT id FROM payment.movements WHERE status = 'CALLING' ORDER BY id")
 	must(t, err)
-	var ids []uuid.UUID
+	var called []ids.MovementID
 	for rows.Next() {
-		var id uuid.UUID
+		var id ids.MovementID
 		must(t, rows.Scan(&id))
-		ids = append(ids, id)
+		called = append(called, id)
 	}
 	rows.Close()
-	for _, id := range ids {
+	for _, id := range called {
 		_ = f.sendMovement(id, false)
 	}
 }
@@ -368,13 +368,13 @@ func TestRefundsWrittenWhileTheReconcilerRunsAreNeverLost(t *testing.T) {
 			default:
 			}
 			_ = f.module.RunSettle(ctx)
-			ids, err := f.jobIDsErr(kindMovementSend, "movement_id")
+			jobIDs, err := f.jobIDsErr(kindMovementSend, "movement_id")
 			if err != nil {
 				t.Error(err)
 				return
 			}
-			for _, id := range ids {
-				_ = f.sendMovement(id, false)
+			for _, id := range jobIDs {
+				_ = f.sendMovement(ids.From[ids.MovementID](id), false)
 			}
 		}
 	}()

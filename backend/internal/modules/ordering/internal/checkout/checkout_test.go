@@ -28,20 +28,20 @@ import (
 
 type fakeRepo struct {
 	checkoutsByKey     map[string]store.OrderingCheckout
-	ordersByCheckoutID map[uuid.UUID][]store.ListOrdersByCheckoutIDRow
+	ordersByCheckoutID map[ids.CheckoutID][]store.ListOrdersByCheckoutIDRow
 	inTxCalls          int
 	insertedOrders     []store.InsertOrderParams
 	insertedProfiles   []store.InsertOrderShippingProfileParams
 	insertedItems      []store.InsertOrderItemParams
 	publishedEvents    []model.OrderPlaced
-	checkoutPaid       []uuid.UUID
+	checkoutPaid       []ids.CheckoutID
 }
 
 func (f *fakeRepo) PublishSellerOrdersChanged(context.Context, ids.StoreID) error {
 	return nil
 }
 
-func (f *fakeRepo) PublishCheckoutPaid(_ context.Context, checkoutID uuid.UUID, _ time.Time) error {
+func (f *fakeRepo) PublishCheckoutPaid(_ context.Context, checkoutID ids.CheckoutID, _ time.Time) error {
 	f.checkoutPaid = append(f.checkoutPaid, checkoutID)
 	return nil
 }
@@ -49,7 +49,7 @@ func (f *fakeRepo) PublishCheckoutPaid(_ context.Context, checkoutID uuid.UUID, 
 func newFakeRepo() *fakeRepo {
 	return &fakeRepo{
 		checkoutsByKey:     map[string]store.OrderingCheckout{},
-		ordersByCheckoutID: map[uuid.UUID][]store.ListOrdersByCheckoutIDRow{},
+		ordersByCheckoutID: map[ids.CheckoutID][]store.ListOrdersByCheckoutIDRow{},
 	}
 }
 
@@ -64,7 +64,7 @@ func (f *fakeRepo) GetCheckoutByKey(_ context.Context, arg store.GetCheckoutByKe
 	return store.OrderingCheckout{}, pgx.ErrNoRows
 }
 
-func (f *fakeRepo) ListOrdersByCheckoutID(_ context.Context, checkoutID *uuid.UUID) ([]store.ListOrdersByCheckoutIDRow, error) {
+func (f *fakeRepo) ListOrdersByCheckoutID(_ context.Context, checkoutID *ids.CheckoutID) ([]store.ListOrdersByCheckoutIDRow, error) {
 	if checkoutID == nil {
 		return nil, nil
 	}
@@ -480,7 +480,7 @@ func TestConfirmCheckoutPreTxReplayAndKeyReuse(t *testing.T) {
 		t.Fatalf("normalize failed: %v", err)
 	}
 	reqHash := hashConfirmRequest(normIn)
-	checkoutID := uuid.NewV7()
+	checkoutID := ids.New[ids.CheckoutID](uuid.NewV7)
 	orderID := ids.New[ids.OrderID](uuid.NewV7)
 	r := newFakeRepo()
 	r.checkoutsByKey[keyFor(idfixture.Buyer(101), "idem-replay")] = store.OrderingCheckout{
@@ -539,7 +539,7 @@ func TestConfirmCheckoutInTxRaceReplayAndKeyReuse(t *testing.T) {
 	}
 	normIn, _, _, _ := normalizeAndValidateConfirm(uitext.ZhTW, in)
 	reqHash := hashConfirmRequest(normIn)
-	checkoutID := uuid.NewV7()
+	checkoutID := ids.New[ids.CheckoutID](uuid.NewV7)
 
 	buyers := &fakeBuyers{}
 	cat := &fakeCatalog{snaps: map[ids.SkuID]catalog.SkuSnapshot{skuID: sampleSnap(skuID, prodID, idfixture.Store(201), 250, 5)}}
@@ -1050,7 +1050,7 @@ func TestAKeyWhoseRequestHashWasRemovedIsAConflictAndCreatesNoOrder(t *testing.T
 		},
 	}
 	r := newFakeRepo()
-	r.checkoutsByKey[keyFor(idfixture.Buyer(101), "idem-purged")] = store.OrderingCheckout{ID: uuid.NewV7(), BuyerID: idfixture.Buyer(101), IdempotencyKey: "idem-purged"}
+	r.checkoutsByKey[keyFor(idfixture.Buyer(101), "idem-purged")] = store.OrderingCheckout{ID: ids.New[ids.CheckoutID](uuid.NewV7), BuyerID: idfixture.Buyer(101), IdempotencyKey: "idem-purged"}
 	cat, buyers := &fakeCatalog{}, &fakeBuyers{}
 	svc := newTestServiceWithRepo(t, buildCalendar(t, 2026, 2027), buyers, fakeStores{quote: sampleShippingQuote()}, cat, fakeCoupon{}, &fakeCart{}, r, time.Date(2027, 7, 1, 8, 0, 0, 0, time.UTC))
 	if _, err := svc.Confirm(context.Background(), in); reasonOf(err) != apperr.ReasonIdempotencyKeyReused {
@@ -1079,7 +1079,7 @@ func TestARestrictedBuyerCanReplayACheckoutButNotStartOne(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	checkoutID := uuid.NewV7()
+	checkoutID := ids.New[ids.CheckoutID](uuid.NewV7)
 	r := newFakeRepo()
 	r.checkoutsByKey[keyFor(idfixture.Buyer(101), "idem-restricted")] = store.OrderingCheckout{ID: checkoutID, BuyerID: idfixture.Buyer(101), IdempotencyKey: "idem-restricted", RequestHash: hashConfirmRequest(normIn)}
 	r.ordersByCheckoutID[checkoutID] = []store.ListOrdersByCheckoutIDRow{{ID: ids.New[ids.OrderID](uuid.NewV7), OrderNo: "20261227-FIRST", StoreID: idfixture.Store(201), Currency: "TWD"}}

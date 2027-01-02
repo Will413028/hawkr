@@ -11,6 +11,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -18,11 +19,11 @@ func TestNewPaymentParamsCarryTheDescriptionAndTheTotalOfTheOrders(t *testing.T)
 	t.Parallel()
 	now := time.Date(2026, 11, 23, 4, 0, 0, 0, time.UTC)
 	orders := []Order{{OrderNo: "O-1", StoreID: idfixture.Store(7), BuyerID: idfixture.Buyer(11), Amount: 100, Description: " 藍色 T 恤 "}, {OrderNo: "O-2", StoreID: idfixture.Store(8), BuyerID: idfixture.Buyer(11), Amount: 250}}
-	got := newPaymentParams(uuid.NewV7(), idfixture.Buyer(11), orders, FakeName, now)
+	got := newPaymentParams(ids.New[ids.PaymentID](uuid.NewV7), idfixture.Buyer(11), orders, FakeName, now)
 	if got.Description != "藍色 T 恤" || got.BuyerID != idfixture.Buyer(11) || got.Amount != 350 || got.Provider != FakeName || !got.Now.Equal(now) {
 		t.Fatalf("參數=%+v", got)
 	}
-	if empty := newPaymentParams(uuid.NewV7(), idfixture.Buyer(11), []Order{{OrderNo: "O-2", Amount: 5}}, FakeName, now); empty.Description != "O-2" {
+	if empty := newPaymentParams(ids.New[ids.PaymentID](uuid.NewV7), idfixture.Buyer(11), []Order{{OrderNo: "O-2", Amount: 5}}, FakeName, now); empty.Description != "O-2" {
 		t.Fatalf("沒有商品名稱時說明=%q", empty.Description)
 	}
 }

@@ -127,7 +127,7 @@ func (e *voucherEnv) expiringAt(t *testing.T, buyerID ids.BuyerID, voucher ids.V
 	t.Helper()
 	err := e.db.InTx(context.Background(), func(ctx context.Context) error {
 		return events.PublishRequired(ctx, e.bus, coupon.VoucherExpiring{
-			EventID: uuid.NewV7(), OccurredAt: e.clock.Now(), BuyerID: buyerID, VoucherID: voucher, CampaignID: uuid.NewV7(), ExpiresAt: expiresAt,
+			EventID: uuid.NewV7(), OccurredAt: e.clock.Now(), BuyerID: buyerID, VoucherID: voucher, CampaignID: ids.New[ids.CampaignID](uuid.NewV7), ExpiresAt: expiresAt,
 		}, coupon.ExpiringHandler)
 	})
 	if err != nil {

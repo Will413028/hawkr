@@ -105,11 +105,11 @@ func (s AfterSales) Entries(orderID ids.OrderID, orderNo string) []AfterSale {
 	out := make([]AfterSale, 0, len(s.ReturnRequests)+len(s.NotReceivedReports))
 	for i := range s.ReturnRequests {
 		r := &s.ReturnRequests[i]
-		out = append(out, AfterSale{ID: r.ID, OrderID: orderID, OrderNo: orderNo, Type: AfterSaleReturn, CreatedAt: r.RequestedAt, Return: r})
+		out = append(out, AfterSale{ID: r.ID.UUID(), OrderID: orderID, OrderNo: orderNo, Type: AfterSaleReturn, CreatedAt: r.RequestedAt, Return: r})
 	}
 	for i := range s.NotReceivedReports {
 		n := &s.NotReceivedReports[i]
-		out = append(out, AfterSale{ID: n.ID, OrderID: orderID, OrderNo: orderNo, Type: AfterSaleNotReceived, CreatedAt: n.ReportedAt, NotReceived: n})
+		out = append(out, AfterSale{ID: n.ID.UUID(), OrderID: orderID, OrderNo: orderNo, Type: AfterSaleNotReceived, CreatedAt: n.ReportedAt, NotReceived: n})
 	}
 	slices.SortStableFunc(out, func(a, b AfterSale) int { return a.CreatedAt.Compare(b.CreatedAt) })
 	return out
@@ -184,14 +184,16 @@ const (
 	RefundBasisSellerRefund RefundBasisKind = "sellerrefund"
 )
 
-func ReturnRefundKey(returnID uuid.UUID) string { return refundKey(RefundBasisReturn, returnID) }
-
-func NotReceivedRefundKey(notReceivedReportID uuid.UUID) string {
-	return refundKey(RefundBasisNotReceived, notReceivedReportID)
+func ReturnRefundKey(returnID ids.ReturnRequestID) string {
+	return refundKey(RefundBasisReturn, returnID.UUID())
 }
 
-func SellerRefundKey(refundID uuid.UUID) string {
-	return refundKey(RefundBasisSellerRefund, refundID)
+func NotReceivedRefundKey(notReceivedReportID ids.NotReceivedReportID) string {
+	return refundKey(RefundBasisNotReceived, notReceivedReportID.UUID())
+}
+
+func SellerRefundKey(refundID ids.SellerRefundID) string {
+	return refundKey(RefundBasisSellerRefund, refundID.UUID())
 }
 
 func refundKey(kind RefundBasisKind, id uuid.UUID) string { return string(kind) + ":" + id.String() }

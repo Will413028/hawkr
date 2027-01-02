@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 const (
@@ -148,13 +149,13 @@ func (s *Service) CreateRefund(ctx context.Context, in model.RefundRequest) (mod
 			return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the payment cannot be refunded by the current provider")
 		}
 		insert := store.InsertRefundParams{
-			ID: s.d.NewID(), PaymentOrderID: order.ID, RequestKey: key, Amount: in.Amount, Currency: order.Currency, Auto: in.Auto, Now: s.d.Now().UTC(),
+			ID: ids.New[ids.RefundID](s.d.NewID), PaymentOrderID: order.ID, RequestKey: key, Amount: in.Amount, Currency: order.Currency, Auto: in.Auto, Now: s.d.Now().UTC(),
 		}
 		row, err := q.InsertRefund(ctx, insert)
 		if err != nil {
 			return err
 		}
-		if _, err := q.InsertRefundAttempt(ctx, store.InsertRefundAttemptParams{ID: s.d.NewID(), RefundID: row.ID, Now: insert.Now}); err != nil {
+		if _, err := q.InsertRefundAttempt(ctx, store.InsertRefundAttemptParams{ID: ids.New[ids.RefundAttemptID](s.d.NewID), RefundID: row.ID, Now: insert.Now}); err != nil {
 			return err
 		}
 		out = row
@@ -190,7 +191,7 @@ func toRefund(r store.PaymentRefund) model.Refund {
 	}
 }
 
-func (s *Service) Refund(ctx context.Context, refundID uuid.UUID, final bool) error {
+func (s *Service) Refund(ctx context.Context, refundID ids.RefundID, final bool) error {
 	if _, ok := db.TxFrom(ctx); ok {
 		return errInTransaction
 	}
@@ -202,7 +203,7 @@ func (s *Service) Refund(ctx context.Context, refundID uuid.UUID, final bool) er
 	return err
 }
 
-func (s *Service) refund(ctx context.Context, refundID uuid.UUID) error {
+func (s *Service) refund(ctx context.Context, refundID ids.RefundID) error {
 	if err := s.requireProvider(ctx); err != nil {
 		return err
 	}
@@ -290,7 +291,7 @@ func (s *Service) lookupRefund(ctx context.Context, row store.PaymentRefund, att
 	return s.failRefund(ctx, row.ID, attempt.ID, failedNotFound)
 }
 
-func (s *Service) acceptRefund(ctx context.Context, row store.PaymentRefund, attemptID uuid.UUID, snap RefundSnapshot) error {
+func (s *Service) acceptRefund(ctx context.Context, row store.PaymentRefund, attemptID ids.RefundAttemptID, snap RefundSnapshot) error {
 	if snap.ExternalID == "" || snap.Amount != row.Amount || snap.Currency != row.Currency {
 		return s.anomalyRefund(ctx, row.ID, attemptID, "reply_mismatch", snap.ExternalID)
 	}
@@ -433,7 +434,7 @@ func (s *Service) publishRefundResult(ctx context.Context, q *store.Queries, r s
 	return nil
 }
 
-func (s *Service) SyncRefund(ctx context.Context, refundID uuid.UUID) (again bool, err error) {
+func (s *Service) SyncRefund(ctx context.Context, refundID ids.RefundID) (again bool, err error) {
 	if s.d.Provider == nil {
 		return false, nil
 	}
@@ -527,7 +528,7 @@ func (s *Service) AdoptRefund(ctx context.Context, externalID string) error {
 		return s.markEventsProcessed(ctx, p.Name(), refundRouteKey(externalID), startedAt)
 	}
 	q := store.New(s.d.DB.Conn(ctx))
-	attempt, err := q.RefundAttemptByID(ctx, attemptID)
+	attempt, err := q.RefundAttemptByID(ctx, ids.From[ids.RefundAttemptID](attemptID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return s.markEventsProcessed(ctx, p.Name(), refundRouteKey(externalID), startedAt)
 	}
@@ -550,7 +551,7 @@ func (s *Service) AdoptRefund(ctx context.Context, externalID string) error {
 	return s.markEventsProcessed(ctx, p.Name(), refundRouteKey(externalID), startedAt)
 }
 
-func (s *Service) markRefundCalled(ctx context.Context, refundID uuid.UUID, now time.Time) (*store.PaymentRefundAttempt, error) {
+func (s *Service) markRefundCalled(ctx context.Context, refundID ids.RefundID, now time.Time) (*store.PaymentRefundAttempt, error) {
 	wctx, cancel := detachedWrite(ctx)
 	defer cancel()
 	var row *store.PaymentRefundAttempt
@@ -566,7 +567,7 @@ func (s *Service) markRefundCalled(ctx context.Context, refundID uuid.UUID, now 
 	return row, err
 }
 
-func (s *Service) rotateRefundAttempt(ctx context.Context, refundID, attemptID uuid.UUID, now time.Time) error {
+func (s *Service) rotateRefundAttempt(ctx context.Context, refundID ids.RefundID, attemptID ids.RefundAttemptID, now time.Time) error {
 	wctx, cancel := detachedWrite(ctx)
 	defer cancel()
 	return s.d.DB.InTx(wctx, func(ctx context.Context) error {
@@ -587,7 +588,7 @@ func (s *Service) rotateRefundAttempt(ctx context.Context, refundID, attemptID u
 			}
 			return err
 		}
-		if _, err := q.InsertRefundAttempt(ctx, store.InsertRefundAttemptParams{ID: s.d.NewID(), RefundID: refundID, Now: now}); err != nil {
+		if _, err := q.InsertRefundAttempt(ctx, store.InsertRefundAttemptParams{ID: ids.New[ids.RefundAttemptID](s.d.NewID), RefundID: refundID, Now: now}); err != nil {
 			return err
 		}
 		return q.TouchPendingRefund(ctx, store.TouchPendingRefundParams{ID: refundID, Now: now})
@@ -627,7 +628,7 @@ func (s *Service) clearRefundLookupFailures(ctx context.Context, attempt store.P
 	})
 }
 
-func (s *Service) anomalyRefund(ctx context.Context, refundID, attemptID uuid.UUID, reason, detail string) error {
+func (s *Service) anomalyRefund(ctx context.Context, refundID ids.RefundID, attemptID ids.RefundAttemptID, reason, detail string) error {
 	wctx, cancel := detachedWrite(ctx)
 	defer cancel()
 	return s.d.DB.InTx(wctx, func(ctx context.Context) error {
@@ -667,7 +668,7 @@ func (s *Service) anomalyRefund(ctx context.Context, refundID, attemptID uuid.UU
 	})
 }
 
-func (s *Service) failRefund(ctx context.Context, refundID, attemptID uuid.UUID, reason string) error {
+func (s *Service) failRefund(ctx context.Context, refundID ids.RefundID, attemptID ids.RefundAttemptID, reason string) error {
 	wctx, cancel := detachedWrite(ctx)
 	defer cancel()
 	return s.d.DB.InTx(wctx, func(ctx context.Context) error {

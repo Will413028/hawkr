@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"time"
-	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -27,14 +26,14 @@ type AdminReads interface {
 	SearchOrders(ctx context.Context, f modordering.SearchOrderFilter, after *modordering.OrderCursor, size int32) (modordering.OrderPage, error)
 	AdminOrderView(ctx context.Context, orderNo string) (modordering.AdminOrderDetail, error)
 	AdminRevealRecipient(ctx context.Context, actor adminaudit.Actor, orderNo string, grounds modordering.RevealGrounds) (modordering.RevealedContact, error)
-	AdminRevealReturnDetails(ctx context.Context, actor adminaudit.Actor, returnID uuid.UUID, grounds modordering.RevealGrounds) (modordering.RevealedReturn, error)
+	AdminRevealReturnDetails(ctx context.Context, actor adminaudit.Actor, returnID ids.ReturnRequestID, grounds modordering.RevealGrounds) (modordering.RevealedReturn, error)
 	OrderRefunds(ctx context.Context, orders []modordering.Order) (map[ids.OrderID][]modordering.OrderRefund, error)
-	WaiveRefund(ctx context.Context, actor adminaudit.Actor, refundID uuid.UUID, reason string) error
+	WaiveRefund(ctx context.Context, actor adminaudit.Actor, refundID ids.RefundID, reason string) error
 }
 
 type AdminPayments interface {
-	ListPaymentRefunds(ctx context.Context, f payment.RefundFilter, after *payment.RecordCursor, size int32) (payment.RefundRecordPage, error)
-	ListPaymentMovements(ctx context.Context, f payment.MovementFilter, after *payment.RecordCursor, size int32) (payment.MovementRecordPage, error)
+	ListPaymentRefunds(ctx context.Context, f payment.RefundFilter, after *payment.RecordCursor[ids.RefundID], size int32) (payment.RefundRecordPage, error)
+	ListPaymentMovements(ctx context.Context, f payment.MovementFilter, after *payment.RecordCursor[ids.MovementID], size int32) (payment.MovementRecordPage, error)
 }
 
 const paymentRecordPageSize = 100
@@ -209,7 +208,7 @@ func (h *Admin) RevealReturnDetails(ctx context.Context, req *connect.Request[ad
 	if err != nil {
 		return nil, err
 	}
-	id, err := uuid.Parse(req.Msg.GetReturnRequestId())
+	id, err := ids.Parse[ids.ReturnRequestID](req.Msg.GetReturnRequestId())
 	if err != nil {
 		return nil, rpc.DeveloperFieldError("return_request_id", "return_request_id is not a valid ID")
 	}
@@ -238,7 +237,7 @@ func (h *Admin) WaiveOrderRefund(ctx context.Context, req *connect.Request[admin
 	if err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseUUID("refund_id", req.Msg.GetRefundId())
+	id, err := rpc.ParseEntityUUID[ids.RefundID]("refund_id", req.Msg.GetRefundId())
 	if err != nil {
 		return nil, err
 	}
@@ -250,7 +249,7 @@ func (h *Admin) WaiveOrderRefund(ctx context.Context, req *connect.Request[admin
 
 func (h *Admin) refunds(ctx context.Context, orderNo string) ([]*paymentpb.PaymentRefund, error) {
 	var out []*paymentpb.PaymentRefund
-	var after *payment.RecordCursor
+	var after *payment.RecordCursor[ids.RefundID]
 	for {
 		page, err := h.payments.ListPaymentRefunds(ctx, payment.RefundFilter{OrderNo: orderNo}, after, paymentRecordPageSize)
 		if err != nil {
@@ -272,7 +271,7 @@ func (h *Admin) refunds(ctx context.Context, orderNo string) ([]*paymentpb.Payme
 
 func (h *Admin) movements(ctx context.Context, orderNo string) ([]*paymentpb.PaymentMovement, error) {
 	var out []*paymentpb.PaymentMovement
-	var after *payment.RecordCursor
+	var after *payment.RecordCursor[ids.MovementID]
 	for {
 		page, err := h.payments.ListPaymentMovements(ctx, payment.MovementFilter{OrderNo: orderNo}, after, paymentRecordPageSize)
 		if err != nil {
@@ -296,7 +295,7 @@ func toReturnRequests(o modordering.Order, in []modordering.ReturnRequest, refun
 	amounts := rpc.NewAmounts(o.Currency)
 	out := make([]*adminpb.ReturnRequest, len(in))
 	for i, r := range in {
-		refund, err := refundOf(o, r.ID, refunds)
+		refund, err := refundOf(o, r.ID.UUID(), refunds)
 		if err != nil {
 			return nil, err
 		}
@@ -331,7 +330,7 @@ func toNotReceivedReports(o modordering.Order, in []modordering.NotReceivedRepor
 	amounts := rpc.NewAmounts(o.Currency)
 	out := make([]*adminpb.NotReceivedReport, len(in))
 	for i, r := range in {
-		refund, err := refundOf(o, r.ID, refunds)
+		refund, err := refundOf(o, r.ID.UUID(), refunds)
 		if err != nil {
 			return nil, err
 		}

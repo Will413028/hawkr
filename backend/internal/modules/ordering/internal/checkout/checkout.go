@@ -87,7 +87,7 @@ type Spending interface {
 
 type repo interface {
 	GetCheckoutByKey(ctx context.Context, arg store.GetCheckoutByKeyParams) (store.OrderingCheckout, error)
-	ListOrdersByCheckoutID(ctx context.Context, checkoutID *uuid.UUID) ([]store.ListOrdersByCheckoutIDRow, error)
+	ListOrdersByCheckoutID(ctx context.Context, checkoutID *ids.CheckoutID) ([]store.ListOrdersByCheckoutIDRow, error)
 	InTx(ctx context.Context, fn func(context.Context) error) error
 	InsertCheckout(ctx context.Context, arg store.InsertCheckoutParams) (int64, error)
 	InsertOrdersWithNos(ctx context.Context, count int, insert func(ctx context.Context, candidateNos []string) error) ([]string, error)
@@ -96,7 +96,7 @@ type repo interface {
 	InsertOrderItem(ctx context.Context, arg store.InsertOrderItemParams) error
 	PublishOrderPlaced(ctx context.Context, evt model.OrderPlaced) error
 	PublishSellerOrdersChanged(ctx context.Context, storeID ids.StoreID) error
-	PublishCheckoutPaid(ctx context.Context, checkoutID uuid.UUID, paidAt time.Time) error
+	PublishCheckoutPaid(ctx context.Context, checkoutID ids.CheckoutID, paidAt time.Time) error
 }
 
 type pgRepo struct {
@@ -110,7 +110,7 @@ func (r pgRepo) GetCheckoutByKey(ctx context.Context, arg store.GetCheckoutByKey
 	return r.q(ctx).GetCheckoutByKey(ctx, arg)
 }
 
-func (r pgRepo) ListOrdersByCheckoutID(ctx context.Context, checkoutID *uuid.UUID) ([]store.ListOrdersByCheckoutIDRow, error) {
+func (r pgRepo) ListOrdersByCheckoutID(ctx context.Context, checkoutID *ids.CheckoutID) ([]store.ListOrdersByCheckoutIDRow, error) {
 	return r.q(ctx).ListOrdersByCheckoutID(ctx, checkoutID)
 }
 
@@ -138,7 +138,7 @@ func (r pgRepo) InsertOrderItem(ctx context.Context, arg store.InsertOrderItemPa
 	return r.q(ctx).InsertOrderItem(ctx, arg)
 }
 
-func (r pgRepo) PublishCheckoutPaid(ctx context.Context, checkoutID uuid.UUID, paidAt time.Time) error {
+func (r pgRepo) PublishCheckoutPaid(ctx context.Context, checkoutID ids.CheckoutID, paidAt time.Time) error {
 	return grouppaid.Publish(ctx, r.db, r.events, checkoutID, paidAt)
 }
 
@@ -382,7 +382,7 @@ func (s *Service) Confirm(ctx context.Context, in model.ConfirmCheckoutInput) (m
 	}
 	var out model.ConfirmCheckoutResult
 	err = s.repo.InTx(ctx, func(ctx context.Context) error {
-		checkoutID := s.d.NewID()
+		checkoutID := ids.New[ids.CheckoutID](s.d.NewID)
 		inserted, err := s.repo.InsertCheckout(ctx, store.InsertCheckoutParams{
 			ID:             checkoutID,
 			BuyerID:        normIn.Owner.BuyerID,
@@ -621,7 +621,7 @@ func (s *Service) insertStoreOrderChildren(ctx context.Context, orderID ids.Orde
 	for _, pq := range profiles {
 		freeApplied := pq.FreeShippingRemaining != nil && *pq.FreeShippingRemaining == 0
 		if err := s.repo.InsertOrderShippingProfile(ctx, store.InsertOrderShippingProfileParams{
-			ID:                  s.d.NewID(),
+			ID:                  ids.New[ids.OrderShippingProfileID](s.d.NewID),
 			OrderID:             orderID,
 			ProfileID:           pq.ProfileID,
 			ProfileVersion:      pq.ProfileVersion,

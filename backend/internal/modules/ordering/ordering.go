@@ -504,11 +504,11 @@ func (m *Module) CancelSellerOrder(ctx context.Context, in CancelSellerOrderInpu
 	return m.fulfill.CancelSellerOrder(ctx, in)
 }
 
-func (m *Module) CreateReturnRequest(ctx context.Context, in CreateReturnRequestInput) (uuid.UUID, error) {
+func (m *Module) CreateReturnRequest(ctx context.Context, in CreateReturnRequestInput) (ids.ReturnRequestID, error) {
 	return m.afterSale.CreateReturnRequest(ctx, in)
 }
 
-func (m *Module) ReportNotReceived(ctx context.Context, in ReportNotReceivedInput) (uuid.UUID, error) {
+func (m *Module) ReportNotReceived(ctx context.Context, in ReportNotReceivedInput) (ids.NotReceivedReportID, error) {
 	return m.afterSale.ReportNotReceived(ctx, in)
 }
 
@@ -524,11 +524,11 @@ func (m *Module) ApproveReturnRequest(ctx context.Context, in ApproveReturnReque
 	return m.afterSale.ApproveReturnRequest(ctx, in)
 }
 
-func (m *Module) RejectReturnRequest(ctx context.Context, storeID ids.StoreID, id uuid.UUID, reason string) error {
+func (m *Module) RejectReturnRequest(ctx context.Context, storeID ids.StoreID, id ids.ReturnRequestID, reason string) error {
 	return m.afterSale.RejectReturnRequest(ctx, storeID, id, reason)
 }
 
-func (m *Module) RefundReturnWithoutShipping(ctx context.Context, storeID ids.StoreID, id uuid.UUID) error {
+func (m *Module) RefundReturnWithoutShipping(ctx context.Context, storeID ids.StoreID, id ids.ReturnRequestID) error {
 	return m.afterSale.RefundReturnWithoutShipping(ctx, storeID, id)
 }
 
@@ -536,15 +536,15 @@ func (m *Module) ConfirmReturnReceipt(ctx context.Context, in ConfirmReturnRecei
 	return m.afterSale.ConfirmReturnReceipt(ctx, in)
 }
 
-func (m *Module) ExtendReturnConfirmation(ctx context.Context, storeID ids.StoreID, id uuid.UUID) error {
+func (m *Module) ExtendReturnConfirmation(ctx context.Context, storeID ids.StoreID, id ids.ReturnRequestID) error {
 	return m.afterSale.ExtendReturnConfirmation(ctx, storeID, id)
 }
 
-func (m *Module) ApproveNotReceivedReport(ctx context.Context, storeID ids.StoreID, id uuid.UUID) error {
+func (m *Module) ApproveNotReceivedReport(ctx context.Context, storeID ids.StoreID, id ids.NotReceivedReportID) error {
 	return m.afterSale.ApproveNotReceivedReport(ctx, storeID, id)
 }
 
-func (m *Module) RejectNotReceivedReport(ctx context.Context, storeID ids.StoreID, id uuid.UUID, reason string) error {
+func (m *Module) RejectNotReceivedReport(ctx context.Context, storeID ids.StoreID, id ids.NotReceivedReportID, reason string) error {
 	return m.afterSale.RejectNotReceivedReport(ctx, storeID, id, reason)
 }
 
@@ -556,7 +556,7 @@ func (m *Module) ReleaseOrderEvidence(ctx context.Context, orderID ids.OrderID) 
 	return m.afterSale.ReleaseOrderEvidence(ctx, orderID)
 }
 
-func (m *Module) WaiveRefund(ctx context.Context, actor adminaudit.Actor, refundID uuid.UUID, reason string) error {
+func (m *Module) WaiveRefund(ctx context.Context, actor adminaudit.Actor, refundID ids.RefundID, reason string) error {
 	return m.fulfill.WaiveRefund(ctx, actor, refundID, reason)
 }
 

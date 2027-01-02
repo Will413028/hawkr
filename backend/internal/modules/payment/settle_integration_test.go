@@ -137,7 +137,7 @@ func TestARefundThatSucceededAndThenFailsIsToppedUpAutomaticallyAndPublishesTheT
 	must(t, f.fake.SetRefundState(ext, ChargeRefundFailed, "declined"))
 	f.clearJobs()
 	f.receive(t, "evt-s4b", ext+"|failed")
-	if ids := f.jobIDs(t, kindRefundSync, "refund_id"); len(ids) != 1 || ids[0] != r {
+	if ids := f.jobIDs(t, kindRefundSync, "refund_id"); len(ids) != 1 || ids[0] != r.UUID() {
 		t.Fatalf("同步 job=%v", ids)
 	}
 	f.syncRefund(t, context.Background(), r)
@@ -230,7 +230,7 @@ func TestResolvingAMovementAnomalyContinuesTheSettlementAutomatically(t *testing
 	if len(ext) != 1 {
 		t.Fatalf("provider 轉帳=%v", ext)
 	}
-	must(t, f.module.ResolveAnomaly(ctx, f.admin(), AnomalyMovement, id, AnomalySucceeded, ResolutionProviderExecutedNotRecorded, "核對 provider 之後確認已執行", ext[0]))
+	must(t, f.module.ResolveAnomaly(ctx, f.admin(), AnomalyMovement, id.UUID(), AnomalySucceeded, ResolutionProviderExecutedNotRecorded, "核對 provider 之後確認已執行", ext[0]))
 	f.settle(t)
 	wantShape(t, f.movements(t, "S-6"), "TRANSFER:SUCCEEDED:100", "REVERSAL:SUCCEEDED:20")
 	if f.moved(t, "S-6") != 80 || f.auditCount(t) != 1 || f.text(t, "SELECT target_type FROM adminaudit.records") != "payment_movement" {
@@ -242,7 +242,7 @@ func TestResolvingAMovementAnomalyAsFailedLetsTheSettlementSendItAgain(t *testin
 	t.Parallel()
 	f := setupCharge(t)
 	id := f.anomalousMovementExecuted(t, "S-6b", 100, false)
-	must(t, f.module.ResolveAnomaly(context.Background(), f.admin(), AnomalyMovement, id, AnomalyFailed, ResolutionProviderNotExecuted, "核對 provider 之後確認沒有執行", ""))
+	must(t, f.module.ResolveAnomaly(context.Background(), f.admin(), AnomalyMovement, id.UUID(), AnomalyFailed, ResolutionProviderNotExecuted, "核對 provider 之後確認沒有執行", ""))
 	f.settle(t)
 	rows := f.movements(t, "S-6b")
 	if len(rows) != 2 || rows[0].Status != "FAILED" || rows[0].Reason != "RESOLVED_FAILED" || rows[1].Status != "SUCCEEDED" {
@@ -259,7 +259,7 @@ func TestResolvingATransferAnomalyAddsTheReversalsMadeAtTheProvider(t *testing.T
 	rev, err := f.fake.ReverseOutOfBand(ext, 20)
 	must(t, err)
 	f.acceptedRefund(t, "S-7", "k", 20)
-	must(t, f.module.ResolveAnomaly(ctx, f.admin(), AnomalyMovement, id, AnomalySucceeded, ResolutionProviderExecutedNotRecorded, "核對 provider 之後確認已執行", ext))
+	must(t, f.module.ResolveAnomaly(ctx, f.admin(), AnomalyMovement, id.UUID(), AnomalySucceeded, ResolutionProviderExecutedNotRecorded, "核對 provider 之後確認已執行", ext))
 	f.settle(t)
 	rows := f.movements(t, "S-7")
 	wantShape(t, rows, "TRANSFER:SUCCEEDED:100", "REVERSAL:SUCCEEDED:20")
@@ -269,7 +269,7 @@ func TestResolvingATransferAnomalyAddsTheReversalsMadeAtTheProvider(t *testing.T
 	if f.moved(t, "S-7") != 80 || f.blockedReason(t, "S-7") != "" || f.fake.ReversalCalls() != 0 {
 		t.Fatalf("已移動 %d，原因 %q，撤回呼叫 %d 次", f.moved(t, "S-7"), f.blockedReason(t, "S-7"), f.fake.ReversalCalls())
 	}
-	wantKind(t, f.module.ResolveAnomaly(ctx, f.admin(), AnomalyMovement, id, AnomalyFailed, ResolutionProviderNotExecuted, "再結案一次", ""), apperr.KindFailedPrecondition, "已結案的移動")
+	wantKind(t, f.module.ResolveAnomaly(ctx, f.admin(), AnomalyMovement, id.UUID(), AnomalyFailed, ResolutionProviderNotExecuted, "再結案一次", ""), apperr.KindFailedPrecondition, "已結案的移動")
 }
 
 func TestARefundInAnomalyDoesNotStopTheRestFromBeingTransferred(t *testing.T) {
@@ -830,7 +830,7 @@ func TestResolvingATransferAnomalyAsSucceededIsRefusedWhenTheProviderReversalsDo
 	id := f.anomalousMovement(t, "S-34", 100)
 	ext := f.fake.TransferIDs()[0]
 	must(t, f.fake.SetTransferReversedAmount(ext, 20))
-	wantKind(t, f.module.ResolveAnomaly(ctx, f.admin(), AnomalyMovement, id, AnomalySucceeded, ResolutionProviderExecutedNotRecorded, "核對 provider 之後確認已執行", ext), apperr.KindFailedPrecondition, "撤回合計不符")
+	wantKind(t, f.module.ResolveAnomaly(ctx, f.admin(), AnomalyMovement, id.UUID(), AnomalySucceeded, ResolutionProviderExecutedNotRecorded, "核對 provider 之後確認已執行", ext), apperr.KindFailedPrecondition, "撤回合計不符")
 	if f.movementText(t, "status", id) != "ANOMALY" || f.auditCount(t) != 0 {
 		t.Fatalf("被擋下的結案改動了列：%s", f.movementText(t, "status", id))
 	}
@@ -850,7 +850,7 @@ func TestThePeriodicSweepRequeuesAMovementThatIsStillCalling(t *testing.T) {
 	f.now = f.now.Add(time.Hour)
 	_, _, err := f.module.SweepPayments(context.Background())
 	must(t, err)
-	if ids := f.jobIDs(t, kindMovementSend, "movement_id"); len(ids) != 1 || ids[0] != rows[0].ID {
+	if ids := f.jobIDs(t, kindMovementSend, "movement_id"); len(ids) != 1 || ids[0] != rows[0].ID.UUID() {
 		t.Fatalf("掃描補排的移動 job=%v", ids)
 	}
 }
@@ -886,14 +886,14 @@ func TestResolvingATransferAnomalyAsSucceededRequiresTheProviderToConfirmTheEvid
 	ctx := context.Background()
 	id := f.anomalousMovement(t, "S-37", 100)
 	ext := f.fake.TransferIDs()[0]
-	wantKind(t, f.module.ResolveAnomaly(ctx, f.admin(), AnomalyMovement, id, AnomalySucceeded, ResolutionProviderExecutedNotRecorded, "貼了別筆轉帳的 ID", "tr_not_this_one"), apperr.KindFailedPrecondition, "證據對不上")
+	wantKind(t, f.module.ResolveAnomaly(ctx, f.admin(), AnomalyMovement, id.UUID(), AnomalySucceeded, ResolutionProviderExecutedNotRecorded, "貼了別筆轉帳的 ID", "tr_not_this_one"), apperr.KindFailedPrecondition, "證據對不上")
 	must(t, f.fake.SetTransferAmount(ext, 90))
-	wantKind(t, f.module.ResolveAnomaly(ctx, f.admin(), AnomalyMovement, id, AnomalySucceeded, ResolutionProviderExecutedNotRecorded, "金額對不上", ext), apperr.KindFailedPrecondition, "金額對不上")
+	wantKind(t, f.module.ResolveAnomaly(ctx, f.admin(), AnomalyMovement, id.UUID(), AnomalySucceeded, ResolutionProviderExecutedNotRecorded, "金額對不上", ext), apperr.KindFailedPrecondition, "金額對不上")
 	if f.movementText(t, "status", id) != "ANOMALY" || f.auditCount(t) != 0 {
 		t.Fatalf("被擋下的結案改動了列：%s，稽核 %d 筆", f.movementText(t, "status", id), f.auditCount(t))
 	}
 	must(t, f.fake.SetTransferAmount(ext, 100))
-	must(t, f.module.ResolveAnomaly(ctx, f.admin(), AnomalyMovement, id, AnomalySucceeded, ResolutionProviderExecutedNotRecorded, "核對 provider 之後確認已執行", ext))
+	must(t, f.module.ResolveAnomaly(ctx, f.admin(), AnomalyMovement, id.UUID(), AnomalySucceeded, ResolutionProviderExecutedNotRecorded, "核對 provider 之後確認已執行", ext))
 	if f.movementText(t, "status", id) != "SUCCEEDED" || f.movementText(t, "external_id", id) != ext {
 		t.Fatalf("移動狀態=%s", f.movementText(t, "status", id))
 	}
@@ -905,14 +905,14 @@ func TestResolvingAReversalAnomalyAsSucceededRequiresTheProviderToConfirmTheEvid
 	ctx := context.Background()
 	id := f.anomalousReversal(t, "S-38", 100, 30)
 	rev := f.fake.ReversalIDs()[0]
-	wantKind(t, f.module.ResolveAnomaly(ctx, f.admin(), AnomalyMovement, id, AnomalySucceeded, ResolutionProviderExecutedNotRecorded, "貼了別筆撤回的 ID", "trr_not_this_one"), apperr.KindFailedPrecondition, "證據對不上")
+	wantKind(t, f.module.ResolveAnomaly(ctx, f.admin(), AnomalyMovement, id.UUID(), AnomalySucceeded, ResolutionProviderExecutedNotRecorded, "貼了別筆撤回的 ID", "trr_not_this_one"), apperr.KindFailedPrecondition, "證據對不上")
 	must(t, f.fake.SetReversalAmount(rev, 20))
-	wantKind(t, f.module.ResolveAnomaly(ctx, f.admin(), AnomalyMovement, id, AnomalySucceeded, ResolutionProviderExecutedNotRecorded, "金額對不上", rev), apperr.KindFailedPrecondition, "金額對不上")
+	wantKind(t, f.module.ResolveAnomaly(ctx, f.admin(), AnomalyMovement, id.UUID(), AnomalySucceeded, ResolutionProviderExecutedNotRecorded, "金額對不上", rev), apperr.KindFailedPrecondition, "金額對不上")
 	if f.movementText(t, "status", id) != "ANOMALY" || f.auditCount(t) != 0 {
 		t.Fatalf("被擋下的結案改動了列：%s，稽核 %d 筆", f.movementText(t, "status", id), f.auditCount(t))
 	}
 	must(t, f.fake.SetReversalAmount(rev, 30))
-	must(t, f.module.ResolveAnomaly(ctx, f.admin(), AnomalyMovement, id, AnomalySucceeded, ResolutionProviderExecutedNotRecorded, "核對 provider 之後確認已執行", rev))
+	must(t, f.module.ResolveAnomaly(ctx, f.admin(), AnomalyMovement, id.UUID(), AnomalySucceeded, ResolutionProviderExecutedNotRecorded, "核對 provider 之後確認已執行", rev))
 	f.settle(t)
 	if f.movementText(t, "status", id) != "SUCCEEDED" || f.moved(t, "S-38") != 70 {
 		t.Fatalf("移動狀態=%s，已移動 %d", f.movementText(t, "status", id), f.moved(t, "S-38"))
@@ -988,7 +988,7 @@ func TestAnAcceptedTransferPublishesTransferSucceededOnceInTheSameTransactionAnd
 		t.Fatalf("TransferSucceeded 事件 %d 個，預期 1", len(f.transfers))
 	}
 	e := f.transfers[0]
-	if e.OrderNo != "N-1" || e.StoreID != idfixture.Store(7) || e.Amount != 100 || e.TransferID == (uuid.UUID{}) || !f.transferInTx[0] {
+	if e.OrderNo != "N-1" || e.StoreID != idfixture.Store(7) || e.Amount != 100 || e.TransferID.IsZero() || !f.transferInTx[0] {
 		t.Fatalf("事件 %+v，同交易 %v", e, f.transferInTx)
 	}
 	f.requeue(t, "N-1")
@@ -1027,7 +1027,7 @@ func TestResolvingATransferAnomalyAsSucceededPublishesTransferSucceededOnceWithT
 		t.Fatalf("異常的轉帳還沒結案，不該有事件：%d 個", len(f.transfers))
 	}
 	ext := f.fake.TransferIDs()[0]
-	must(t, f.module.ResolveAnomaly(ctx, f.admin(), AnomalyMovement, id, AnomalySucceeded, ResolutionProviderExecutedNotRecorded, "核對 provider 之後確認已執行", ext))
+	must(t, f.module.ResolveAnomaly(ctx, f.admin(), AnomalyMovement, id.UUID(), AnomalySucceeded, ResolutionProviderExecutedNotRecorded, "核對 provider 之後確認已執行", ext))
 	f.settle(t)
 	if len(f.transfers) != 1 || f.transfers[0].TransferID != id || f.transfers[0].OrderNo != "N-3" || f.transfers[0].Amount != 100 || !f.transferInTx[0] {
 		t.Fatalf("結案為成功後的事件 %+v，同交易 %v", f.transfers, f.transferInTx)
@@ -1038,7 +1038,7 @@ func TestResolvingATransferAnomalyAsFailedPublishesNoTransferSucceeded(t *testin
 	t.Parallel()
 	f := setupCharge(t)
 	id := f.anomalousMovementExecuted(t, "N-4", 100, false)
-	must(t, f.module.ResolveAnomaly(context.Background(), f.admin(), AnomalyMovement, id, AnomalyFailed, ResolutionProviderNotExecuted, "核對 provider 之後確認沒有執行", ""))
+	must(t, f.module.ResolveAnomaly(context.Background(), f.admin(), AnomalyMovement, id.UUID(), AnomalyFailed, ResolutionProviderNotExecuted, "核對 provider 之後確認沒有執行", ""))
 	if len(f.transfers) != 0 {
 		t.Fatalf("結案為失敗不該發 TransferSucceeded：%d 個", len(f.transfers))
 	}

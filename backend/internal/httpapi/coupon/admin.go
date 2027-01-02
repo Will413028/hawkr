@@ -6,7 +6,6 @@ import (
 	"log/slog"
 	"slices"
 	"strconv"
-	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -26,14 +25,14 @@ import (
 
 type AdminModule interface {
 	AdminCreateCampaign(ctx context.Context, actor adminaudit.Actor, in coupon.CreateCampaignInput) (coupon.Campaign, error)
-	AdminPublishCampaign(ctx context.Context, actor adminaudit.Actor, id uuid.UUID) error
+	AdminPublishCampaign(ctx context.Context, actor adminaudit.Actor, id ids.CampaignID) error
 	AdminEndCampaign(ctx context.Context, actor adminaudit.Actor, in coupon.EndCampaignInput) (coupon.EndCampaignResult, error)
 	AdminIssue(ctx context.Context, actor adminaudit.Actor, in coupon.IssueInput) (coupon.IssueResult, error)
 	AdminVoidVoucher(ctx context.Context, actor adminaudit.Actor, in coupon.VoidVoucherInput) error
 	AdminSetSellerQuota(ctx context.Context, actor adminaudit.Actor, storeID ids.StoreID, maxCount int32) error
 	AdminGetSellerQuota(ctx context.Context, storeID ids.StoreID) (int32, error)
 	AdminListCampaigns(ctx context.Context, in coupon.AdminListInput) (coupon.AdminCampaignPage, error)
-	AdminGetCampaign(ctx context.Context, id uuid.UUID) (coupon.CampaignDetail, error)
+	AdminGetCampaign(ctx context.Context, id ids.CampaignID) (coupon.CampaignDetail, error)
 	ListVouchers(ctx context.Context, in coupon.VoucherListInput) (coupon.VoucherPage, error)
 }
 
@@ -159,7 +158,7 @@ func (h *Admin) PublishCampaign(ctx context.Context, req *connect.Request[adminp
 	if err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseUUID("campaign_id", req.Msg.GetCampaignId())
+	id, err := rpc.ParseEntityUUID[ids.CampaignID]("campaign_id", req.Msg.GetCampaignId())
 	if err != nil {
 		return nil, err
 	}
@@ -183,7 +182,7 @@ func (h *Admin) EndCampaign(ctx context.Context, req *connect.Request[adminpb.En
 	if err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseUUID("campaign_id", req.Msg.GetCampaignId())
+	id, err := rpc.ParseEntityUUID[ids.CampaignID]("campaign_id", req.Msg.GetCampaignId())
 	if err != nil {
 		return nil, err
 	}
@@ -210,7 +209,7 @@ func (h *Admin) GrantVouchers(ctx context.Context, req *connect.Request[adminpb.
 	if err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseUUID("campaign_id", req.Msg.GetCampaignId())
+	id, err := rpc.ParseEntityUUID[ids.CampaignID]("campaign_id", req.Msg.GetCampaignId())
 	if err != nil {
 		return nil, err
 	}
@@ -310,7 +309,7 @@ func (h *Admin) ListCampaigns(ctx context.Context, req *connect.Request[adminpb.
 		}
 	}
 	scope := rpc.FilterScope(procedure, statusKey, issuerKey)
-	if in.After, err = decodeCursor(scope, msg.GetPageToken()); err != nil {
+	if in.After, err = decodeCampaignCursor(scope, msg.GetPageToken()); err != nil {
 		return nil, err
 	}
 	page, err := h.m.AdminListCampaigns(ctx, in)
@@ -328,11 +327,11 @@ func (h *Admin) ListCampaigns(ctx context.Context, req *connect.Request[adminpb.
 			return nil, err
 		}
 	}
-	return connect.NewResponse(&adminpb.ListCampaignsResponse{Campaigns: out, NextPageToken: nextToken(scope, page.Next)}), nil
+	return connect.NewResponse(&adminpb.ListCampaignsResponse{Campaigns: out, NextPageToken: nextCampaignToken(scope, page.Next)}), nil
 }
 
 func (h *Admin) GetCampaign(ctx context.Context, req *connect.Request[adminpb.GetCampaignRequest]) (*connect.Response[adminpb.GetCampaignResponse], error) {
-	id, err := rpc.ParseUUID("campaign_id", req.Msg.GetCampaignId())
+	id, err := rpc.ParseEntityUUID[ids.CampaignID]("campaign_id", req.Msg.GetCampaignId())
 	if err != nil {
 		return nil, err
 	}
@@ -382,7 +381,7 @@ func (h *Admin) ListBuyerVouchers(ctx context.Context, req *connect.Request[admi
 		statusKeys[i] = string(s)
 	}
 	scope := rpc.FilterScope(procedure, buyerID.String(), fmt.Sprint(statusKeys))
-	if in.After, err = decodeCursor(scope, msg.GetPageToken()); err != nil {
+	if in.After, err = decodeVoucherCursor(scope, msg.GetPageToken()); err != nil {
 		return nil, err
 	}
 	page, err := h.m.ListVouchers(ctx, in)
@@ -396,7 +395,7 @@ func (h *Admin) ListBuyerVouchers(ctx context.Context, req *connect.Request[admi
 			return nil, err
 		}
 	}
-	return connect.NewResponse(&adminpb.ListBuyerVouchersResponse{Vouchers: out, NextPageToken: nextToken(scope, page.Next)}), nil
+	return connect.NewResponse(&adminpb.ListBuyerVouchersResponse{Vouchers: out, NextPageToken: nextVoucherToken(scope, page.Next)}), nil
 }
 
 func toAdminCampaign(c coupon.Campaign, expired bool, cards map[ids.StoreID]*commonpb.StoreCard) (*adminpb.AdminCampaign, error) {

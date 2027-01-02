@@ -90,7 +90,7 @@ func (f *lifecycleFixture) twoStoreCheckout(t *testing.T, key string) (res Confi
 func (f *lifecycleFixture) payOnly(t *testing.T, o CreatedOrder) {
 	t.Helper()
 	if err := publishInTx(context.Background(), f.d, f.bus, payment.PaymentChanged{
-		PaymentID: uuid.NewV7(),
+		PaymentID: ids.New[ids.PaymentID](uuid.NewV7),
 		Status:    payment.PaymentSucceeded, PaidAt: new(f.now),
 		Orders: []payment.PaymentOrderReceivable{{OrderNo: o.OrderNo, Amount: o.PayableAmount, Currency: "TWD"}},
 	}); err != nil {
@@ -145,7 +145,7 @@ func TestStep5bConcurrentPaymentsOfTheLastTwoOrdersFireCheckoutPaidExactlyOnce(t
 				defer wg.Done()
 				<-start
 				errs <- publishInTx(context.Background(), f.d, f.bus, payment.PaymentChanged{
-					PaymentID: uuid.NewV7(),
+					PaymentID: ids.New[ids.PaymentID](uuid.NewV7),
 					Status:    payment.PaymentSucceeded, PaidAt: new(f.now),
 					Orders: []payment.PaymentOrderReceivable{{OrderNo: o.OrderNo, Amount: o.PayableAmount, Currency: "TWD"}},
 				})

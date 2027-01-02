@@ -11,9 +11,9 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -114,7 +114,7 @@ func TestALateSuccessOfTheOldIntentAfterARepayIsRecordedAndTheNewIntentIsCancele
 	if len(cancels) != 1 || cancels[0] != newAttempt {
 		t.Fatalf("取消 job=%v，新嘗試=%s", cancels, newAttempt)
 	}
-	must(t, f.module.CancelPaymentAttempt(ctx, uuid.MustParse(newAttempt)))
+	must(t, f.module.CancelPaymentAttempt(ctx, ids.MustParse[ids.PaymentAttemptID](newAttempt)))
 	if _, _, cancelCalls := f.fake.Calls(); cancelCalls != 1 {
 		t.Fatalf("取消呼叫 %d 次", cancelCalls)
 	}
@@ -155,7 +155,7 @@ func TestTwoSucceededIntentsAreFlaggedForTheBackOfficeAndNeverRefundedAutomatica
 	if f.statusOf(t, "O-R2b") != PaymentSucceeded || f.externalOf(t, "O-R2b") != newExt || f.changesTo(PaymentSucceeded) != 1 || !f.processed(t, "evt_excess") {
 		t.Fatalf("狀態=%s 外部 ID=%s 入帳事件 %d 次 已處理=%v", f.statusOf(t, "O-R2b"), f.externalOf(t, "O-R2b"), f.changesTo(PaymentSucceeded), f.processed(t, "evt_excess"))
 	}
-	excess, err := f.module.ExcessPaidPayments(ctx, uuid.UUID{}, 10)
+	excess, err := f.module.ExcessPaidPayments(ctx, ids.PaymentAttemptID{}, 10)
 	must(t, err)
 	if len(excess) != 1 || excess[0].PaymentID != p.ID || excess[0].ExternalPaymentID != oldExt || excess[0].AttemptID.String() != f.attemptOf(t, oldExt) {
 		t.Fatalf("重複入帳=%+v", excess)
@@ -178,7 +178,7 @@ func TestACancelThatLosesTheRaceToAPaymentMarksTheExcessPayment(t *testing.T) {
 	f.receive(t, "evt_race", oldExt)
 	f.sync(t, p.ID)
 	must(t, f.fake.Settle(newExt, PaymentStateSucceeded, f.now))
-	must(t, f.module.CancelPaymentAttempt(ctx, uuid.MustParse(f.attemptOf(t, newExt))))
+	must(t, f.module.CancelPaymentAttempt(ctx, ids.MustParse[ids.PaymentAttemptID](f.attemptOf(t, newExt))))
 	if f.statusOf(t, "O-R2c") != PaymentSucceeded || f.externalOf(t, "O-R2c") != oldExt || f.count(t, "SELECT count(*) FROM payment.payment_attempts WHERE external_payment_id = $1 AND excess_paid_at IS NOT NULL", newExt) != 1 {
 		t.Fatalf("狀態=%s 外部 ID=%s", f.statusOf(t, "O-R2c"), f.externalOf(t, "O-R2c"))
 	}

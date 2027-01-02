@@ -34,7 +34,7 @@ type CountCampaignVouchersRow struct {
 	N      int32
 }
 
-func (q *Queries) CountCampaignVouchers(ctx context.Context, campaignID uuid.UUID) ([]CountCampaignVouchersRow, error) {
+func (q *Queries) CountCampaignVouchers(ctx context.Context, campaignID ids.CampaignID) ([]CountCampaignVouchersRow, error) {
 	rows, err := q.db.Query(ctx, countCampaignVouchers, campaignID)
 	if err != nil {
 		return nil, err
@@ -101,7 +101,7 @@ SELECT id, campaign_id, buyer_id, origin, status, lock_key, locked_at, redeemed_
 `
 
 type GetVoucherByCampaignBuyerParams struct {
-	CampaignID uuid.UUID
+	CampaignID ids.CampaignID
 	BuyerID    ids.BuyerID
 }
 
@@ -176,7 +176,7 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 `
 
 type InsertLogParams struct {
-	CampaignID      uuid.UUID
+	CampaignID      ids.CampaignID
 	VoucherID       *ids.VoucherID
 	BuyerID         *ids.BuyerID
 	Action          string
@@ -212,7 +212,7 @@ ON CONFLICT (campaign_id, buyer_id) DO NOTHING
 
 type InsertVoucherParams struct {
 	ID         ids.VoucherID
-	CampaignID uuid.UUID
+	CampaignID ids.CampaignID
 	BuyerID    ids.BuyerID
 	Origin     string
 	Now        time.Time
@@ -316,7 +316,7 @@ SELECT buyer_id FROM coupon.coupon_vouchers WHERE campaign_id = $1 AND buyer_id 
 `
 
 type ListHeldBuyersParams struct {
-	CampaignID uuid.UUID
+	CampaignID ids.CampaignID
 	BuyerIds   []uuid.UUID
 }
 
@@ -429,7 +429,7 @@ type LockVoucherParams struct {
 
 type LockVoucherRow struct {
 	ID         ids.VoucherID
-	CampaignID uuid.UUID
+	CampaignID ids.CampaignID
 	BuyerID    ids.BuyerID
 }
 
@@ -512,7 +512,7 @@ type RedeemVoucherParams struct {
 
 type RedeemVoucherRow struct {
 	ID         ids.VoucherID
-	CampaignID uuid.UUID
+	CampaignID ids.CampaignID
 	BuyerID    ids.BuyerID
 }
 
@@ -557,7 +557,7 @@ type ReleaseVoucherParams struct {
 
 type ReleaseVoucherRow struct {
 	ID         ids.VoucherID
-	CampaignID uuid.UUID
+	CampaignID ids.CampaignID
 	BuyerID    ids.BuyerID
 }
 
@@ -581,7 +581,7 @@ WHERE campaign_id = $2 AND status = 'AVAILABLE'
 
 type VoidAvailableVouchersParams struct {
 	Now        *time.Time
-	CampaignID uuid.UUID
+	CampaignID ids.CampaignID
 }
 
 func (q *Queries) VoidAvailableVouchers(ctx context.Context, arg VoidAvailableVouchersParams) (int64, error) {
@@ -606,7 +606,7 @@ type VoidVoucherParams struct {
 
 type VoidVoucherRow struct {
 	ID         ids.VoucherID
-	CampaignID uuid.UUID
+	CampaignID ids.CampaignID
 	BuyerID    ids.BuyerID
 }
 

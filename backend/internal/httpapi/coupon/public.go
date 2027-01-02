@@ -63,7 +63,7 @@ func (h *Public) ListClaimableCampaigns(ctx context.Context, req *connect.Reques
 		viewerKey = in.BuyerID.String()
 	}
 	scope := rpc.FilterScope(procedure, viewerKey, storeKey)
-	if in.After, err = decodeCursor(scope, msg.GetPageToken()); err != nil {
+	if in.After, err = decodeCampaignCursor(scope, msg.GetPageToken()); err != nil {
 		return nil, err
 	}
 	if !in.BuyerID.IsZero() {
@@ -84,5 +84,5 @@ func (h *Public) ListClaimableCampaigns(ctx context.Context, req *connect.Reques
 		}
 		out = append(out, campaign)
 	}
-	return connect.NewResponse(&pb.ListClaimableCampaignsResponse{Campaigns: out, NextPageToken: nextToken(scope, page.Next)}), nil
+	return connect.NewResponse(&pb.ListClaimableCampaignsResponse{Campaigns: out, NextPageToken: nextCampaignToken(scope, page.Next)}), nil
 }

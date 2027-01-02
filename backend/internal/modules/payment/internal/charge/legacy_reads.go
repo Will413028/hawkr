@@ -9,13 +9,13 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
@@ -56,7 +56,7 @@ func (s *Service) PaymentsByOrderNos(ctx context.Context, orderNos []string) ([]
 	if err != nil {
 		return nil, err
 	}
-	siblings := make(map[uuid.UUID][]store.PaymentPaymentOrder)
+	siblings := make(map[ids.PaymentID][]store.PaymentPaymentOrder)
 	out := make([]model.OrderPayment, 0, len(rows))
 	for _, r := range rows {
 		orders, ok := siblings[r.PaymentPayment.ID]
@@ -88,7 +88,7 @@ func (s *Service) RefundByRequestKey(ctx context.Context, requestKey string) (mo
 	return model.Refund{}, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the refund key matches refunds of several orders")
 }
 
-func (s *Service) RefundByID(ctx context.Context, refundID uuid.UUID) (model.Refund, error) {
+func (s *Service) RefundByID(ctx context.Context, refundID ids.RefundID) (model.Refund, error) {
 	q := store.New(s.d.DB.Conn(ctx))
 	r, err := q.RefundByID(ctx, refundID)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -183,7 +183,7 @@ func batchKeys(in []string, what string) ([]string, error) {
 }
 
 type CloseArgs struct {
-	PaymentID uuid.UUID `json:"payment_id" river:"unique"`
+	PaymentID ids.PaymentID `json:"payment_id" river:"unique"`
 }
 
 func (CloseArgs) Kind() string { return "payment.charge_close" }
@@ -239,7 +239,7 @@ func (s *Service) CloseForOrder(ctx context.Context, orderNo string) (bool, erro
 	return queued, err
 }
 
-func (s *Service) Close(ctx context.Context, paymentID uuid.UUID) error {
+func (s *Service) Close(ctx context.Context, paymentID ids.PaymentID) error {
 	if err := s.requireProvider(ctx); err != nil {
 		return err
 	}

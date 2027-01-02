@@ -5,9 +5,8 @@ import (
 	"errors"
 	"time"
 
-	"uuid"
-
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type callOutcome int
@@ -60,7 +59,7 @@ func withDetail(reason, detail string) string {
 	return reason + ":" + detail
 }
 
-func TransferGroupOf(paymentID uuid.UUID) string { return paymentID.String() }
+func TransferGroupOf(paymentID ids.PaymentID) string { return paymentID.String() }
 
 const ListClockSkew = 5 * time.Minute
 
@@ -73,7 +72,7 @@ func lookupLowerBound(calledAt *time.Time, createdAt time.Time) time.Time {
 	return createdLowerBound(createdAt)
 }
 
-func paymentOfOrder(ctx context.Context, q *store.Queries, paymentOrderID uuid.UUID) (store.PaymentPayment, store.PaymentPaymentOrder, error) {
+func paymentOfOrder(ctx context.Context, q *store.Queries, paymentOrderID ids.PaymentOrderID) (store.PaymentPayment, store.PaymentPaymentOrder, error) {
 	order, err := q.PaymentOrderByID(ctx, paymentOrderID)
 	if err != nil {
 		return store.PaymentPayment{}, store.PaymentPaymentOrder{}, err
@@ -85,7 +84,7 @@ func paymentOfOrder(ctx context.Context, q *store.Queries, paymentOrderID uuid.U
 	return pay, order, nil
 }
 
-func lockOrder(ctx context.Context, q *store.Queries, paymentOrderID uuid.UUID) (store.PaymentPayment, store.PaymentPaymentOrder, error) {
+func lockOrder(ctx context.Context, q *store.Queries, paymentOrderID ids.PaymentOrderID) (store.PaymentPayment, store.PaymentPaymentOrder, error) {
 	order, err := q.PaymentOrderByID(ctx, paymentOrderID)
 	if err != nil {
 		return store.PaymentPayment{}, store.PaymentPaymentOrder{}, err

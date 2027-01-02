@@ -39,6 +39,10 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "BuyerID"
+          - column: "ordering.after_sale_cases.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ReturnRequestID"
           - column: "ordering.after_sale_cases.order_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -47,6 +51,24 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AssetID"
+          - column: "ordering.after_sale_evidence.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "AfterSaleEvidenceID"
+          - column: "ordering.after_sale_evidence.not_received_report_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "NotReceivedReportID"
+              pointer: true
+          - column: "ordering.after_sale_evidence.return_request_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ReturnRequestID"
+              pointer: true
+          - column: "ordering.cancellations.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "CancellationID"
           - column: "ordering.cancellations.order_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -55,6 +77,14 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "BuyerID"
+          - column: "ordering.checkouts.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "CheckoutID"
+          - column: "ordering.not_received_reports.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "NotReceivedReportID"
           - column: "ordering.not_received_reports.order_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -89,6 +119,10 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "StoreID"
+          - column: "ordering.order_shipping_profiles.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "OrderShippingProfileID"
           - column: "ordering.order_shipping_profiles.option_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -105,6 +139,11 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "BuyerID"
+          - column: "ordering.orders.checkout_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "CheckoutID"
+              pointer: true
           - column: "ordering.orders.id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -123,14 +162,26 @@ sql:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "VoucherID"
               pointer: true
+          - column: "ordering.return_requests.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ReturnRequestID"
           - column: "ordering.return_requests.order_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "OrderID"
+          - column: "ordering.seller_refunds.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "SellerRefundID"
           - column: "ordering.seller_refunds.order_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "OrderID"
+          - column: "ordering.shipments.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "ShipmentID"
           - column: "ordering.shipments.order_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"

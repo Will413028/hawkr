@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -25,7 +26,7 @@ var waiveActor = adminaudit.Actor{AdminID: idfixture.Admin(1), Action: "waive"}
 type stuckRefund struct {
 	order    fulfillmentOrder
 	basisID  uuid.UUID
-	refundID uuid.UUID
+	refundID ids.RefundID
 	external string
 }
 
@@ -39,10 +40,10 @@ func (f *lifecycleFixture) stuckFullSellerRefund(t *testing.T, key string) stuck
 		t.Fatal(err)
 	}
 	id, external := f.failRefundUnconfirmed(t, o, model.SellerRefundKey(issued.ID))
-	return stuckRefund{order: o, basisID: issued.ID, refundID: id, external: external}
+	return stuckRefund{order: o, basisID: issued.ID.UUID(), refundID: id, external: external}
 }
 
-func (f *lifecycleFixture) failRefundUnconfirmed(t *testing.T, o fulfillmentOrder, key string) (uuid.UUID, string) {
+func (f *lifecycleFixture) failRefundUnconfirmed(t *testing.T, o fulfillmentOrder, key string) (ids.RefundID, string) {
 	t.Helper()
 	ctx := context.Background()
 	r, err := f.payments.CreatePaymentRefund(ctx, payment.RefundRequest{OrderNo: o.No, Amount: o.Amount, RequestKey: key})
@@ -292,7 +293,7 @@ func TestReadsSayWhichAfterSaleRefundsWereRevoked(t *testing.T) {
 	id := f.requestReturn(t, o, ReturnReasonDefective)
 	read := func() *ReturnRequest {
 		t.Helper()
-		view, err := f.ordering.BuyerAfterSale(ctx, o.Owner.BuyerID, id)
+		view, err := f.ordering.BuyerAfterSale(ctx, o.Owner.BuyerID, id.UUID())
 		if err != nil {
 			t.Fatal(err)
 		}

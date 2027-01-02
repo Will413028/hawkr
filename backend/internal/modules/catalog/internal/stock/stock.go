@@ -48,7 +48,7 @@ func (s *Service) Deduct(ctx context.Context, key string, items []model.StockIte
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
 		now := s.d.Now()
-		opID := s.d.NewID()
+		opID := ids.New[ids.StockOperationID](s.d.NewID)
 		n, err := q.InsertStockOperation(ctx, store.InsertStockOperationParams{ID: opID, IdempotencyKey: key, Kind: kindDeduct, Now: now})
 		if err != nil {
 			return err
@@ -79,7 +79,7 @@ func (s *Service) Adjust(ctx context.Context, storeID ids.StoreID, skuID ids.Sku
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
 		now := s.d.Now()
-		opID := s.d.NewID()
+		opID := ids.New[ids.StockOperationID](s.d.NewID)
 		if err := q.InsertStoreStockOperation(ctx, store.InsertStoreStockOperationParams{ID: opID, Kind: kindAdjust, StoreID: storeID.UUID(), Now: now}); err != nil {
 			return err
 		}
@@ -114,7 +114,7 @@ func (s *Service) SetQuantity(ctx context.Context, storeID ids.StoreID, skuID id
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
 		now := s.d.Now()
-		opID := s.d.NewID()
+		opID := ids.New[ids.StockOperationID](s.d.NewID)
 		if err := q.InsertStoreStockOperation(ctx, store.InsertStoreStockOperationParams{ID: opID, Kind: kindSet, StoreID: storeID.UUID(), Now: now}); err != nil {
 			return err
 		}
@@ -180,7 +180,7 @@ func (s *Service) Restore(ctx context.Context, key, deductKey string, items []mo
 		if _, err := q.LockStockOperation(ctx, deduct.ID); err != nil {
 			return err
 		}
-		opID := s.d.NewID()
+		opID := ids.New[ids.StockOperationID](s.d.NewID)
 		n, err := q.InsertStockOperation(ctx, store.InsertStockOperationParams{ID: opID, IdempotencyKey: key, Kind: kindRestore, DeductOperationID: &deduct.ID, Now: now})
 		if err != nil {
 			return err
@@ -219,7 +219,7 @@ func (s *Service) Restore(ctx context.Context, key, deductKey string, items []mo
 	})
 }
 
-func (s *Service) restorable(ctx context.Context, q *store.Queries, deductID uuid.UUID) (map[ids.SkuID]int32, error) {
+func (s *Service) restorable(ctx context.Context, q *store.Queries, deductID ids.StockOperationID) (map[ids.SkuID]int32, error) {
 	moves, err := q.ListStockMovements(ctx, deductID)
 	if err != nil {
 		return nil, err
@@ -238,7 +238,7 @@ func (s *Service) restorable(ctx context.Context, q *store.Queries, deductID uui
 	return out, nil
 }
 
-func (s *Service) replay(ctx context.Context, q *store.Queries, key, kind string, deductID *uuid.UUID, items []model.StockItem) error {
+func (s *Service) replay(ctx context.Context, q *store.Queries, key, kind string, deductID *ids.StockOperationID, items []model.StockItem) error {
 	op, err := q.GetStockOperationByKey(ctx, key)
 	if err != nil {
 		return err

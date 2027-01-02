@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"slices"
 	"time"
-	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -58,7 +57,7 @@ type StoreNames interface {
 }
 
 type EarningsMismatches interface {
-	EarningsMismatchAmounts(ctx context.Context, paymentOrderIDs []uuid.UUID) (map[uuid.UUID]payment.EarningsMismatch, error)
+	EarningsMismatchAmounts(ctx context.Context, paymentOrderIDs []ids.PaymentOrderID) (map[ids.PaymentOrderID]payment.EarningsMismatch, error)
 }
 
 type Admin struct {
@@ -149,23 +148,23 @@ func (h *Admin) ListReviewQueue(ctx context.Context, req *connect.Request[adminp
 }
 
 func (h *Admin) fillMismatchAmounts(ctx context.Context, items []rq.Item, out []*adminpb.ReviewQueueItem) error {
-	var ids []uuid.UUID
-	byID := map[uuid.UUID]*adminpb.PaymentEarningsMismatchRef{}
+	var paymentOrderIDs []ids.PaymentOrderID
+	byID := map[ids.PaymentOrderID]*adminpb.PaymentEarningsMismatchRef{}
 	for i, item := range items {
 		ref := out[i].GetPaymentEarningsMismatch()
 		if ref == nil {
 			continue
 		}
-		id, err := uuid.Parse(item.ItemID)
+		id, err := ids.Parse[ids.PaymentOrderID](item.ItemID)
 		if err != nil {
 			return fmt.Errorf("httpapi/reviewqueue：%s 的待辦 %q 不是 UUID：%w", item.Kind, item.ItemID, err)
 		}
-		ids, byID[id] = append(ids, id), ref
+		paymentOrderIDs, byID[id] = append(paymentOrderIDs, id), ref
 	}
-	if len(ids) == 0 {
+	if len(paymentOrderIDs) == 0 {
 		return nil
 	}
-	found, err := h.mismatches.EarningsMismatchAmounts(ctx, ids)
+	found, err := h.mismatches.EarningsMismatchAmounts(ctx, paymentOrderIDs)
 	if err != nil {
 		return err
 	}

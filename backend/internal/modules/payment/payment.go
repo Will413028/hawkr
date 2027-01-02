@@ -231,7 +231,7 @@ func (m *Module) CreatePayoutViewSession(ctx context.Context, storeID ids.StoreI
 	return m.accounts.CreatePayoutViewSession(ctx, storeID, runtimes)
 }
 
-func (m *Module) EarningsMismatchAmounts(ctx context.Context, paymentOrderIDs []uuid.UUID) (map[uuid.UUID]EarningsMismatch, error) {
+func (m *Module) EarningsMismatchAmounts(ctx context.Context, paymentOrderIDs []ids.PaymentOrderID) (map[ids.PaymentOrderID]EarningsMismatch, error) {
 	return m.charges.EarningsMismatchAmounts(ctx, paymentOrderIDs)
 }
 
@@ -243,11 +243,11 @@ func (m *Module) EarningsSummary(ctx context.Context, storeID ids.StoreID, month
 	return m.charges.EarningsSummary(ctx, storeID, month)
 }
 
-func (m *Module) EarningsEntries(ctx context.Context, storeID ids.StoreID, pageSize int32, after *TimeCursor) (EarningsEntryPage, error) {
+func (m *Module) EarningsEntries(ctx context.Context, storeID ids.StoreID, pageSize int32, after *TimeCursor[ids.EarningsEntryID]) (EarningsEntryPage, error) {
 	return m.charges.EarningsEntries(ctx, storeID, pageSize, after)
 }
 
-func (m *Module) PayoutTransfers(ctx context.Context, storeID ids.StoreID, pageSize int32, after *TimeCursor) (PayoutTransferPage, error) {
+func (m *Module) PayoutTransfers(ctx context.Context, storeID ids.StoreID, pageSize int32, after *TimeCursor[uuid.UUID]) (PayoutTransferPage, error) {
 	return m.charges.PayoutTransfers(ctx, storeID, pageSize, after)
 }
 
@@ -477,7 +477,7 @@ const PaymentNotFoundAfter = charge.NotFoundAfter
 
 const PaymentListClockSkew = charge.ListClockSkew
 
-func TransferGroupOf(paymentID uuid.UUID) string { return charge.TransferGroupOf(paymentID) }
+func TransferGroupOf(paymentID ids.PaymentID) string { return charge.TransferGroupOf(paymentID) }
 
 const PaymentLookupFailureLimit = charge.LookupFailureLimit
 
@@ -497,33 +497,33 @@ func (m *Module) ReceivePaymentEvent(ctx context.Context, header http.Header, bo
 	return m.charges.ReceiveEvent(ctx, header, body)
 }
 
-func (m *Module) CreatePaymentIntent(ctx context.Context, paymentID uuid.UUID, finalAttempt bool) error {
+func (m *Module) CreatePaymentIntent(ctx context.Context, paymentID ids.PaymentID, finalAttempt bool) error {
 	return m.charges.Create(ctx, paymentID, finalAttempt)
 }
 
-func (m *Module) SyncPayment(ctx context.Context, paymentID uuid.UUID) (again bool, err error) {
+func (m *Module) SyncPayment(ctx context.Context, paymentID ids.PaymentID) (again bool, err error) {
 	return m.charges.Sync(ctx, paymentID)
 }
 
-func (m *Module) SyncPaymentJob(ctx context.Context, paymentID uuid.UUID) (time.Duration, error) {
+func (m *Module) SyncPaymentJob(ctx context.Context, paymentID ids.PaymentID) (time.Duration, error) {
 	return m.charges.SyncJob(ctx, paymentID)
 }
 
-func (m *Module) RefundSettlementWait(ctx context.Context, refundID uuid.UUID) (time.Duration, error) {
+func (m *Module) RefundSettlementWait(ctx context.Context, refundID ids.RefundID) (time.Duration, error) {
 	return m.charges.RefundSettlementWait(ctx, refundID)
 }
 
-func (m *Module) PaymentSettlementWait(ctx context.Context, paymentID uuid.UUID) (time.Duration, error) {
+func (m *Module) PaymentSettlementWait(ctx context.Context, paymentID ids.PaymentID) (time.Duration, error) {
 	return m.charges.SettlementWait(ctx, paymentID)
 }
 
-func (m *Module) CancelPaymentAttempt(ctx context.Context, attemptID uuid.UUID) error {
+func (m *Module) CancelPaymentAttempt(ctx context.Context, attemptID ids.PaymentAttemptID) error {
 	return m.charges.CancelAttempt(ctx, attemptID)
 }
 
 type ExcessPaid = model.ExcessPaid
 
-func (m *Module) ExcessPaidPayments(ctx context.Context, afterID uuid.UUID, limit int32) ([]ExcessPaid, error) {
+func (m *Module) ExcessPaidPayments(ctx context.Context, afterID ids.PaymentAttemptID, limit int32) ([]ExcessPaid, error) {
 	return m.charges.ExcessPaid(ctx, afterID, limit)
 }
 
@@ -535,13 +535,13 @@ func (m *Module) ReleaseOrderSettlement(ctx context.Context, orderNo string) (Se
 	return m.charges.ReleaseOrderSettlement(ctx, orderNo)
 }
 
-func (m *Module) SendMovement(ctx context.Context, movementID uuid.UUID, finalAttempt bool) error {
+func (m *Module) SendMovement(ctx context.Context, movementID ids.MovementID, finalAttempt bool) error {
 	return m.charges.SendMovement(ctx, movementID, finalAttempt)
 }
 
 func (m *Module) RunSettle(ctx context.Context) error { return m.charges.RunSettle(ctx) }
 
-func (m *Module) RetryOrderSettlement(ctx context.Context, actor AdminActor, paymentOrderID uuid.UUID, note string) error {
+func (m *Module) RetryOrderSettlement(ctx context.Context, actor AdminActor, paymentOrderID ids.PaymentOrderID, note string) error {
 	return m.charges.RetryOrderSettlement(ctx, actor, paymentOrderID, note)
 }
 
@@ -617,15 +617,15 @@ func (m *Module) SweepPaymentDisputes(ctx context.Context) (queued int, err erro
 	return m.charges.SweepDisputes(ctx)
 }
 
-func (m *Module) ListDisputes(ctx context.Context, f DisputeFilter, after *RecordCursor, size int32) (DisputeRecordPage, error) {
+func (m *Module) ListDisputes(ctx context.Context, f DisputeFilter, after *RecordCursor[ids.DisputeID], size int32) (DisputeRecordPage, error) {
 	return m.charges.ListDisputes(ctx, f, after, size)
 }
 
-func (m *Module) AssignDispute(ctx context.Context, actor adminaudit.Actor, disputeID, paymentOrderID uuid.UUID, reason string) error {
+func (m *Module) AssignDispute(ctx context.Context, actor adminaudit.Actor, disputeID ids.DisputeID, paymentOrderID ids.PaymentOrderID, reason string) error {
 	return m.charges.AssignDispute(ctx, actor, disputeID, paymentOrderID, reason)
 }
 
-func (m *Module) SetDisputeAbsorbed(ctx context.Context, actor adminaudit.Actor, disputeID uuid.UUID, absorbed bool, reason string) error {
+func (m *Module) SetDisputeAbsorbed(ctx context.Context, actor adminaudit.Actor, disputeID ids.DisputeID, absorbed bool, reason string) error {
 	return m.charges.SetDisputeAbsorbed(ctx, actor, disputeID, absorbed, reason)
 }
 
@@ -637,7 +637,7 @@ func (m *Module) CreatePaymentRefund(ctx context.Context, in RefundRequest) (Pay
 	return m.charges.CreateRefund(ctx, in)
 }
 
-func (m *Module) RefundPayment(ctx context.Context, refundID uuid.UUID, finalAttempt bool) error {
+func (m *Module) RefundPayment(ctx context.Context, refundID ids.RefundID, finalAttempt bool) error {
 	return m.charges.Refund(ctx, refundID, finalAttempt)
 }
 
@@ -648,27 +648,27 @@ const (
 	DuplicateAbsorbed  = model.DuplicateAbsorbed
 )
 
-func (m *Module) RetryRefund(ctx context.Context, actor adminaudit.Actor, refundID uuid.UUID, confirmedAtProvider bool, note string) error {
+func (m *Module) RetryRefund(ctx context.Context, actor adminaudit.Actor, refundID ids.RefundID, confirmedAtProvider bool, note string) error {
 	return m.charges.RetryRefund(ctx, actor, refundID, confirmedAtProvider, note)
 }
 
-func (m *Module) RecordExternalRefund(ctx context.Context, actor adminaudit.Actor, refundID uuid.UUID, transferredOn time.Time, reference string) error {
+func (m *Module) RecordExternalRefund(ctx context.Context, actor adminaudit.Actor, refundID ids.RefundID, transferredOn time.Time, reference string) error {
 	return m.charges.RecordExternalRefund(ctx, actor, refundID, transferredOn, reference)
 }
 
-func (m *Module) RecordDisputeRecovery(ctx context.Context, actor adminaudit.Actor, refundID uuid.UUID, externalDisputeID string) error {
+func (m *Module) RecordDisputeRecovery(ctx context.Context, actor adminaudit.Actor, refundID ids.RefundID, externalDisputeID string) error {
 	return m.charges.RecordDisputeRecovery(ctx, actor, refundID, externalDisputeID)
 }
 
-func (m *Module) WaiveRefund(ctx context.Context, actor adminaudit.Actor, refundID uuid.UUID, reason string) error {
+func (m *Module) WaiveRefund(ctx context.Context, actor adminaudit.Actor, refundID ids.RefundID, reason string) error {
 	return m.charges.WaiveRefund(ctx, actor, refundID, reason)
 }
 
-func (m *Module) ResolveDuplicateRefund(ctx context.Context, actor adminaudit.Actor, duplicateID uuid.UUID, resolution DuplicateResolution, note string) error {
+func (m *Module) ResolveDuplicateRefund(ctx context.Context, actor adminaudit.Actor, duplicateID ids.RefundDuplicateID, resolution DuplicateResolution, note string) error {
 	return m.charges.ResolveDuplicateRefund(ctx, actor, duplicateID, resolution, note)
 }
 
-func (m *Module) SyncPaymentRefund(ctx context.Context, refundID uuid.UUID) (again bool, err error) {
+func (m *Module) SyncPaymentRefund(ctx context.Context, refundID ids.RefundID) (again bool, err error) {
 	return m.charges.SyncRefund(ctx, refundID)
 }
 
@@ -688,11 +688,11 @@ func (m *Module) RefundByRequestKey(ctx context.Context, requestKey string) (Pay
 	return m.charges.RefundByRequestKey(ctx, requestKey)
 }
 
-func (m *Module) RefundByID(ctx context.Context, refundID uuid.UUID) (PaymentRefund, error) {
+func (m *Module) RefundByID(ctx context.Context, refundID ids.RefundID) (PaymentRefund, error) {
 	return m.charges.RefundByID(ctx, refundID)
 }
 
-func (m *Module) ListPaymentRefundDuplicates(ctx context.Context, orderNo string, after *RecordCursor, size int32) (RefundDuplicatePage, error) {
+func (m *Module) ListPaymentRefundDuplicates(ctx context.Context, orderNo string, after *RecordCursor[ids.RefundDuplicateID], size int32) (RefundDuplicatePage, error) {
 	return m.charges.ListRefundDuplicates(ctx, orderNo, after, size)
 }
 
@@ -708,39 +708,39 @@ func (m *Module) CloseOrderPayment(ctx context.Context, orderNo string) (bool, e
 	return m.charges.CloseForOrder(ctx, orderNo)
 }
 
-func (m *Module) CloseOrderPaymentAttempt(ctx context.Context, paymentID uuid.UUID) error {
+func (m *Module) CloseOrderPaymentAttempt(ctx context.Context, paymentID ids.PaymentID) error {
 	return m.charges.Close(ctx, paymentID)
 }
 
 type (
-	RecordCursor            = model.RecordCursor
-	PaymentRecord           = model.PaymentRecord
-	PaymentFilter           = model.PaymentFilter
-	PaymentRecordPage       = model.PaymentRecordPage
-	MovementRecord          = model.MovementRecord
-	MovementFilter          = model.MovementFilter
-	MovementRecordPage      = model.MovementRecordPage
-	ExternalPayout          = model.ExternalPayout
-	BlockedSettlement       = model.BlockedSettlement
-	BlockedSettlementFilter = model.BlockedSettlementFilter
-	BlockedSettlementPage   = model.BlockedSettlementPage
-	BlockedCursor           = model.BlockedCursor
-	RefundRecord            = model.RefundRecord
-	RefundFilter            = model.RefundFilter
-	RefundRecordPage        = model.RefundRecordPage
-	RefundDuplicateRecord   = model.RefundDuplicateRecord
-	RefundDuplicatePage     = model.RefundDuplicatePage
+	RecordCursor[I comparable] = model.RecordCursor[I]
+	PaymentRecord              = model.PaymentRecord
+	PaymentFilter              = model.PaymentFilter
+	PaymentRecordPage          = model.PaymentRecordPage
+	MovementRecord             = model.MovementRecord
+	MovementFilter             = model.MovementFilter
+	MovementRecordPage         = model.MovementRecordPage
+	ExternalPayout             = model.ExternalPayout
+	BlockedSettlement          = model.BlockedSettlement
+	BlockedSettlementFilter    = model.BlockedSettlementFilter
+	BlockedSettlementPage      = model.BlockedSettlementPage
+	BlockedCursor              = model.BlockedCursor
+	RefundRecord               = model.RefundRecord
+	RefundFilter               = model.RefundFilter
+	RefundRecordPage           = model.RefundRecordPage
+	RefundDuplicateRecord      = model.RefundDuplicateRecord
+	RefundDuplicatePage        = model.RefundDuplicatePage
 )
 
-func (m *Module) ListPayments(ctx context.Context, f PaymentFilter, after *RecordCursor, size int32) (PaymentRecordPage, error) {
+func (m *Module) ListPayments(ctx context.Context, f PaymentFilter, after *RecordCursor[ids.PaymentID], size int32) (PaymentRecordPage, error) {
 	return m.charges.ListPayments(ctx, f, after, size)
 }
 
-func (m *Module) ListPaymentMovements(ctx context.Context, f MovementFilter, after *RecordCursor, size int32) (MovementRecordPage, error) {
+func (m *Module) ListPaymentMovements(ctx context.Context, f MovementFilter, after *RecordCursor[ids.MovementID], size int32) (MovementRecordPage, error) {
 	return m.charges.ListMovements(ctx, f, after, size)
 }
 
-func (m *Module) RecordExternalPayout(ctx context.Context, actor AdminActor, paymentOrderID uuid.UUID, in ExternalPayout) error {
+func (m *Module) RecordExternalPayout(ctx context.Context, actor AdminActor, paymentOrderID ids.PaymentOrderID, in ExternalPayout) error {
 	return m.charges.RecordExternalPayout(ctx, actor, paymentOrderID, in)
 }
 
@@ -764,27 +764,27 @@ func (m *Module) ListBlockedSettlements(ctx context.Context, f BlockedSettlement
 	return m.charges.ListBlockedSettlements(ctx, f, after, size)
 }
 
-func (m *Module) ListPaymentRefunds(ctx context.Context, f RefundFilter, after *RecordCursor, size int32) (RefundRecordPage, error) {
+func (m *Module) ListPaymentRefunds(ctx context.Context, f RefundFilter, after *RecordCursor[ids.RefundID], size int32) (RefundRecordPage, error) {
 	return m.charges.ListRefunds(ctx, f, after, size)
 }
 
 type (
-	OrderEarnings      = model.OrderEarnings
-	EarningsMismatch   = model.EarningsMismatch
-	StoreBalances      = model.StoreBalances
-	CurrencyBalance    = model.CurrencyBalance
-	HoldAmount         = model.HoldAmount
-	EarningsHoldReason = model.EarningsHoldReason
-	EarningsMonth      = model.EarningsMonth
-	CurrencySummary    = model.CurrencySummary
-	TimeCursor         = model.TimeCursor
-	EarningsEntry      = model.EarningsEntry
-	EarningsEntryPage  = model.EarningsEntryPage
-	PayoutTransfer     = model.PayoutTransfer
-	PayoutTransferPage = model.PayoutTransferPage
-	EarningsSource     = model.EarningsSource
-	EarningsEntryKind  = model.EarningsEntryKind
-	PayoutTransferKind = model.PayoutTransferKind
+	OrderEarnings            = model.OrderEarnings
+	EarningsMismatch         = model.EarningsMismatch
+	StoreBalances            = model.StoreBalances
+	CurrencyBalance          = model.CurrencyBalance
+	HoldAmount               = model.HoldAmount
+	EarningsHoldReason       = model.EarningsHoldReason
+	EarningsMonth            = model.EarningsMonth
+	CurrencySummary          = model.CurrencySummary
+	TimeCursor[I comparable] = model.TimeCursor[I]
+	EarningsEntry            = model.EarningsEntry
+	EarningsEntryPage        = model.EarningsEntryPage
+	PayoutTransfer           = model.PayoutTransfer
+	PayoutTransferPage       = model.PayoutTransferPage
+	EarningsSource           = model.EarningsSource
+	EarningsEntryKind        = model.EarningsEntryKind
+	PayoutTransferKind       = model.PayoutTransferKind
 )
 
 func (m *Module) OrderEarnings(ctx context.Context, storeID ids.StoreID, orderNo string) (OrderEarnings, error) {

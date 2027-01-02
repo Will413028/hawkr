@@ -84,7 +84,7 @@ func (f *lifecycleFixture) paidOrder(t *testing.T, key string, voucher *ids.Vouc
 	}
 	o := res.Orders[0]
 	if err := publishInTx(ctx, f.d, f.bus, payment.PaymentChanged{
-		PaymentID: uuid.NewV7(),
+		PaymentID: ids.New[ids.PaymentID](uuid.NewV7),
 		Status:    payment.PaymentSucceeded, PaidAt: new(f.now),
 		Orders: []payment.PaymentOrderReceivable{{OrderNo: o.OrderNo, Amount: o.PayableAmount, Currency: "TWD"}},
 	}); err != nil {
@@ -351,7 +351,7 @@ func TestStep5aCancelOverdueUnshippedBoundaryRestoresStockAndVoucherAndEnqueuesF
 	if err := json.Unmarshal(refunds[0], &args); err != nil {
 		t.Fatal(err)
 	}
-	var cancellationID uuid.UUID
+	var cancellationID ids.CancellationID
 	if err := f.d.Pool().QueryRow(ctx, `SELECT id FROM ordering.cancellations WHERE order_id = $1`, o.ID).Scan(&cancellationID); err != nil {
 		t.Fatal(err)
 	}

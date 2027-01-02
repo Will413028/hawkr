@@ -192,11 +192,11 @@ func (f *chargeFixture) create(t *testing.T, buyerID ids.BuyerID, orderNo string
 	return p
 }
 
-func (f *chargeFixture) paymentIDs(t *testing.T, kind string) []uuid.UUID {
+func (f *chargeFixture) paymentIDs(t *testing.T, kind string) []ids.PaymentID {
 	t.Helper()
 	f.jobs.mu.Lock()
 	defer f.jobs.mu.Unlock()
-	var out []uuid.UUID
+	var out []ids.PaymentID
 	for _, a := range f.jobs.args {
 		if a.Kind() != kind {
 			continue
@@ -204,7 +204,7 @@ func (f *chargeFixture) paymentIDs(t *testing.T, kind string) []uuid.UUID {
 		raw, err := json.Marshal(a)
 		must(t, err)
 		var v struct {
-			PaymentID uuid.UUID `json:"payment_id"`
+			PaymentID ids.PaymentID `json:"payment_id"`
 		}
 		must(t, json.Unmarshal(raw, &v))
 		out = append(out, v.PaymentID)
@@ -212,7 +212,7 @@ func (f *chargeFixture) paymentIDs(t *testing.T, kind string) []uuid.UUID {
 	return out
 }
 
-func (f *chargeFixture) sync(t *testing.T, id uuid.UUID) bool {
+func (f *chargeFixture) sync(t *testing.T, id ids.PaymentID) bool {
 	t.Helper()
 	again, err := f.module.SyncPayment(context.Background(), id)
 	must(t, err)
@@ -427,7 +427,7 @@ func TestAnOrderTakenByAConcurrentPaymentIsAdoptedAfterOneRetryNotReportedAsAnEr
 		done <- result{p, err}
 	}()
 	f.awaitAdvisoryWaiter(t)
-	rival := uuid.NewV7()
+	rival := ids.New[ids.PaymentID](uuid.NewV7)
 	if _, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO payment.payments (id, buyer_id, amount, provider, description, created_at, updated_at, currency) VALUES ($1, '00000000-0000-7000-800b-00000000000b', 100, $2, 'rival', now(), now(), 'TWD')`, rival, ChargeFakeName); err != nil {
 		t.Fatal(err)
 	}
@@ -711,8 +711,8 @@ func TestSweepQueuesIdleCreatesStaleReadsAndOldUnprocessedEvents(t *testing.T) {
 	f.noViolations(t)
 }
 
-func containsID(ids []uuid.UUID, id uuid.UUID) bool {
-	for _, v := range ids {
+func containsID[I comparable](list []I, id I) bool {
+	for _, v := range list {
 		if v == id {
 			return true
 		}

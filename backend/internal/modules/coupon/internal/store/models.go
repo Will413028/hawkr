@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
-	"uuid"
 )
 
 type BuyerPubBlockedBuyer struct {
@@ -34,7 +33,7 @@ type BuyerPubInactiveBuyer struct {
 }
 
 type CouponCouponCampaign struct {
-	ID                uuid.UUID
+	ID                ids.CampaignID
 	Title             string
 	DiscountType      string
 	DiscountAmount    *int64
@@ -58,8 +57,8 @@ type CouponCouponCampaign struct {
 }
 
 type CouponCouponRedemptionLog struct {
-	ID              uuid.UUID
-	CampaignID      uuid.UUID
+	ID              ids.CouponRedemptionLogID
+	CampaignID      ids.CampaignID
 	VoucherID       *ids.VoucherID
 	BuyerID         *ids.BuyerID
 	Action          string
@@ -72,14 +71,14 @@ type CouponCouponRedemptionLog struct {
 }
 
 type CouponCouponTargetAccount struct {
-	CampaignID uuid.UUID
+	CampaignID ids.CampaignID
 	BuyerID    ids.BuyerID
 	CreatedAt  time.Time
 }
 
 type CouponCouponVoucher struct {
 	ID         ids.VoucherID
-	CampaignID uuid.UUID
+	CampaignID ids.CampaignID
 	BuyerID    ids.BuyerID
 	Origin     string
 	Status     string

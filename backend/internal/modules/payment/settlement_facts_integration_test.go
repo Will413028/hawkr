@@ -9,10 +9,10 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -107,7 +107,7 @@ func (f *chargeFixture) exampleFourSetup(t *testing.T, orderNo string) {
 func (f *chargeFixture) declineByKey(t *testing.T, orderNo, key string) {
 	t.Helper()
 	ctx := context.Background()
-	var id uuid.UUID
+	var id ids.RefundID
 	must(t, f.db.Conn(ctx).QueryRow(ctx, "SELECT r.id FROM payment.refunds r JOIN payment.payment_orders o ON o.id = r.payment_order_id WHERE o.order_no = $1 AND r.request_key = $2", orderNo, key).Scan(&id))
 	f.finishRefund(t, id, ChargeRefundFailed, "declined")
 	f.waive(t, id)
@@ -318,7 +318,7 @@ func TestTheTransferHappensRightAfterTheSettlementFactIsWrittenWithoutPolling(t 
 	}
 	must(t, f.module.RunSettle(context.Background()))
 	for _, id := range f.jobIDs(t, kindMovementSend, "movement_id") {
-		must(t, f.sendMovement(id, false))
+		must(t, f.sendMovement(ids.From[ids.MovementID](id), false))
 	}
 	wantShape(t, f.movements(t, "X-11"), "TRANSFER:SUCCEEDED:936")
 }
@@ -494,16 +494,16 @@ func TestAFailedTransferWakesTheOtherOrdersOfThePaymentThatWereCappedBySourceCap
 	f.release(t, "X-22a")
 	f.release(t, "X-22b")
 	must(t, f.module.RunSettle(context.Background()))
-	ids := f.jobIDs(t, kindMovementSend, "movement_id")
-	if len(ids) != 2 {
-		t.Fatalf("預期兩筆轉帳在途，實際 %d", len(ids))
+	jobIDs := f.jobIDs(t, kindMovementSend, "movement_id")
+	if len(jobIDs) != 2 {
+		t.Fatalf("預期兩筆轉帳在途，實際 %d", len(jobIDs))
 	}
 	if got := f.blockedReason(t, "X-22b"); got != "SOURCE_CAPACITY" {
 		t.Fatalf("被額度壓低的訂單原因=%q", got)
 	}
 	f.clearJobs()
 	f.fake.FailTransfer(refused("declined"))
-	full, err := uuid.Parse(f.text(t, "SELECT m.id::text FROM payment.movements m JOIN payment.payment_orders o ON o.id = m.payment_order_id WHERE o.order_no = 'X-22a'"))
+	full, err := ids.Parse[ids.MovementID](f.text(t, "SELECT m.id::text FROM payment.movements m JOIN payment.payment_orders o ON o.id = m.payment_order_id WHERE o.order_no = 'X-22a'"))
 	must(t, err)
 	must(t, f.sendMovement(full, false))
 	if n := f.count(t, "SELECT count(*) FROM payment.settle_queue q JOIN payment.payment_orders o ON o.id = q.payment_order_id WHERE o.order_no = 'X-22b'"); n != 1 {

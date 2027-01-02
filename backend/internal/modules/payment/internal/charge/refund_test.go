@@ -12,6 +12,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func TestRefundTargetMapsEveryKnownProviderStateAndRejectsTheRest(t *testing.T) {
@@ -88,7 +89,7 @@ func fakePaid(t *testing.T, f *Fake, amount int64) string {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
-	snap, err := f.CreatePayment(ctx, CreateInput{Currency: "TWD", PaymentID: uuid.NewV7(), OrderNos: []string{"O"}, Amount: amount, Description: "d", TransferGroup: "O", IdempotencyKey: uuid.NewV7().String()})
+	snap, err := f.CreatePayment(ctx, CreateInput{Currency: "TWD", PaymentID: ids.New[ids.PaymentID](uuid.NewV7), OrderNos: []string{"O"}, Amount: amount, Description: "d", TransferGroup: "O", IdempotencyKey: uuid.NewV7().String()})
 	if err != nil {
 		t.Fatal(err)
 	}

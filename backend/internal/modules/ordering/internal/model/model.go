@@ -142,7 +142,7 @@ type CreatedOrder struct {
 }
 
 type ConfirmCheckoutResult struct {
-	CheckoutID   uuid.UUID
+	CheckoutID   ids.CheckoutID
 	Currency     string
 	Orders       []CreatedOrder
 	PayableTotal int64
@@ -191,7 +191,7 @@ type AcceptanceOrderResult struct {
 type OrderPlaced struct {
 	OrderID       ids.OrderID
 	OrderNo       string
-	CheckoutID    *uuid.UUID
+	CheckoutID    *ids.CheckoutID
 	BuyerID       ids.BuyerID
 	StoreID       ids.StoreID
 	Status        Status
@@ -215,7 +215,7 @@ const (
 type OrderPaid struct {
 	OrderID       ids.OrderID
 	OrderNo       string
-	CheckoutID    *uuid.UUID
+	CheckoutID    *ids.CheckoutID
 	BuyerID       ids.BuyerID
 	StoreID       ids.StoreID
 	Currency      string
@@ -227,7 +227,7 @@ type OrderPaid struct {
 type OrderCancelled struct {
 	OrderID      ids.OrderID
 	OrderNo      string
-	CheckoutID   *uuid.UUID
+	CheckoutID   *ids.CheckoutID
 	BuyerID      ids.BuyerID
 	StoreID      ids.StoreID
 	Role         CancellationRole
@@ -251,7 +251,7 @@ type OrderPersonalDataCleared struct {
 }
 
 type CheckoutPaid struct {
-	CheckoutID   uuid.UUID
+	CheckoutID   ids.CheckoutID
 	BuyerID      ids.BuyerID
 	Currency     string
 	OrderIDs     []ids.OrderID
@@ -371,7 +371,7 @@ const (
 type OrderShipped struct {
 	OrderID         ids.OrderID
 	OrderNo         string
-	CheckoutID      *uuid.UUID
+	CheckoutID      *ids.CheckoutID
 	BuyerID         ids.BuyerID
 	StoreID         ids.StoreID
 	Carrier         Carrier
@@ -385,7 +385,7 @@ type OrderShipped struct {
 type OrderReceiptConfirmed struct {
 	OrderID         ids.OrderID
 	OrderNo         string
-	CheckoutID      *uuid.UUID
+	CheckoutID      *ids.CheckoutID
 	BuyerID         ids.BuyerID
 	StoreID         ids.StoreID
 	ConfirmedAt     time.Time
@@ -395,7 +395,7 @@ type OrderReceiptConfirmed struct {
 type OrderCompleted struct {
 	OrderID       ids.OrderID
 	OrderNo       string
-	CheckoutID    *uuid.UUID
+	CheckoutID    *ids.CheckoutID
 	BuyerID       ids.BuyerID
 	StoreID       ids.StoreID
 	Currency      string
@@ -562,11 +562,11 @@ const (
 	latePaymentRefundPrefix  = "late_pay"
 )
 
-func LatePaymentRefundKey(paymentID uuid.UUID, orderNo string) string {
+func LatePaymentRefundKey(paymentID ids.PaymentID, orderNo string) string {
 	return latePaymentRefundPrefix + ":" + paymentID.String() + ":" + orderNo
 }
 
-func CancellationRefundKey(cancellationID uuid.UUID) string {
+func CancellationRefundKey(cancellationID ids.CancellationID) string {
 	return cancellationRefundPrefix + ":" + cancellationID.String()
 }
 

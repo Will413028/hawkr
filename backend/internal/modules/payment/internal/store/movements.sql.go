@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -22,7 +23,7 @@ RETURNING id, payment_order_id, kind, target_movement_id, amount, currency, dest
 type AnomalyMovementParams struct {
 	Reason *string
 	Now    time.Time
-	ID     uuid.UUID
+	ID     ids.MovementID
 }
 
 func (q *Queries) AnomalyMovement(ctx context.Context, arg AnomalyMovementParams) (PaymentMovement, error) {
@@ -58,7 +59,7 @@ WHERE id = $2 AND status = 'FAILED' AND failure_reason IN ('PROVIDER_REFUSED', '
 
 type ApproveMovementRetryParams struct {
 	Now time.Time
-	ID  uuid.UUID
+	ID  ids.MovementID
 }
 
 func (q *Queries) ApproveMovementRetry(ctx context.Context, arg ApproveMovementRetryParams) (int64, error) {
@@ -78,7 +79,7 @@ RETURNING lookup_failures
 
 type BumpMovementLookupFailuresParams struct {
 	Now time.Time
-	ID  uuid.UUID
+	ID  ids.MovementID
 }
 
 func (q *Queries) BumpMovementLookupFailures(ctx context.Context, arg BumpMovementLookupFailuresParams) (int32, error) {
@@ -98,19 +99,19 @@ LIMIT $3
 
 type CallingMovementIDsParams struct {
 	IdleBefore time.Time
-	AfterID    uuid.UUID
+	AfterID    ids.MovementID
 	Batch      int32
 }
 
-func (q *Queries) CallingMovementIDs(ctx context.Context, arg CallingMovementIDsParams) ([]uuid.UUID, error) {
+func (q *Queries) CallingMovementIDs(ctx context.Context, arg CallingMovementIDsParams) ([]ids.MovementID, error) {
 	rows, err := q.db.Query(ctx, callingMovementIDs, arg.IdleBefore, arg.AfterID, arg.Batch)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.MovementID{}
 	for rows.Next() {
-		var id uuid.UUID
+		var id ids.MovementID
 		if err := rows.Scan(&id); err != nil {
 			return nil, err
 		}
@@ -126,7 +127,7 @@ const clearMovementLookupFailures = `-- name: ClearMovementLookupFailures :exec
 UPDATE payment.movements SET lookup_failures = 0 WHERE id = $1 AND status = 'CALLING' AND lookup_failures > 0
 `
 
-func (q *Queries) ClearMovementLookupFailures(ctx context.Context, id uuid.UUID) error {
+func (q *Queries) ClearMovementLookupFailures(ctx context.Context, id ids.MovementID) error {
 	_, err := q.db.Exec(ctx, clearMovementLookupFailures, id)
 	return err
 }
@@ -142,7 +143,7 @@ type FailMovementParams struct {
 	FailureReason     *string
 	ProviderErrorCode *string
 	Now               time.Time
-	ID                uuid.UUID
+	ID                ids.MovementID
 }
 
 func (q *Queries) FailMovement(ctx context.Context, arg FailMovementParams) (PaymentMovement, error) {
@@ -182,9 +183,9 @@ RETURNING id, payment_order_id, kind, target_movement_id, amount, currency, dest
 `
 
 type InsertAdoptedReversalParams struct {
-	ID               uuid.UUID
-	PaymentOrderID   uuid.UUID
-	TargetMovementID *uuid.UUID
+	ID               ids.MovementID
+	PaymentOrderID   ids.PaymentOrderID
+	TargetMovementID *ids.MovementID
 	Amount           int64
 	Currency         string
 	ExternalID       *string
@@ -231,10 +232,10 @@ RETURNING id, payment_order_id, kind, target_movement_id, amount, currency, dest
 `
 
 type InsertMovementParams struct {
-	ID                   uuid.UUID
-	PaymentOrderID       uuid.UUID
+	ID                   ids.MovementID
+	PaymentOrderID       ids.PaymentOrderID
 	Kind                 string
-	TargetMovementID     *uuid.UUID
+	TargetMovementID     *ids.MovementID
 	Amount               int64
 	Currency             string
 	DestinationAccountID *string
@@ -328,7 +329,7 @@ ORDER BY created_at DESC, id DESC
 LIMIT 1
 `
 
-func (q *Queries) LatestDefiniteMovement(ctx context.Context, paymentOrderID uuid.UUID) (PaymentMovement, error) {
+func (q *Queries) LatestDefiniteMovement(ctx context.Context, paymentOrderID ids.PaymentOrderID) (PaymentMovement, error) {
 	row := q.db.QueryRow(ctx, latestDefiniteMovement, paymentOrderID)
 	var i PaymentMovement
 	err := row.Scan(
@@ -357,7 +358,7 @@ const lockMovement = `-- name: LockMovement :one
 SELECT id, payment_order_id, kind, target_movement_id, amount, currency, destination_account_id, status, failure_reason, provider_error_code, retry_approved_at, external_id, lookup_failures, send_count, called_at, created_at, updated_at FROM payment.movements WHERE id = $1 FOR UPDATE
 `
 
-func (q *Queries) LockMovement(ctx context.Context, id uuid.UUID) (PaymentMovement, error) {
+func (q *Queries) LockMovement(ctx context.Context, id ids.MovementID) (PaymentMovement, error) {
 	row := q.db.QueryRow(ctx, lockMovement, id)
 	var i PaymentMovement
 	err := row.Scan(
@@ -393,7 +394,7 @@ RETURNING id, payment_order_id, kind, target_movement_id, amount, currency, dest
 
 type MarkMovementCalledParams struct {
 	Now time.Time
-	ID  uuid.UUID
+	ID  ids.MovementID
 }
 
 func (q *Queries) MarkMovementCalled(ctx context.Context, arg MarkMovementCalledParams) (PaymentMovement, error) {
@@ -435,7 +436,7 @@ type MovedTotalsRow struct {
 	External    int64
 }
 
-func (q *Queries) MovedTotals(ctx context.Context, paymentOrderID uuid.UUID) (MovedTotalsRow, error) {
+func (q *Queries) MovedTotals(ctx context.Context, paymentOrderID ids.PaymentOrderID) (MovedTotalsRow, error) {
 	row := q.db.QueryRow(ctx, movedTotals, paymentOrderID)
 	var i MovedTotalsRow
 	err := row.Scan(&i.Transferred, &i.Reversed, &i.External)
@@ -446,7 +447,7 @@ const movementByID = `-- name: MovementByID :one
 SELECT id, payment_order_id, kind, target_movement_id, amount, currency, destination_account_id, status, failure_reason, provider_error_code, retry_approved_at, external_id, lookup_failures, send_count, called_at, created_at, updated_at FROM payment.movements WHERE id = $1
 `
 
-func (q *Queries) MovementByID(ctx context.Context, id uuid.UUID) (PaymentMovement, error) {
+func (q *Queries) MovementByID(ctx context.Context, id ids.MovementID) (PaymentMovement, error) {
 	row := q.db.QueryRow(ctx, movementByID, id)
 	var i PaymentMovement
 	err := row.Scan(
@@ -487,7 +488,7 @@ FROM (
 `
 
 type RefusalStreakParams struct {
-	PaymentOrderID uuid.UUID
+	PaymentOrderID ids.PaymentOrderID
 	Kind           string
 }
 
@@ -521,7 +522,7 @@ RETURNING id, payment_order_id, kind, target_movement_id, amount, currency, dest
 
 type ResolveMovementFailedParams struct {
 	Now time.Time
-	ID  uuid.UUID
+	ID  ids.MovementID
 }
 
 func (q *Queries) ResolveMovementFailed(ctx context.Context, arg ResolveMovementFailedParams) (PaymentMovement, error) {
@@ -559,7 +560,7 @@ RETURNING id, payment_order_id, kind, target_movement_id, amount, currency, dest
 type ResolveMovementSucceededParams struct {
 	ExternalID *string
 	Now        time.Time
-	ID         uuid.UUID
+	ID         ids.MovementID
 }
 
 func (q *Queries) ResolveMovementSucceeded(ctx context.Context, arg ResolveMovementSucceededParams) (PaymentMovement, error) {
@@ -622,12 +623,12 @@ ORDER BY t.created_at, t.id
 `
 
 type ReversibleTransfersRow struct {
-	ID         uuid.UUID
+	ID         ids.MovementID
 	ExternalID *string
 	Remaining  int64
 }
 
-func (q *Queries) ReversibleTransfers(ctx context.Context, paymentOrderID uuid.UUID) ([]ReversibleTransfersRow, error) {
+func (q *Queries) ReversibleTransfers(ctx context.Context, paymentOrderID ids.PaymentOrderID) ([]ReversibleTransfersRow, error) {
 	rows, err := q.db.Query(ctx, reversibleTransfers, paymentOrderID)
 	if err != nil {
 		return nil, err
@@ -657,7 +658,7 @@ RETURNING id, payment_order_id, kind, target_movement_id, amount, currency, dest
 type SucceedLateMovementParams struct {
 	ExternalID *string
 	Now        time.Time
-	ID         uuid.UUID
+	ID         ids.MovementID
 }
 
 func (q *Queries) SucceedLateMovement(ctx context.Context, arg SucceedLateMovementParams) (PaymentMovement, error) {
@@ -695,7 +696,7 @@ RETURNING id, payment_order_id, kind, target_movement_id, amount, currency, dest
 type SucceedMovementParams struct {
 	ExternalID *string
 	Now        time.Time
-	ID         uuid.UUID
+	ID         ids.MovementID
 }
 
 func (q *Queries) SucceedMovement(ctx context.Context, arg SucceedMovementParams) (PaymentMovement, error) {
@@ -729,7 +730,7 @@ FROM payment.movements t
 WHERE t.id = $1
 `
 
-func (q *Queries) TransferRemaining(ctx context.Context, id uuid.UUID) (int64, error) {
+func (q *Queries) TransferRemaining(ctx context.Context, id ids.MovementID) (int64, error) {
 	row := q.db.QueryRow(ctx, transferRemaining, id)
 	var remaining int64
 	err := row.Scan(&remaining)
@@ -740,7 +741,7 @@ const unsettledMovementByOrder = `-- name: UnsettledMovementByOrder :one
 SELECT id, payment_order_id, kind, target_movement_id, amount, currency, destination_account_id, status, failure_reason, provider_error_code, retry_approved_at, external_id, lookup_failures, send_count, called_at, created_at, updated_at FROM payment.movements WHERE payment_order_id = $1 AND status IN ('CALLING', 'ANOMALY')
 `
 
-func (q *Queries) UnsettledMovementByOrder(ctx context.Context, paymentOrderID uuid.UUID) (PaymentMovement, error) {
+func (q *Queries) UnsettledMovementByOrder(ctx context.Context, paymentOrderID ids.PaymentOrderID) (PaymentMovement, error) {
 	row := q.db.QueryRow(ctx, unsettledMovementByOrder, paymentOrderID)
 	var i PaymentMovement
 	err := row.Scan(

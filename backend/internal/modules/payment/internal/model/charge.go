@@ -4,8 +4,6 @@ import (
 	"log/slog"
 	"time"
 
-	"uuid"
-
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
@@ -58,11 +56,11 @@ func MovementStatusValues() []MovementStatus {
 }
 
 type Movement struct {
-	ID               uuid.UUID
-	PaymentOrderID   uuid.UUID
+	ID               ids.MovementID
+	PaymentOrderID   ids.PaymentOrderID
 	StoreID          ids.StoreID
 	Kind             MovementKind
-	TargetMovementID *uuid.UUID
+	TargetMovementID *ids.MovementID
 	Amount           int64
 	Currency         string
 	Status           MovementStatus
@@ -125,7 +123,7 @@ func RefundStatusValues() []RefundStatus {
 }
 
 type PaymentOrder struct {
-	ID       uuid.UUID
+	ID       ids.PaymentOrderID
 	OrderNo  string
 	StoreID  ids.StoreID
 	Amount   int64
@@ -135,7 +133,7 @@ type PaymentOrder struct {
 }
 
 type Payment struct {
-	ID        uuid.UUID
+	ID        ids.PaymentID
 	BuyerID   ids.BuyerID
 	Amount    int64
 	Currency  string
@@ -157,7 +155,7 @@ type OrderPayment struct {
 
 type PaymentChanged struct {
 	OccurredAt time.Time
-	PaymentID  uuid.UUID
+	PaymentID  ids.PaymentID
 	BuyerID    ids.BuyerID
 
 	Amount   int64
@@ -171,8 +169,8 @@ type PaymentChanged struct {
 }
 
 type ExcessPaid struct {
-	AttemptID         uuid.UUID
-	PaymentID         uuid.UUID
+	AttemptID         ids.PaymentAttemptID
+	PaymentID         ids.PaymentID
 	Provider          string
 	ExternalPaymentID string
 	ExcessPaidAt      time.Time
@@ -228,8 +226,8 @@ const (
 
 type RefundWaiverVoided struct {
 	OccurredAt time.Time
-	RefundID   uuid.UUID
-	PaymentID  uuid.UUID
+	RefundID   ids.RefundID
+	PaymentID  ids.PaymentID
 	OrderNo    string
 	StoreID    ids.StoreID
 	BuyerID    ids.BuyerID
@@ -245,8 +243,8 @@ type RefundRequest struct {
 }
 
 type Refund struct {
-	ID             uuid.UUID
-	PaymentOrderID uuid.UUID
+	ID             ids.RefundID
+	PaymentOrderID ids.PaymentOrderID
 
 	OrderNo    string
 	RequestKey string
@@ -261,8 +259,8 @@ type Refund struct {
 
 type RefundChanged struct {
 	OccurredAt    time.Time
-	RefundID      uuid.UUID
-	PaymentID     uuid.UUID
+	RefundID      ids.RefundID
+	PaymentID     ids.PaymentID
 	OrderNo       string
 	StoreID       ids.StoreID
 	BuyerID       ids.BuyerID
@@ -277,7 +275,7 @@ type RefundChanged struct {
 
 type TransferSucceeded struct {
 	OccurredAt time.Time
-	TransferID uuid.UUID
+	TransferID ids.MovementID
 	StoreID    ids.StoreID
 	OrderNo    string
 	Amount     int64
@@ -286,8 +284,8 @@ type TransferSucceeded struct {
 
 type AutoRefundCompleted struct {
 	OccurredAt time.Time
-	RefundID   uuid.UUID
-	PaymentID  uuid.UUID
+	RefundID   ids.RefundID
+	PaymentID  ids.PaymentID
 	OrderNo    string
 	StoreID    ids.StoreID
 	BuyerID    ids.BuyerID

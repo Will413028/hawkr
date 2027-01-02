@@ -37,7 +37,7 @@ WHERE id = $2 AND status = 'ACTIVE'
 
 type EndCampaignParams struct {
 	Now *time.Time
-	ID  uuid.UUID
+	ID  ids.CampaignID
 }
 
 func (q *Queries) EndCampaign(ctx context.Context, arg EndCampaignParams) (int64, error) {
@@ -52,7 +52,7 @@ const getCampaign = `-- name: GetCampaign :one
 SELECT id, title, discount_type, discount_amount, discount_percent, max_discount_amount, threshold_amount, currency, target_type, store_id, issuer_type, issuer_admin_id, issuer_store_id, start_at, end_at, total_limit, issued_count, status, ended_at, created_at, updated_at FROM coupon.coupon_campaigns WHERE id = $1
 `
 
-func (q *Queries) GetCampaign(ctx context.Context, id uuid.UUID) (CouponCouponCampaign, error) {
+func (q *Queries) GetCampaign(ctx context.Context, id ids.CampaignID) (CouponCouponCampaign, error) {
 	row := q.db.QueryRow(ctx, getCampaign, id)
 	var i CouponCouponCampaign
 	err := row.Scan(
@@ -85,7 +85,7 @@ const getCampaignForShare = `-- name: GetCampaignForShare :one
 SELECT id, title, discount_type, discount_amount, discount_percent, max_discount_amount, threshold_amount, currency, target_type, store_id, issuer_type, issuer_admin_id, issuer_store_id, start_at, end_at, total_limit, issued_count, status, ended_at, created_at, updated_at FROM coupon.coupon_campaigns WHERE id = $1 FOR SHARE
 `
 
-func (q *Queries) GetCampaignForShare(ctx context.Context, id uuid.UUID) (CouponCouponCampaign, error) {
+func (q *Queries) GetCampaignForShare(ctx context.Context, id ids.CampaignID) (CouponCouponCampaign, error) {
 	row := q.db.QueryRow(ctx, getCampaignForShare, id)
 	var i CouponCouponCampaign
 	err := row.Scan(
@@ -118,7 +118,7 @@ const getCampaignForUpdate = `-- name: GetCampaignForUpdate :one
 SELECT id, title, discount_type, discount_amount, discount_percent, max_discount_amount, threshold_amount, currency, target_type, store_id, issuer_type, issuer_admin_id, issuer_store_id, start_at, end_at, total_limit, issued_count, status, ended_at, created_at, updated_at FROM coupon.coupon_campaigns WHERE id = $1 FOR UPDATE
 `
 
-func (q *Queries) GetCampaignForUpdate(ctx context.Context, id uuid.UUID) (CouponCouponCampaign, error) {
+func (q *Queries) GetCampaignForUpdate(ctx context.Context, id ids.CampaignID) (CouponCouponCampaign, error) {
 	row := q.db.QueryRow(ctx, getCampaignForUpdate, id)
 	var i CouponCouponCampaign
 	err := row.Scan(
@@ -164,7 +164,7 @@ SELECT EXISTS (
 `
 
 type HasTargetAccountParams struct {
-	CampaignID uuid.UUID
+	CampaignID ids.CampaignID
 	BuyerID    ids.BuyerID
 }
 
@@ -185,7 +185,7 @@ WHERE id = $3 AND status = 'ACTIVE'
 type IncrementIssuedParams struct {
 	Count int32
 	Now   time.Time
-	ID    uuid.UUID
+	ID    ids.CampaignID
 }
 
 func (q *Queries) IncrementIssued(ctx context.Context, arg IncrementIssuedParams) (int64, error) {
@@ -208,7 +208,7 @@ VALUES (
 `
 
 type InsertCampaignParams struct {
-	ID                uuid.UUID
+	ID                ids.CampaignID
 	Title             string
 	DiscountType      string
 	DiscountAmount    *int64
@@ -274,7 +274,7 @@ ON CONFLICT (campaign_id, buyer_id) DO NOTHING
 `
 
 type InsertTargetAccountsParams struct {
-	CampaignID uuid.UUID
+	CampaignID ids.CampaignID
 	Now        time.Time
 	BuyerIds   []uuid.UUID
 }
@@ -541,7 +541,7 @@ const listTargetBuyers = `-- name: ListTargetBuyers :many
 SELECT buyer_id FROM coupon.coupon_target_accounts WHERE campaign_id = $1 ORDER BY buyer_id
 `
 
-func (q *Queries) ListTargetBuyers(ctx context.Context, campaignID uuid.UUID) ([]ids.BuyerID, error) {
+func (q *Queries) ListTargetBuyers(ctx context.Context, campaignID ids.CampaignID) ([]ids.BuyerID, error) {
 	rows, err := q.db.Query(ctx, listTargetBuyers, campaignID)
 	if err != nil {
 		return nil, err
@@ -579,7 +579,7 @@ WHERE id = $2 AND status = 'DRAFT' AND end_at > $1
 
 type PublishCampaignParams struct {
 	Now time.Time
-	ID  uuid.UUID
+	ID  ids.CampaignID
 }
 
 func (q *Queries) PublishCampaign(ctx context.Context, arg PublishCampaignParams) (int64, error) {

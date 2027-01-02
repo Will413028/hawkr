@@ -2,7 +2,6 @@ package admin
 
 import (
 	"context"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/campaign"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/model"
@@ -109,7 +108,7 @@ func (s *Service) CreateCampaign(ctx context.Context, actor adminaudit.Actor, in
 	return out, err
 }
 
-func (s *Service) PublishCampaign(ctx context.Context, actor adminaudit.Actor, id uuid.UUID) error {
+func (s *Service) PublishCampaign(ctx context.Context, actor adminaudit.Actor, id ids.CampaignID) error {
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		if err := s.d.Campaign.PublishPlatform(ctx, id); err != nil {
 			return err

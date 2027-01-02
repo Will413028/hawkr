@@ -137,7 +137,7 @@ func (s *Service) lockOrder(ctx context.Context, id ids.OrderID) (order, error) 
 	return s.q(ctx).LockOrderForFulfillmentByID(ctx, id)
 }
 
-func (s *Service) lockReturn(ctx context.Context, id uuid.UUID) (store.LockReturnRequestRow, error) {
+func (s *Service) lockReturn(ctx context.Context, id ids.ReturnRequestID) (store.LockReturnRequestRow, error) {
 	r, err := s.q(ctx).LockReturnRequest(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return r, afterSaleNotFound(ctx)
@@ -145,7 +145,7 @@ func (s *Service) lockReturn(ctx context.Context, id uuid.UUID) (store.LockRetur
 	return r, err
 }
 
-func (s *Service) lockReport(ctx context.Context, id uuid.UUID) (store.LockNotReceivedReportRow, error) {
+func (s *Service) lockReport(ctx context.Context, id ids.NotReceivedReportID) (store.LockNotReceivedReportRow, error) {
 	r, err := s.q(ctx).LockNotReceivedReport(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return r, afterSaleNotFound(ctx)
@@ -153,8 +153,8 @@ func (s *Service) lockReport(ctx context.Context, id uuid.UUID) (store.LockNotRe
 	return r, err
 }
 
-func (s *Service) onReturn(ctx context.Context, id uuid.UUID, owns viewer, fn func(ctx context.Context, o order, r store.LockReturnRequestRow) error) error {
-	ref, err := s.afterSaleRef(ctx, id, owns)
+func (s *Service) onReturn(ctx context.Context, id ids.ReturnRequestID, owns viewer, fn func(ctx context.Context, o order, r store.LockReturnRequestRow) error) error {
+	ref, err := s.afterSaleRef(ctx, id.UUID(), owns)
 	if err != nil {
 		return err
 	}
@@ -171,8 +171,8 @@ func (s *Service) onReturn(ctx context.Context, id uuid.UUID, owns viewer, fn fu
 	})
 }
 
-func (s *Service) onReport(ctx context.Context, id uuid.UUID, owns viewer, fn func(ctx context.Context, o order, r store.LockNotReceivedReportRow) error) error {
-	ref, err := s.afterSaleRef(ctx, id, owns)
+func (s *Service) onReport(ctx context.Context, id ids.NotReceivedReportID, owns viewer, fn func(ctx context.Context, o order, r store.LockNotReceivedReportRow) error) error {
+	ref, err := s.afterSaleRef(ctx, id.UUID(), owns)
 	if err != nil {
 		return err
 	}

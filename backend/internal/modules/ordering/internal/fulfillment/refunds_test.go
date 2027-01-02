@@ -89,7 +89,7 @@ func (p *readPayments) RefundsByRequestKeys(context.Context, []string) ([]paymen
 
 func TestOrderRefundsCoverAPaymentThatArrivedAfterAnUnpaidCancellation(t *testing.T) {
 	t.Parallel()
-	paymentID := uuid.NewV7()
+	paymentID := ids.New[ids.PaymentID](uuid.NewV7)
 	const key = "O-LATE"
 	lateKey := "late_pay:" + paymentID.String() + ":" + key
 	for name, tc := range map[string]struct {
@@ -151,19 +151,19 @@ func TestAWaivedRefundIsReportedAsRevoked(t *testing.T) {
 
 func TestRefundStatesKeepEveryRefundOfAnOrderWithItsSource(t *testing.T) {
 	t.Parallel()
-	order, returned, lost, given := ids.New[ids.OrderID](uuid.NewV7), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	order, returned, lost, given := ids.New[ids.OrderID](uuid.NewV7), ids.New[ids.ReturnRequestID](uuid.NewV7), ids.New[ids.NotReceivedReportID](uuid.NewV7), ids.New[ids.SellerRefundID](uuid.NewV7)
 	got := refundStates([]refundSubject{
-		{orderID: order, sourceID: returned, requestKey: model.ReturnRefundKey(returned), amount: 50},
-		{orderID: order, sourceID: lost, requestKey: model.NotReceivedRefundKey(lost), amount: 30},
-		{orderID: order, sourceID: given, requestKey: model.SellerRefundKey(given), amount: 20},
+		{orderID: order, sourceID: returned.UUID(), requestKey: model.ReturnRefundKey(returned), amount: 50},
+		{orderID: order, sourceID: lost.UUID(), requestKey: model.NotReceivedRefundKey(lost), amount: 30},
+		{orderID: order, sourceID: given.UUID(), requestKey: model.SellerRefundKey(given), amount: 20},
 	}, []payment.PaymentRefund{
 		{RequestKey: "notreceived:" + lost.String(), Status: payment.RefundNeedsAction, Amount: 30},
 		{RequestKey: "return:" + returned.String(), Status: payment.RefundSucceeded, Amount: 50},
 	})[order]
 	want := []model.OrderRefund{
-		{SourceID: returned, State: model.RefundStateRefunded, Amount: 50},
-		{SourceID: lost, State: model.RefundStateNotCompleted, Amount: 30},
-		{SourceID: given, State: model.RefundStateInProgress, Amount: 20},
+		{SourceID: returned.UUID(), State: model.RefundStateRefunded, Amount: 50},
+		{SourceID: lost.UUID(), State: model.RefundStateNotCompleted, Amount: 30},
+		{SourceID: given.UUID(), State: model.RefundStateInProgress, Amount: 20},
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("refunds = %+v, want %+v", got, want)

@@ -461,7 +461,7 @@ func (s *Service) Delete(ctx context.Context, storeID ids.StoreID, profileID ids
 
 func (s *Service) writeZones(ctx context.Context, q *store.Queries, profileID ids.ShippingProfileID, zones []zone.Zone) error {
 	for i, z := range zones {
-		zoneID := s.d.NewID()
+		zoneID := ids.New[ids.ShippingZoneID](s.d.NewID)
 		if err := q.InsertShippingZone(ctx, store.InsertShippingZoneParams{
 			ZoneID: zoneID, ProfileID: profileID, Position: int32(i + 1), Name: z.Name, IsRestOfWorld: z.IsRestOfWorld,
 		}); err != nil {

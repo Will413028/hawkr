@@ -41,7 +41,7 @@ var (
 
 var (
 	now      = time.Date(2026, 11, 24, 3, 0, 0, 0, time.UTC)
-	campID   = uuid.UUID{7}
+	campID   = ids.From[ids.CampaignID](uuid.UUID{7})
 	voucherA = ids.From[ids.VoucherID](uuid.UUID{8})
 )
 
@@ -87,7 +87,7 @@ func (f *fakeModule) GetVoucher(context.Context, ids.BuyerID, ids.VoucherID) (co
 	return f.view, f.err
 }
 
-func (f *fakeModule) Claim(_ context.Context, _ uuid.UUID, buyerID ids.BuyerID, members coupon.MemberStores) (coupon.ClaimResult, error) {
+func (f *fakeModule) Claim(_ context.Context, _ ids.CampaignID, buyerID ids.BuyerID, members coupon.MemberStores) (coupon.ClaimResult, error) {
 	f.claimedWith = members
 	f.calls = append(f.calls, "Claim")
 	if f.events != nil {
@@ -112,7 +112,7 @@ func (f *fakeModule) ListSellerCampaigns(_ context.Context, in coupon.SellerList
 	return f.list, f.err
 }
 
-func (f *fakeModule) GetSellerCampaign(_ context.Context, storeID ids.StoreID, _ uuid.UUID) (coupon.CampaignDetail, error) {
+func (f *fakeModule) GetSellerCampaign(_ context.Context, storeID ids.StoreID, _ ids.CampaignID) (coupon.CampaignDetail, error) {
 	f.calls = append(f.calls, "GetSellerCampaign")
 	if f.events != nil {
 		*f.events = append(*f.events, "GetSellerCampaign")
@@ -661,7 +661,7 @@ func TestBuyerListsKeepStoreScopedRowsWithoutPublicCards(t *testing.T) {
 	r := newRig(t)
 	r.stores.cards = nil
 	storeScoped := campaign()
-	next := &coupon.Cursor{At: now, ID: uuid.UUID{9}}
+	next := &coupon.CampaignCursor{At: now, ID: ids.From[ids.CampaignID](uuid.UUID{9})}
 	r.module.claimable = coupon.CampaignPage{Campaigns: []coupon.Campaign{storeScoped}, Next: next}
 	claimable, err := r.public.ListClaimableCampaigns(declaredPublic(signedIn()), connect.NewRequest(&pb.ListClaimableCampaignsRequest{PageSize: 1}))
 	if err != nil {
@@ -671,7 +671,7 @@ func TestBuyerListsKeepStoreScopedRowsWithoutPublicCards(t *testing.T) {
 		t.Fatalf("可領活動應保留缺卡列並傳回下一頁 token：campaigns=%v token=%q", got, claimable.Msg.GetNextPageToken())
 	}
 
-	r.module.vouchers = coupon.VoucherPage{Vouchers: []coupon.VoucherView{{Voucher: coupon.Voucher{ID: voucherA, Status: coupon.VoucherAvailable, CreatedAt: now}, Campaign: storeScoped}}, Next: next}
+	r.module.vouchers = coupon.VoucherPage{Vouchers: []coupon.VoucherView{{Voucher: coupon.Voucher{ID: voucherA, Status: coupon.VoucherAvailable, CreatedAt: now}, Campaign: storeScoped}}, Next: &coupon.VoucherCursor{At: now, ID: ids.From[ids.VoucherID](uuid.UUID{9})}}
 	vouchers, err := r.app.ListMyVouchers(declared(signedIn(), "ListMyVouchers"), connect.NewRequest(&pb.ListMyVouchersRequest{PageSize: 1}))
 	if err != nil {
 		t.Fatal(err)
@@ -790,7 +790,7 @@ func (h *countLogHandler) WithGroup(string) slog.Handler      { return h }
 
 func TestPageTokenIsBoundToTheFilter(t *testing.T) {
 	r := newRig(t)
-	next := &coupon.Cursor{At: now, ID: voucherA.UUID()}
+	next := &coupon.CampaignCursor{At: now, ID: campID}
 	r.module.claimable = coupon.CampaignPage{Campaigns: []coupon.Campaign{campaign()}, Next: next}
 	first, err := r.public.ListClaimableCampaigns(declaredPublic(signedIn()), connect.NewRequest(&pb.ListClaimableCampaignsRequest{PageSize: 1}))
 	if err != nil || first.Msg.GetNextPageToken() == "" {
@@ -804,7 +804,7 @@ func TestPageTokenIsBoundToTheFilter(t *testing.T) {
 	if _, err = r.public.ListClaimableCampaigns(declaredPublic(signedIn()), connect.NewRequest(&pb.ListClaimableCampaignsRequest{PageToken: first.Msg.GetNextPageToken()})); err != nil {
 		t.Fatal(err)
 	}
-	if r.module.claimableIn.After == nil || r.module.claimableIn.After.ID != voucherA.UUID() {
+	if r.module.claimableIn.After == nil || r.module.claimableIn.After.ID != campID {
 		t.Fatalf("After = %+v", r.module.claimableIn.After)
 	}
 }
@@ -880,7 +880,7 @@ func TestErrorLocaleFollowsTheRequestLocale(t *testing.T) {
 
 type localizedModule struct{ *fakeModule }
 
-func (m *localizedModule) Claim(ctx context.Context, _ uuid.UUID, _ ids.BuyerID, _ coupon.MemberStores) (coupon.ClaimResult, error) {
+func (m *localizedModule) Claim(ctx context.Context, _ ids.CampaignID, _ ids.BuyerID, _ coupon.MemberStores) (coupon.ClaimResult, error) {
 	loc := uitext.LocaleFrom(ctx)
 	text := "活動已結束"
 	if loc == uitext.EN {
@@ -910,7 +910,7 @@ func TestGuestsAndAdminsListClaimableAsNobody(t *testing.T) {
 
 func TestClaimablePageTokenDoesNotCrossTheSignedInBoundary(t *testing.T) {
 	r := newRig(t)
-	r.module.claimable = coupon.CampaignPage{Campaigns: []coupon.Campaign{campaign()}, Next: &coupon.Cursor{At: now, ID: voucherA.UUID()}}
+	r.module.claimable = coupon.CampaignPage{Campaigns: []coupon.Campaign{campaign()}, Next: &coupon.CampaignCursor{At: now, ID: campID}}
 	for name, pair := range map[string][2]context.Context{"訪客到登入": {context.Background(), signedIn()}, "登入到訪客": {signedIn(), context.Background()}} {
 		first, err := r.public.ListClaimableCampaigns(declaredPublic(pair[0]), connect.NewRequest(&pb.ListClaimableCampaignsRequest{PageSize: 1}))
 		if err != nil || first.Msg.GetNextPageToken() == "" {

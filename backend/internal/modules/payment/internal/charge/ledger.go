@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/store"
@@ -23,7 +22,7 @@ const (
 	earningsCheckReport   = 100
 )
 
-func (s *Service) moneyChanged(ctx context.Context, q *store.Queries, paymentID uuid.UUID) error {
+func (s *Service) moneyChanged(ctx context.Context, q *store.Queries, paymentID ids.PaymentID) error {
 	if err := s.postEarnings(ctx, q, paymentID); err != nil {
 		return fmt.Errorf("charge：記賣家收入明細：%w", err)
 	}
@@ -44,7 +43,7 @@ func entryKindOf(seq int32, cleared bool) string {
 	return entryAdjustment
 }
 
-func (s *Service) postEarnings(ctx context.Context, q *store.Queries, paymentID uuid.UUID) error {
+func (s *Service) postEarnings(ctx context.Context, q *store.Queries, paymentID ids.PaymentID) error {
 	now := s.d.Now().UTC()
 	facts, err := q.EarningsFactTargets(ctx, paymentID)
 	if err != nil {
@@ -52,7 +51,7 @@ func (s *Service) postEarnings(ctx context.Context, q *store.Queries, paymentID 
 	}
 	for _, f := range facts {
 		if err := q.InsertEarningsEntry(ctx, store.InsertEarningsEntryParams{
-			ID: s.d.NewID(), PaymentOrderID: f.PaymentOrderID, StoreID: ids.From[ids.StoreID](f.StoreID), SourceKind: f.SourceKind, SourceID: f.SourceID,
+			ID: ids.New[ids.EarningsEntryID](s.d.NewID), PaymentOrderID: ids.From[ids.PaymentOrderID](f.PaymentOrderID), StoreID: ids.From[ids.StoreID](f.StoreID), SourceKind: f.SourceKind, SourceID: f.SourceID,
 			Seq: f.Seq, EntryKind: entryKindOf(f.Seq, f.Cleared && f.SourceKind != earningsCapture), Currency: f.Currency,
 			Gross: f.Gross, Fee: f.Fee, Net: f.Net, OccurredAt: f.OccurredAt, CreatedAt: now,
 		}); err != nil {
@@ -65,7 +64,7 @@ func (s *Service) postEarnings(ctx context.Context, q *store.Queries, paymentID 
 	}
 	for _, b := range burdens {
 		if err := q.InsertEarningsEntry(ctx, store.InsertEarningsEntryParams{
-			ID: s.d.NewID(), PaymentOrderID: b.PaymentOrderID, StoreID: b.StoreID, SourceKind: earningsPlatform, SourceID: b.PaymentOrderID,
+			ID: ids.New[ids.EarningsEntryID](s.d.NewID), PaymentOrderID: b.PaymentOrderID, StoreID: b.StoreID, SourceKind: earningsPlatform, SourceID: b.PaymentOrderID.UUID(),
 			Seq: b.Seq, EntryKind: entryKindOf(b.Seq, b.Cleared), Currency: b.Currency,
 			Gross: b.Net, Net: b.Net, OccurredAt: now, CreatedAt: now,
 		}); err != nil {
@@ -88,12 +87,12 @@ func (s *Service) CheckEarnings(ctx context.Context) (mismatched int, err error)
 	return mismatched, nil
 }
 
-func (s *Service) EarningsMismatchAmounts(ctx context.Context, paymentOrderIDs []uuid.UUID) (map[uuid.UUID]model.EarningsMismatch, error) {
-	rows, err := store.New(s.d.DB.Conn(ctx)).EarningsMismatchAmounts(ctx, paymentOrderIDs)
+func (s *Service) EarningsMismatchAmounts(ctx context.Context, paymentOrderIDs []ids.PaymentOrderID) (map[ids.PaymentOrderID]model.EarningsMismatch, error) {
+	rows, err := store.New(s.d.DB.Conn(ctx)).EarningsMismatchAmounts(ctx, ids.UUIDs(paymentOrderIDs))
 	if err != nil {
 		return nil, fmt.Errorf("charge：讀收入明細不一致：%w", err)
 	}
-	out := make(map[uuid.UUID]model.EarningsMismatch, len(rows))
+	out := make(map[ids.PaymentOrderID]model.EarningsMismatch, len(rows))
 	for _, r := range rows {
 		out[r.PaymentOrderID] = model.EarningsMismatch{Recorded: r.Recorded, Expected: r.Expected, Currency: r.Currency}
 	}

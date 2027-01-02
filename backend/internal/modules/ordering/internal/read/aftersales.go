@@ -165,7 +165,7 @@ func (s *Service) afterSaleViews(ctx context.Context, keys []afterSaleKey) ([]mo
 	return out, nil
 }
 
-func (s *Service) EvidenceAsset(ctx context.Context, evidenceID uuid.UUID) (assetID ids.AssetID, buyerID ids.BuyerID, storeID ids.StoreID, err error) {
+func (s *Service) EvidenceAsset(ctx context.Context, evidenceID ids.AfterSaleEvidenceID) (assetID ids.AssetID, buyerID ids.BuyerID, storeID ids.StoreID, err error) {
 	row, err := s.q(ctx).GetAfterSaleEvidenceOwner(ctx, evidenceID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ids.AssetID{}, ids.BuyerID{}, ids.StoreID{}, afterSaleNotFound(ctx)
@@ -176,7 +176,7 @@ func (s *Service) EvidenceAsset(ctx context.Context, evidenceID uuid.UUID) (asse
 	return row.AssetID, row.BuyerID, row.StoreID, nil
 }
 
-func (s *Service) EvidenceOrder(ctx context.Context, evidenceID uuid.UUID) (ids.OrderID, error) {
+func (s *Service) EvidenceOrder(ctx context.Context, evidenceID ids.AfterSaleEvidenceID) (ids.OrderID, error) {
 	row, err := s.q(ctx).GetAfterSaleEvidenceOwner(ctx, evidenceID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ids.OrderID{}, afterSaleNotFound(ctx)

@@ -26,17 +26,17 @@ import (
 )
 
 type AfterSales interface {
-	CreateReturnRequest(ctx context.Context, in modordering.CreateReturnRequestInput) (uuid.UUID, error)
-	ReportNotReceived(ctx context.Context, in modordering.ReportNotReceivedInput) (uuid.UUID, error)
+	CreateReturnRequest(ctx context.Context, in modordering.CreateReturnRequestInput) (ids.ReturnRequestID, error)
+	ReportNotReceived(ctx context.Context, in modordering.ReportNotReceivedInput) (ids.NotReceivedReportID, error)
 	WithdrawAfterSale(ctx context.Context, buyerID ids.BuyerID, id uuid.UUID) error
 	ShipReturn(ctx context.Context, in modordering.ShipReturnInput) error
 	ApproveReturnRequest(ctx context.Context, in modordering.ApproveReturnRequestInput) error
-	RejectReturnRequest(ctx context.Context, storeID ids.StoreID, id uuid.UUID, reason string) error
-	RefundReturnWithoutShipping(ctx context.Context, storeID ids.StoreID, id uuid.UUID) error
+	RejectReturnRequest(ctx context.Context, storeID ids.StoreID, id ids.ReturnRequestID, reason string) error
+	RefundReturnWithoutShipping(ctx context.Context, storeID ids.StoreID, id ids.ReturnRequestID) error
 	ConfirmReturnReceipt(ctx context.Context, in modordering.ConfirmReturnReceiptInput) error
-	ExtendReturnConfirmation(ctx context.Context, storeID ids.StoreID, id uuid.UUID) error
-	ApproveNotReceivedReport(ctx context.Context, storeID ids.StoreID, id uuid.UUID) error
-	RejectNotReceivedReport(ctx context.Context, storeID ids.StoreID, id uuid.UUID, reason string) error
+	ExtendReturnConfirmation(ctx context.Context, storeID ids.StoreID, id ids.ReturnRequestID) error
+	ApproveNotReceivedReport(ctx context.Context, storeID ids.StoreID, id ids.NotReceivedReportID) error
+	RejectNotReceivedReport(ctx context.Context, storeID ids.StoreID, id ids.NotReceivedReportID, reason string) error
 	RefundSellerOrder(ctx context.Context, in modordering.RefundSellerOrderInput) (modordering.SellerRefund, error)
 	OrderAfterSales(ctx context.Context, orderIDs []ids.OrderID) (map[ids.OrderID]modordering.AfterSales, error)
 	BuyerAfterSales(ctx context.Context, buyerID ids.BuyerID, openOnly bool, after *modordering.AfterSaleCursor, size int32) (modordering.AfterSalePage, error)
@@ -203,7 +203,7 @@ func dropAfterSalePersonalData(out *pb.AfterSale) {
 }
 
 func toSellerRefund(o modordering.Order, r modordering.SellerRefund, refunds map[ids.OrderID][]modordering.OrderRefund) (*pb.SellerRefund, error) {
-	refund, err := refundOf(o, r.ID, refunds)
+	refund, err := refundOf(o, r.ID.UUID(), refunds)
 	if err != nil {
 		return nil, err
 	}
@@ -281,7 +281,7 @@ func (h *App) CreateReturnRequest(ctx context.Context, req *connect.Request[pb.C
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, createReturnPaths)
 	}
-	out, err := h.buyerAfterSale(ctx, o.BuyerID, id)
+	out, err := h.buyerAfterSale(ctx, o.BuyerID, id.UUID())
 	if err != nil {
 		return nil, err
 	}
@@ -306,7 +306,7 @@ func (h *App) ReportNotReceived(ctx context.Context, req *connect.Request[pb.Rep
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, reportPaths)
 	}
-	out, err := h.buyerAfterSale(ctx, o.BuyerID, id)
+	out, err := h.buyerAfterSale(ctx, o.BuyerID, id.UUID())
 	if err != nil {
 		return nil, err
 	}
@@ -340,9 +340,13 @@ func (h *App) WithdrawAfterSale(ctx context.Context, req *connect.Request[pb.Wit
 
 func (h *App) ShipReturn(ctx context.Context, req *connect.Request[pb.ShipReturnRequest]) (*connect.Response[pb.ShipReturnResponse], error) {
 	msg := req.Msg
-	out, err := h.buyerAction(ctx, "return_request_id", msg.GetReturnRequestId(), shipReturnPaths, func(buyerID ids.BuyerID, id uuid.UUID) error {
+	out, err := h.buyerAction(ctx, "return_request_id", msg.GetReturnRequestId(), shipReturnPaths, func(buyerID ids.BuyerID, _ uuid.UUID) error {
+		returnID, err := rpc.ParseEntityUUID[ids.ReturnRequestID]("return_request_id", msg.GetReturnRequestId())
+		if err != nil {
+			return err
+		}
 		return h.m.ShipReturn(ctx, modordering.ShipReturnInput{
-			BuyerID: buyerID, ReturnID: id, Carrier: fromCarrier(msg.GetCarrier()), CarrierName: msg.GetCarrierName(), TrackingNo: msg.GetTrackingNo(),
+			BuyerID: buyerID, ReturnID: returnID, Carrier: fromCarrier(msg.GetCarrier()), CarrierName: msg.GetCarrierName(), TrackingNo: msg.GetTrackingNo(),
 		})
 	})
 	if err != nil {
@@ -458,24 +462,24 @@ func (h *App) GetSellerAfterSale(ctx context.Context, req *connect.Request[pb.Ge
 	return connect.NewResponse(&pb.GetSellerAfterSaleResponse{AfterSale: out}), nil
 }
 
-func (h *App) sellerAction(ctx context.Context, field, raw string, paths rpc.FieldPaths, act func(st seller.Store, id uuid.UUID) error) (*pb.AfterSale, error) {
+func sellerAction[I interface{ UUID() uuid.UUID }, P ids.Pointer[I]](ctx context.Context, h *App, field, raw string, paths rpc.FieldPaths, act func(st seller.Store, id I) error) (*pb.AfterSale, error) {
 	st, err := h.caller.Store(ctx)
 	if err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseUUID(field, raw)
+	id, err := rpc.ParseEntityUUID[I, P](field, raw)
 	if err != nil {
 		return nil, err
 	}
 	if err := act(st, id); err != nil {
 		return nil, rpc.WithFieldPaths(err, paths)
 	}
-	return h.storeAfterSale(ctx, st.StoreID, id)
+	return h.storeAfterSale(ctx, st.StoreID, id.UUID())
 }
 
 func (h *App) ApproveReturnRequest(ctx context.Context, req *connect.Request[pb.ApproveReturnRequestRequest]) (*connect.Response[pb.ApproveReturnRequestResponse], error) {
 	msg := req.Msg
-	out, err := h.sellerAction(ctx, "return_request_id", msg.GetReturnRequestId(), approveReturnPaths, func(st seller.Store, id uuid.UUID) error {
+	out, err := sellerAction(ctx, h, "return_request_id", msg.GetReturnRequestId(), approveReturnPaths, func(st seller.Store, id ids.ReturnRequestID) error {
 		p, err := h.caller.Account(ctx)
 		if err != nil {
 			return err
@@ -499,7 +503,7 @@ func (h *App) ApproveReturnRequest(ctx context.Context, req *connect.Request[pb.
 }
 
 func (h *App) RejectReturnRequest(ctx context.Context, req *connect.Request[pb.RejectReturnRequestRequest]) (*connect.Response[pb.RejectReturnRequestResponse], error) {
-	out, err := h.sellerAction(ctx, "return_request_id", req.Msg.GetReturnRequestId(), rejectPaths, func(st seller.Store, id uuid.UUID) error {
+	out, err := sellerAction(ctx, h, "return_request_id", req.Msg.GetReturnRequestId(), rejectPaths, func(st seller.Store, id ids.ReturnRequestID) error {
 		return h.m.RejectReturnRequest(ctx, st.StoreID, id, req.Msg.GetReason())
 	})
 	if err != nil {
@@ -509,7 +513,7 @@ func (h *App) RejectReturnRequest(ctx context.Context, req *connect.Request[pb.R
 }
 
 func (h *App) RefundReturnWithoutShipping(ctx context.Context, req *connect.Request[pb.RefundReturnWithoutShippingRequest]) (*connect.Response[pb.RefundReturnWithoutShippingResponse], error) {
-	out, err := h.sellerAction(ctx, "return_request_id", req.Msg.GetReturnRequestId(), nil, func(st seller.Store, id uuid.UUID) error {
+	out, err := sellerAction(ctx, h, "return_request_id", req.Msg.GetReturnRequestId(), nil, func(st seller.Store, id ids.ReturnRequestID) error {
 		return h.m.RefundReturnWithoutShipping(ctx, st.StoreID, id)
 	})
 	if err != nil {
@@ -524,7 +528,7 @@ func (h *App) ConfirmReturnReceipt(ctx context.Context, req *connect.Request[pb.
 	if err != nil {
 		return nil, err
 	}
-	out, err := h.sellerAction(ctx, "return_request_id", msg.GetReturnRequestId(), confirmReturnPaths, func(st seller.Store, id uuid.UUID) error {
+	out, err := sellerAction(ctx, h, "return_request_id", msg.GetReturnRequestId(), confirmReturnPaths, func(st seller.Store, id ids.ReturnRequestID) error {
 		p, err := h.caller.Account(ctx)
 		if err != nil {
 			return err
@@ -541,7 +545,7 @@ func (h *App) ConfirmReturnReceipt(ctx context.Context, req *connect.Request[pb.
 }
 
 func (h *App) ExtendReturnConfirmation(ctx context.Context, req *connect.Request[pb.ExtendReturnConfirmationRequest]) (*connect.Response[pb.ExtendReturnConfirmationResponse], error) {
-	out, err := h.sellerAction(ctx, "return_request_id", req.Msg.GetReturnRequestId(), nil, func(st seller.Store, id uuid.UUID) error {
+	out, err := sellerAction(ctx, h, "return_request_id", req.Msg.GetReturnRequestId(), nil, func(st seller.Store, id ids.ReturnRequestID) error {
 		return h.m.ExtendReturnConfirmation(ctx, st.StoreID, id)
 	})
 	if err != nil {
@@ -551,7 +555,7 @@ func (h *App) ExtendReturnConfirmation(ctx context.Context, req *connect.Request
 }
 
 func (h *App) ApproveNotReceivedReport(ctx context.Context, req *connect.Request[pb.ApproveNotReceivedReportRequest]) (*connect.Response[pb.ApproveNotReceivedReportResponse], error) {
-	out, err := h.sellerAction(ctx, "report_id", req.Msg.GetReportId(), nil, func(st seller.Store, id uuid.UUID) error {
+	out, err := sellerAction(ctx, h, "report_id", req.Msg.GetReportId(), nil, func(st seller.Store, id ids.NotReceivedReportID) error {
 		return h.m.ApproveNotReceivedReport(ctx, st.StoreID, id)
 	})
 	if err != nil {
@@ -561,7 +565,7 @@ func (h *App) ApproveNotReceivedReport(ctx context.Context, req *connect.Request
 }
 
 func (h *App) RejectNotReceivedReport(ctx context.Context, req *connect.Request[pb.RejectNotReceivedReportRequest]) (*connect.Response[pb.RejectNotReceivedReportResponse], error) {
-	out, err := h.sellerAction(ctx, "report_id", req.Msg.GetReportId(), rejectPaths, func(st seller.Store, id uuid.UUID) error {
+	out, err := sellerAction(ctx, h, "report_id", req.Msg.GetReportId(), rejectPaths, func(st seller.Store, id ids.NotReceivedReportID) error {
 		return h.m.RejectNotReceivedReport(ctx, st.StoreID, id, req.Msg.GetReason())
 	})
 	if err != nil {

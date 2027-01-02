@@ -49,7 +49,7 @@ func TestLatePaymentSubjectsCarryTheOriginalRefundCommand(t *testing.T) {
 	cancelled := time.Date(2026, 12, 10, 8, 0, 0, 0, time.UTC)
 	paidAt := cancelled.Add(time.Hour)
 	order := model.Order{ID: ids.New[ids.OrderID](uuid.NewV7), OrderNo: "O1", PayableAmount: 660, Currency: "TWD", CancelledAt: &cancelled}
-	paymentID := uuid.NewV7()
+	paymentID := ids.New[ids.PaymentID](uuid.NewV7)
 	byOrderNo := map[string]payment.OrderPayment{"O1": {
 		Payment: payment.Payment{ID: paymentID, Status: payment.PaymentSucceeded, PaidAt: &paidAt},
 		Order:   payment.PaymentOrderReceivable{OrderNo: "O1", Amount: 660, Currency: "TWD"},
@@ -57,7 +57,7 @@ func TestLatePaymentSubjectsCarryTheOriginalRefundCommand(t *testing.T) {
 
 	got := latePaymentSubjects([]model.Order{order}, byOrderNo)
 	want := refundSubject{
-		orderID: order.ID, sourceID: paymentID, orderNo: "O1", requestKey: model.LatePaymentRefundKey(paymentID, "O1"),
+		orderID: order.ID, sourceID: paymentID.UUID(), orderNo: "O1", requestKey: model.LatePaymentRefundKey(paymentID, "O1"),
 		amount: 660, auto: true, committedAt: paidAt,
 	}
 	if len(got) != 1 || got[0] != want {
@@ -74,7 +74,7 @@ func TestAMismatchedPaymentThatArrivedBeforeTheCancellationIsResubmitted(t *test
 		"amount":   {OrderNo: "O1", Amount: 600, Currency: "TWD"},
 		"currency": {OrderNo: "O1", Amount: 660, Currency: "USD"},
 	} {
-		p := payment.Payment{ID: uuid.NewV7(), Status: payment.PaymentSucceeded, PaidAt: &paidAt}
+		p := payment.Payment{ID: ids.New[ids.PaymentID](uuid.NewV7), Status: payment.PaymentSucceeded, PaidAt: &paidAt}
 		byOrderNo := map[string]payment.OrderPayment{"O1": {Payment: p, Order: receivable}}
 		got := dueRefundCommands(latePaymentSubjects([]model.Order{order}, byOrderNo), nil, cancelled.Add(time.Hour))
 		want := []lifecycle.SubmitRefundArgs{{OrderNo: "O1", Amount: receivable.Amount, RequestKey: model.LatePaymentRefundKey(p.ID, "O1"), Auto: true}}
@@ -89,7 +89,7 @@ func TestAMismatchedPaymentThatArrivedAfterTheCancellationIsRefundedInFull(t *te
 	cancelled := time.Date(2026, 12, 10, 8, 0, 0, 0, time.UTC)
 	paidAt := cancelled.Add(time.Minute)
 	order := model.Order{ID: ids.New[ids.OrderID](uuid.NewV7), OrderNo: "O1", PayableAmount: 660, Currency: "TWD", CancelledAt: &cancelled}
-	p := payment.Payment{ID: uuid.NewV7(), Status: payment.PaymentSucceeded, PaidAt: &paidAt}
+	p := payment.Payment{ID: ids.New[ids.PaymentID](uuid.NewV7), Status: payment.PaymentSucceeded, PaidAt: &paidAt}
 	byOrderNo := map[string]payment.OrderPayment{"O1": {Payment: p, Order: payment.PaymentOrderReceivable{OrderNo: "O1", Amount: 600, Currency: "TWD"}}}
 	got := dueRefundCommands(latePaymentSubjects([]model.Order{order}, byOrderNo), nil, cancelled.Add(time.Hour))
 	want := []lifecycle.SubmitRefundArgs{{OrderNo: "O1", Amount: 600, RequestKey: model.LatePaymentRefundKey(p.ID, "O1"), Auto: true}}

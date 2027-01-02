@@ -7,12 +7,12 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 const (
@@ -58,7 +58,7 @@ type movementSnapshot struct {
 	currency   string
 }
 
-func (s *Service) SendMovement(ctx context.Context, movementID uuid.UUID, final bool) error {
+func (s *Service) SendMovement(ctx context.Context, movementID ids.MovementID, final bool) error {
 	if _, ok := db.TxFrom(ctx); ok {
 		return errInTransaction
 	}
@@ -70,7 +70,7 @@ func (s *Service) SendMovement(ctx context.Context, movementID uuid.UUID, final 
 	return err
 }
 
-func (s *Service) sendMovement(ctx context.Context, movementID uuid.UUID) error {
+func (s *Service) sendMovement(ctx context.Context, movementID ids.MovementID) error {
 	if err := s.requireProvider(ctx); err != nil {
 		return err
 	}
@@ -280,7 +280,7 @@ func (s *Service) requestSettleAfterMovement(ctx context.Context, q *store.Queri
 	return s.requestSettle(ctx, q, row.PaymentOrderID)
 }
 
-func (s *Service) markMovementCalled(ctx context.Context, id uuid.UUID, now time.Time) (*store.PaymentMovement, error) {
+func (s *Service) markMovementCalled(ctx context.Context, id ids.MovementID, now time.Time) (*store.PaymentMovement, error) {
 	wctx, cancel := detachedWrite(ctx)
 	defer cancel()
 	var row *store.PaymentMovement
@@ -346,7 +346,7 @@ func (s *Service) anomalyMovement(ctx context.Context, row store.PaymentMovement
 	})
 }
 
-func (s *Service) failMovement(ctx context.Context, id uuid.UUID, reason, code string) error {
+func (s *Service) failMovement(ctx context.Context, id ids.MovementID, reason, code string) error {
 	wctx, cancel := detachedWrite(ctx)
 	defer cancel()
 	return s.d.DB.InTx(wctx, func(ctx context.Context) error {
