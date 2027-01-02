@@ -81,7 +81,7 @@ func TestBatchReadsRejectBadInputAndTolerateEmpty(t *testing.T) {
 	f := newProductFixture(t)
 	for name, call := range map[string]func([]uuid.UUID) error{
 		"cards":  func(ids []uuid.UUID) error { _, err := f.m.ProductCards(f.ct, f.clock(), ids, true); return err },
-		"stores": func(ids []uuid.UUID) error { _, err := f.m.ProductStoreIDs(f.ct, ids); return err },
+		"stores": func(ids []uuid.UUID) error { _, err := f.m.StoreIDsByProducts(f.ct, ids); return err },
 		"checkout": func(raw []uuid.UUID) error {
 			_, err := f.m.CheckoutSnapshot(f.ct, ids.FromSlice[ids.SkuID](raw))
 			return err
@@ -123,11 +123,11 @@ func TestProductStoreIDsIncludeInactiveButNotDeleted(t *testing.T) {
 	if err := f.m.DeleteProduct(f.ct, storeA, deleted.ID, 0, nil); err != nil {
 		t.Fatal(err)
 	}
-	got, err := f.m.ProductStoreIDs(f.ct, []uuid.UUID{active.ID, draft.ID, archived.ID, deleted.ID, uuid.NewV7()})
+	got, err := f.m.StoreIDsByProducts(f.ct, []uuid.UUID{active.ID, draft.ID, archived.ID, deleted.ID, uuid.NewV7()})
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := map[uuid.UUID]uuid.UUID{active.ID: storeA, draft.ID: storeA, archived.ID: storeB}
+	want := map[uuid.UUID]ids.StoreID{active.ID: storeA, draft.ID: storeA, archived.ID: storeB}
 	if len(got) != len(want) {
 		t.Fatalf("store ids = %v, want %v", got, want)
 	}
@@ -163,7 +163,7 @@ func TestStoresWithPublicProductsOnlyCountsActiveProductsOfExposableStores(t *te
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(got, []uuid.UUID{withActive}) {
+	if !slices.Equal(got, []ids.StoreID{withActive}) {
 		t.Fatalf("stores = %v, want only [%s] (once, even with two products)", got, withActive)
 	}
 	empty := newProductFixture(t)

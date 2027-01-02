@@ -12,6 +12,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"github.com/jackc/pgx/v5/pgconn"
 
@@ -46,15 +47,15 @@ func refsOf(contents []MeasureContent) []contentkind.ContentRef {
 	return out
 }
 
-func (f *fixture) takedownFrom(storeID uuid.UUID, contents []contentkind.ContentRef) CreateMeasureInput {
+func (f *fixture) takedownFrom(storeID ids.StoreID, contents []contentkind.ContentRef) CreateMeasureInput {
 	return f.takedownWith(storeID, targetsOf(contents))
 }
 
-func (f *fixture) takedownWith(storeID uuid.UUID, contents []TakedownContent) CreateMeasureInput {
+func (f *fixture) takedownWith(storeID ids.StoreID, contents []TakedownContent) CreateMeasureInput {
 	return f.takedownWithCategory(storeID, contents, policy.Spam)
 }
 
-func (f *fixture) takedownWithCategory(storeID uuid.UUID, contents []TakedownContent, category policy.Category) CreateMeasureInput {
+func (f *fixture) takedownWithCategory(storeID ids.StoreID, contents []TakedownContent, category policy.Category) CreateMeasureInput {
 	return CreateMeasureInput{Action: "test",
 		AdminID: idfixture.Admin(7), StoreID: storeID, Kind: MeasureContentTakedown, Statement: "貼文含垃圾訊息", Note: "內部紀錄",
 		Violation: &ViolationBasis{Finding: &NewFinding{Category: category, Severity: SeverityLow}},
@@ -62,16 +63,16 @@ func (f *fixture) takedownWithCategory(storeID uuid.UUID, contents []TakedownCon
 	}
 }
 
-func (f *fixture) takedown(t *testing.T, storeID uuid.UUID, contents []contentkind.ContentRef) Measure {
+func (f *fixture) takedown(t *testing.T, storeID ids.StoreID, contents []contentkind.ContentRef) Measure {
 	t.Helper()
 	return f.takedownTargets(t, storeID, targetsOf(contents))
 }
 
-func (f *fixture) takedownTargets(t *testing.T, storeID uuid.UUID, contents []TakedownContent) Measure {
+func (f *fixture) takedownTargets(t *testing.T, storeID ids.StoreID, contents []TakedownContent) Measure {
 	return f.takedownTargetsWithCategory(t, storeID, contents, policy.Spam)
 }
 
-func (f *fixture) takedownTargetsWithCategory(t *testing.T, storeID uuid.UUID, contents []TakedownContent, category policy.Category) Measure {
+func (f *fixture) takedownTargetsWithCategory(t *testing.T, storeID ids.StoreID, contents []TakedownContent, category policy.Category) Measure {
 	t.Helper()
 	r, err := f.module.CreateMeasure(context.Background(), f.takedownWithCategory(storeID, contents, category))
 	must(t, err)
@@ -560,7 +561,7 @@ func TestConcurrentCreateMeasureWithTheSameRequestIDOnDifferentAccountsLeavesNot
 	requestID := uuid.NewV7()
 	start := make(chan struct{})
 	errs := make(chan error, 2)
-	for _, storeID := range []uuid.UUID{a.StoreID, b.StoreID} {
+	for _, storeID := range []ids.StoreID{a.StoreID, b.StoreID} {
 		go func() {
 			in := f.warningFrom(storeID)
 			in.RequestID = &requestID

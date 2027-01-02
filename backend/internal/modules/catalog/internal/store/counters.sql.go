@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -67,7 +68,7 @@ type SetProductRatingParams struct {
 }
 
 type SetProductRatingRow struct {
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 	Changed bool
 }
 

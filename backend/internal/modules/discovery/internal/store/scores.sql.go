@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -29,7 +30,7 @@ LIMIT $1
 `
 
 type FirstSellerScoresRow struct {
-	StoreID          uuid.UUID
+	StoreID          ids.StoreID
 	QualifyingOrders int64
 	RatingCount      int64
 	RatingAverage    *float64
@@ -100,7 +101,7 @@ type NextSellerScoresParams struct {
 }
 
 type NextSellerScoresRow struct {
-	StoreID          uuid.UUID
+	StoreID          ids.StoreID
 	QualifyingOrders int64
 	RatingCount      int64
 	RatingAverage    *float64

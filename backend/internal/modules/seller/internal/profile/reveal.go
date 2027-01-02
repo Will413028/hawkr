@@ -2,16 +2,16 @@ package profile
 
 import (
 	"context"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/reveal"
 )
 
 const revealAuditTarget = "store"
 
-func (s *Service) AdminRevealContact(ctx context.Context, actor adminaudit.Actor, storeID uuid.UUID, grounds reveal.ContactGrounds) (model.Store, error) {
+func (s *Service) AdminRevealContact(ctx context.Context, actor adminaudit.Actor, storeID ids.StoreID, grounds reveal.ContactGrounds) (model.Store, error) {
 	if err := grounds.Validate(); err != nil {
 		return model.Store{}, err
 	}
@@ -29,6 +29,6 @@ func (s *Service) AdminRevealContact(ctx context.Context, actor adminaudit.Actor
 	return out, nil
 }
 
-func revealEntry(actor adminaudit.Actor, storeID uuid.UUID, grounds reveal.ContactGrounds) adminaudit.Entry {
+func revealEntry(actor adminaudit.Actor, storeID ids.StoreID, grounds reveal.ContactGrounds) adminaudit.Entry {
 	return adminaudit.Entry{Actor: actor, TargetType: revealAuditTarget, TargetID: storeID.String(), Detail: grounds.AuditDetail()}
 }

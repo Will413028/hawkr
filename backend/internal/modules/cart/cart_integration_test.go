@@ -141,16 +141,16 @@ type fakeOption struct {
 }
 
 type fakeStores struct {
-	own    map[ids.AccountID][]uuid.UUID
-	fees   map[uuid.UUID][]fakeOption
-	served map[uuid.UUID]string
+	own    map[ids.AccountID][]ids.StoreID
+	fees   map[ids.StoreID][]fakeOption
+	served map[ids.StoreID]string
 }
 
-func (s *fakeStores) StoreIDsByAccount(_ context.Context, accountID ids.AccountID) ([]uuid.UUID, error) {
+func (s *fakeStores) StoreIDsByAccount(_ context.Context, accountID ids.AccountID) ([]ids.StoreID, error) {
 	return s.own[accountID], nil
 }
 
-func (s *fakeStores) QuoteStoreShippingFee(ctx context.Context, storeID uuid.UUID, lines []shipping.ShippingQuoteLine, dest postaladdr.Address) (shipping.ShippingQuote, error) {
+func (s *fakeStores) QuoteStoreShippingFee(ctx context.Context, storeID ids.StoreID, lines []shipping.ShippingQuoteLine, dest postaladdr.Address) (shipping.ShippingQuote, error) {
 	options, ok := s.fees[storeID]
 	if !ok {
 		return shipping.ShippingQuote{}, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "not configured").WithReason(apperr.ReasonShippingFeeNotConfigured)
@@ -199,8 +199,8 @@ func setup(t *testing.T) *fixture {
 		db:      d,
 		catalog: &fakeCatalog{skus: map[ids.SkuID]catalog.SkuSnapshot{}},
 		stores: &fakeStores{
-			own:  map[ids.AccountID][]uuid.UUID{accountA: {storeOwn}},
-			fees: map[uuid.UUID][]fakeOption{storeX: {{handle: handleOf(4), name: "標準運費", rate: shipping.Rate{Kind: shipping.RateFlat, Currency: "TWD", Amount: 60, FreeShippingThreshold: ptr(int64(500))}}}},
+			own:  map[ids.AccountID][]ids.StoreID{accountA: {storeOwn}},
+			fees: map[ids.StoreID][]fakeOption{storeX: {{handle: handleOf(4), name: "標準運費", rate: shipping.Rate{Kind: shipping.RateFlat, Currency: "TWD", Amount: 60, FreeShippingThreshold: ptr(int64(500))}}}},
 		},
 		buyers: &fakeBuyers{defaults: map[ids.BuyerID]buyer.Address{buyerA: *townAddress("63000010")}, accounts: map[uuid.UUID]ids.AccountID{}, closed: map[uuid.UUID]bool{}},
 		jobs:   &recorder{},
@@ -222,7 +222,7 @@ func (f *fixture) now() time.Time {
 	return f.clock
 }
 
-func (f *fixture) sku(storeID uuid.UUID, price int64, stock int32) ids.SkuID {
+func (f *fixture) sku(storeID ids.StoreID, price int64, stock int32) ids.SkuID {
 	id := ids.New[ids.SkuID](uuid.New)
 	f.catalog.mu.Lock()
 	defer f.catalog.mu.Unlock()
@@ -453,7 +453,7 @@ func TestAddingASkuOfANonPublicProductLooksMissing(t *testing.T) {
 	ctx := context.Background()
 	_, missing := f.m.AddItem(ctx, ownerA, ids.New[ids.SkuID](uuid.New), 1)
 	wantErr(t, missing, apperr.KindNotFound, apperr.Reason{})
-	for name, storeID := range map[string]uuid.UUID{"別人的店": storeX, "自己的店": storeOwn} {
+	for name, storeID := range map[string]ids.StoreID{"別人的店": storeX, "自己的店": storeOwn} {
 		unlisted := f.sku(storeID, 10, 50)
 		f.setSku(unlisted, func(s *catalog.SkuSnapshot) { s.Active, s.Public = false, false })
 		_, err := f.m.AddItem(ctx, ownerA, unlisted, 1)
@@ -569,7 +569,7 @@ func TestGetCartGroupsByStoreAndShowsDeletedSkusAsNotPurchasableInTheirStore(t *
 
 func TestCartPreviewQuotesTheDefaultAddress(t *testing.T) {
 	f := setup(t)
-	f.stores.served = map[uuid.UUID]string{storeX: "63000010"}
+	f.stores.served = map[ids.StoreID]string{storeX: "63000010"}
 	sku := f.sku(storeX, 200, 50)
 	if _, err := f.m.AddItem(context.Background(), ownerA, sku, 2); err != nil {
 		t.Fatal(err)
@@ -1067,7 +1067,7 @@ func TestSetShippingSelectionRejectsUnknownHandlesAndStoresNotInTheCart(t *testi
 	}
 	_, err := f.m.SetShippingSelection(ctx, buyerA, storeX, handleOf(99), selected)
 	wantErr(t, err, apperr.KindFailedPrecondition, apperr.Reason{})
-	_, err = f.m.SetShippingSelection(ctx, buyerA, idfixture.Offset(storeX, int64(1000)), handleOf(4), selected)
+	_, err = f.m.SetShippingSelection(ctx, buyerA, idfixture.OffsetStore(storeX, int64(1000)), handleOf(4), selected)
 	wantErr(t, err, apperr.KindNotFound, apperr.Reason{})
 	_, err = f.m.SetShippingSelection(ctx, ids.From[ids.BuyerID](idfixture.Offset(buyerA.UUID(), int64(1))), storeX, handleOf(4), selected)
 	wantErr(t, err, apperr.KindNotFound, apperr.Reason{})
@@ -1101,7 +1101,7 @@ func TestShippingSelectionsBelongToTheBuyerAndGoWithTheCart(t *testing.T) {
 	}
 }
 
-func noStoreAccount(_ context.Context, storeID uuid.UUID) (ids.AccountID, error) {
+func noStoreAccount(_ context.Context, storeID ids.StoreID) (ids.AccountID, error) {
 	return ids.AccountID{}, fmt.Errorf("cart 不查店家帳號，卻查了 %s", storeID)
 }
 

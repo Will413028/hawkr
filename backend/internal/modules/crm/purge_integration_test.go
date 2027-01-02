@@ -6,7 +6,6 @@ import (
 	"context"
 	"testing"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
@@ -18,7 +17,7 @@ import (
 
 func (f *fixture) seedBuyerEverywhere(buyerID ids.BuyerID) {
 	f.t.Helper()
-	for _, store := range []uuid.UUID{f.storeA, f.storeB} {
+	for _, store := range []ids.StoreID{f.storeA, f.storeB} {
 		f.mustOrder(store, buyerID, 1000)
 		f.mustAddTags(store, buyerID, "常客")
 	}
@@ -37,14 +36,14 @@ func (f *fixture) deleteBuyer(buyerID ids.BuyerID) {
 	}
 }
 
-func (f *fixture) retireStore(storeID uuid.UUID) {
+func (f *fixture) retireStore(storeID ids.StoreID) {
 	f.t.Helper()
 	if err := f.retireStoreErr(storeID); err != nil {
 		f.t.Fatal(err)
 	}
 }
 
-func (f *fixture) retireStoreErr(storeID uuid.UUID) error {
+func (f *fixture) retireStoreErr(storeID ids.StoreID) error {
 	ctx := context.Background()
 	store, err := f.gate.Store(ctx, storeID)
 	if err != nil {
@@ -100,7 +99,7 @@ func TestStoreRetirementErasesTheStore(t *testing.T) {
 	f.seedBuyerEverywhere(buyer1)
 	f.seedBuyerEverywhere(buyer2)
 	f.retireStore(f.storeA)
-	if err := f.m.ErasePartyData(context.Background(), "STORE", f.storeA); err != nil {
+	if err := f.m.ErasePartyData(context.Background(), "STORE", f.storeA.UUID()); err != nil {
 		t.Fatal(err)
 	}
 	for _, table := range []string{"crm.customers", "crm.tags", "crm.customer_tags"} {

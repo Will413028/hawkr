@@ -20,7 +20,7 @@ import (
 type RecipientArgs struct {
 	AccountID ids.AccountID `json:"account_id"`
 	Audience  string        `json:"audience,omitempty"`
-	StoreID   uuid.UUID     `json:"store_id,omitzero"`
+	StoreID   ids.StoreID   `json:"store_id,omitzero"`
 }
 
 func (RecipientArgs) Kind() string { return "notification.purge_recipient" }
@@ -33,17 +33,17 @@ func (a RecipientArgs) validate() error {
 		return fmt.Errorf("清除範圍的帳號 %s 不合法", a.AccountID)
 	case a.Audience != "" && a.Audience != string(model.AudienceBuyer) && a.Audience != string(model.AudienceStore):
 		return fmt.Errorf("清除範圍的受眾 %q 不合法", a.Audience)
-	case a.StoreID != uuid.Nil() && a.Audience != string(model.AudienceStore):
+	case !a.StoreID.IsZero() && a.Audience != string(model.AudienceStore):
 		return fmt.Errorf("清除範圍的店 %s 只能搭配 STORE 受眾", a.StoreID)
 	}
 	return nil
 }
 
-func (a RecipientArgs) scope() (audience *string, storeID *uuid.UUID) {
+func (a RecipientArgs) scope() (audience *string, storeID *ids.StoreID) {
 	if a.Audience != "" {
 		audience = &a.Audience
 	}
-	if a.StoreID != uuid.Nil() {
+	if !a.StoreID.IsZero() {
 		storeID = &a.StoreID
 	}
 	return audience, storeID
@@ -52,14 +52,14 @@ func (a RecipientArgs) scope() (audience *string, storeID *uuid.UUID) {
 type ownedRow struct {
 	id        uuid.UUID
 	accounts  []ids.AccountID
-	stores    []uuid.UUID
+	stores    []ids.StoreID
 	keepsLink bool
 }
 
 var recipientHolds = retention.Policy[ownedRow]{
 	Job:      "notification.purge_recipient",
 	Accounts: func(r ownedRow) []ids.AccountID { return r.accounts },
-	Stores:   func(r ownedRow) []uuid.UUID { return r.stores },
+	Stores:   func(r ownedRow) []ids.StoreID { return r.stores },
 }
 
 func (s *Service) Recipient(ctx context.Context, a RecipientArgs) error {
@@ -67,9 +67,9 @@ func (s *Service) Recipient(ctx context.Context, a RecipientArgs) error {
 		return err
 	}
 	audience, storeID := a.scope()
-	var scopeStores []uuid.UUID
+	var scopeStores []ids.StoreID
 	if storeID != nil {
-		scopeStores = []uuid.UUID{*storeID}
+		scopeStores = []ids.StoreID{*storeID}
 	}
 	steps := []struct {
 		name  string
@@ -77,15 +77,15 @@ func (s *Service) Recipient(ctx context.Context, a RecipientArgs) error {
 		apply func(q *store.Queries, rows []ownedRow) error
 	}{
 		{"意圖參數", func(q *store.Queries, after uuid.UUID) ([]ownedRow, error) {
-			rows, err := q.LockRecipientIntents(ctx, store.LockRecipientIntentsParams{AfterID: after, AccountID: a.AccountID, Audience: audience, StoreID: storeID, MaxRows: batchSize})
+			rows, err := q.LockRecipientIntents(ctx, store.LockRecipientIntentsParams{AfterID: after, AccountID: a.AccountID, Audience: audience, StoreID: ids.UUIDPtr(storeID), MaxRows: batchSize})
 			list := make([]ownedRow, len(rows))
 			for i, r := range rows {
-				list[i] = ownedRow{id: r.ID, accounts: ids.FromSlice[ids.AccountID](r.AccountIds), stores: r.StoreIds}
+				list[i] = ownedRow{id: r.ID, accounts: ids.FromSlice[ids.AccountID](r.AccountIds), stores: ids.FromSlice[ids.StoreID](r.StoreIds)}
 			}
 			return list, err
 		}, func(q *store.Queries, rows []ownedRow) error { return q.ScrubIntentsParams(ctx, rowIDs(rows)) }},
 		{"投遞紀錄的送出文字", func(q *store.Queries, after uuid.UUID) ([]ownedRow, error) {
-			rows, err := q.LockRecipientDeliveryText(ctx, store.LockRecipientDeliveryTextParams{AfterID: after, AccountID: a.AccountID, Audience: audience, StoreID: storeID, MaxRows: batchSize})
+			rows, err := q.LockRecipientDeliveryText(ctx, store.LockRecipientDeliveryTextParams{AfterID: after, AccountID: a.AccountID, Audience: audience, StoreID: ids.UUIDPtr(storeID), MaxRows: batchSize})
 			list := make([]ownedRow, len(rows))
 			for i, r := range rows {
 				list[i] = ownedRow{id: r.ID, stores: optionalStore(r.StoreID)}
@@ -93,7 +93,7 @@ func (s *Service) Recipient(ctx context.Context, a RecipientArgs) error {
 			return list, err
 		}, func(q *store.Queries, rows []ownedRow) error { return q.ScrubDeliveriesText(ctx, rowIDs(rows)) }},
 		{"收件匣列", func(q *store.Queries, after uuid.UUID) ([]ownedRow, error) {
-			rows, err := q.LockRecipientInboxItems(ctx, store.LockRecipientInboxItemsParams{AfterID: after, AccountID: a.AccountID, Audience: audience, StoreID: storeID, MaxRows: batchSize})
+			rows, err := q.LockRecipientInboxItems(ctx, store.LockRecipientInboxItemsParams{AfterID: after, AccountID: a.AccountID, Audience: audience, StoreID: ids.UUIDPtr(storeID), MaxRows: batchSize})
 			list := make([]ownedRow, len(rows))
 			for i, r := range rows {
 				list[i] = ownedRow{id: r.ID, stores: optionalStore(r.StoreID), keepsLink: r.KeepsLink}
@@ -170,11 +170,11 @@ func rowIDs(rows []ownedRow) []uuid.UUID {
 	return ids
 }
 
-func optionalStore(id *uuid.UUID) []uuid.UUID {
+func optionalStore(id *ids.StoreID) []ids.StoreID {
 	if id == nil {
 		return nil
 	}
-	return []uuid.UUID{*id}
+	return []ids.StoreID{*id}
 }
 
 type recipientWorker struct {

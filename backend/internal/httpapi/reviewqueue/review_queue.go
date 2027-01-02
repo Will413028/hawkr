@@ -19,6 +19,7 @@ import (
 	rq "github.com/Will413028/hawkr/backend/internal/modules/reviewqueue"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 )
 
@@ -53,7 +54,7 @@ type Lister interface {
 }
 
 type StoreNames interface {
-	StoreNames(ctx context.Context, storeIDs []uuid.UUID) (map[uuid.UUID]string, error)
+	StoreNames(ctx context.Context, storeIDs []ids.StoreID) (map[ids.StoreID]string, error)
 }
 
 type EarningsMismatches interface {
@@ -78,7 +79,7 @@ func NewAdmin(m Lister, names StoreNames, mismatches EarningsMismatches, now fun
 }
 
 func (h *Admin) fillStoreNames(ctx context.Context, items []rq.Item) error {
-	var ids []uuid.UUID
+	var ids []ids.StoreID
 	for _, item := range items {
 		if item.StoreID != nil && item.StoreName == "" && !slices.Contains(ids, *item.StoreID) {
 			ids = append(ids, *item.StoreID)

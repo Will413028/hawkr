@@ -61,7 +61,7 @@ func newApp(table map[string]declaration, m SellerModule, caller rpc.Caller, run
 }
 
 type scope struct {
-	storeID  uuid.UUID
+	storeID  ids.StoreID
 	uploader media.Uploader
 	actor    *delegatedactor.Actor
 }
@@ -446,7 +446,7 @@ func (h *App) SetStock(ctx context.Context, req *connect.Request[pb.SetStockRequ
 	return connect.NewResponse(out), nil
 }
 
-func (h *App) stockResult(ctx context.Context, storeID uuid.UUID, sku ids.SkuID) (*pb.Sku, error) {
+func (h *App) stockResult(ctx context.Context, storeID ids.StoreID, sku ids.SkuID) (*pb.Sku, error) {
 	st, err := h.m.OwnSku(ctx, storeID, sku)
 	if err != nil {
 		return nil, failure(ctx, err, noPaths)

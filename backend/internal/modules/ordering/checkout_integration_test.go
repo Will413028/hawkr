@@ -225,7 +225,7 @@ func (f *checkoutFixture) leafCategory(t *testing.T) uuid.UUID {
 	return uuid.Nil()
 }
 
-func (f *checkoutFixture) createStoreAndProduct(t *testing.T, subject, storeName, productTitle string, price int64, stock int32) (sellerAccount ids.AccountID, storeID uuid.UUID, prod catalog.Product, skuID ids.SkuID, optionHandle string) {
+func (f *checkoutFixture) createStoreAndProduct(t *testing.T, subject, storeName, productTitle string, price int64, stock int32) (sellerAccount ids.AccountID, storeID ids.StoreID, prod catalog.Product, skuID ids.SkuID, optionHandle string) {
 	t.Helper()
 	ctx := context.Background()
 	owner := f.newAccountAndBuyer(t, subject)

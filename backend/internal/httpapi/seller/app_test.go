@@ -55,7 +55,7 @@ func (f *fakeModule) Apply(_ context.Context, in model.ApplyInput) (model.Store,
 	return f.updated, f.applyErr
 }
 
-func (f *fakeModule) CompleteOnboarding(_ context.Context, storeID uuid.UUID, version int64) (model.Store, error) {
+func (f *fakeModule) CompleteOnboarding(_ context.Context, storeID ids.StoreID, version int64) (model.Store, error) {
 	f.update = model.UpdateProfileInput{StoreID: storeID, ExpectedVersion: version}
 	f.completed = true
 	return f.updated, nil
@@ -68,7 +68,7 @@ func (f *fakeModule) UpdateProfile(_ context.Context, in model.UpdateProfileInpu
 	return f.updated, nil
 }
 
-func (f *fakeModule) ShippingFeeConfigured(context.Context, uuid.UUID) (bool, error) {
+func (f *fakeModule) ShippingFeeConfigured(context.Context, ids.StoreID) (bool, error) {
 	return false, nil
 }
 
@@ -392,7 +392,7 @@ func TestListMyFollowersRejectsAMalformedCursor(t *testing.T) {
 	scope := rpc.PageScope(sellerv1connect.SellerAppServiceListMyFollowersProcedure, idfixture.Store(11))
 	token := rpc.TokenFor(scope, buyer.Cursor{})
 	_, err := h.ListMyFollowers(ctxWithStore(currentStore()), connect.NewRequest(&pb.ListMyFollowersRequest{PageToken: token}))
-	if err == nil || !strings.HasPrefix(err.Error(), "invalid_argument") || f.input.StoreID != uuid.Nil() {
+	if err == nil || !strings.HasPrefix(err.Error(), "invalid_argument") || !f.input.StoreID.IsZero() {
 		t.Fatalf("err=%v", err)
 	}
 }
@@ -404,7 +404,7 @@ func TestUpdateMyStoreRejectsTheRemovedFoodBusinessPath(t *testing.T) {
 		Store:      &pb.Store{Etag: "3"},
 		UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"food_business"}},
 	}))
-	if err == nil || !strings.HasPrefix(err.Error(), "invalid_argument") || m.update.StoreID != uuid.Nil() {
+	if err == nil || !strings.HasPrefix(err.Error(), "invalid_argument") || !m.update.StoreID.IsZero() {
 		t.Fatalf("err=%v update=%+v", err, m.update)
 	}
 }

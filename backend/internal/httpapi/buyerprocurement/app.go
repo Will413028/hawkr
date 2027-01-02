@@ -51,7 +51,7 @@ type Module interface {
 }
 
 type StoreCards interface {
-	StoreCards(ctx context.Context, storeIDs []uuid.UUID) ([]seller.StoreCard, error)
+	StoreCards(ctx context.Context, storeIDs []ids.StoreID) ([]seller.StoreCard, error)
 }
 
 type App struct {

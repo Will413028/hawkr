@@ -210,7 +210,7 @@ func TestListMeasuresMapsFiltersAndBindsThePageToken(t *testing.T) {
 	if _, err := h.ListMeasures(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListMeasuresRequest{})); err != nil {
 		t.Fatal(err)
 	}
-	if in := m.measureList; in.State != nil || in.Basis != nil || in.RequestState != nil || in.RequestKind != nil || in.ReviewDue || in.StoreID != uuid.Nil() || in.AccountID != idfixture.Account(0) {
+	if in := m.measureList; in.State != nil || in.Basis != nil || in.RequestState != nil || in.RequestKind != nil || in.ReviewDue || !in.StoreID.IsZero() || in.AccountID != idfixture.Account(0) {
 		t.Fatalf("UNSPECIFIED 不是篩選值：%+v", in)
 	}
 	if _, err := h.ListMeasures(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListMeasuresRequest{
@@ -577,9 +577,9 @@ func TestTakedownContentsChecksOwnerAndRejectsMissingOrForeign(t *testing.T) {
 		owner social.ContentOwner
 		ok    bool
 	}{
-		"有內容":    {social.ContentOwner{Exists: true, StoreID: idfixture.Store(12), Author: social.Actor{Kind: social.ActorStore, ID: idfixture.Store(12)}}, true},
-		"不存在":    {social.ContentOwner{Exists: false, StoreID: idfixture.Store(12), Author: social.Actor{Kind: social.ActorStore, ID: idfixture.Store(12)}}, false},
-		"別家店的內容": {social.ContentOwner{Exists: true, StoreID: idfixture.Store(99), Author: social.Actor{Kind: social.ActorStore, ID: idfixture.Store(99)}}, false},
+		"有內容":    {social.ContentOwner{Exists: true, StoreID: idfixture.Store(12), Author: social.Actor{Kind: social.ActorStore, ID: idfixture.Store(12).UUID()}}, true},
+		"不存在":    {social.ContentOwner{Exists: false, StoreID: idfixture.Store(12), Author: social.Actor{Kind: social.ActorStore, ID: idfixture.Store(12).UUID()}}, false},
+		"別家店的內容": {social.ContentOwner{Exists: true, StoreID: idfixture.Store(99), Author: social.Actor{Kind: social.ActorStore, ID: idfixture.Store(99).UUID()}}, false},
 	} {
 		h := &Admin{contents: fixedOwner{tc.owner}}
 		got, err := h.takedownContents(context.Background(), idfixture.Store(12), ref)

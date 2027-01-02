@@ -116,16 +116,16 @@ func TestListCasesPageTokensDoNotCrossCategoryOrSeverityFilters(t *testing.T) {
 
 func TestGetCaseCarriesTheAccountOfABuyerSubjectOnly(t *testing.T) {
 	for name, tc := range map[string]struct {
-		subject uuid.UUID
+		subject ids.BuyerID
 		account ids.AccountID
 		want    string
 		looked  int
 	}{
-		"買家案件":     {idfixture.Store(5), idfixture.Account(77), idfixture.Account(77).String(), 1},
-		"買家對不到帳號":  {idfixture.Store(5), idfixture.Account(0), "", 1},
-		"店家案件沒有買家": {uuid.Nil(), idfixture.Account(77), "", 0},
+		"買家案件":     {idfixture.Buyer(5), idfixture.Account(77), idfixture.Account(77).String(), 1},
+		"買家對不到帳號":  {idfixture.Buyer(5), idfixture.Account(0), "", 1},
+		"店家案件沒有買家": {ids.BuyerID{}, idfixture.Account(77), "", 0},
 	} {
-		f := &fakeCases{accountID: tc.account, detail: moderation.CaseDetail{Case: moderation.Case{ID: uuid.New(), SubjectBuyerID: ids.From[ids.BuyerID](tc.subject)}}}
+		f := &fakeCases{accountID: tc.account, detail: moderation.CaseDetail{Case: moderation.Case{ID: uuid.New(), SubjectBuyerID: tc.subject}}}
 		got, err := newAdminEnv(t, f).GetCase(context.Background(), connect.NewRequest(&adminpb.GetCaseRequest{Id: f.detail.Case.ID.String()}))
 		if err != nil {
 			t.Fatalf("%s：%v", name, err)

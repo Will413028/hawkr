@@ -213,7 +213,7 @@ func caseFilter(msg *adminpb.ListCasesRequest) (moderation.CaseFilter, string, e
 	}
 	var err error
 	if raw := msg.GetStoreId(); raw != "" {
-		if f.StoreID, err = rpc.ParseID("store_id", raw); err != nil {
+		if f.StoreID, err = rpc.ParseEntityID[ids.StoreID]("store_id", raw); err != nil {
 			return f, "", err
 		}
 	}
@@ -398,7 +398,7 @@ func casePB(c moderation.Case) *adminpb.Case {
 		Etag:        rpc.Etag(c.Version),
 		ReportCount: c.ReportCount,
 	}
-	if c.SubjectStoreID != uuid.Nil() {
+	if !c.SubjectStoreID.IsZero() {
 		id := c.SubjectStoreID.String()
 		out.StoreId = &id
 	}
@@ -466,7 +466,7 @@ func caseMeasuresPB(measures []moderation.CaseMeasure) []*adminpb.CaseMeasure {
 		if m.EndsAt != nil {
 			out[i].EndTime = timestamppb.New(*m.EndsAt)
 		}
-		if m.StoreID != uuid.Nil() {
+		if !m.StoreID.IsZero() {
 			out[i].Subject = &adminpb.CaseMeasure_StoreId{StoreId: m.StoreID.String()}
 		} else {
 			out[i].Subject = &adminpb.CaseMeasure_BuyerId{BuyerId: m.BuyerID.String()}
@@ -493,7 +493,7 @@ func reportsPB(c moderation.Case, reports []moderation.Report) []*adminpb.CaseRe
 		if r.MarkedAt != nil {
 			out[i].MarkTime = timestamppb.New(*r.MarkedAt)
 		}
-		if r.ReporterStoreID != uuid.Nil() {
+		if !r.ReporterStoreID.IsZero() {
 			out[i].Reporter = &adminpb.CaseReport_ReporterStoreId{ReporterStoreId: r.ReporterStoreID.String()}
 		} else {
 			out[i].Reporter = &adminpb.CaseReport_ReporterBuyerId{ReporterBuyerId: r.ReporterBuyerID.String()}
@@ -547,7 +547,7 @@ func (h *Admin) snapshots(ctx context.Context, refs []moderation.CaseSnapshot) (
 		}
 		snapshot.Id = r.SnapshotID.String()
 		latest := &adminpb.SnapshotSubmission{Ref: &adminpb.CaseSubmissionRef{ReportId: r.ReportID.String(), Seq: r.Seq}, CreateTime: timestamppb.New(r.CreatedAt)}
-		if r.ReporterStoreID != uuid.Nil() {
+		if !r.ReporterStoreID.IsZero() {
 			latest.Reporter = &adminpb.SnapshotSubmission_ReporterStoreId{ReporterStoreId: r.ReporterStoreID.String()}
 		} else {
 			latest.Reporter = &adminpb.SnapshotSubmission_ReporterBuyerId{ReporterBuyerId: r.ReporterBuyerID.String()}

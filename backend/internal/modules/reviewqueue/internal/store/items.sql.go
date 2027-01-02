@@ -66,7 +66,7 @@ type ListItemsRow struct {
 	KycApplicationID *uuid.UUID
 	MatchReviewID    *uuid.UUID
 	OrderNo          *string
-	StoreID          *uuid.UUID
+	StoreID          *ids.StoreID
 	StoreName        *string
 	StartAt          time.Time
 	DueAt            time.Time

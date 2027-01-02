@@ -9,6 +9,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/jet/table"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/visibility"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type PostRow struct {
@@ -68,9 +69,9 @@ func ListFeedPosts(now time.Time, v visibility.Viewer, pg PostPage) SelectStatem
 	return postsWithStats(src).WHERE(src.Where(afterPost(src, pg))).ORDER_BY(newestFirst(src)...).LIMIT(pg.Limit)
 }
 
-func ListStorePublicPosts(storeID uuid.UUID, now time.Time, v visibility.Viewer, pg PostPage) SelectStatement {
+func ListStorePublicPosts(storeID ids.StoreID, now time.Time, v visibility.Viewer, pg PostPage) SelectStatement {
 	src := visibility.ReadablePosts("p", now, v)
-	return postsWithStats(src).WHERE(src.Where(src.T.StoreID.EQ(UUID(storeID)), afterPost(src, pg))).ORDER_BY(newestFirst(src)...).LIMIT(pg.Limit)
+	return postsWithStats(src).WHERE(src.Where(src.T.StoreID.EQ(visibility.StoreLiteral(storeID)), afterPost(src, pg))).ORDER_BY(newestFirst(src)...).LIMIT(pg.Limit)
 }
 
 func ListHashtagPosts(name string, now time.Time, v visibility.Viewer, pg PostPage) SelectStatement {

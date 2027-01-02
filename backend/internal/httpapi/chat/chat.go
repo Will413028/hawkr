@@ -44,7 +44,7 @@ type Buyers interface {
 }
 
 type Stores interface {
-	StoreCards(ctx context.Context, storeIDs []uuid.UUID) ([]seller.StoreCard, error)
+	StoreCards(ctx context.Context, storeIDs []ids.StoreID) ([]seller.StoreCard, error)
 }
 
 type cursor struct {
@@ -247,8 +247,8 @@ func baseConversation(c im.Conversation) *pb.Conversation {
 }
 
 func (h *App) buyerConversations(ctx context.Context, in []im.Conversation) ([]*pb.Conversation, error) {
-	cards := map[uuid.UUID]seller.StoreCard{}
-	if ids := uniqueIDs(in, func(c im.Conversation) uuid.UUID { return c.StoreID }); len(ids) > 0 {
+	cards := map[ids.StoreID]seller.StoreCard{}
+	if ids := uniqueIDs(in, func(c im.Conversation) ids.StoreID { return c.StoreID }); len(ids) > 0 {
 		rows, err := h.stores.StoreCards(ctx, ids)
 		if err != nil {
 			return nil, err

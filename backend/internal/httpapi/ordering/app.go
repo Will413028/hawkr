@@ -45,7 +45,7 @@ type ReviewStates interface {
 }
 
 type StoreCards interface {
-	StoreCards(ctx context.Context, storeIDs []uuid.UUID) ([]seller.StoreCard, error)
+	StoreCards(ctx context.Context, storeIDs []ids.StoreID) ([]seller.StoreCard, error)
 }
 
 type App struct {
@@ -376,7 +376,7 @@ func buildPreviewInput(ctx context.Context, o modordering.Owner, msg *pb.Preview
 	}
 	sels := make([]modordering.PreviewStoreSelection, len(msg.GetStoreSelections()))
 	for i, sel := range msg.GetStoreSelections() {
-		storeID, err := rpc.ParseID(fmt.Sprintf("store_selections[%d].store_id", i), sel.GetStoreId())
+		storeID, err := rpc.ParseEntityID[ids.StoreID](fmt.Sprintf("store_selections[%d].store_id", i), sel.GetStoreId())
 		if err != nil {
 			return modordering.PreviewCheckoutInput{}, err
 		}
@@ -406,7 +406,7 @@ func buildConfirmInput(ctx context.Context, o modordering.Owner, msg *pb.Confirm
 	sels := make([]modordering.ConfirmStoreSelection, len(msg.GetStoreSelections()))
 	for i, sel := range msg.GetStoreSelections() {
 		at := fmt.Sprintf("store_selections[%d]", i)
-		storeID, err := rpc.ParseID(at+".store_id", sel.GetStoreId())
+		storeID, err := rpc.ParseEntityID[ids.StoreID](at+".store_id", sel.GetStoreId())
 		if err != nil {
 			return modordering.ConfirmCheckoutInput{}, err
 		}
@@ -472,7 +472,7 @@ func parseOptionalUUID(path, raw string) (*uuid.UUID, error) {
 }
 
 func (h *App) toPreviewResponse(ctx context.Context, res modordering.PreviewCheckoutResult) (*pb.PreviewCheckoutResponse, error) {
-	storeIDs := make([]uuid.UUID, len(res.Stores))
+	storeIDs := make([]ids.StoreID, len(res.Stores))
 	for i, s := range res.Stores {
 		storeIDs[i] = s.StoreID
 	}
@@ -609,11 +609,11 @@ func toOrderStatus(s modordering.Status) pb.OrderStatus {
 	}
 }
 
-func storeCards(ctx context.Context, source StoreCards, images rpc.Images, ids []uuid.UUID) (map[uuid.UUID]*commonpb.StoreCard, error) {
-	out := make(map[uuid.UUID]*commonpb.StoreCard, len(ids))
-	for start := 0; start < len(ids); start += seller.MaxBatchSize {
-		end := min(start+seller.MaxBatchSize, len(ids))
-		rows, err := source.StoreCards(ctx, ids[start:end])
+func storeCards(ctx context.Context, source StoreCards, images rpc.Images, matched []ids.StoreID) (map[ids.StoreID]*commonpb.StoreCard, error) {
+	out := make(map[ids.StoreID]*commonpb.StoreCard, len(matched))
+	for start := 0; start < len(matched); start += seller.MaxBatchSize {
+		end := min(start+seller.MaxBatchSize, len(matched))
+		rows, err := source.StoreCards(ctx, matched[start:end])
 		if err != nil {
 			return nil, fmt.Errorf("httpapi/ordering：讀店家卡片：%w", err)
 		}

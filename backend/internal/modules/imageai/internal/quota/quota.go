@@ -5,13 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"time"
-	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/imageai/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/imageai/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 )
 
@@ -35,7 +35,7 @@ func NextWeekStart(periodStart time.Time) time.Time {
 	return time.Date(p.Year(), p.Month(), p.Day()+7, 0, 0, 0, 0, twtime.Taipei)
 }
 
-func (s *Service) Limit(ctx context.Context, storeID uuid.UUID) (int32, error) {
+func (s *Service) Limit(ctx context.Context, storeID ids.StoreID) (int32, error) {
 	limit, err := store.New(s.db.Conn(ctx)).GetQuotaLimit(ctx, storeID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return model.DefaultWeeklyLimit, nil
@@ -46,7 +46,7 @@ func (s *Service) Limit(ctx context.Context, storeID uuid.UUID) (int32, error) {
 	return limit, nil
 }
 
-func (s *Service) Consume(ctx context.Context, storeID uuid.UUID) (model.Usage, error) {
+func (s *Service) Consume(ctx context.Context, storeID ids.StoreID) (model.Usage, error) {
 	now := s.now()
 	start := WeekStart(now)
 	u := model.Usage{PeriodStart: start, ResetTime: NextWeekStart(start)}
@@ -69,7 +69,7 @@ func (s *Service) Consume(ctx context.Context, storeID uuid.UUID) (model.Usage, 
 	return u, nil
 }
 
-func (s *Service) Refund(ctx context.Context, storeID uuid.UUID, periodStart time.Time) error {
+func (s *Service) Refund(ctx context.Context, storeID ids.StoreID, periodStart time.Time) error {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), refundTimeout)
 	defer cancel()
 	n, err := store.New(s.db.Pool()).RefundUsage(ctx, store.RefundUsageParams{StoreID: storeID, PeriodStart: periodStart, Now: s.now()})
@@ -82,7 +82,7 @@ func (s *Service) Refund(ctx context.Context, storeID uuid.UUID, periodStart tim
 	return nil
 }
 
-func (s *Service) Current(ctx context.Context, storeID uuid.UUID) (model.Usage, error) {
+func (s *Service) Current(ctx context.Context, storeID ids.StoreID) (model.Usage, error) {
 	start := WeekStart(s.now())
 	limit, err := s.Limit(ctx, storeID)
 	if err != nil {
@@ -95,7 +95,7 @@ func (s *Service) Current(ctx context.Context, storeID uuid.UUID) (model.Usage, 
 	return model.Usage{Used: used, Limit: limit, PeriodStart: start, ResetTime: NextWeekStart(start)}, nil
 }
 
-func (s *Service) Used(ctx context.Context, storeID uuid.UUID, periodStart time.Time) (int32, error) {
+func (s *Service) Used(ctx context.Context, storeID ids.StoreID, periodStart time.Time) (int32, error) {
 	used, err := store.New(s.db.Conn(ctx)).GetUsage(ctx, store.GetUsageParams{StoreID: storeID, PeriodStart: periodStart})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return 0, nil
@@ -106,7 +106,7 @@ func (s *Service) Used(ctx context.Context, storeID uuid.UUID, periodStart time.
 	return used, nil
 }
 
-func (s *Service) OnStoreRetired(ctx context.Context, storeID uuid.UUID) error {
+func (s *Service) OnStoreRetired(ctx context.Context, storeID ids.StoreID) error {
 	q := store.New(s.db.Conn(ctx))
 	if _, err := q.DeleteStoreUsage(ctx, storeID); err != nil {
 		return fmt.Errorf("quota：清除店家 %s 的用量：%w", storeID, err)

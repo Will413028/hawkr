@@ -86,7 +86,7 @@ func TestDeliveryIsUniquePerIntentRecipientAndChannel(t *testing.T) {
 func TestRecipientShapeIsEnforced(t *testing.T) {
 	t.Parallel()
 	d := setup(t)
-	insert := func(audience string, storeID *uuid.UUID) error {
+	insert := func(audience string, storeID *ids.StoreID) error {
 		return exec(t, d, `INSERT INTO notification.inbox_items (id, account_id, audience, store_id, type, params, occurred_at, created_at, updated_at)
 			VALUES ($1, '00000000-0000-7000-800a-000000000007', $2, $3, 'buyer_measure_issued', '{}', $4, $4, $4)`, uuid.NewV7(), audience, storeID, epoch)
 	}
@@ -163,7 +163,7 @@ func TestTwoStoresOfOneAccountAreSeparateRecipients(t *testing.T) {
 	t.Parallel()
 	d := setup(t)
 	intent := newIntent(t, d, "k")
-	insertItem := func(store uuid.UUID) error {
+	insertItem := func(store ids.StoreID) error {
 		return exec(t, d, `INSERT INTO notification.inbox_items (id, account_id, audience, store_id, type, params, aggregation_key, occurred_at, created_at, updated_at)
 			VALUES ($1, '00000000-0000-7000-800a-000000000007', 'STORE', $2, 'buyer_measure_issued', '{}', 'follow:1', $3, $3, $3)`, uuid.NewV7(), store, epoch)
 	}
@@ -175,7 +175,7 @@ func TestTwoStoresOfOneAccountAreSeparateRecipients(t *testing.T) {
 	}
 	wantConstraint(t, insertItem(idfixture.Store(9)), "23505", "inbox_items_unread_aggregation")
 
-	insertDelivery := func(audience string, store *uuid.UUID) error {
+	insertDelivery := func(audience string, store *ids.StoreID) error {
 		return exec(t, d, `INSERT INTO notification.deliveries (id, intent_id, account_id, audience, store_id, channel, status, created_at, updated_at)
 			VALUES ($1, $2, '00000000-0000-7000-800a-000000000007', $3, $4, 'PUSH', 'PENDING', $5, $5)`, uuid.NewV7(), intent, audience, store, epoch)
 	}

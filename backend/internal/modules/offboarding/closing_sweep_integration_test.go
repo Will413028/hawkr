@@ -60,7 +60,7 @@ func TestReconcileRechecksTheOrdersAfterLockingTheStore(t *testing.T) {
 	if _, err := f.seller.CloseCurrent(ctx, id); err != nil {
 		t.Fatal(err)
 	}
-	f.orders.onQuery = func(queryCtx context.Context, storeID uuid.UUID) {
+	f.orders.onQuery = func(queryCtx context.Context, storeID ids.StoreID) {
 		if _, inTx := db.TxFrom(queryCtx); !inTx {
 			t.Errorf("店家 %s 的了結條件要在鎖住店家的交易內查", storeID)
 		}
@@ -87,7 +87,7 @@ func TestOneFailingStoreDoesNotStopTheOthers(t *testing.T) {
 		stores = append(stores, s)
 	}
 	boom := errors.New("boom")
-	f.orders.failStore = map[uuid.UUID]error{stores[0].StoreID: boom}
+	f.orders.failStore = map[ids.StoreID]error{stores[0].StoreID: boom}
 	if err := f.sweep(ctx); !errors.Is(err, boom) {
 		t.Fatalf("err=%v", err)
 	}
@@ -98,7 +98,7 @@ func TestOneFailingStoreDoesNotStopTheOthers(t *testing.T) {
 }
 
 func (f *fixture) sweep(ctx context.Context) error {
-	stores, err := f.seller.ListClosingStores(ctx, uuid.Nil(), 100)
+	stores, err := f.seller.ListClosingStores(ctx, ids.StoreID{}, 100)
 	if err != nil {
 		return err
 	}
@@ -131,7 +131,7 @@ type terminating struct {
 	wanted func() bool
 }
 
-func (s terminating) CancelsUnshippedOrders(context.Context, uuid.UUID) (bool, error) {
+func (s terminating) CancelsUnshippedOrders(context.Context, ids.StoreID) (bool, error) {
 	return s.wanted(), nil
 }
 
@@ -166,12 +166,12 @@ func TestAFailingCancellationDoesNotStopTheLaterOrders(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	s := f.closingStore(t)
-	ids := paidOrders(3)
+	idList := paidOrders(3)
 	boom := errors.New("boom")
-	f.orders.paid = map[uuid.UUID][]uuid.UUID{s.StoreID: slices.Clone(ids)}
-	f.orders.failOrder = map[uuid.UUID]error{ids[0]: boom}
+	f.orders.paid = map[ids.StoreID][]uuid.UUID{s.StoreID: slices.Clone(idList)}
+	f.orders.failOrder = map[uuid.UUID]error{idList[0]: boom}
 	err := f.terminatingService(func() bool { return true }).AdvanceClosingStore(context.Background(), s.StoreID)
-	if !errors.Is(err, boom) || !slices.Equal(f.orders.cancelled, ids[1:]) {
+	if !errors.Is(err, boom) || !slices.Equal(f.orders.cancelled, idList[1:]) {
 		t.Fatalf("err=%v cancelled=%v", err, f.orders.cancelled)
 	}
 }
@@ -181,7 +181,7 @@ func TestAWithdrawnCancellationStopsAtOnce(t *testing.T) {
 	f := setup(t)
 	s := f.closingStore(t)
 	f.orders.storeOpen = true
-	f.orders.paid = map[uuid.UUID][]uuid.UUID{s.StoreID: paidOrders(3)}
+	f.orders.paid = map[ids.StoreID][]uuid.UUID{s.StoreID: paidOrders(3)}
 	calls := 0
 	err := f.terminatingService(func() bool { calls++; return calls != 3 }).AdvanceClosingStore(context.Background(), s.StoreID)
 	if err != nil || len(f.orders.cancelled) != 1 {
@@ -245,7 +245,7 @@ func TestOneStoreFailingLeavesTheOtherStoresAndDeletionsAlone(t *testing.T) {
 	ctx := context.Background()
 	failing, healthy := f.closingStore(t), f.closingStore(t)
 	boom := errors.New("boom")
-	f.orders.failStore = map[uuid.UUID]error{failing.StoreID: boom}
+	f.orders.failStore = map[ids.StoreID]error{failing.StoreID: boom}
 	buyerOnly, _ := f.account(t)
 	f.orders.open = true
 	if _, err := f.module.Request(ctx, RequestInput{AccountID: buyerOnly, Requester: AccountOwner}); err != nil {
@@ -276,7 +276,7 @@ func TestAccountDeletionAnnouncesTheStoreOnceEvenWhenItIsAlreadyClosing(t *testi
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	var told []uuid.UUID
+	var told []ids.StoreID
 	events.Subscribe(f.bus, func(_ context.Context, e StoreDeletionPending) error {
 		told = append(told, e.StoreID)
 		return nil
@@ -292,7 +292,7 @@ func TestAccountDeletionAnnouncesTheStoreOnceEvenWhenItIsAlreadyClosing(t *testi
 			t.Fatal(err)
 		}
 	}
-	if !slices.Equal(told, []uuid.UUID{s.StoreID}) {
+	if !slices.Equal(told, []ids.StoreID{s.StoreID}) {
 		t.Fatalf("told=%v", told)
 	}
 }

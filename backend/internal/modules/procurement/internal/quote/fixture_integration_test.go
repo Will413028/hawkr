@@ -119,7 +119,7 @@ func (f *fixture) publish() (uuid.UUID, string) {
 	set := uuid.NewV7()
 	must(f.t, q.InsertCandidateSet(ctx, store.InsertCandidateSetParams{ID: set, RequestID: f.request, RequestRevisionID: f.revision, BuyerID: f.buyer.UUID(), Now: f.now}))
 	var cands []uuid.UUID
-	for n := int64(inviteFirstStore); n <= idfixture.Number(inviteLastStore); n++ {
+	for n := int64(inviteFirstStore); n <= idfixture.Number(inviteLastStore.UUID()); n++ {
 		s := idfixture.Store(n)
 		cand := uuid.NewV7()
 		cands = append(cands, cand)
@@ -145,13 +145,13 @@ var inviteFirstStore, inviteLastStore = 10, idfixture.Store(21)
 
 type allStores struct{}
 
-func (allStores) StoreIDsBlockingBuyer(context.Context, ids.BuyerID, []uuid.UUID) (map[uuid.UUID]struct{}, error) {
-	return map[uuid.UUID]struct{}{}, nil
+func (allStores) StoreIDsBlockingBuyer(context.Context, ids.BuyerID, []ids.StoreID) (map[ids.StoreID]struct{}, error) {
+	return map[ids.StoreID]struct{}{}, nil
 }
 
-func (allStores) OpenStoreIDs(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]struct{}, error) {
-	out := make(map[uuid.UUID]struct{}, len(ids))
-	for _, id := range ids {
+func (allStores) OpenStoreIDs(_ context.Context, storeIDs []ids.StoreID) (map[ids.StoreID]struct{}, error) {
+	out := make(map[ids.StoreID]struct{}, len(storeIDs))
+	for _, id := range storeIDs {
 		out[id] = struct{}{}
 	}
 	return out, nil
@@ -168,12 +168,12 @@ type fakeParties struct{ restricted error }
 
 func (fakeParties) RequireActive(context.Context, ids.BuyerID) error { return nil }
 
-func (fakeParties) RequireOpen(context.Context, []uuid.UUID) error { return nil }
+func (fakeParties) RequireOpen(context.Context, []ids.StoreID) error { return nil }
 
 func (fakeParties) LockActive(context.Context, ids.BuyerID) error { return nil }
 
 func (p fakeParties) RequireUnrestricted(context.Context, ids.BuyerID) error { return p.restricted }
-func (fakeParties) LockOpen(context.Context, []uuid.UUID) error              { return nil }
+func (fakeParties) LockOpen(context.Context, []ids.StoreID) error            { return nil }
 
 type fakeOrders struct{ err error }
 
@@ -190,12 +190,12 @@ func (f *fixture) service() quote.Service {
 	return quote.Service{DB: f.d, Now: func() time.Time { return f.now }, Buyers: fakeParties{}, Stores: fakeParties{}, Orders: fakeOrders{}}
 }
 
-func (f *fixture) respond(publication uuid.UUID, storeID uuid.UUID, versions ...version) uuid.UUID {
+func (f *fixture) respond(publication uuid.UUID, storeID ids.StoreID, versions ...version) uuid.UUID {
 	f.t.Helper()
 	return f.respondAt(start, publication, storeID, versions...)
 }
 
-func (f *fixture) respondAt(created time.Time, publication uuid.UUID, storeID uuid.UUID, versions ...version) uuid.UUID {
+func (f *fixture) respondAt(created time.Time, publication uuid.UUID, storeID ids.StoreID, versions ...version) uuid.UUID {
 	f.t.Helper()
 	ctx := context.Background()
 	id := uuid.NewV7()

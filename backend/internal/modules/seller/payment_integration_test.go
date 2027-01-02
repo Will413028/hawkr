@@ -8,7 +8,6 @@ import (
 	"errors"
 	"slices"
 	"testing"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
@@ -28,14 +27,14 @@ var (
 	rejectedSnapshot    = payment.Snapshot{Transfers: payment.CapabilityRejected, Details: []payment.StatusDetail{{Resolution: payment.ResolutionPlatformAction, Reason: "rejected.fraud"}}}
 )
 
-func (f *fixture) queuedStoreIDs(t *testing.T, kind string) []uuid.UUID {
+func (f *fixture) queuedStoreIDs(t *testing.T, kind string) []ids.StoreID {
 	t.Helper()
 	queued, err := jobsfixture.Args(context.Background(), f.db, kind)
 	must(t, err)
-	var out []uuid.UUID
+	var out []ids.StoreID
 	for _, raw := range queued {
 		var v struct {
-			StoreID uuid.UUID `json:"store_id"`
+			StoreID ids.StoreID `json:"store_id"`
 		}
 		must(t, json.Unmarshal(raw, &v))
 		out = append(out, v.StoreID)
@@ -52,14 +51,14 @@ func listingMissing(s Store) []Requirement {
 	return nil
 }
 
-func (f *fixture) paymentAccount(t *testing.T, storeID uuid.UUID) payment.Account {
+func (f *fixture) paymentAccount(t *testing.T, storeID ids.StoreID) payment.Account {
 	t.Helper()
 	a, err := f.payments.Account(context.Background(), storeID)
 	must(t, err)
 	return a
 }
 
-func (f *fixture) ensureAccount(t *testing.T, storeID uuid.UUID) string {
+func (f *fixture) ensureAccount(t *testing.T, storeID ids.StoreID) string {
 	t.Helper()
 	must(t, f.payments.EnsureAccount(context.Background(), storeID, false))
 	a := f.paymentAccount(t, storeID)
@@ -69,7 +68,7 @@ func (f *fixture) ensureAccount(t *testing.T, storeID uuid.UUID) string {
 	return *a.ExternalAccountID
 }
 
-func (f *fixture) setPayment(t *testing.T, storeID uuid.UUID, s payment.Snapshot) {
+func (f *fixture) setPayment(t *testing.T, storeID ids.StoreID, s payment.Snapshot) {
 	t.Helper()
 	sellerfixture.SetPayment(t, f.payments, f.payment, storeID, s)
 }
@@ -109,7 +108,7 @@ func TestApprovalWithoutAContactEmailQueuesCreationAndCreationFailsWithoutCallin
 	must(t, err)
 	f.setContactEmails(t, accountID, nil, nil)
 	must(t, approve(f, sub))
-	if got := f.queuedStoreIDs(t, kindPaymentEnsure); !slices.Equal(got, []uuid.UUID{s.StoreID}) {
+	if got := f.queuedStoreIDs(t, kindPaymentEnsure); !slices.Equal(got, []ids.StoreID{s.StoreID}) {
 		t.Fatalf("核准排入的建立 job=%v", got)
 	}
 	must(t, f.payments.EnsureAccount(ctx, s.StoreID, false))
@@ -175,7 +174,7 @@ func TestReapprovalQueuesCreationAgainAndCreationUsesTheCurrentContactEmail(t *t
 	accountID, s := f.approvedWith(t)
 	must(t, jobsfixture.Complete(context.Background(), f.db, kindPaymentEnsure))
 	f.reapprove(t, accountID, "New.Owner@Example.com")
-	if got := f.queuedStoreIDs(t, kindPaymentEnsure); !slices.Equal(got, []uuid.UUID{s.StoreID, s.StoreID}) {
+	if got := f.queuedStoreIDs(t, kindPaymentEnsure); !slices.Equal(got, []ids.StoreID{s.StoreID, s.StoreID}) {
 		t.Fatalf("兩次核准排入的建立 job=%v", got)
 	}
 	f.ensureAccount(t, s.StoreID)
@@ -188,7 +187,7 @@ func TestApprovalQueuesOneAccountCreationThroughPayment(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	_, s := f.approvedStore(t)
-	if got := f.queuedStoreIDs(t, kindPaymentEnsure); !slices.Equal(got, []uuid.UUID{s.StoreID}) {
+	if got := f.queuedStoreIDs(t, kindPaymentEnsure); !slices.Equal(got, []ids.StoreID{s.StoreID}) {
 		t.Fatalf("核准排入的建立 job=%v", got)
 	}
 	if ensures, _, _ := f.payment.Calls(); ensures != 0 {
@@ -264,7 +263,7 @@ func TestExposureRequiresTheTransfersCapabilityOfThePaymentAccount(t *testing.T)
 		}
 	}
 	f.setPayment(t, s.StoreID, enabledSnapshot)
-	if got := f.exposed(t, s.StoreID); !slices.Equal(got, []uuid.UUID{s.StoreID}) {
+	if got := f.exposed(t, s.StoreID); !slices.Equal(got, []ids.StoreID{s.StoreID}) {
 		t.Fatalf("轉帳能力啟用後 exposed=%v", got)
 	}
 	if a := f.paymentAccount(t, s.StoreID); a.Status != payment.StatusEnabled || !a.TransfersActive || !a.PayoutsActive {

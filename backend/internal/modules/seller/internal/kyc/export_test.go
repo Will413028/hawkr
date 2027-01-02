@@ -2,10 +2,11 @@ package kyc
 
 import (
 	"context"
-	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
-func (s *Service) RehashBatchForTest(ctx context.Context, keyID string, after *uuid.UUID) (applications, stores int, last uuid.UUID, err error) {
+func (s *Service) RehashBatchForTest(ctx context.Context, keyID string, after *ids.StoreID) (applications, stores int, last ids.StoreID, err error) {
 	return s.rehashBatchFor(ctx, keyID, after)
 }
 

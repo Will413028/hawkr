@@ -84,13 +84,13 @@ func (s *Service) EnqueuePurge(ctx context.Context, buyerID ids.BuyerID) error {
 type target struct {
 	campaignID uuid.UUID
 	buyerID    ids.BuyerID
-	storeID    *uuid.UUID
+	storeID    *ids.StoreID
 }
 
 var purgeHolds = retention.Policy[target]{
 	Job:    "coupon.purge_buyer",
 	Buyers: func(t target) []ids.BuyerID { return retention.Self(t.buyerID) },
-	Stores: func(t target) []uuid.UUID { return retention.Optional(t.storeID) },
+	Stores: func(t target) []ids.StoreID { return retention.Optional(t.storeID) },
 }
 
 func (s *Service) Purge(ctx context.Context, buyerID ids.BuyerID) error {

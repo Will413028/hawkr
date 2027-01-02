@@ -22,7 +22,7 @@ import (
 
 type head struct {
 	ID                uuid.UUID
-	StoreID           uuid.UUID
+	StoreID           ids.StoreID
 	CategoryID        uuid.UUID
 	Title             string
 	Description       []byte
@@ -47,7 +47,7 @@ type head struct {
 }
 
 type scope struct {
-	storeID        uuid.UUID
+	storeID        ids.StoreID
 	public         *time.Time
 	admin          bool
 	includeDeleted bool
@@ -80,11 +80,11 @@ type hashtagJSON struct {
 	DisplayName string `json:"display_name"`
 }
 
-func (s *Service) Get(ctx context.Context, storeID uuid.UUID, productID uuid.UUID) (model.Product, error) {
+func (s *Service) Get(ctx context.Context, storeID ids.StoreID, productID uuid.UUID) (model.Product, error) {
 	return s.load(ctx, s.q(ctx), productID, storeID, nil)
 }
 
-func (s *Service) OwnSku(ctx context.Context, storeID uuid.UUID, skuID ids.SkuID) (model.SkuState, error) {
+func (s *Service) OwnSku(ctx context.Context, storeID ids.StoreID, skuID ids.SkuID) (model.SkuState, error) {
 	r, err := s.q(ctx).GetOwnSkuState(ctx, store.GetOwnSkuStateParams{ID: skuID, StoreID: storeID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return model.SkuState{}, model.ErrSkuNotFound
@@ -110,7 +110,7 @@ func (s *Service) GetAdmin(ctx context.Context, productID uuid.UUID) (model.Prod
 	return s.loadScoped(ctx, s.q(ctx), productID, scope{admin: true})
 }
 
-func (s *Service) load(ctx context.Context, q *store.Queries, id uuid.UUID, storeID uuid.UUID, public *time.Time) (model.Product, error) {
+func (s *Service) load(ctx context.Context, q *store.Queries, id uuid.UUID, storeID ids.StoreID, public *time.Time) (model.Product, error) {
 	return s.loadScoped(ctx, q, id, scope{storeID: storeID, public: public})
 }
 
@@ -198,7 +198,7 @@ func pageSize(size int32) int32 {
 
 type summaryRow struct {
 	ID                uuid.UUID
-	StoreID           uuid.UUID
+	StoreID           ids.StoreID
 	CategoryID        uuid.UUID
 	Title             string
 	Status            string
@@ -275,7 +275,7 @@ func likePattern(q string) string {
 	return "%" + strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(q) + "%"
 }
 
-func (s *Service) ListSeller(ctx context.Context, storeID uuid.UUID, f model.SellerFilter, after *model.ListCursor, size int32) (model.ProductPage, error) {
+func (s *Service) ListSeller(ctx context.Context, storeID ids.StoreID, f model.SellerFilter, after *model.ListCursor, size int32) (model.ProductPage, error) {
 	if err := checkSellerFilter(f); err != nil {
 		return model.ProductPage{}, err
 	}
@@ -295,7 +295,7 @@ func (s *Service) ListSeller(ctx context.Context, storeID uuid.UUID, f model.Sel
 	return finishPage(out, size), nil
 }
 
-func (s *Service) CountSeller(ctx context.Context, storeID uuid.UUID, f model.SellerFilter) (int32, error) {
+func (s *Service) CountSeller(ctx context.Context, storeID ids.StoreID, f model.SellerFilter) (int32, error) {
 	if err := checkSellerFilter(f); err != nil {
 		return 0, err
 	}
@@ -326,11 +326,11 @@ func (s *Service) ListAdmin(ctx context.Context, f model.AdminFilter, after *mod
 	size = pageSize(size)
 	at, aid := timeCursor(after)
 	q := s.q(ctx)
-	rows, err := q.ListAdminProducts(ctx, store.ListAdminProductsParams{StoreID: f.StoreID, Status: status, QueryPattern: likePattern(f.Query), AfterAt: at, AfterID: aid, RowLimit: size + 1})
+	rows, err := q.ListAdminProducts(ctx, store.ListAdminProductsParams{StoreID: ids.UUIDPtr(f.StoreID), Status: status, QueryPattern: likePattern(f.Query), AfterAt: at, AfterID: aid, RowLimit: size + 1})
 	if err != nil {
 		return model.ProductPage{}, 0, err
 	}
-	total, err := q.CountAdminProducts(ctx, store.CountAdminProductsParams{StoreID: f.StoreID, Status: status, QueryPattern: likePattern(f.Query)})
+	total, err := q.CountAdminProducts(ctx, store.CountAdminProductsParams{StoreID: ids.UUIDPtr(f.StoreID), Status: status, QueryPattern: likePattern(f.Query)})
 	if err != nil {
 		return model.ProductPage{}, 0, err
 	}
@@ -341,8 +341,8 @@ func (s *Service) ListAdmin(ctx context.Context, f model.AdminFilter, after *mod
 	return finishPage(out, size), total, nil
 }
 
-func (s *Service) AdminStats(ctx context.Context, storeID *uuid.UUID) (model.AdminProductStats, error) {
-	rows, err := s.q(ctx).AdminProductStatusCounts(ctx, storeID)
+func (s *Service) AdminStats(ctx context.Context, storeID *ids.StoreID) (model.AdminProductStats, error) {
+	rows, err := s.q(ctx).AdminProductStatusCounts(ctx, ids.UUIDPtr(storeID))
 	if err != nil {
 		return model.AdminProductStats{}, err
 	}
@@ -389,7 +389,7 @@ func (s *Service) ListPublic(ctx context.Context, at time.Time, f model.PublicFi
 	}
 	params := store.ListPublicProductsLatestParams{
 		At: at, CategoryIds: nonNil(f.CategoryIDs), PriceMin: f.PriceMin, PriceMax: f.PriceMax, PriceCurrency: priceCurrency(f),
-		Hashtags: nonNil(names), HashtagAll: f.HashtagAll, StoreIds: nonNil(f.StoreIDs), OnSale: f.OnSale, QueryPattern: likePattern(f.Query),
+		Hashtags: nonNil(names), HashtagAll: f.HashtagAll, StoreIds: ids.UUIDs(nonNil(f.StoreIDs)), OnSale: f.OnSale, QueryPattern: likePattern(f.Query),
 		AfterKey: akey, AfterID: aid, RowLimit: size + 1,
 	}
 	q := s.q(ctx)
@@ -462,7 +462,7 @@ func (s *Service) CountPublic(ctx context.Context, at time.Time, f model.PublicF
 	}
 	n, err := s.q(ctx).CountPublicProducts(ctx, store.CountPublicProductsParams{
 		At: at, CategoryIds: nonNil(f.CategoryIDs), PriceMin: f.PriceMin, PriceMax: f.PriceMax, PriceCurrency: priceCurrency(f),
-		Hashtags: nonNil(names), HashtagAll: f.HashtagAll, StoreIds: nonNil(f.StoreIDs), OnSale: f.OnSale, QueryPattern: likePattern(f.Query),
+		Hashtags: nonNil(names), HashtagAll: f.HashtagAll, StoreIds: ids.UUIDs(nonNil(f.StoreIDs)), OnSale: f.OnSale, QueryPattern: likePattern(f.Query),
 		CountLimit: limit + 1,
 	})
 	if err != nil {
@@ -502,7 +502,7 @@ func (s *Service) PublicFilterOptions(ctx context.Context, at time.Time, f model
 	}
 	rows, err := s.q(ctx).ListPublicFilterOptionRows(ctx, store.ListPublicFilterOptionRowsParams{
 		At: at, CategoryIds: nonNil(f.CategoryIDs), PriceMin: f.PriceMin, PriceMax: f.PriceMax, PriceCurrency: priceCurrency(f),
-		Hashtags: nonNil(names), HashtagAll: f.HashtagAll, StoreIds: nonNil(f.StoreIDs), OnSale: f.OnSale, QueryPattern: likePattern(f.Query),
+		Hashtags: nonNil(names), HashtagAll: f.HashtagAll, StoreIds: ids.UUIDs(nonNil(f.StoreIDs)), OnSale: f.OnSale, QueryPattern: likePattern(f.Query),
 		BuyerCurrency: buyerCurrency,
 	})
 	if err != nil {

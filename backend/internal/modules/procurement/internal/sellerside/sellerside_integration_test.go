@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
 	"uuid"
@@ -938,7 +939,7 @@ func TestOnlyTheAcceptedStoreSeesItsAcceptanceUntilTheOrderIsCancelled(t *testin
 	f.submit(otherInvitedStore, "", f.validQuote())
 	a, err := f.buyerQuotes().Accept(ctx, quote.AcceptInput{BuyerID: f.buyer, RequestID: f.request, ClientRequestID: uuid.NewV7(), ResponseID: mine.ResponseID, ExpectedVersion: 2, ExpectedSellerFacingHash: f.hash, Recipient: recipient()})
 	must(t, err)
-	acceptanceOf := func(store uuid.UUID) (detail, listed *model.SellerAcceptance) {
+	acceptanceOf := func(store ids.StoreID) (detail, listed *model.SellerAcceptance) {
 		d, err := svc.Get(ctx, store, f.publication)
 		must(t, err)
 		page, err := svc.List(ctx, store, 0, "")

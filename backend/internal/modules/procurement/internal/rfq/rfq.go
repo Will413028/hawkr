@@ -153,7 +153,7 @@ func lockRequest(ctx context.Context, q *store.Queries, buyerID ids.BuyerID, req
 	return settle(req, active, hasActive, expected)
 }
 
-func (s Service) checkStores(ctx context.Context, buyerID ids.BuyerID, storeIDs []uuid.UUID) error {
+func (s Service) checkStores(ctx context.Context, buyerID ids.BuyerID, storeIDs []ids.StoreID) error {
 	if s.Blocks == nil || s.Open == nil {
 		return errors.New("rfq：Service.Blocks 與 Service.Open 必填：發布要檢查封鎖與營業中")
 	}

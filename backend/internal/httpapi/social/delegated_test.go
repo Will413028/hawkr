@@ -283,16 +283,16 @@ func (delegatedCards) CurrentStore(context.Context, ids.AccountID) (seller.Store
 	return seller.Store{}, nil
 }
 
-func (delegatedCards) StoreCards(_ context.Context, ids []uuid.UUID) ([]seller.StoreCard, error) {
+func (delegatedCards) StoreCards(_ context.Context, ids []ids.StoreID) ([]seller.StoreCard, error) {
 	name := "shop"
 	out := make([]seller.StoreCard, len(ids))
 	for i, id := range ids {
-		out[i] = seller.StoreCard{StoreID: id, StoreCode: idfixture.Number(id), Name: &name}
+		out[i] = seller.StoreCard{StoreID: id, StoreCode: idfixture.Number(id.UUID()), Name: &name}
 	}
 	return out, nil
 }
 
-func (delegatedCards) StoresBlockingBuyer(context.Context, ids.BuyerID, []uuid.UUID) (map[uuid.UUID]bool, error) {
+func (delegatedCards) StoresBlockingBuyer(context.Context, ids.BuyerID, []ids.StoreID) (map[ids.StoreID]bool, error) {
 	return nil, nil
 }
 

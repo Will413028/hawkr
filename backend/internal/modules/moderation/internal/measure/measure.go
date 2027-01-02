@@ -47,7 +47,7 @@ type Content interface {
 	RegisterViolatingImages(context.Context, contentaction.SampleRegistration) (int, error)
 	MatchContent(context.Context, contentkind.ContentRef, []uuid.UUID) (contentmatch.ContentHit, error)
 	FreezeMatched(context.Context, contentkind.ContentRef, string) (contentkind.EvidenceSnapshotRef, bool, error)
-	SnapshotPrints(context.Context, contentkind.EvidenceSnapshotRef, contentkind.ContentRef, uuid.UUID) ([]contentaction.ImagePrint, error)
+	SnapshotPrints(context.Context, contentkind.EvidenceSnapshotRef, contentkind.ContentRef, ids.StoreID) ([]contentaction.ImagePrint, error)
 }
 
 type Calendar interface {
@@ -94,7 +94,7 @@ type Deps struct {
 }
 
 type StoreClosures interface {
-	LockStoreClosures(context.Context, []uuid.UUID) error
+	LockStoreClosures(context.Context, []ids.StoreID) error
 }
 
 type Service struct {
@@ -155,8 +155,8 @@ func (s *Service) hydrate(ctx context.Context, q *store.Queries, rows []store.Mo
 		idList[i] = row.ID
 		index[row.ID] = i
 	}
-	storeIDs := make([]uuid.UUID, 0, len(rows))
-	seen := make(map[uuid.UUID]bool, len(rows))
+	storeIDs := make([]ids.StoreID, 0, len(rows))
+	seen := make(map[ids.StoreID]bool, len(rows))
 	for _, row := range rows {
 		if row.StoreID != nil && !seen[*row.StoreID] {
 			seen[*row.StoreID] = true

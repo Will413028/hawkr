@@ -11,6 +11,14 @@ sql:
         emit_empty_slices: true
         emit_pointers_for_null_types: true
         overrides:
+          - column: "imageai.quotas.store_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "StoreID"
+          - column: "imageai.usage.store_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "StoreID"
           - db_type: "uuid"
             go_type:
               import: "uuid"

@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -55,9 +56,9 @@ const lockClosedStoreShared = `-- name: LockClosedStoreShared :one
 SELECT store_id FROM payment.closed_stores WHERE store_id = $1::uuid FOR SHARE
 `
 
-func (q *Queries) LockClosedStoreShared(ctx context.Context, storeID uuid.UUID) (uuid.UUID, error) {
+func (q *Queries) LockClosedStoreShared(ctx context.Context, storeID uuid.UUID) (ids.StoreID, error) {
 	row := q.db.QueryRow(ctx, lockClosedStoreShared, storeID)
-	var store_id uuid.UUID
+	var store_id ids.StoreID
 	err := row.Scan(&store_id)
 	return store_id, err
 }
@@ -66,15 +67,15 @@ const lockClosedStores = `-- name: LockClosedStores :many
 SELECT store_id FROM payment.closed_stores WHERE store_id = ANY($1::uuid[]) ORDER BY store_id FOR UPDATE
 `
 
-func (q *Queries) LockClosedStores(ctx context.Context, storeIds []uuid.UUID) ([]uuid.UUID, error) {
+func (q *Queries) LockClosedStores(ctx context.Context, storeIds []uuid.UUID) ([]ids.StoreID, error) {
 	rows, err := q.db.Query(ctx, lockClosedStores, storeIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.StoreID{}
 	for rows.Next() {
-		var store_id uuid.UUID
+		var store_id ids.StoreID
 		if err := rows.Scan(&store_id); err != nil {
 			return nil, err
 		}

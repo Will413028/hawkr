@@ -2,14 +2,14 @@ package seller
 
 import (
 	"context"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type TaxIDStore = model.TaxIDStore
 
-func (m *Module) CurrentStoreExists(ctx context.Context, storeID uuid.UUID) (bool, error) {
+func (m *Module) CurrentStoreExists(ctx context.Context, storeID ids.StoreID) (bool, error) {
 	return m.profile.CurrentStoreExists(ctx, storeID)
 }
 

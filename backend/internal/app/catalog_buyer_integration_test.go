@@ -40,7 +40,7 @@ type catalogBuyerFixture struct {
 	media     *media.Module
 	jobs      *jobs.Client
 	advanced  atomic.Int64
-	storeID   uuid.UUID
+	storeID   ids.StoreID
 	accountID ids.AccountID
 	accts     *identity.Module
 	seq       int
@@ -64,7 +64,7 @@ func newCatalogBuyerFixture(t *testing.T) *catalogBuyerFixture {
 	return f
 }
 
-func (f *catalogBuyerFixture) seedExposableStore() uuid.UUID {
+func (f *catalogBuyerFixture) seedExposableStore() ids.StoreID {
 	f.t.Helper()
 	ctx := context.Background()
 	now := catalogBuyerNow()

@@ -22,7 +22,7 @@ const (
 var errCancellationWithdrawn = errors.New("offboarding: cancellation is no longer wanted")
 
 func (s *Service) EnqueueClosingStores(ctx context.Context) error {
-	var cursor uuid.UUID
+	var cursor ids.StoreID
 	var failures []error
 	for {
 		stores, err := s.d.Seller.ListClosingStores(ctx, cursor, closingBatchSize)
@@ -41,17 +41,17 @@ func (s *Service) EnqueueClosingStores(ctx context.Context) error {
 	}
 }
 
-func (s *Service) enqueueAdvance(ctx context.Context, storeID uuid.UUID) error {
+func (s *Service) enqueueAdvance(ctx context.Context, storeID ids.StoreID) error {
 	args := AdvanceStoreArgs{StoreID: storeID}
 	opts := args.InsertOpts()
 	return s.d.Jobs.Enqueue(ctx, args, &opts)
 }
 
-func (s *Service) ReasonAdded(ctx context.Context, storeID uuid.UUID) error {
+func (s *Service) ReasonAdded(ctx context.Context, storeID ids.StoreID) error {
 	return s.enqueueAdvance(ctx, storeID)
 }
 
-func (s *Service) StoreProgressed(ctx context.Context, storeID uuid.UUID) error {
+func (s *Service) StoreProgressed(ctx context.Context, storeID ids.StoreID) error {
 	closing, err := s.d.Seller.StoreIsClosing(ctx, storeID)
 	if err != nil || !closing {
 		return err
@@ -70,7 +70,7 @@ func (s *Service) BuyerProgressed(ctx context.Context, buyerID ids.BuyerID) erro
 	return s.enqueueCompletion(ctx, profile.AccountID)
 }
 
-func (s *Service) OrderPaid(ctx context.Context, storeID uuid.UUID) error {
+func (s *Service) OrderPaid(ctx context.Context, storeID ids.StoreID) error {
 	closing, err := s.d.Seller.StoreIsClosing(ctx, storeID)
 	if err != nil || !closing {
 		return err
@@ -82,7 +82,7 @@ func (s *Service) OrderPaid(ctx context.Context, storeID uuid.UUID) error {
 	return s.enqueueAdvance(ctx, storeID)
 }
 
-func (s *Service) AdvanceClosingStore(ctx context.Context, storeID uuid.UUID) error {
+func (s *Service) AdvanceClosingStore(ctx context.Context, storeID ids.StoreID) error {
 	st, err := s.d.Seller.Store(ctx, storeID)
 	if apperr.KindOf(err) == apperr.KindNotFound {
 		return nil
@@ -125,7 +125,7 @@ func (s *Service) enqueueCompletion(ctx context.Context, accountID ids.AccountID
 	return s.d.Jobs.Enqueue(ctx, args, &opts)
 }
 
-func (s *Service) cancelUnshipped(ctx context.Context, storeID uuid.UUID) error {
+func (s *Service) cancelUnshipped(ctx context.Context, storeID ids.StoreID) error {
 	cancel, err := s.d.Seller.CancelsUnshippedOrders(ctx, storeID)
 	if err != nil || !cancel {
 		return err
@@ -155,7 +155,7 @@ func (s *Service) cancelUnshipped(ctx context.Context, storeID uuid.UUID) error 
 	}
 }
 
-func (s *Service) cancelOne(ctx context.Context, storeID uuid.UUID, orderID uuid.UUID) error {
+func (s *Service) cancelOne(ctx context.Context, storeID ids.StoreID, orderID uuid.UUID) error {
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		if err := s.d.Seller.LockForDeletion(ctx, storeID); err != nil {
 			return err

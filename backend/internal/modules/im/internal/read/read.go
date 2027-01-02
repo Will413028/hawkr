@@ -20,8 +20,8 @@ import (
 )
 
 type Stores interface {
-	StoresBlockingBuyer(ctx context.Context, buyerID ids.BuyerID, storeIDs []uuid.UUID) (map[uuid.UUID]bool, error)
-	BuyersBlockedByStore(ctx context.Context, storeID uuid.UUID, buyerIDs []ids.BuyerID) (map[ids.BuyerID]bool, error)
+	StoresBlockingBuyer(ctx context.Context, buyerID ids.BuyerID, storeIDs []ids.StoreID) (map[ids.StoreID]bool, error)
+	BuyersBlockedByStore(ctx context.Context, storeID ids.StoreID, buyerIDs []ids.BuyerID) (map[ids.BuyerID]bool, error)
 }
 
 type Deps struct {
@@ -117,7 +117,7 @@ func (s *Service) StoreConversationByBuyer(ctx context.Context, p model.Party, b
 	return conversation(r.ID, r.BuyerID, r.StoreID, r.LastSeq, r.ReadSeq, r.LastMessageAt, r.SenderKind, r.MessageType, r.Content, r.ErasedAt != nil || r.AuthorGone, r.Hidden, r.PeerReadSeq), nil
 }
 
-func conversation(id uuid.UUID, buyerID ids.BuyerID, storeID uuid.UUID, lastSeq, readSeq int64, at time.Time, senderKind, msgType string, content *string, erased, hidden bool, peerReadSeq int64) model.Conversation {
+func conversation(id uuid.UUID, buyerID ids.BuyerID, storeID ids.StoreID, lastSeq, readSeq int64, at time.Time, senderKind, msgType string, content *string, erased, hidden bool, peerReadSeq int64) model.Conversation {
 	return model.Conversation{
 		ID: id, BuyerID: buyerID, StoreID: storeID, LastSeq: lastSeq, Unread: lastSeq - readSeq, LastMessageAt: at,
 		Preview: rows.PreviewOf(senderKind, msgType, content, erased, hidden), PeerReadSeq: peerReadSeq,
@@ -215,7 +215,7 @@ func (s *Service) Presence(ctx context.Context, p model.Party, conversationIDs [
 	}
 	callerKind, callerID := string(model.PartyBuyer), p.BuyerID.UUID()
 	if p.Kind == model.PartyStore {
-		callerKind, callerID = string(model.PartyStore), p.Store.StoreID
+		callerKind, callerID = string(model.PartyStore), p.Store.StoreID.UUID()
 	}
 	rs, err := s.q(ctx).PresenceForParty(ctx, store.PresenceForPartyParams{Kind: callerKind, PartyID: callerID, Ids: conversationIDs})
 	if err != nil {
@@ -232,7 +232,12 @@ func (s *Service) Presence(ctx context.Context, p model.Party, conversationIDs [
 	}
 	var blocked map[uuid.UUID]bool
 	if p.Kind == model.PartyBuyer {
-		blocked, err = s.d.Stores.StoresBlockingBuyer(ctx, p.BuyerID, distinct(rs, func(r store.PresenceForPartyRow) uuid.UUID { return r.StoreID }))
+		var stores map[ids.StoreID]bool
+		stores, err = s.d.Stores.StoresBlockingBuyer(ctx, p.BuyerID, distinct(rs, func(r store.PresenceForPartyRow) ids.StoreID { return r.StoreID }))
+		blocked = make(map[uuid.UUID]bool, len(stores))
+		for id, isBlocked := range stores {
+			blocked[id.UUID()] = isBlocked
+		}
 	} else {
 		var buyers map[ids.BuyerID]bool
 		buyers, err = s.d.Stores.BuyersBlockedByStore(ctx, p.Store.StoreID, distinct(rs, func(r store.PresenceForPartyRow) ids.BuyerID { return r.BuyerID }))
@@ -247,7 +252,7 @@ func (s *Service) Presence(ctx context.Context, p model.Party, conversationIDs [
 	out := make([]model.PresenceState, len(conversationIDs))
 	for i, id := range conversationIDs {
 		r := byID[id]
-		peerID := r.StoreID
+		peerID := r.StoreID.UUID()
 		if p.Kind == model.PartyStore {
 			peerID = r.BuyerID.UUID()
 		}
@@ -292,7 +297,7 @@ func (s *Service) MessageForReport(ctx context.Context, messageID uuid.UUID, rep
 		}
 		m.SenderID = r.BuyerID.UUID()
 		if m.SenderKind == model.PartyStore {
-			m.SenderID = r.StoreID
+			m.SenderID = r.StoreID.UUID()
 		}
 		if !m.Hidden && !m.Erased {
 			if r.Content != nil {

@@ -502,7 +502,7 @@ func TestMyStoreReportsListsOnlyTheStoresOwnReportsPaged(t *testing.T) {
 			t.Fatalf("只能有這家店送出的檢舉：%+v", it.Report)
 		}
 	}
-	none, err := f.module.MyStoreReports(ctx, idfixture.Offset(otherStore, 1000), nil, 50)
+	none, err := f.module.MyStoreReports(ctx, idfixture.OffsetStore(otherStore, 1000), nil, 50)
 	must(t, err)
 	if len(none.Items) != 0 {
 		t.Fatalf("沒送過檢舉的店：%+v", none)

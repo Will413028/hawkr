@@ -8,7 +8,6 @@ import (
 	"sync"
 	"testing"
 	"time"
-	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
@@ -18,23 +17,25 @@ import (
 
 type sanction = sellerfixture.Sanction
 
-func (f *fixture) suspend(t *testing.T, storeID uuid.UUID) sanction {
+func (f *fixture) suspend(t *testing.T, storeID ids.StoreID) sanction {
 	t.Helper()
 	s, err := sellerfixture.SuspendUntil(context.Background(), f.db, f.module, storeID, f.now, nil, "RISK")
 	must(t, err)
 	return s
 }
 
-func (f *fixture) riskSuspend(t *testing.T, storeID uuid.UUID) sanction { return f.suspend(t, storeID) }
+func (f *fixture) riskSuspend(t *testing.T, storeID ids.StoreID) sanction {
+	return f.suspend(t, storeID)
+}
 
-func (f *fixture) violate(t *testing.T, storeID uuid.UUID, endsAt *time.Time) sanction {
+func (f *fixture) violate(t *testing.T, storeID ids.StoreID, endsAt *time.Time) sanction {
 	t.Helper()
 	s, err := sellerfixture.SuspendUntil(context.Background(), f.db, f.module, storeID, f.now, endsAt, "VIOLATION")
 	must(t, err)
 	return s
 }
 
-func (f *fixture) terminate(t *testing.T, storeID uuid.UUID, ground TerminationGround) sanction {
+func (f *fixture) terminate(t *testing.T, storeID ids.StoreID, ground TerminationGround) sanction {
 	t.Helper()
 	s, err := sellerfixture.Terminate(context.Background(), f.db, f.module, storeID, f.now, ground)
 	must(t, err)
@@ -85,7 +86,7 @@ func (f *fixture) tick(d time.Duration) time.Time {
 	return f.now
 }
 
-func (f *fixture) storeRow(t *testing.T, storeID uuid.UUID) Store {
+func (f *fixture) storeRow(t *testing.T, storeID ids.StoreID) Store {
 	t.Helper()
 	s, err := f.module.Store(context.Background(), storeID)
 	must(t, err)
@@ -148,7 +149,7 @@ func (f *fixture) openSuspensions(t *testing.T) int64 {
 	return f.count(t, "SELECT count(*) FROM seller.stores WHERE suspension_id IS NOT NULL")
 }
 
-func (f *fixture) beginDeletion(t *testing.T, accountID ids.AccountID, storeID uuid.UUID) {
+func (f *fixture) beginDeletion(t *testing.T, accountID ids.AccountID, storeID ids.StoreID) {
 	t.Helper()
 	ctx := context.Background()
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
@@ -171,7 +172,7 @@ func (f *fixture) linkedAccountIDs(t *testing.T, s sanction) []ids.AccountID {
 	return slices.Compact(out)
 }
 
-func (f *fixture) insertEndedRisk(t *testing.T, storeID uuid.UUID) {
+func (f *fixture) insertEndedRisk(t *testing.T, storeID ids.StoreID) {
 	t.Helper()
 	ctx := context.Background()
 	endsAt := f.now.Add(-time.Minute)

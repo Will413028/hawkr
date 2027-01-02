@@ -59,7 +59,7 @@ func (f *fixture) objectKey(t *testing.T, assetID uuid.UUID) string {
 
 type storeAssetIDs struct{ logo, cover *uuid.UUID }
 
-func (f *fixture) storeAssets(t *testing.T, storeID uuid.UUID) storeAssetIDs {
+func (f *fixture) storeAssets(t *testing.T, storeID ids.StoreID) storeAssetIDs {
 	t.Helper()
 	var out storeAssetIDs
 	must(t, f.db.Conn(context.Background()).QueryRow(context.Background(),

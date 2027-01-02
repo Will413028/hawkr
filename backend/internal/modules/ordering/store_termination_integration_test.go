@@ -7,6 +7,7 @@ import (
 	"testing"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -16,21 +17,21 @@ func TestTerminatedStoreCancelsPaidUnshippedOrdersAndLeavesShippedOnes(t *testin
 	ctx := context.Background()
 	var voucher uuid.UUID
 	paid := f.paidOrder(t, "term-paid", &voucher, 2)
-	var storeID uuid.UUID
+	var storeID ids.StoreID
 	if err := f.d.Pool().QueryRow(ctx, `SELECT store_id FROM ordering.orders WHERE id = $1`, paid.ID).Scan(&storeID); err != nil {
 		t.Fatal(err)
 	}
 
-	ids, err := f.ordering.ListPaidStoreOrderIDs(ctx, storeID, uuid.UUID{}, 100)
-	if err != nil || len(ids) != 1 || ids[0] != paid.ID {
-		t.Fatalf("ids=%v err=%v", ids, err)
+	idList, err := f.ordering.ListPaidStoreOrderIDs(ctx, storeID, uuid.UUID{}, 100)
+	if err != nil || len(idList) != 1 || idList[0] != paid.ID {
+		t.Fatalf("ids=%v err=%v", idList, err)
 	}
-	cancel := func(store uuid.UUID) error {
+	cancel := func(store ids.StoreID) error {
 		return f.d.InTx(ctx, func(ctx context.Context) error {
 			return f.ordering.CancelTerminatedStoreOrder(ctx, store, paid.ID)
 		})
 	}
-	if err := cancel(idfixture.Offset(storeID, 1)); err != nil {
+	if err := cancel(idfixture.OffsetStore(storeID, 1)); err != nil {
 		t.Fatal(err)
 	}
 	if f.orderStatus(t, paid.No) != string(StatusPaid) {

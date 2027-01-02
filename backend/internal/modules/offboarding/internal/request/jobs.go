@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"time"
-	"uuid"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
@@ -72,7 +71,7 @@ func (CompleteAccountArgs) InsertOpts() river.InsertOpts {
 }
 
 type AdvanceStoreArgs struct {
-	StoreID uuid.UUID `json:"store_id" river:"unique"`
+	StoreID ids.StoreID `json:"store_id" river:"unique"`
 }
 
 func (AdvanceStoreArgs) Kind() string { return "offboarding.advance_closing_store" }

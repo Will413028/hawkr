@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
@@ -91,8 +91,8 @@ func TestStoreCodeLinkIsEmptyWhenTheStoreDoesNotResolve(t *testing.T) {
 
 func TestContentLoadResolvesStoreCodesInOneCall(t *testing.T) {
 	e, _ := Lookup("comment_created")
-	src := &announcementSource{codes: map[uuid.UUID]int64{idfixture.Store(7): 20260001}}
-	mk := func(store uuid.UUID) json.RawMessage {
+	src := &announcementSource{codes: map[ids.StoreID]int64{idfixture.Store(7): 20260001}}
+	mk := func(store ids.StoreID) json.RawMessage {
 		raw, _ := json.Marshal(CommentCreatedParams{StoreID: store, Actor: exampleBuyerParty})
 		return raw
 	}
@@ -143,17 +143,17 @@ func TestDeepLinkGetsTheLocalePrefixCentrally(t *testing.T) {
 
 func TestContentLoadDropsInvalidStoreIDsBeforeTheLookup(t *testing.T) {
 	e, _ := Lookup("comment_created")
-	src := &announcementSource{codes: map[uuid.UUID]int64{idfixture.Store(7): 20260001}}
-	mk := func(store uuid.UUID) json.RawMessage {
+	src := &announcementSource{codes: map[ids.StoreID]int64{idfixture.Store(7): 20260001}}
+	mk := func(store ids.StoreID) json.RawMessage {
 		raw, _ := json.Marshal(CommentCreatedParams{StoreID: store, Actor: exampleBuyerParty})
 		return raw
 	}
-	ld, _, err := e.Load(context.Background(), src, []json.RawMessage{mk(uuid.Nil()), mk(idfixture.Store(7))})
+	ld, _, err := e.Load(context.Background(), src, []json.RawMessage{mk(ids.StoreID{}), mk(idfixture.Store(7))})
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, id := range src.asked {
-		if id == uuid.Nil() {
+		if id.IsZero() {
 			t.Errorf("StoreCodes 收到不合法的店家號碼 %s", id)
 		}
 	}

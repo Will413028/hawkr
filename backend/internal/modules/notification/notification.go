@@ -104,8 +104,8 @@ func newModule(d ports, reg app.Registry) *Module {
 	}
 }
 
-func inboxReader(a *app.Service) func(context.Context, stream.Key, uuid.UUID) (stream.Inbox, error) {
-	return func(ctx context.Context, key stream.Key, storeID uuid.UUID) (stream.Inbox, error) {
+func inboxReader(a *app.Service) func(context.Context, stream.Key, ids.StoreID) (stream.Inbox, error) {
+	return func(ctx context.Context, key stream.Key, storeID ids.StoreID) (stream.Inbox, error) {
 		r := app.Recipient{AccountID: key.AccountID, Audience: key.Audience, StoreID: storeID}
 		unread, err := a.UnreadCount(ctx, r)
 		if err != nil {
@@ -121,7 +121,7 @@ func inboxReader(a *app.Service) func(context.Context, stream.Key, uuid.UUID) (s
 
 type dbSignals struct{ db *db.DB }
 
-func (s dbSignals) InboxChanged(ctx context.Context, accountID ids.AccountID, audience model.Audience, storeID uuid.UUID, hint model.StateHint, itemID uuid.UUID) error {
+func (s dbSignals) InboxChanged(ctx context.Context, accountID ids.AccountID, audience model.Audience, storeID ids.StoreID, hint model.StateHint, itemID uuid.UUID) error {
 	return stream.NotifyInbox(ctx, s.db, stream.Key{AccountID: accountID, Audience: audience}, storeID, hint, itemID)
 }
 
@@ -156,7 +156,7 @@ type InboxSignal = stream.Inbox
 type WatchParams struct {
 	AccountID ids.AccountID
 	Audience  Audience
-	StoreID   uuid.UUID
+	StoreID   ids.StoreID
 }
 
 func (m *Module) Watch(ctx context.Context, p WatchParams) (Watcher, error) {

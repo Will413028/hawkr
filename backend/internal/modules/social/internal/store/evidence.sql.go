@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -55,7 +56,7 @@ type ClaimEvidenceSnapshotsOfAuthorParams struct {
 type ClaimEvidenceSnapshotsOfAuthorRow struct {
 	ID            uuid.UUID
 	Content       []byte
-	StoreID       uuid.UUID
+	StoreID       ids.StoreID
 	AuthorBuyerID uuid.UUID
 }
 
@@ -107,7 +108,7 @@ type ClaimOldEvidenceSnapshotsParams struct {
 type ClaimOldEvidenceSnapshotsRow struct {
 	ID            uuid.UUID
 	Content       []byte
-	StoreID       uuid.UUID
+	StoreID       ids.StoreID
 	AuthorBuyerID uuid.UUID
 }
 
@@ -161,7 +162,7 @@ type InsertEvidenceSnapshotParams struct {
 	CaptureID     uuid.UUID
 	ContentKind   string
 	ContentID     uuid.UUID
-	StoreID       uuid.UUID
+	StoreID       ids.StoreID
 	AuthorKind    string
 	AuthorID      uuid.UUID
 	CapturedAt    time.Time
@@ -264,15 +265,15 @@ type ListEvidenceSnapshotsByIDsRow struct {
 	CaptureID   uuid.UUID
 	ContentKind string
 	ContentID   uuid.UUID
-	StoreID     uuid.UUID
+	StoreID     ids.StoreID
 	AuthorKind  string
 	AuthorID    uuid.UUID
 	CapturedAt  time.Time
 	Content     []byte
 }
 
-func (q *Queries) ListEvidenceSnapshotsByIDs(ctx context.Context, ids []uuid.UUID) ([]ListEvidenceSnapshotsByIDsRow, error) {
-	rows, err := q.db.Query(ctx, listEvidenceSnapshotsByIDs, ids)
+func (q *Queries) ListEvidenceSnapshotsByIDs(ctx context.Context, argIds []uuid.UUID) ([]ListEvidenceSnapshotsByIDsRow, error) {
+	rows, err := q.db.Query(ctx, listEvidenceSnapshotsByIDs, argIds)
 	if err != nil {
 		return nil, err
 	}
@@ -320,7 +321,7 @@ type LockEvidenceSnapshotByHashRow struct {
 	CaptureID   uuid.UUID
 	ContentKind string
 	ContentID   uuid.UUID
-	StoreID     uuid.UUID
+	StoreID     ids.StoreID
 	AuthorKind  string
 	AuthorID    uuid.UUID
 	CapturedAt  time.Time
@@ -433,7 +434,7 @@ WHERE id = $1
 `
 
 type ReadPostForEvidenceRow struct {
-	StoreID      uuid.UUID
+	StoreID      ids.StoreID
 	Body         string
 	ImageAssetID *uuid.UUID
 	AuthoredAt   time.Time

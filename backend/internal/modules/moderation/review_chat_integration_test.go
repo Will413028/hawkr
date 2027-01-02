@@ -27,7 +27,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
-func (f *fixture) reviewBy(t *testing.T, b buyer.Profile, storeID uuid.UUID, rating int, content string, tokens ...string) review.Review {
+func (f *fixture) reviewBy(t *testing.T, b buyer.Profile, storeID ids.StoreID, rating int, content string, tokens ...string) review.Review {
 	t.Helper()
 	ctx := context.Background()
 	completedAt := f.clock().Add(-24 * time.Hour)
@@ -53,7 +53,7 @@ func (f *fixture) buyerProfile(t *testing.T) buyer.Profile {
 	return p
 }
 
-func (f *fixture) seedChat(t *testing.T, buyerID ids.BuyerID, storeID uuid.UUID, n, imageSeq int) (conv uuid.UUID, ids map[int64]uuid.UUID) {
+func (f *fixture) seedChat(t *testing.T, buyerID ids.BuyerID, storeID ids.StoreID, n, imageSeq int) (conv uuid.UUID, ids map[int64]uuid.UUID) {
 	t.Helper()
 	conv = uuid.NewV7()
 	base := f.clock()
@@ -88,7 +88,7 @@ func (f *fixture) seedChat(t *testing.T, buyerID ids.BuyerID, storeID uuid.UUID,
 	return conv, ids
 }
 
-func (f *fixture) openStoreChatCase(t *testing.T, messageID uuid.UUID, reporterStoreID uuid.UUID) Case {
+func (f *fixture) openStoreChatCase(t *testing.T, messageID uuid.UUID, reporterStoreID ids.StoreID) Case {
 	t.Helper()
 	return mustV[SubmitResult](t)(f.module.SubmitReport(context.Background(), SubmitInput{RequestID: new(uuid.New()), ReporterStoreID: reporterStoreID, Target: Target{Kind: TargetChatMessage, ContentID: messageID}, Category: policy.Harassment})).Case
 }
@@ -273,7 +273,7 @@ func TestChatReportFreezesContextWindow(t *testing.T) {
 	}
 	snap := rows[0]
 	c := snap.Content
-	if snap.AuthorKind != "STORE" || snap.AuthorID != storeID || snap.StoreID != storeID || c.Seq != 6 || c.Body != "m6" || c.ConversationID != conv {
+	if snap.AuthorKind != "STORE" || snap.AuthorID != storeID.UUID() || snap.StoreID != storeID || c.Seq != 6 || c.Body != "m6" || c.ConversationID != conv {
 		t.Fatalf("被檢舉的訊息：%+v", c)
 	}
 	var seqs []int64
@@ -496,7 +496,7 @@ func TestBuyerTakedownRacesWithEraseAndSendWithoutDeadlock(t *testing.T) {
 			func() error { _, err := f.decide(t, c, ActionBuyerTakedown, policy.Spam); return err },
 			func() error { return f.im.ErasePartyMessages(context.Background(), im.PartyBuyer, b.UUID()) },
 			func() error {
-				_, err := f.im.Send(context.Background(), im.SendInput{RequestID: uuid.NewV4(), Sender: im.Party{Kind: im.PartyBuyer, BuyerID: b}, CounterpartID: storeID, Type: im.TypeText, Text: "並行送出"})
+				_, err := f.im.Send(context.Background(), im.SendInput{RequestID: uuid.NewV4(), Sender: im.Party{Kind: im.PartyBuyer, BuyerID: b}, CounterpartID: storeID.UUID(), Type: im.TypeText, Text: "並行送出"})
 				return err
 			},
 		}

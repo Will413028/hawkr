@@ -4,15 +4,15 @@ import (
 	"context"
 	"errors"
 	"time"
-	"uuid"
 
 	"github.com/riverqueue/river"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
 type EnsureArgs struct {
-	StoreID uuid.UUID `json:"store_id" river:"unique"`
+	StoreID ids.StoreID `json:"store_id" river:"unique"`
 }
 
 func (EnsureArgs) Kind() string { return "payment.account_ensure" }
@@ -21,15 +21,15 @@ func (EnsureArgs) InsertOpts() river.InsertOpts {
 	return jobs.UniqueByArgs(maxAttempts)
 }
 
-func enqueueEnsure(ctx context.Context, jc jobs.Enqueuer, storeID uuid.UUID) error {
+func enqueueEnsure(ctx context.Context, jc jobs.Enqueuer, storeID ids.StoreID) error {
 	args := EnsureArgs{StoreID: storeID}
 	opts := args.InsertOpts()
 	return jc.Enqueue(ctx, args, &opts)
 }
 
 type ResolveArgs struct {
-	StoreID uuid.UUID `json:"store_id" river:"unique"`
-	Replay  bool      `json:"replay,omitempty" river:"unique"`
+	StoreID ids.StoreID `json:"store_id" river:"unique"`
+	Replay  bool        `json:"replay,omitempty" river:"unique"`
 }
 
 func (ResolveArgs) Kind() string { return "payment.account_resolve" }
@@ -38,20 +38,20 @@ func (ResolveArgs) InsertOpts() river.InsertOpts {
 	return jobs.UniqueByArgs(maxAttempts)
 }
 
-func enqueueResolve(ctx context.Context, jc jobs.Enqueuer, storeID uuid.UUID) error {
+func enqueueResolve(ctx context.Context, jc jobs.Enqueuer, storeID ids.StoreID) error {
 	args := ResolveArgs{StoreID: storeID}
 	opts := args.InsertOpts()
 	return jc.Enqueue(ctx, args, &opts)
 }
 
-func enqueueReplay(ctx context.Context, jc jobs.Enqueuer, storeID uuid.UUID) error {
+func enqueueReplay(ctx context.Context, jc jobs.Enqueuer, storeID ids.StoreID) error {
 	args := ResolveArgs{StoreID: storeID, Replay: true}
 	opts := args.InsertOpts()
 	return jc.Enqueue(ctx, args, &opts)
 }
 
 type SyncArgs struct {
-	StoreID uuid.UUID `json:"store_id" river:"unique"`
+	StoreID ids.StoreID `json:"store_id" river:"unique"`
 }
 
 func (SyncArgs) Kind() string { return "payment.account_sync" }
@@ -60,7 +60,7 @@ func (SyncArgs) InsertOpts() river.InsertOpts {
 	return jobs.UniqueByArgs(maxAttempts)
 }
 
-func enqueueSync(ctx context.Context, jc jobs.Enqueuer, storeID uuid.UUID) error {
+func enqueueSync(ctx context.Context, jc jobs.Enqueuer, storeID ids.StoreID) error {
 	args := SyncArgs{StoreID: storeID}
 	opts := args.InsertOpts()
 	return jc.Enqueue(ctx, args, &opts)
@@ -166,7 +166,7 @@ func (s *Service) PeriodicJobs() []*river.PeriodicJob {
 }
 
 type PurgeArgs struct {
-	StoreID uuid.UUID `json:"store_id" river:"unique"`
+	StoreID ids.StoreID `json:"store_id" river:"unique"`
 }
 
 func (PurgeArgs) Kind() string { return "payment.account_purge" }
@@ -175,7 +175,7 @@ func (PurgeArgs) InsertOpts() river.InsertOpts {
 	return jobs.UniqueByArgs(maxAttempts)
 }
 
-func enqueuePurge(ctx context.Context, jc jobs.Enqueuer, storeID uuid.UUID) error {
+func enqueuePurge(ctx context.Context, jc jobs.Enqueuer, storeID ids.StoreID) error {
 	args := PurgeArgs{StoreID: storeID}
 	opts := args.InsertOpts()
 	return jc.Enqueue(ctx, args, &opts)
@@ -197,10 +197,10 @@ func (s *Service) Sweep(ctx context.Context) (synced, ensured int, err error) {
 	if p == nil {
 		return 0, 0, s.sweepPurge(ctx)
 	}
-	queueSync := func(id uuid.UUID) error {
+	queueSync := func(id ids.StoreID) error {
 		return s.d.DB.InTx(ctx, func(ctx context.Context) error { return enqueueSync(ctx, s.d.Jobs, id) })
 	}
-	var after uuid.UUID
+	var after ids.StoreID
 	for {
 		ids, err := s.pollable(ctx, after)
 		if err != nil {
@@ -240,7 +240,7 @@ func (s *Service) Sweep(ctx context.Context) (synced, ensured int, err error) {
 	if err := s.sweepUnresolved(ctx); err != nil {
 		return synced, ensured, err
 	}
-	after = uuid.Nil()
+	after = ids.StoreID{}
 	for {
 		ids, err := s.stale(ctx, after)
 		if err != nil {
@@ -274,8 +274,8 @@ func (s *Service) sweepPurge(ctx context.Context) error {
 	return s.enqueueAll(ctx, s.purgePending, enqueuePurge)
 }
 
-func (s *Service) enqueueAll(ctx context.Context, list func(ctx context.Context, after uuid.UUID) ([]uuid.UUID, error), enqueue func(context.Context, jobs.Enqueuer, uuid.UUID) error) error {
-	var after uuid.UUID
+func (s *Service) enqueueAll(ctx context.Context, list func(ctx context.Context, after ids.StoreID) ([]ids.StoreID, error), enqueue func(context.Context, jobs.Enqueuer, ids.StoreID) error) error {
+	var after ids.StoreID
 	for {
 		ids, err := list(ctx, after)
 		if err != nil {

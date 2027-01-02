@@ -9,6 +9,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/text"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func (m *Module) DelegationAuditLogs(ctx context.Context, f model.AuditLogFilter, p model.DelegationPaging) (model.AuditLogPage, error) {
@@ -22,7 +23,7 @@ func (m *Module) DelegationAuditLogs(ctx context.Context, f model.AuditLogFilter
 	switch {
 	case f.AdminID != nil && *f.AdminID == uuid.Nil():
 		return model.AuditLogPage{}, model.Deny(model.DenialInvalidCommand, text.DelegationAdminActorIdInvalid())
-	case f.StoreID != nil && *f.StoreID == uuid.Nil():
+	case f.StoreID != nil && f.StoreID.IsZero():
 		return model.AuditLogPage{}, model.Deny(model.DenialInvalidCommand, text.DelegationAdminStoreIdInvalid())
 	case f.Action != "" && !f.Action.Known():
 		return model.AuditLogPage{}, model.DenyDeveloper(model.DenialInvalidCommand, "action filter is invalid")
@@ -39,7 +40,7 @@ func (m *Module) DelegationAuditLogs(ctx context.Context, f model.AuditLogFilter
 		return model.AuditLogPage{}, err
 	}
 	rows, err := q.ListDelegationAuditLogs(ctx, store.ListDelegationAuditLogsParams{
-		SessionID: f.SessionID, ActorAdminID: f.AdminID, TargetStoreID: f.StoreID, Action: string(f.Action),
+		SessionID: f.SessionID, ActorAdminID: f.AdminID, TargetStoreID: ids.UUIDPtr(f.StoreID), Action: string(f.Action),
 		ResourceType: string(f.ResourceType), Result: string(f.Result), DateFrom: f.From, DateTo: f.To, ReadActions: model.ReadAuditActions(),
 		AfterCreatedAt: afterTime(p.After), AfterID: afterUUID(p.After),
 		RowLimit: p.Limit(),
@@ -51,7 +52,7 @@ func (m *Module) DelegationAuditLogs(ctx context.Context, f model.AuditLogFilter
 		return model.PageKey{CreatedAt: r.DelegationAdminOperationAuditLog.CreatedAt, ID: r.DelegationAdminOperationAuditLog.ID.String()}
 	})
 	total, err := q.CountDelegationAuditLogs(ctx, store.CountDelegationAuditLogsParams{
-		SessionID: f.SessionID, ActorAdminID: f.AdminID, TargetStoreID: f.StoreID, Action: string(f.Action),
+		SessionID: f.SessionID, ActorAdminID: f.AdminID, TargetStoreID: ids.UUIDPtr(f.StoreID), Action: string(f.Action),
 		ResourceType: string(f.ResourceType), Result: string(f.Result), DateFrom: f.From, DateTo: f.To, ReadActions: model.ReadAuditActions(),
 	})
 	if err != nil {

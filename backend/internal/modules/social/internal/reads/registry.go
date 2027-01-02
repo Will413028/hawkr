@@ -7,6 +7,7 @@ import (
 	. "github.com/go-jet/jet/v2/postgres"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/visibility"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type Entry struct {
@@ -23,7 +24,7 @@ var (
 	sampleNow   = time.Date(2026, 10, 23, 12, 0, 0, 0, time.UTC)
 	sampleID    = uuid.UUID{0x01, 0x8f, 0, 0, 0, 0, 0x70, 0, 0x80, 0, 0, 0, 0, 0, 0, 0x01}
 	sampleID2   = uuid.UUID{0x01, 0x8f, 0, 0, 0, 0, 0x70, 0, 0x80, 0, 0, 0, 0, 0, 0, 0x02}
-	sampleStore = uuid.UUID{0x01, 0x8f, 0, 0, 0, 0, 0x70, 0, 0x80, 0, 0, 0, 0, 0, 0, 0x07}
+	sampleStore = ids.MustParse[ids.StoreID]("018f0000-0000-7000-8000-000000000007")
 	sampleID3   = uuid.UUID{0x01, 0x8f, 0, 0, 0, 0, 0x70, 0, 0x80, 0, 0, 0, 0, 0, 0, 0x03}
 	samplePost  = PostPage{AfterPublished: sampleNow, AfterID: sampleID, Limit: 51}
 	sampleCmt   = CommentPage{AfterCreated: sampleNow, AfterID: sampleID, Limit: 51}

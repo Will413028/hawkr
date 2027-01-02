@@ -138,7 +138,7 @@ type PresenceForPartyParams struct {
 type PresenceForPartyRow struct {
 	ID               uuid.UUID
 	BuyerID          ids.BuyerID
-	StoreID          uuid.UUID
+	StoreID          ids.StoreID
 	PeerInactive     bool
 	BuyerBlocksStore bool
 	PeerOnline       bool

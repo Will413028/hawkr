@@ -4,9 +4,9 @@ import (
 	"encoding/json"
 	"log/slog"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type PaymentAccountStatus string
@@ -48,7 +48,7 @@ const (
 func EmbeddedRuntimeValues() []EmbeddedRuntime { return []EmbeddedRuntime{RuntimeStripeConnectJS} }
 
 type PaymentAccount struct {
-	StoreID  uuid.UUID
+	StoreID  ids.StoreID
 	Provider string
 
 	ExternalAccountID     *string
@@ -97,7 +97,7 @@ func (StripeEmbeddedSession) onboardingSession() {}
 
 type PayoutAccountChanged struct {
 	OccurredAt           time.Time
-	StoreID              uuid.UUID
+	StoreID              ids.StoreID
 	Provider             string
 	TransfersActive      bool
 	BankFingerprints     []string
@@ -114,7 +114,7 @@ const (
 
 type PayoutDeadlineApproaching struct {
 	OccurredAt time.Time
-	StoreID    uuid.UUID
+	StoreID    ids.StoreID
 	Deadline   time.Time
 	Tier       DeadlineTier
 }

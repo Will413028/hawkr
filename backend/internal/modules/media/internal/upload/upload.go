@@ -163,14 +163,14 @@ func (s *Service) referenced(ctx context.Context, uploader model.Uploader, token
 }
 
 func checkUploader(ctx context.Context, u model.Uploader) error {
-	if (!u.AccountID.IsZero()) == (u.AdminID != uuid.Nil()) || u.Store != uuid.Nil() && u.AdminID == uuid.Nil() {
+	if (!u.AccountID.IsZero()) == (u.AdminID != uuid.Nil()) || !u.Store.IsZero() && u.AdminID == uuid.Nil() {
 		return apperr.ForUser(apperr.KindInvalidInput, text.MediaUploaderInvalid(loc(ctx))).On("uploader")
 	}
 	return nil
 }
 
-func delegatedStore(u model.Uploader) *uuid.UUID {
-	if u.Store == uuid.Nil() {
+func delegatedStore(u model.Uploader) *ids.StoreID {
+	if u.Store.IsZero() {
 		return nil
 	}
 	return &u.Store
@@ -204,9 +204,9 @@ func adminOf(row store.MediaStagedUpload) uuid.UUID {
 	return *row.UploaderAdminID
 }
 
-func storeOf(row store.MediaStagedUpload) uuid.UUID {
+func storeOf(row store.MediaStagedUpload) ids.StoreID {
 	if row.DelegatedStoreID == nil {
-		return uuid.Nil()
+		return ids.StoreID{}
 	}
 	return *row.DelegatedStoreID
 }
@@ -253,7 +253,7 @@ func (s *Service) Begin(ctx context.Context, uploader model.Uploader, in BeginIn
 	}
 	expiresAt := now.Add(model.UploadTTL)
 	err = s.q(ctx).InsertUpload(ctx, store.InsertUploadParams{
-		ID: id, TokenHash: hashToken(token), UploaderAccountID: uploaderAccount(uploader), UploaderAdminID: uploaderAdmin(uploader), DelegatedStoreID: delegatedStore(uploader),
+		ID: id, TokenHash: hashToken(token), UploaderAccountID: uploaderAccount(uploader), UploaderAdminID: uploaderAdmin(uploader), DelegatedStoreID: ids.UUIDPtr(delegatedStore(uploader)),
 		Visibility: string(model.VisibilityPublic), DeclaredSize: in.Size, DeclaredContentType: in.ContentType, DeclaredMd5: &in.MD5,
 		TmpKey: &tmpKey, ExpiresAt: expiresAt, Now: now,
 	})

@@ -205,7 +205,7 @@ WHERE m.store_id IS NOT NULL AND (m.source_authority_order_id = $1 OR EXISTS (
 
 type AuthorityOrderMeasureTargetsRow struct {
 	AccountID ids.AccountID
-	StoreID   *uuid.UUID
+	StoreID   *ids.StoreID
 }
 
 func (q *Queries) AuthorityOrderMeasureTargets(ctx context.Context, orderID *uuid.UUID) ([]AuthorityOrderMeasureTargetsRow, error) {
@@ -269,7 +269,7 @@ type AuthorityOrderTargetsRow struct {
 	OrderID                 uuid.UUID
 	Position                int16
 	AccountID               ids.AccountID
-	StoreID                 *uuid.UUID
+	StoreID                 *ids.StoreID
 	ProductIds              []uuid.UUID
 	Notice                  *string
 	NotifiedAt              *time.Time
@@ -368,7 +368,7 @@ ORDER BY t.order_id, t.position, s.created_at, s.store_id
 type AuthorityTargetStoresRow struct {
 	OrderID              uuid.UUID
 	Position             int16
-	StoreID              uuid.UUID
+	StoreID              ids.StoreID
 	StoreName            *string
 	PiiPurgedAt          *time.Time
 	PurgedAtRegistration bool
@@ -685,7 +685,7 @@ type InsertAuthorityOrderTargetParams struct {
 	OrderID    uuid.UUID
 	Position   int16
 	AccountID  ids.AccountID
-	StoreID    *uuid.UUID
+	StoreID    *ids.StoreID
 	ProductIds []uuid.UUID
 }
 
@@ -789,7 +789,7 @@ ORDER BY o.id
 type OrdersNamingMeasureTargetParams struct {
 	OrderIds  []uuid.UUID
 	AccountID ids.AccountID
-	StoreID   *uuid.UUID
+	StoreID   *ids.StoreID
 }
 
 type OrdersNamingMeasureTargetRow struct {

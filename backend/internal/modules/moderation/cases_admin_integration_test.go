@@ -101,7 +101,7 @@ func (f *fixture) reporterOutcome(t *testing.T, reporter ids.BuyerID, reportID u
 
 type markedCase struct {
 	Case
-	storeID  uuid.UUID
+	storeID  ids.StoreID
 	reporter ids.BuyerID
 	report   uuid.UUID
 }
@@ -116,7 +116,7 @@ func (f *fixture) markedCase(t *testing.T) markedCase {
 	return markedCase{Case: f.caseNow(t, r.Case.ID), storeID: storeID, reporter: reporter, report: r.Report.ID}
 }
 
-func (f *fixture) supplementAs(t *testing.T, reporter ids.BuyerID, storeID uuid.UUID, description string) (SubmitResult, error) {
+func (f *fixture) supplementAs(t *testing.T, reporter ids.BuyerID, storeID ids.StoreID, description string) (SubmitResult, error) {
 	t.Helper()
 	return f.module.SubmitReport(context.Background(), SubmitInput{
 		RequestID: new(uuid.New()), ReporterBuyerID: reporter, Target: storeTarget(storeID), Category: policy.Fraud, Description: description,
@@ -185,7 +185,7 @@ func TestOnlyANewInsufficientMarkPublishesAtOnce(t *testing.T) {
 	d = f.mustMark(t, d.Case, c.report, MarkInsufficient)
 	f.mustMark(t, d.Case, c.report, MarkInsufficient)
 	got := marked.all()
-	if len(got) != 1 || got[0].ReportID != c.report || got[0].SubmissionSeq != 0 || got[0].ReporterBuyerID != c.reporter || got[0].ReporterStoreID != uuid.Nil() || !got[0].OccurredAt.Equal(f.clock()) {
+	if len(got) != 1 || got[0].ReportID != c.report || got[0].SubmissionSeq != 0 || got[0].ReporterBuyerID != c.reporter || !got[0].ReporterStoreID.IsZero() || !got[0].OccurredAt.Equal(f.clock()) {
 		t.Fatalf("標記內容不足立即發一次，重送不發：%+v", got)
 	}
 	f.mustMark(t, d.Case, c.report, "")
@@ -383,7 +383,7 @@ func TestCaseNotesAreAppendOnlyAndDoNotBumpTheCase(t *testing.T) {
 func TestCaseListPagesByDeadlineAndByOpeningWithoutGapsOrRepeats(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
-	var stores []uuid.UUID
+	var stores []ids.StoreID
 	want := map[uuid.UUID]Case{}
 	for i := range 7 {
 		if i%3 != 0 {

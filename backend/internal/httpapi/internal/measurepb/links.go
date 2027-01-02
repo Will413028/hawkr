@@ -8,6 +8,7 @@ import (
 
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1"
 	modsharedpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -32,7 +33,7 @@ type EvidenceKey struct {
 
 type EvidenceLink struct {
 	PostID   uuid.UUID
-	StoreID  uuid.UUID
+	StoreID  ids.StoreID
 	ThreadID uuid.UUID
 }
 

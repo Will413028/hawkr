@@ -31,7 +31,7 @@ type Reports interface {
 	CountsTowardReportLimit(ctx context.Context, in moderation.SubmitInput) (bool, error)
 	MyReport(ctx context.Context, buyerID ids.BuyerID, id uuid.UUID) (moderation.MyReport, error)
 	MyReports(ctx context.Context, buyerID ids.BuyerID, after *moderation.ReportCursor, size int32) (moderation.ReportPage, error)
-	MyStoreReports(ctx context.Context, storeID uuid.UUID, after *moderation.ReportCursor, size int32) (moderation.ReportPage, error)
+	MyStoreReports(ctx context.Context, storeID ids.StoreID, after *moderation.ReportCursor, size int32) (moderation.ReportPage, error)
 }
 
 type quota struct {
@@ -81,7 +81,7 @@ func target(t *pb.ReportTarget) (moderation.Target, error) {
 		id, err := rpc.ParseEntityID[ids.BuyerID]("target.id", t.GetId())
 		return moderation.Target{Kind: kind, BuyerID: id}, err
 	case moderation.TargetStore:
-		id, err := rpc.ParseID("target.id", t.GetId())
+		id, err := rpc.ParseEntityID[ids.StoreID]("target.id", t.GetId())
 		return moderation.Target{Kind: kind, StoreID: id}, err
 	case moderation.TargetPost, moderation.TargetComment, moderation.TargetForumEntry, moderation.TargetReview, moderation.TargetChatMessage, moderation.TargetReviewReply, moderation.TargetProduct:
 	}

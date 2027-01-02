@@ -4,11 +4,11 @@ import (
 	"slices"
 	"strings"
 	"time"
-	"uuid"
 
 	"fmt"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 const MaxBatchSize = 100
@@ -21,7 +21,7 @@ func BatchIDs[I comparable](ids []I) error {
 }
 
 type ExposableStore struct {
-	StoreID     uuid.UUID
+	StoreID     ids.StoreID
 	PublishedAt time.Time
 }
 
@@ -101,7 +101,7 @@ func met(r Requirement, s Store) bool {
 }
 
 type StoreFacts struct {
-	StoreID      uuid.UUID
+	StoreID      ids.StoreID
 	Currency     string
 	Exists       bool
 	Closed       bool
@@ -128,10 +128,10 @@ func PublicStoreUpdateTime(createdAt time.Time, publicUpdatedAt *time.Time) time
 
 type PublicStoreCursor struct {
 	CreatedAt time.Time
-	StoreID   uuid.UUID
+	StoreID   ids.StoreID
 }
 
-func (c PublicStoreCursor) Valid() bool { return c.StoreID != uuid.Nil() && !c.CreatedAt.IsZero() }
+func (c PublicStoreCursor) Valid() bool { return !c.StoreID.IsZero() && !c.CreatedAt.IsZero() }
 
 type ListPublicStoresInput struct {
 	PageSize int32

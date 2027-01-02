@@ -9,7 +9,7 @@ import (
 	"context"
 	"time"
 
-	"uuid"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 const lockPayoutCapability = `-- name: LockPayoutCapability :one
@@ -19,7 +19,7 @@ WHERE store_id = $1
 FOR UPDATE
 `
 
-func (q *Queries) LockPayoutCapability(ctx context.Context, storeID uuid.UUID) (bool, error) {
+func (q *Queries) LockPayoutCapability(ctx context.Context, storeID ids.StoreID) (bool, error) {
 	row := q.db.QueryRow(ctx, lockPayoutCapability, storeID)
 	var transfers_active bool
 	err := row.Scan(&transfers_active)
@@ -36,7 +36,7 @@ SET provider = EXCLUDED.provider,
 `
 
 type UpsertPayoutCapabilityParams struct {
-	StoreID         uuid.UUID
+	StoreID         ids.StoreID
 	Provider        string
 	TransfersActive bool
 	Now             time.Time

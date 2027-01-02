@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/kyc"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
@@ -38,7 +39,7 @@ func TestRehashCursorComesFromTheAttemptThatCommitted(t *testing.T) {
 		migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()},
 	))
 	now := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
-	var storeIDs []uuid.UUID
+	var storeIDs []ids.StoreID
 	for range 2 {
 		account, err := sellerfixture.NewAccount(ctx, d, now)
 		if err != nil {

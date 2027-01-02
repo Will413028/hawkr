@@ -8,7 +8,6 @@ import (
 	"slices"
 	"testing"
 	"time"
-	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
@@ -19,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
@@ -28,7 +28,7 @@ type dashSources struct {
 	salesErr        error
 	salesHangs      bool
 	salesWindow     []SalesWindow
-	salesStore      uuid.UUID
+	salesStore      ids.StoreID
 	counts          OrderStatusCounts
 	countsErr       error
 	countsHangs     bool
@@ -36,7 +36,7 @@ type dashSources struct {
 	followersErr    error
 	followersHangs  bool
 	followerWindows []buyer.TimeWindow
-	followerStore   uuid.UUID
+	followerStore   ids.StoreID
 	followerCalls   int
 	viewsCurrent    int64
 	viewsPrev       int64
@@ -50,7 +50,7 @@ func hang(ctx context.Context) error {
 	return ctx.Err()
 }
 
-func (f *dashSources) SalesStats(ctx context.Context, storeID uuid.UUID, windows []SalesWindow) ([]SalesStats, error) {
+func (f *dashSources) SalesStats(ctx context.Context, storeID ids.StoreID, windows []SalesWindow) ([]SalesStats, error) {
 	f.salesStore, f.salesWindow = storeID, windows
 	if f.salesHangs {
 		return nil, hang(ctx)
@@ -58,14 +58,14 @@ func (f *dashSources) SalesStats(ctx context.Context, storeID uuid.UUID, windows
 	return f.sales, f.salesErr
 }
 
-func (f *dashSources) StatusCounts(ctx context.Context, _ uuid.UUID) (OrderStatusCounts, error) {
+func (f *dashSources) StatusCounts(ctx context.Context, _ ids.StoreID) (OrderStatusCounts, error) {
 	if f.countsHangs {
 		return OrderStatusCounts{}, hang(ctx)
 	}
 	return f.counts, f.countsErr
 }
 
-func (f *dashSources) SubscriberStats(ctx context.Context, storeID uuid.UUID, windows []buyer.TimeWindow) (buyer.SubscriberStats, error) {
+func (f *dashSources) SubscriberStats(ctx context.Context, storeID ids.StoreID, windows []buyer.TimeWindow) (buyer.SubscriberStats, error) {
 	f.followerCalls++
 	f.followerStore, f.followerWindows = storeID, windows
 	if f.followersHangs {
@@ -74,7 +74,7 @@ func (f *dashSources) SubscriberStats(ctx context.Context, storeID uuid.UUID, wi
 	return f.followers, f.followersErr
 }
 
-func (f *dashSources) ProductViewsBetween(ctx context.Context, _ uuid.UUID, start, end time.Time) (int64, error) {
+func (f *dashSources) ProductViewsBetween(ctx context.Context, _ ids.StoreID, start, end time.Time) (int64, error) {
 	f.viewRanges = append(f.viewRanges, [2]time.Time{start, end})
 	if f.viewsHangs {
 		return 0, hang(ctx)
@@ -289,7 +289,7 @@ func TestGetMyDashboardWithoutAStoreInTheContextIsAnInternalError(t *testing.T) 
 	if err == nil || apperr.KindOf(err) != apperr.KindInternal {
 		t.Fatalf("err=%v", err)
 	}
-	if src.salesStore != uuid.Nil() || len(src.viewRanges) != 0 || src.followerCalls != 0 {
+	if !src.salesStore.IsZero() || len(src.viewRanges) != 0 || src.followerCalls != 0 {
 		t.Fatal("沒有店家卻讀了來源")
 	}
 }

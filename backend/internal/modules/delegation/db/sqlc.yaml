@@ -15,10 +15,26 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AccountID"
+          - column: "delegation.admin_operation_audit_logs.target_store_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "StoreID"
           - column: "delegation.delegated_operation_sessions.target_seller_account_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AccountID"
+          - column: "delegation.delegated_operation_sessions.target_store_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "StoreID"
+          - column: "delegation.delegation_authorization_audit_logs.target_store_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "StoreID"
+          - column: "delegation.seller_delegation_authorizations.target_store_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "StoreID"
           - db_type: "uuid"
             go_type:
               import: "uuid"

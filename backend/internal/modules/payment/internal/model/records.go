@@ -4,6 +4,8 @@ import (
 	"time"
 
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 const (
@@ -64,7 +66,7 @@ type BlockedSettlement struct {
 	PaymentOrderID uuid.UUID
 	PaymentID      uuid.UUID
 	OrderNo        string
-	StoreID        uuid.UUID
+	StoreID        ids.StoreID
 	Reason         SettleBlockedReason
 	BlockedAt      time.Time
 
@@ -168,7 +170,7 @@ type DisputeFilter struct {
 type DisputeOrder struct {
 	PaymentOrderID uuid.UUID
 	OrderNo        string
-	StoreID        uuid.UUID
+	StoreID        ids.StoreID
 	OrderAmount    int64
 	Currency       string
 	Allocated      bool

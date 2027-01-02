@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/imageai"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -45,7 +46,7 @@ type fakeAdmin struct {
 	}
 	listed   []*imageai.StyleCategory
 	quotaIn  []imageai.UpdateQuotaInput
-	quotaDel []uuid.UUID
+	quotaDel []ids.StoreID
 	quotaVer []int64
 }
 
@@ -86,7 +87,7 @@ func (m *fakeAdmin) DeleteStyle(_ context.Context, a imageai.Actor, id uuid.UUID
 	return nil
 }
 
-func (m *fakeAdmin) GetQuota(context.Context, uuid.UUID) (imageai.AdminQuota, error) {
+func (m *fakeAdmin) GetQuota(context.Context, ids.StoreID) (imageai.AdminQuota, error) {
 	return m.quota, nil
 }
 
@@ -95,7 +96,7 @@ func (m *fakeAdmin) UpdateQuota(_ context.Context, in imageai.UpdateQuotaInput) 
 	return m.quota, nil
 }
 
-func (m *fakeAdmin) DeleteQuota(_ context.Context, _ imageai.Actor, id uuid.UUID, version int64) error {
+func (m *fakeAdmin) DeleteQuota(_ context.Context, _ imageai.Actor, id ids.StoreID, version int64) error {
 	m.quotaDel = append(m.quotaDel, id)
 	m.quotaVer = append(m.quotaVer, version)
 	return nil

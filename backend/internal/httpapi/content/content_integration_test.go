@@ -13,7 +13,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/api/annotations"
@@ -58,6 +57,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
 
@@ -617,10 +617,10 @@ func TestTraceIDAndRequestLimit(t *testing.T) {
 
 type noDashboardOrders struct{}
 
-func (noDashboardOrders) SalesStats(context.Context, uuid.UUID, []httpseller.SalesWindow) ([]httpseller.SalesStats, error) {
+func (noDashboardOrders) SalesStats(context.Context, ids.StoreID, []httpseller.SalesWindow) ([]httpseller.SalesStats, error) {
 	return nil, errors.New("not used")
 }
 
-func (noDashboardOrders) StatusCounts(context.Context, uuid.UUID) (httpseller.OrderStatusCounts, error) {
+func (noDashboardOrders) StatusCounts(context.Context, ids.StoreID) (httpseller.OrderStatusCounts, error) {
 	return httpseller.OrderStatusCounts{}, errors.New("not used")
 }

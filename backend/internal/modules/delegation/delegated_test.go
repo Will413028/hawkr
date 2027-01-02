@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -39,7 +40,7 @@ type fixedSeller struct {
 	err   error
 }
 
-func (s fixedSeller) Store(context.Context, uuid.UUID) (seller.Store, error) { return s.store, s.err }
+func (s fixedSeller) Store(context.Context, ids.StoreID) (seller.Store, error) { return s.store, s.err }
 
 func storeIn(status seller.Status) seller.Store {
 	var st seller.Store
@@ -355,8 +356,8 @@ func TestStoreTriggersCancelSchedulesBeforeTouchingSessions(t *testing.T) {
 			return m.OnStoreClosing(t.Context(), seller.StoreClosing{StoreID: idfixture.Store(5)})
 		},
 	} {
-		var got uuid.UUID
-		m := &Module{logger: slog.New(slog.DiscardHandler), cancelStoreSchedules: func(_ context.Context, id uuid.UUID) error { got = id; return boom }}
+		var got ids.StoreID
+		m := &Module{logger: slog.New(slog.DiscardHandler), cancelStoreSchedules: func(_ context.Context, id ids.StoreID) error { got = id; return boom }}
 		if err := trigger(m); !errors.Is(err, boom) || got != idfixture.Store(5) {
 			t.Errorf("%s：err=%v 取消的店家=%s，預期取消先執行並回傳它的錯誤", name, err, got)
 		}

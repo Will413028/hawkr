@@ -107,7 +107,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 		t.Fatal(err)
 	}
 	chatMessage, err := imModule.Send(ctx, im.SendInput{
-		Sender: im.Party{Kind: im.PartyBuyer, BuyerID: buyerProfile.BuyerID}, CounterpartID: store.StoreID,
+		Sender: im.Party{Kind: im.PartyBuyer, BuyerID: buyerProfile.BuyerID}, CounterpartID: store.StoreID.UUID(),
 		Type: im.TypeText, Text: "鎖順序測試訊息", RequestID: uuid.NewV4(),
 	})
 	if err != nil {

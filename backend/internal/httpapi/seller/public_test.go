@@ -42,11 +42,11 @@ type fakePublic struct {
 	storeErr error
 	byCode   int64
 	cards    []model.StoreCard
-	cardIDs  []uuid.UUID
+	cardIDs  []ids.StoreID
 	viewed   []uuid.UUID
 	viewers  []modcatalog.ProductViewer
 	viewErr  error
-	current  uuid.UUID
+	current  ids.StoreID
 	ownerErr error
 }
 
@@ -60,7 +60,7 @@ func (f *fakePublic) ListPublicStores(_ context.Context, in model.ListPublicStor
 	return f.list, f.listErr
 }
 
-func (f *fakePublic) StoreCards(_ context.Context, ids []uuid.UUID) ([]model.StoreCard, error) {
+func (f *fakePublic) StoreCards(_ context.Context, ids []ids.StoreID) ([]model.StoreCard, error) {
 	f.cardIDs = ids
 	return f.cards, nil
 }
@@ -73,7 +73,7 @@ func (f *fakePublic) CurrentStore(context.Context, ids.AccountID) (model.Store, 
 	if f.ownerErr != nil {
 		return model.Store{}, f.ownerErr
 	}
-	if f.current == uuid.Nil() {
+	if f.current.IsZero() {
 		return model.Store{}, apperr.DeveloperOnly(apperr.KindNotFound, "no store")
 	}
 	return model.Store{StoreID: f.current}, nil
@@ -86,20 +86,20 @@ func (f *fakePublic) RecordProductView(_ context.Context, id uuid.UUID, v modcat
 }
 
 type fakeFollowerCounts struct {
-	counts map[uuid.UUID]int64
+	counts map[ids.StoreID]int64
 	err    error
 }
 
-func (f fakeFollowerCounts) SubscriberCounts(context.Context, []uuid.UUID) (map[uuid.UUID]int64, error) {
+func (f fakeFollowerCounts) SubscriberCounts(context.Context, []ids.StoreID) (map[ids.StoreID]int64, error) {
 	return f.counts, f.err
 }
 
 type fakeRatings struct {
-	stats map[uuid.UUID]RatingStats
+	stats map[ids.StoreID]RatingStats
 	err   error
 }
 
-func (f fakeRatings) StoreRatingStats(context.Context, []uuid.UUID) (map[uuid.UUID]RatingStats, error) {
+func (f fakeRatings) StoreRatingStats(context.Context, []ids.StoreID) (map[ids.StoreID]RatingStats, error) {
 	return f.stats, f.err
 }
 
@@ -137,7 +137,7 @@ func getStore(t *testing.T, h *Public, code string) (*pb.GetStoreResponse, error
 
 func TestGetStoreReadsByStoreCodeAndExposesOnlyThePublicFields(t *testing.T) {
 	m := &fakePublic{store: publicStore()}
-	h := newPublic(t, m, fakeFollowerCounts{counts: map[uuid.UUID]int64{idfixture.Store(11): 5}}, fakeRatings{stats: map[uuid.UUID]RatingStats{idfixture.Store(11): {Count: 3, Average: 4.5}}})
+	h := newPublic(t, m, fakeFollowerCounts{counts: map[ids.StoreID]int64{idfixture.Store(11): 5}}, fakeRatings{stats: map[ids.StoreID]RatingStats{idfixture.Store(11): {Count: 3, Average: 4.5}}})
 	got, err := getStore(t, h, "2600000001")
 	if err != nil {
 		t.Fatal(err)
@@ -174,19 +174,19 @@ func TestGetStoreStatsDistinguishAFailedReadFromZero(t *testing.T) {
 		wantFollowersSet, wantReview bool
 	}{
 		"both read, none yet": {
-			followers: fakeFollowerCounts{counts: map[uuid.UUID]int64{idfixture.Store(11): 0}}, ratings: fakeRatings{stats: map[uuid.UUID]RatingStats{}},
+			followers: fakeFollowerCounts{counts: map[ids.StoreID]int64{idfixture.Store(11): 0}}, ratings: fakeRatings{stats: map[ids.StoreID]RatingStats{}},
 			wantFollowersSet: true, wantReview: true,
 		},
 		"followers failed": {
-			followers: fakeFollowerCounts{err: unavailable}, ratings: fakeRatings{stats: map[uuid.UUID]RatingStats{idfixture.Store(11): {Count: 2, Average: 5}}},
+			followers: fakeFollowerCounts{err: unavailable}, ratings: fakeRatings{stats: map[ids.StoreID]RatingStats{idfixture.Store(11): {Count: 2, Average: 5}}},
 			wantReview: true, wantAverageSet: true,
 		},
 		"ratings failed": {
-			followers: fakeFollowerCounts{counts: map[uuid.UUID]int64{idfixture.Store(11): 9}}, ratings: fakeRatings{err: unavailable}, wantFollowersSet: true,
+			followers: fakeFollowerCounts{counts: map[ids.StoreID]int64{idfixture.Store(11): 9}}, ratings: fakeRatings{err: unavailable}, wantFollowersSet: true,
 		},
 		"both failed": {followers: fakeFollowerCounts{err: unavailable}, ratings: fakeRatings{err: unavailable}},
 		"followers answer without this store": {
-			followers: fakeFollowerCounts{counts: map[uuid.UUID]int64{}}, ratings: fakeRatings{stats: map[uuid.UUID]RatingStats{}}, wantReview: true,
+			followers: fakeFollowerCounts{counts: map[ids.StoreID]int64{}}, ratings: fakeRatings{stats: map[ids.StoreID]RatingStats{}}, wantReview: true,
 		},
 	}
 	for name, c := range cases {
@@ -291,13 +291,13 @@ func TestRecordProductViewPassesTheViewerAndSkipsBackOfficeIdentities(t *testing
 	admin := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(1)})
 	for name, c := range map[string]struct {
 		ctx     context.Context
-		current uuid.UUID
+		current ids.StoreID
 		want    []modcatalog.ProductViewer
 	}{
-		"guest":                   {viewCtx(false), uuid.Nil(), []modcatalog.ProductViewer{{UserAgent: "agent/1"}}},
-		"signed-in buyer":         {viewCtx(true), uuid.Nil(), []modcatalog.ProductViewer{{AccountID: idfixture.Account(1), UserAgent: "agent/1"}}},
+		"guest":                   {viewCtx(false), ids.StoreID{}, []modcatalog.ProductViewer{{UserAgent: "agent/1"}}},
+		"signed-in buyer":         {viewCtx(true), ids.StoreID{}, []modcatalog.ProductViewer{{AccountID: idfixture.Account(1), UserAgent: "agent/1"}}},
 		"signed-in store owner":   {viewCtx(true), idfixture.Store(12), []modcatalog.ProductViewer{{AccountID: idfixture.Account(1), UserAgent: "agent/1", OwnStoreID: idfixture.Store(12)}}},
-		"back office is not sent": {admin, uuid.Nil(), nil},
+		"back office is not sent": {admin, ids.StoreID{}, nil},
 	} {
 		t.Run(name, func(t *testing.T) {
 			m := &fakePublic{current: c.current}
@@ -348,7 +348,7 @@ type ratingsThatHang struct {
 	deadline chan time.Duration
 }
 
-func (r ratingsThatHang) StoreRatingStats(ctx context.Context, _ []uuid.UUID) (map[uuid.UUID]RatingStats, error) {
+func (r ratingsThatHang) StoreRatingStats(ctx context.Context, _ []ids.StoreID) (map[ids.StoreID]RatingStats, error) {
 	if d, ok := ctx.Deadline(); ok {
 		r.deadline <- time.Until(d)
 	}
@@ -359,10 +359,10 @@ func (r ratingsThatHang) StoreRatingStats(ctx context.Context, _ []uuid.UUID) (m
 
 type followersAfter struct{ started chan struct{} }
 
-func (f followersAfter) SubscriberCounts(ctx context.Context, _ []uuid.UUID) (map[uuid.UUID]int64, error) {
+func (f followersAfter) SubscriberCounts(ctx context.Context, _ []ids.StoreID) (map[ids.StoreID]int64, error) {
 	select {
 	case <-f.started:
-		return map[uuid.UUID]int64{idfixture.Store(11): 4}, nil
+		return map[ids.StoreID]int64{idfixture.Store(11): 4}, nil
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}

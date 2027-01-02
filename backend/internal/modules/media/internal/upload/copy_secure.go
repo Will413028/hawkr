@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
@@ -62,7 +63,7 @@ func (s *Service) CopyToSecure(ctx context.Context, uploader model.Uploader, sou
 		return uuid.UUID{}, fmt.Errorf("media：建立副本資產：%w", err)
 	}
 	if err := q.InsertCopyUpload(ctx, store.InsertCopyUploadParams{
-		ID: uploadID, TokenHash: hashToken(newToken()), UploaderAccountID: uploaderAccount(uploader), UploaderAdminID: uploaderAdmin(uploader), DelegatedStoreID: delegatedStore(uploader),
+		ID: uploadID, TokenHash: hashToken(newToken()), UploaderAccountID: uploaderAccount(uploader), UploaderAdminID: uploaderAdmin(uploader), DelegatedStoreID: ids.UUIDPtr(delegatedStore(uploader)),
 		DeclaredSize: src.SizeBytes, DeclaredContentType: src.ContentType, FinalKey: &prefix, AssetID: copyID, ChunkCount: i32(count), KekID: kekID, WrappedDek: wrapped,
 		ExpiresAt: now.Add(model.UploadTTL), Now: now,
 	}); err != nil {

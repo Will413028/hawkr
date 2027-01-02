@@ -33,7 +33,7 @@ type TerminationClosedStoresParams struct {
 }
 
 type TerminationClosedStoresRow struct {
-	StoreID  uuid.UUID
+	StoreID  ids.StoreID
 	SourceID string
 	StartsAt time.Time
 }
@@ -65,15 +65,15 @@ WHERE account_id = ANY($1::uuid[]) AND pii_purged_at IS NULL
 ORDER BY store_id
 `
 
-func (q *Queries) UnpurgedStoresOfAccounts(ctx context.Context, accountIds []uuid.UUID) ([]uuid.UUID, error) {
+func (q *Queries) UnpurgedStoresOfAccounts(ctx context.Context, accountIds []uuid.UUID) ([]ids.StoreID, error) {
 	rows, err := q.db.Query(ctx, unpurgedStoresOfAccounts, accountIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.StoreID{}
 	for rows.Next() {
-		var store_id uuid.UUID
+		var store_id ids.StoreID
 		if err := rows.Scan(&store_id); err != nil {
 			return nil, err
 		}

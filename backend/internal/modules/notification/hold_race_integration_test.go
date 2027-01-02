@@ -76,7 +76,7 @@ func TestSkippingADepartedRecipientWaitsForAHoldBeingPlaced(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.accept(t, "test_store_comment", storeCommentParams{EventID: "racing", StoreID: storeID, ActorBuyerID: actorBuyer})
-	f.clearWhileHoldIsPlaced(t, preservation.Subject{Kind: preservation.SubjectStore, ID: storeID}, func(ctx context.Context) error {
+	f.clearWhileHoldIsPlaced(t, preservation.Subject{Kind: preservation.SubjectStore, ID: storeID.UUID()}, func(ctx context.Context) error {
 		for _, j := range f.jobs.take() {
 			if err := f.module.intake.Process(ctx, j.IntentID); err != nil {
 				return err

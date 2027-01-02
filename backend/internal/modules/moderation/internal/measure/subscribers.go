@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
@@ -70,8 +71,8 @@ func (s *Service) endNotices(ctx context.Context, q *store.Queries, notices []st
 func (s *Service) OnStoreRetired(ctx context.Context, e seller.StoreRetired) error {
 	q := store.New(s.d.DB.Conn(ctx))
 	now := e.OccurredAt
-	storeIDs := []uuid.UUID{e.StoreID}
-	voided, err := q.VoidOpenMatchReviewsByStores(ctx, store.VoidOpenMatchReviewsByStoresParams{StoreIds: storeIDs, Now: &now})
+	storeIDs := []ids.StoreID{e.StoreID}
+	voided, err := q.VoidOpenMatchReviewsByStores(ctx, store.VoidOpenMatchReviewsByStoresParams{StoreIds: ids.UUIDs(storeIDs), Now: &now})
 	if err != nil {
 		return err
 	}
@@ -85,7 +86,7 @@ func (s *Service) OnStoreRetired(ctx context.Context, e seller.StoreRetired) err
 			reviewHolds = append(reviewHolds, hold)
 		}
 	}
-	refs, err := q.ActiveMeasureEvidenceRefsByStore(ctx, storeIDs)
+	refs, err := q.ActiveMeasureEvidenceRefsByStore(ctx, ids.UUIDs(storeIDs))
 	if err != nil {
 		return err
 	}

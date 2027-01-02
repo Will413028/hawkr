@@ -6,7 +6,6 @@ import (
 	"context"
 	"log/slog"
 	"testing"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -55,7 +54,7 @@ func TestAProductCreatedAsItsStoreRetiresIsSweptAway(t *testing.T) {
 	deps := f.deps(f.d, f.media)
 	deps.Jobs = jc
 	require := deps.RequireStoreNotRetired
-	deps.RequireStoreNotRetired = func(ctx context.Context, id uuid.UUID) error {
+	deps.RequireStoreNotRetired = func(ctx context.Context, id ids.StoreID) error {
 		if err := require(ctx, id); err != nil {
 			return err
 		}
@@ -82,7 +81,7 @@ func TestAProductCreatedAsItsStoreRetiresIsSweptAway(t *testing.T) {
 	}
 }
 
-func (f *productFixture) retireWithoutWaiting(storeID uuid.UUID) {
+func (f *productFixture) retireWithoutWaiting(storeID ids.StoreID) {
 	f.t.Helper()
 	ctx := context.Background()
 	tx, err := f.d.Pool().Begin(ctx)

@@ -13,6 +13,7 @@ import (
 	"uuid"
 
 	modsharedpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
@@ -439,7 +440,7 @@ func TestApprovedKYCCannotBeResubmittedAndStoreContactUpdate(t *testing.T) {
 	wantCode(t, err, connect.CodePermissionDenied, "SELLER_SUSPENDED")
 }
 
-func (f *fixture) suspendStore(t *testing.T, storeID uuid.UUID) moderation.Measure {
+func (f *fixture) suspendStore(t *testing.T, storeID ids.StoreID) moderation.Measure {
 	t.Helper()
 	review := time.Now().Add(7 * 24 * time.Hour)
 	res, err := f.moderation.CreateMeasure(context.Background(), moderation.CreateMeasureInput{Action: "test",

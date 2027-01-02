@@ -42,7 +42,14 @@ type Subject struct {
 	ID   uuid.UUID
 }
 
-func Store(storeID uuid.UUID) Subject { return Subject{Kind: SubjectStore, ID: storeID} }
+func Store(storeID ids.StoreID) Subject { return Subject{Kind: SubjectStore, ID: storeID.UUID()} }
+
+func (s Subject) Store() (ids.StoreID, bool) {
+	if s.Kind != SubjectStore {
+		return ids.StoreID{}, false
+	}
+	return ids.From[ids.StoreID](s.ID), true
+}
 
 func Account(accountID ids.AccountID) Subject {
 	return Subject{Kind: SubjectAccount, ID: accountID.UUID()}
@@ -214,7 +221,7 @@ func (r *Registry) PeekHeldSubjects(ctx context.Context, subjects []Subject, now
 	return held, nil
 }
 
-func (r *Registry) HeldPartiesForClearing(ctx context.Context, stores []uuid.UUID, accounts []ids.AccountID) (map[uuid.UUID]bool, map[ids.AccountID]bool, error) {
+func (r *Registry) HeldPartiesForClearing(ctx context.Context, stores []ids.StoreID, accounts []ids.AccountID) (map[ids.StoreID]bool, map[ids.AccountID]bool, error) {
 	if err := r.lockForClearing(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -235,9 +242,11 @@ func (r *Registry) HeldPartiesForClearing(ctx context.Context, stores []uuid.UUI
 	if err != nil {
 		return nil, nil, err
 	}
-	heldStores := make(map[uuid.UUID]bool, len(heldStoreSubjects))
+	heldStores := make(map[ids.StoreID]bool, len(heldStoreSubjects))
 	for subject := range heldStoreSubjects {
-		heldStores[subject.ID] = true
+		if id, ok := subject.Store(); ok {
+			heldStores[id] = true
+		}
 	}
 	heldAccounts := make(map[ids.AccountID]bool, len(heldAccountSubjects))
 	for subject := range heldAccountSubjects {

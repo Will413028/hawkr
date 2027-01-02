@@ -11,6 +11,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
@@ -124,7 +125,7 @@ func TestReleasingAMatchReviewWhilePayoutRegistrationHoldsTheStoreClosure(t *tes
 	registered := make(chan error, 1)
 	go func() {
 		registered <- f.db.InTx(ctx, func(ctx context.Context) error {
-			if err := f.payments.LockStoreClosures(ctx, []uuid.UUID{storeB.StoreID}); err != nil {
+			if err := f.payments.LockStoreClosures(ctx, []ids.StoreID{storeB.StoreID}); err != nil {
 				return err
 			}
 			once.Do(func() { close(locked) })

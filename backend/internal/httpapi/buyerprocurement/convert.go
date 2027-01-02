@@ -4,12 +4,12 @@ import (
 	"fmt"
 	"strings"
 	"time"
-	"uuid"
 
 	"google.golang.org/genproto/googleapis/type/date"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/procurementwire"
@@ -280,7 +280,7 @@ func requestSnapshotToProto(s procurement.RequestSnapshot) (*pb.GetSnapshotRespo
 	return out, nil
 }
 
-func candidateSearchToProto(s procurement.CandidateSearch, cards map[uuid.UUID]*commonpb.StoreCard) (*pb.GetCandidateSearchResponse, error) {
+func candidateSearchToProto(s procurement.CandidateSearch, cards map[ids.StoreID]*commonpb.StoreCard) (*pb.GetCandidateSearchResponse, error) {
 	status, err := runStatusToProto(s.Status)
 	if err != nil {
 		return nil, err

@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -18,7 +19,7 @@ WHERE store_id = $1 AND view_day >= $2::date AND view_day < $3::date
 `
 
 type CountProductViewsParams struct {
-	StoreID  uuid.UUID
+	StoreID  ids.StoreID
 	FirstDay time.Time
 	EndDay   time.Time
 }

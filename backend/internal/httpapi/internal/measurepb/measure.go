@@ -207,7 +207,7 @@ func ToAdminViolation(v moderation.Violation) *modpb.Violation {
 	if v.CaseID != nil {
 		out.CaseId = v.CaseID.String()
 	}
-	if v.StoreID != uuid.Nil() {
+	if !v.StoreID.IsZero() {
 		out.StoreId = v.StoreID.String()
 	}
 	if v.EscalatedFrom != nil {

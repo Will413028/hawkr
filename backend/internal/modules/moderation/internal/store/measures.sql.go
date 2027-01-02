@@ -1581,7 +1581,7 @@ SELECT id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_findin
 type InsertMeasureParams struct {
 	ID                     uuid.UUID
 	AccountID              ids.AccountID
-	StoreID                *uuid.UUID
+	StoreID                *ids.StoreID
 	BuyerID                *ids.BuyerID
 	Kind                   string
 	Basis                  string
@@ -1827,7 +1827,7 @@ SELECT id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_findin
 type InsertMeasureWithAdminRequestParams struct {
 	ID                     uuid.UUID
 	AccountID              ids.AccountID
-	StoreID                *uuid.UUID
+	StoreID                *ids.StoreID
 	BuyerID                *ids.BuyerID
 	Kind                   string
 	Basis                  string
@@ -1980,7 +1980,7 @@ SELECT id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_findin
 type InsertMeasureWithSystemRequestParams struct {
 	ID                     uuid.UUID
 	AccountID              ids.AccountID
-	StoreID                *uuid.UUID
+	StoreID                *ids.StoreID
 	BuyerID                *ids.BuyerID
 	Kind                   string
 	Basis                  string
@@ -2144,7 +2144,7 @@ RETURNING id, store_id, buyer_id, account_id, case_id, category, severity, escal
 
 type InsertViolationParams struct {
 	ID              uuid.UUID
-	StoreID         *uuid.UUID
+	StoreID         *ids.StoreID
 	BuyerID         *ids.BuyerID
 	AccountID       ids.AccountID
 	CaseID          *uuid.UUID

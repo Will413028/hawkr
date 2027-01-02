@@ -26,7 +26,7 @@ type AdjustOwnSkuStockParams struct {
 	Delta   int32
 	Now     time.Time
 	ID      ids.SkuID
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 }
 
 func (q *Queries) AdjustOwnSkuStock(ctx context.Context, arg AdjustOwnSkuStockParams) (int64, error) {
@@ -95,7 +95,7 @@ WHERE s.id = $1 AND s.deleted_at IS NULL AND p.store_id = $2 AND p.deleted_at IS
 
 type GetOwnLiveSkuParams struct {
 	ID      ids.SkuID
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 }
 
 type GetOwnLiveSkuRow struct {
@@ -120,7 +120,7 @@ WHERE s.id = $1 AND p.store_id = $2
 
 type GetOwnSkuStateParams struct {
 	ID      ids.SkuID
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 }
 
 type GetOwnSkuStateRow struct {
@@ -195,7 +195,7 @@ type InsertStockOperationParams struct {
 	ID                uuid.UUID
 	IdempotencyKey    string
 	Kind              string
-	StoreID           *uuid.UUID
+	StoreID           *ids.StoreID
 	DeductOperationID *uuid.UUID
 	Now               time.Time
 }
@@ -317,7 +317,7 @@ type SetOwnSkuStockParams struct {
 	Quantity int32
 	Now      time.Time
 	ID       ids.SkuID
-	StoreID  uuid.UUID
+	StoreID  ids.StoreID
 	Expected int32
 }
 
@@ -344,7 +344,7 @@ SELECT EXISTS (
 
 type SkuInStoreParams struct {
 	ID      ids.SkuID
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 }
 
 func (q *Queries) SkuInStore(ctx context.Context, arg SkuInStoreParams) (bool, error) {

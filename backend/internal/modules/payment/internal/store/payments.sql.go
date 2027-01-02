@@ -502,7 +502,7 @@ type InsertPaymentOrderParams struct {
 	ID        uuid.UUID
 	PaymentID uuid.UUID
 	OrderNo   string
-	StoreID   uuid.UUID
+	StoreID   ids.StoreID
 	Amount    int64
 	Currency  string
 	Now       time.Time
@@ -1344,7 +1344,7 @@ RETURNING id, payment_id, order_no, store_id, amount, currency, settlement_curre
 `
 
 type UpdatePaymentOrderTermsParams struct {
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 	Amount  int64
 	ID      uuid.UUID
 }

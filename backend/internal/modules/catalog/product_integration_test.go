@@ -52,7 +52,7 @@ type productFixture struct {
 	seq     int64
 	jobs    *recordedJobs
 	content *contentLog
-	noFee   map[uuid.UUID]bool
+	noFee   map[ids.StoreID]bool
 }
 
 func newProductFixture(t *testing.T) *productFixture {
@@ -73,7 +73,7 @@ func newProductFixture(t *testing.T) *productFixture {
 	f.rn = &restockRecorder{}
 	f.jobs = &recordedJobs{}
 	f.content = &contentLog{}
-	f.noFee = map[uuid.UUID]bool{}
+	f.noFee = map[ids.StoreID]bool{}
 	f.bus = events.NewBus()
 	events.Subscribe(f.bus, f.rn.handle)
 	events.SubscribeNamed(f.bus, ContentSubscriber, f.content.contentChanged)
@@ -95,7 +95,7 @@ func (f *productFixture) buyerNotClosed(ctx context.Context, buyerID ids.BuyerID
 	return err
 }
 
-func (f *productFixture) shippingFeeConfigured(_ context.Context, storeID uuid.UUID) (bool, error) {
+func (f *productFixture) shippingFeeConfigured(_ context.Context, storeID ids.StoreID) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return !f.noFee[storeID], nil
@@ -138,7 +138,7 @@ func (f *productFixture) leaf() uuid.UUID {
 	return id
 }
 
-func (f *productFixture) store() (storeID uuid.UUID, accountID ids.AccountID) {
+func (f *productFixture) store() (storeID ids.StoreID, accountID ids.AccountID) {
 	f.t.Helper()
 	f.seq++
 	var err error
@@ -153,7 +153,7 @@ func (f *productFixture) store() (storeID uuid.UUID, accountID ids.AccountID) {
 	return storeID, accountID
 }
 
-func (f *productFixture) setExposable(storeID uuid.UUID, ok bool) {
+func (f *productFixture) setExposable(storeID ids.StoreID, ok bool) {
 	f.t.Helper()
 	if err := sellerfixture.SetPayoutCapability(f.ct, f.d, storeID, f.clock(), ok); err != nil {
 		f.t.Fatal(err)
@@ -168,7 +168,7 @@ func (f *productFixture) input(title string) ProductInput {
 	return ProductInput{Title: title, CategoryID: f.leaf(), Skus: []SkuInput{{Currency: "TWD", Price: 100}}, Gallery: []Image{{Token: token}}}
 }
 
-func (f *productFixture) create(storeID uuid.UUID, accountID ids.AccountID, in ProductInput) Product {
+func (f *productFixture) create(storeID ids.StoreID, accountID ids.AccountID, in ProductInput) Product {
 	f.t.Helper()
 	p, err := createP(f.m, f.ct, storeID, media.Uploader{AccountID: accountID}, in)
 	if err != nil {
@@ -177,11 +177,11 @@ func (f *productFixture) create(storeID uuid.UUID, accountID ids.AccountID, in P
 	return p
 }
 
-func createP(m *Module, ct context.Context, storeID uuid.UUID, up media.Uploader, in ProductInput) (Product, error) {
+func createP(m *Module, ct context.Context, storeID ids.StoreID, up media.Uploader, in ProductInput) (Product, error) {
 	return m.CreateProduct(ct, storeID, up, in, nil)
 }
 
-func updateP(m *Module, ct context.Context, storeID uuid.UUID, up media.Uploader, id uuid.UUID, in ProductInput) (Product, error) {
+func updateP(m *Module, ct context.Context, storeID ids.StoreID, up media.Uploader, id uuid.UUID, in ProductInput) (Product, error) {
 	for range 50 {
 		cur, err := m.Product(ct, storeID, id)
 		if err != nil {
@@ -195,7 +195,7 @@ func updateP(m *Module, ct context.Context, storeID uuid.UUID, up media.Uploader
 	return Product{}, ErrVersionConflict
 }
 
-func setStatusP(m *Module, ct context.Context, storeID uuid.UUID, id uuid.UUID, to ProductStatus) error {
+func setStatusP(m *Module, ct context.Context, storeID ids.StoreID, id uuid.UUID, to ProductStatus) error {
 	for range 50 {
 		cur, err := m.Product(ct, storeID, id)
 		if err != nil {
@@ -209,7 +209,7 @@ func setStatusP(m *Module, ct context.Context, storeID uuid.UUID, id uuid.UUID, 
 	return ErrVersionConflict
 }
 
-func (f *productFixture) activate(storeID uuid.UUID, id uuid.UUID) {
+func (f *productFixture) activate(storeID ids.StoreID, id uuid.UUID) {
 	f.t.Helper()
 	if err := setStatusP(f.m, f.ct, storeID, id, StatusActive); err != nil {
 		f.t.Fatal(err)

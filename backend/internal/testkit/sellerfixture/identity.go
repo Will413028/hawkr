@@ -47,7 +47,7 @@ func IdentityBlocked(t testing.TB, m *seller.Module, accountID ids.AccountID, ta
 	return err != nil
 }
 
-func FingerprintRows(t testing.TB, d *db.DB, storeID uuid.UUID) int64 {
+func FingerprintRows(t testing.TB, d *db.DB, storeID ids.StoreID) int64 {
 	t.Helper()
 	var n int64
 	if err := d.Conn(context.Background()).QueryRow(context.Background(), "SELECT count(*) FROM seller.account_identity_hashes WHERE source_store_id = $1 AND field = 'BANK_FINGERPRINT'", storeID).Scan(&n); err != nil {
@@ -56,7 +56,7 @@ func FingerprintRows(t testing.TB, d *db.DB, storeID uuid.UUID) int64 {
 	return n
 }
 
-func CopyTaxHashes(t testing.TB, d *db.DB, fromStore, toStore uuid.UUID, now time.Time) {
+func CopyTaxHashes(t testing.TB, d *db.DB, fromStore, toStore ids.StoreID, now time.Time) {
 	t.Helper()
 	ctx := context.Background()
 	tag, err := d.Conn(ctx).Exec(ctx, `INSERT INTO seller.account_identity_hashes (source_store_id, field, key_id, hash, account_id, created_at)

@@ -14,9 +14,10 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"uuid"
 
 	sdk "github.com/stripe/stripe-go/v87"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 const DefaultBaseURL = "https://api.stripe.com"
@@ -133,7 +134,7 @@ func ValidateNamespace(ns string) error {
 	return nil
 }
 
-func (c *Client) accountMetadata(storeID uuid.UUID) map[string]string {
+func (c *Client) accountMetadata(storeID ids.StoreID) map[string]string {
 	return map[string]string{metaStoreID: storeID.String(), metaNamespace: c.namespace}
 }
 
@@ -326,7 +327,7 @@ const (
 	DashboardNone    Dashboard = "none"
 )
 
-func (c *Client) CreateAccountShell(ctx context.Context, idempotencyKey string, storeID uuid.UUID) (string, error) {
+func (c *Client) CreateAccountShell(ctx context.Context, idempotencyKey string, storeID ids.StoreID) (string, error) {
 	params := &sdk.V2CoreAccountCreateParams{Metadata: c.accountMetadata(storeID)}
 	if idempotencyKey != "" {
 		params.IdempotencyKey = sdk.String(idempotencyKey)
@@ -366,7 +367,7 @@ func (c *Client) UpdateAccount(ctx context.Context, accountID string, dashboard 
 	})
 }
 
-func (c *Client) CreateAccount(ctx context.Context, idempotencyKey string, storeID uuid.UUID, dashboard Dashboard, contactEmail string) (string, error) {
+func (c *Client) CreateAccount(ctx context.Context, idempotencyKey string, storeID ids.StoreID, dashboard Dashboard, contactEmail string) (string, error) {
 	id, err := c.CreateAccountShell(ctx, idempotencyKey, storeID)
 	if err != nil {
 		return "", err

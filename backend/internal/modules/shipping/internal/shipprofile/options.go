@@ -12,12 +12,13 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/shipping/internal/store"
 	shippingtext "github.com/Will413028/hawkr/backend/internal/modules/shipping/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 const optionNameKey = "store_shipping_options_store_name_key"
 
-func (s *Service) Options(ctx context.Context, storeID uuid.UUID) ([]model.ShippingOption, error) {
+func (s *Service) Options(ctx context.Context, storeID ids.StoreID) ([]model.ShippingOption, error) {
 	if err := model.Positive(storeID); err != nil {
 		return nil, err
 	}
@@ -32,7 +33,7 @@ func (s *Service) Options(ctx context.Context, storeID uuid.UUID) ([]model.Shipp
 	return out, nil
 }
 
-func (s *Service) optionAfterWrite(ctx context.Context, storeID uuid.UUID, optionID uuid.UUID) (model.ShippingOption, error) {
+func (s *Service) optionAfterWrite(ctx context.Context, storeID ids.StoreID, optionID uuid.UUID) (model.ShippingOption, error) {
 	all, err := s.Options(ctx, storeID)
 	if err != nil {
 		return model.ShippingOption{}, err
@@ -47,13 +48,13 @@ func (s *Service) optionAfterWrite(ctx context.Context, storeID uuid.UUID, optio
 
 func validOptionName(name string) bool { return validName(name) }
 
-func (s *Service) CreateDefaultOption(ctx context.Context, storeID uuid.UUID) error {
+func (s *Service) CreateDefaultOption(ctx context.Context, storeID ids.StoreID) error {
 	if err := model.Positive(storeID); err != nil {
 		return err
 	}
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
-		if err := q.LockStoreShipping(ctx, storeID); err != nil {
+		if err := q.LockStoreShipping(ctx, storeID.UUID()); err != nil {
 			return err
 		}
 		_, err := q.InsertStoreShippingOption(ctx, store.InsertStoreShippingOptionParams{
@@ -142,7 +143,7 @@ func (s *Service) UpdateOption(ctx context.Context, in model.ShippingOptionInput
 	return s.optionAfterWrite(ctx, in.StoreID, in.OptionID)
 }
 
-func (s *Service) DeleteOption(ctx context.Context, storeID uuid.UUID, optionID uuid.UUID, expectedVersion int64) error {
+func (s *Service) DeleteOption(ctx context.Context, storeID ids.StoreID, optionID uuid.UUID, expectedVersion int64) error {
 	if err := errors.Join(model.Positive(storeID), model.Present(optionID)); err != nil {
 		return err
 	}

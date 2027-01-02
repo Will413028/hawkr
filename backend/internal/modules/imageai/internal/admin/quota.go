@@ -3,12 +3,12 @@ package admin
 import (
 	"context"
 	"fmt"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/imageai/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/imageai/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/imageai/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 )
 
@@ -31,7 +31,7 @@ func (s *Service) toQuota(ctx context.Context, r store.ImageaiQuota) (model.Admi
 	return model.AdminQuota{StoreID: r.StoreID, WeeklyLimit: r.WeeklyLimit, WeeklyUsage: used, Memo: r.Memo, Custom: true, Version: r.Version, UpdatedAt: r.UpdatedAt}, nil
 }
 
-func (s *Service) GetQuota(ctx context.Context, storeID uuid.UUID) (model.AdminQuota, error) {
+func (s *Service) GetQuota(ctx context.Context, storeID ids.StoreID) (model.AdminQuota, error) {
 	if err := storeNotFound(ctx, s.d.Stores.Exists(ctx, storeID)); err != nil {
 		return model.AdminQuota{}, err
 	}
@@ -98,7 +98,7 @@ func (s *Service) UpdateQuota(ctx context.Context, in model.UpdateQuotaInput) (m
 	return s.toQuota(ctx, row)
 }
 
-func (s *Service) DeleteQuota(ctx context.Context, actor model.Actor, storeID uuid.UUID, version int64) error {
+func (s *Service) DeleteQuota(ctx context.Context, actor model.Actor, storeID ids.StoreID, version int64) error {
 	return s.d.Tx(ctx, func(ctx context.Context) error {
 		q := s.d.Q(ctx)
 		old, err := q.LockQuota(ctx, storeID)

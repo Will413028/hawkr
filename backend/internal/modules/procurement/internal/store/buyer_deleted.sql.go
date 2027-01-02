@@ -255,7 +255,7 @@ type ListBuyerRequestStoresParams struct {
 
 type ListBuyerRequestStoresRow struct {
 	RequestID uuid.UUID
-	StoreID   uuid.UUID
+	StoreID   ids.StoreID
 }
 
 func (q *Queries) ListBuyerRequestStores(ctx context.Context, arg ListBuyerRequestStoresParams) ([]ListBuyerRequestStoresRow, error) {
@@ -351,15 +351,15 @@ WHERE p.request_id = $1
 ORDER BY i.store_id
 `
 
-func (q *Queries) ListRequestStores(ctx context.Context, requestID uuid.UUID) ([]uuid.UUID, error) {
+func (q *Queries) ListRequestStores(ctx context.Context, requestID uuid.UUID) ([]ids.StoreID, error) {
 	rows, err := q.db.Query(ctx, listRequestStores, requestID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.StoreID{}
 	for rows.Next() {
-		var store_id uuid.UUID
+		var store_id ids.StoreID
 		if err := rows.Scan(&store_id); err != nil {
 			return nil, err
 		}

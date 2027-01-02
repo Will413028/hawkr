@@ -211,7 +211,7 @@ func (f *lifecycleFixture) newBuyer(t *testing.T, subject string) Owner {
 	return Owner{BuyerID: prof.BuyerID, AccountID: login.AccountID}
 }
 
-func (f *lifecycleFixture) createStoreAndProduct(t *testing.T, subject, storeName, title string, price int64, stock int32) (uuid.UUID, ids.SkuID, string) {
+func (f *lifecycleFixture) createStoreAndProduct(t *testing.T, subject, storeName, title string, price int64, stock int32) (ids.StoreID, ids.SkuID, string) {
 	t.Helper()
 	ctx := context.Background()
 	owner := f.newBuyer(t, subject)
@@ -282,7 +282,7 @@ func (f *lifecycleFixture) claimPlatformVoucher(t *testing.T, buyerID ids.BuyerI
 	return res.Voucher.ID
 }
 
-func (f *lifecycleFixture) claimStoreVoucher(t *testing.T, storeID uuid.UUID, buyerID ids.BuyerID, discount, threshold int64) uuid.UUID {
+func (f *lifecycleFixture) claimStoreVoucher(t *testing.T, storeID ids.StoreID, buyerID ids.BuyerID, discount, threshold int64) uuid.UUID {
 	t.Helper()
 	ctx := context.Background()
 	c, err := f.coupon.CreateCampaign(ctx, coupon.CreateCampaignInput{
@@ -350,7 +350,7 @@ func (f *lifecycleFixture) cancellationReason(t *testing.T, orderID uuid.UUID) s
 	return reason
 }
 
-func (f *lifecycleFixture) setZeroShipping(t *testing.T, storeID uuid.UUID, optHandle string) {
+func (f *lifecycleFixture) setZeroShipping(t *testing.T, storeID ids.StoreID, optHandle string) {
 	t.Helper()
 	ctx := context.Background()
 	profs, err := f.shippings.ShippingProfiles(ctx, storeID)
@@ -406,7 +406,7 @@ func (f *lifecycleFixture) assertLockOrderClean(t *testing.T) {
 	}
 }
 
-func orderByStore(t *testing.T, orders []CreatedOrder, storeID uuid.UUID) CreatedOrder {
+func orderByStore(t *testing.T, orders []CreatedOrder, storeID ids.StoreID) CreatedOrder {
 	t.Helper()
 	for _, o := range orders {
 		if o.StoreID == storeID {
@@ -882,10 +882,10 @@ func publishInTx[E any](ctx context.Context, d *db.DB, bus *events.Bus, e E) err
 
 type recordingWorkspace struct {
 	mu     sync.Mutex
-	stores []uuid.UUID
+	stores []ids.StoreID
 }
 
-func (w *recordingWorkspace) SellerOrdersChanged(_ context.Context, storeID uuid.UUID) error {
+func (w *recordingWorkspace) SellerOrdersChanged(_ context.Context, storeID ids.StoreID) error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.stores = append(w.stores, storeID)
@@ -898,8 +898,8 @@ func (w *recordingWorkspace) subscribe(bus *events.Bus) {
 	})
 }
 
-func (w *recordingWorkspace) Stores() []uuid.UUID {
+func (w *recordingWorkspace) Stores() []ids.StoreID {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	return append([]uuid.UUID(nil), w.stores...)
+	return append([]ids.StoreID(nil), w.stores...)
 }

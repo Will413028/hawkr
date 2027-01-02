@@ -27,23 +27,23 @@ type PublicModule interface {
 }
 
 type SellerModule interface {
-	ListSellerProducts(ctx context.Context, storeID uuid.UUID, f catalog.SellerFilter, after *catalog.ListCursor, size int32) (catalog.ProductPage, error)
-	CountSellerProducts(ctx context.Context, storeID uuid.UUID, f catalog.SellerFilter) (int32, error)
-	Product(ctx context.Context, storeID uuid.UUID, productID uuid.UUID) (catalog.Product, error)
-	OwnSku(ctx context.Context, storeID uuid.UUID, skuID ids.SkuID) (catalog.SkuState, error)
-	CreateProduct(ctx context.Context, storeID uuid.UUID, uploader media.Uploader, in catalog.ProductInput, actor *delegatedactor.Actor) (catalog.Product, error)
-	UpdateProduct(ctx context.Context, storeID uuid.UUID, uploader media.Uploader, productID uuid.UUID, version int64, in catalog.ProductInput, actor *delegatedactor.Actor) (catalog.Product, error)
-	SetProductStatus(ctx context.Context, storeID uuid.UUID, productID uuid.UUID, version int64, to catalog.ProductStatus, actor *delegatedactor.Actor) (catalog.Product, error)
-	DeleteProduct(ctx context.Context, storeID uuid.UUID, productID uuid.UUID, version int64, actor *delegatedactor.Actor) error
-	UnpublishProducts(ctx context.Context, storeID uuid.UUID, items []catalog.VersionedProduct, actor *delegatedactor.Actor) ([]catalog.UnpublishedItem, error)
-	AdjustStock(ctx context.Context, storeID uuid.UUID, skuID ids.SkuID, delta int32, actor *delegatedactor.Actor) error
-	SetStock(ctx context.Context, storeID uuid.UUID, skuID ids.SkuID, quantity, expected int32, actor *delegatedactor.Actor) error
+	ListSellerProducts(ctx context.Context, storeID ids.StoreID, f catalog.SellerFilter, after *catalog.ListCursor, size int32) (catalog.ProductPage, error)
+	CountSellerProducts(ctx context.Context, storeID ids.StoreID, f catalog.SellerFilter) (int32, error)
+	Product(ctx context.Context, storeID ids.StoreID, productID uuid.UUID) (catalog.Product, error)
+	OwnSku(ctx context.Context, storeID ids.StoreID, skuID ids.SkuID) (catalog.SkuState, error)
+	CreateProduct(ctx context.Context, storeID ids.StoreID, uploader media.Uploader, in catalog.ProductInput, actor *delegatedactor.Actor) (catalog.Product, error)
+	UpdateProduct(ctx context.Context, storeID ids.StoreID, uploader media.Uploader, productID uuid.UUID, version int64, in catalog.ProductInput, actor *delegatedactor.Actor) (catalog.Product, error)
+	SetProductStatus(ctx context.Context, storeID ids.StoreID, productID uuid.UUID, version int64, to catalog.ProductStatus, actor *delegatedactor.Actor) (catalog.Product, error)
+	DeleteProduct(ctx context.Context, storeID ids.StoreID, productID uuid.UUID, version int64, actor *delegatedactor.Actor) error
+	UnpublishProducts(ctx context.Context, storeID ids.StoreID, items []catalog.VersionedProduct, actor *delegatedactor.Actor) ([]catalog.UnpublishedItem, error)
+	AdjustStock(ctx context.Context, storeID ids.StoreID, skuID ids.SkuID, delta int32, actor *delegatedactor.Actor) error
+	SetStock(ctx context.Context, storeID ids.StoreID, skuID ids.SkuID, quantity, expected int32, actor *delegatedactor.Actor) error
 }
 
 type AdminModule interface {
 	AdminProduct(ctx context.Context, productID uuid.UUID) (catalog.Product, error)
 	ListAdminProducts(ctx context.Context, f catalog.AdminFilter, after *catalog.ListCursor, size int32) (catalog.ProductPage, int32, error)
-	AdminProductStats(ctx context.Context, storeID *uuid.UUID) (catalog.AdminProductStats, error)
+	AdminProductStats(ctx context.Context, storeID *ids.StoreID) (catalog.AdminProductStats, error)
 	GetEvidenceSnapshot(ctx context.Context, snapshotID uuid.UUID) (catalog.EvidenceSnapshot, error)
 	AdminCreateCollection(ctx context.Context, actor adminaudit.Actor, in catalog.CollectionInput) (catalog.Collection, error)
 	AdminUpdateCollection(ctx context.Context, actor adminaudit.Actor, id uuid.UUID, version int64, in catalog.CollectionInput) (catalog.Collection, error)
@@ -53,5 +53,5 @@ type AdminModule interface {
 }
 
 type StoreSource interface {
-	StoreCards(ctx context.Context, storeIDs []uuid.UUID) ([]seller.StoreCard, error)
+	StoreCards(ctx context.Context, storeIDs []ids.StoreID) ([]seller.StoreCard, error)
 }

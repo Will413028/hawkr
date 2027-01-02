@@ -69,15 +69,15 @@ type testOrders struct {
 	calls      int
 	storeOpen  bool
 	storeErr   error
-	storeCalls []uuid.UUID
+	storeCalls []ids.StoreID
 	cancelled  []uuid.UUID
-	paid       map[uuid.UUID][]uuid.UUID
+	paid       map[ids.StoreID][]uuid.UUID
 	failOrder  map[uuid.UUID]error
-	onQuery    func(context.Context, uuid.UUID)
-	failStore  map[uuid.UUID]error
+	onQuery    func(context.Context, ids.StoreID)
+	failStore  map[ids.StoreID]error
 }
 
-func (o *testOrders) HasUnsettledOrders(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID) (bool, error) {
+func (o *testOrders) HasUnsettledOrders(ctx context.Context, buyerID ids.BuyerID, storeID ids.StoreID) (bool, error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	var open bool
@@ -86,7 +86,7 @@ func (o *testOrders) HasUnsettledOrders(ctx context.Context, buyerID ids.BuyerID
 		o.calls++
 		open, err = o.open, o.err
 	}
-	if storeID.Compare(uuid.Nil()) > 0 {
+	if !storeID.IsZero() {
 		o.storeCalls = append(o.storeCalls, storeID)
 		open, err = open || o.storeOpen, errors.Join(err, o.storeErr, o.failStore[storeID])
 		if o.onQuery != nil {
@@ -96,7 +96,7 @@ func (o *testOrders) HasUnsettledOrders(ctx context.Context, buyerID ids.BuyerID
 	return open, err
 }
 
-func (o *testOrders) ListPaidStoreOrderIDs(_ context.Context, storeID uuid.UUID, after uuid.UUID, limit int) ([]uuid.UUID, error) {
+func (o *testOrders) ListPaidStoreOrderIDs(_ context.Context, storeID ids.StoreID, after uuid.UUID, limit int) ([]uuid.UUID, error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	var out []uuid.UUID
@@ -108,7 +108,7 @@ func (o *testOrders) ListPaidStoreOrderIDs(_ context.Context, storeID uuid.UUID,
 	return out, nil
 }
 
-func (o *testOrders) CancelTerminatedStoreOrder(_ context.Context, storeID uuid.UUID, orderID uuid.UUID) error {
+func (o *testOrders) CancelTerminatedStoreOrder(_ context.Context, storeID ids.StoreID, orderID uuid.UUID) error {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	if err := o.failOrder[orderID]; err != nil {
@@ -668,7 +668,7 @@ func (f *fixture) store(t *testing.T, accountID ids.AccountID) seller.Store {
 	return s
 }
 
-func (f *fixture) storeStatus(t *testing.T, storeID uuid.UUID) seller.Status {
+func (f *fixture) storeStatus(t *testing.T, storeID ids.StoreID) seller.Status {
 	t.Helper()
 	s, err := f.seller.Store(context.Background(), storeID)
 	if err != nil {

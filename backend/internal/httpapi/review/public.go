@@ -10,6 +10,7 @@ import (
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/review/v1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/review/v1/reviewv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -58,7 +59,7 @@ func (h *Public) ListProductReviews(ctx context.Context, req *connect.Request[pb
 
 func (h *Public) ListStoreReviews(ctx context.Context, req *connect.Request[pb.ListStoreReviewsRequest]) (*connect.Response[pb.ListStoreReviewsResponse], error) {
 	msg := req.Msg
-	storeID, err := rpc.ParseID("store_id", msg.GetStoreId())
+	storeID, err := rpc.ParseEntityID[ids.StoreID]("store_id", msg.GetStoreId())
 	if err != nil {
 		return nil, err
 	}
@@ -85,7 +86,7 @@ func (h *Public) ListStoreReviews(ctx context.Context, req *connect.Request[pb.L
 }
 
 func (h *Public) GetStoreReviewStats(ctx context.Context, req *connect.Request[pb.GetStoreReviewStatsRequest]) (*connect.Response[pb.GetStoreReviewStatsResponse], error) {
-	storeID, err := rpc.ParseID("store_id", req.Msg.GetStoreId())
+	storeID, err := rpc.ParseEntityID[ids.StoreID]("store_id", req.Msg.GetStoreId())
 	if err != nil {
 		return nil, err
 	}

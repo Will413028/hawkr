@@ -18,7 +18,7 @@ type BuyerPubBlockedBuyer struct {
 
 type BuyerPubBlockedStore struct {
 	BlockerBuyerID ids.BuyerID
-	StoreID        uuid.UUID
+	StoreID        ids.StoreID
 }
 
 type BuyerPubClosedBuyer struct {
@@ -41,7 +41,7 @@ type ImContentTakedown struct {
 type ImConversation struct {
 	ID               uuid.UUID
 	BuyerID          ids.BuyerID
-	StoreID          uuid.UUID
+	StoreID          ids.StoreID
 	LastSeq          int64
 	BuyerLastReadSeq int64
 	StoreLastReadSeq int64
@@ -54,7 +54,7 @@ type ImEvidenceSnapshot struct {
 	CaptureID     uuid.UUID
 	ContentKind   string
 	ContentID     uuid.UUID
-	StoreID       uuid.UUID
+	StoreID       ids.StoreID
 	AuthorKind    string
 	AuthorID      uuid.UUID
 	CapturedAt    time.Time
@@ -89,16 +89,16 @@ type SellerPubBankAccountHit struct {
 	SourceID   uuid.UUID
 	AccountID  ids.AccountID
 	FirstHitAt time.Time
-	StoreID    uuid.UUID
+	StoreID    ids.StoreID
 	Restricted bool
 }
 
 type SellerPubExposableStore struct {
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 }
 
 type SellerPubRetiredStore struct {
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 }
 
 type SellerPubReviewItem struct {
@@ -114,14 +114,14 @@ type SellerPubReviewItem struct {
 	RequestID        *uuid.UUID
 	KycApplicationID *uuid.UUID
 	MatchReviewID    *uuid.UUID
-	StoreID          *uuid.UUID
+	StoreID          *ids.StoreID
 	StoreName        *string
 	StartAt          time.Time
 	DueAt            time.Time
 }
 
 type SellerPubStoreStanding struct {
-	StoreID     uuid.UUID
+	StoreID     ids.StoreID
 	AccountID   ids.AccountID
 	StoreName   *string
 	Closed      bool

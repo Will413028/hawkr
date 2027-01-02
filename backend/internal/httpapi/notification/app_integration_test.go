@@ -34,7 +34,7 @@ var pg *testdb.Server
 
 func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
-type fakeStores struct{ stores map[ids.AccountID]uuid.UUID }
+type fakeStores struct{ stores map[ids.AccountID]ids.StoreID }
 
 func (f fakeStores) ActingStore(_ context.Context, accountID ids.AccountID, c seller.Capability) (seller.Store, error) {
 	if c != seller.CapNotification {
@@ -75,7 +75,7 @@ func setup(t *testing.T) *stack {
 	if err != nil {
 		t.Fatal(err)
 	}
-	app, err := NewApp(m, rpc.NewCaller(nil, fakeStores{stores: map[ids.AccountID]uuid.UUID{idfixture.Account(9): idfixture.Store(90), idfixture.Account(10): idfixture.Store(100)}}), images, log)
+	app, err := NewApp(m, rpc.NewCaller(nil, fakeStores{stores: map[ids.AccountID]ids.StoreID{idfixture.Account(9): idfixture.Store(90), idfixture.Account(10): idfixture.Store(100)}}), images, log)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,11 +137,11 @@ func (s *stack) count(t *testing.T, sql string, args ...any) int {
 	return n
 }
 
-func (s *stack) item(t *testing.T, account ids.AccountID, audience string, storeID uuid.UUID, typ, params string, updated int, readAt *time.Time) string {
+func (s *stack) item(t *testing.T, account ids.AccountID, audience string, storeID ids.StoreID, typ, params string, updated int, readAt *time.Time) string {
 	t.Helper()
 	id := uuid.NewV7()
-	var store *uuid.UUID
-	if storeID.Compare(uuid.Nil()) > 0 {
+	var store *ids.StoreID
+	if !storeID.IsZero() {
 		store = &storeID
 	}
 	at := epoch.Add(time.Duration(updated) * time.Minute)

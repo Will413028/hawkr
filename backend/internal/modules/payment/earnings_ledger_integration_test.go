@@ -14,6 +14,7 @@ import (
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
@@ -51,14 +52,14 @@ func (f *chargeFixture) ledgerAgrees(t *testing.T) {
 	}
 }
 
-func (f *chargeFixture) balances(t *testing.T, storeID uuid.UUID) model.StoreBalances {
+func (f *chargeFixture) balances(t *testing.T, storeID ids.StoreID) model.StoreBalances {
 	t.Helper()
 	got, err := f.module.StoreBalances(context.Background(), storeID)
 	must(t, err)
 	return got
 }
 
-func (f *chargeFixture) wantBalances(t *testing.T, storeID uuid.UUID, unknown int64, want ...model.CurrencyBalance) {
+func (f *chargeFixture) wantBalances(t *testing.T, storeID ids.StoreID, unknown int64, want ...model.CurrencyBalance) {
 	t.Helper()
 	got := f.balances(t, storeID)
 	if got.UnknownOrders != unknown || !slices.EqualFunc(got.Currencies, want, sameBalance) {
@@ -71,7 +72,7 @@ func sameBalance(got, want model.CurrencyBalance) bool {
 		got.Held == want.Held && got.OwedBack == want.OwedBack && slices.Equal(got.PendingBy, want.PendingBy)
 }
 
-func (f *chargeFixture) balancesAddUp(t *testing.T, storeID uuid.UUID) {
+func (f *chargeFixture) balancesAddUp(t *testing.T, storeID ids.StoreID) {
 	t.Helper()
 	got := f.balances(t, storeID)
 	if got.UnknownOrders != 0 {

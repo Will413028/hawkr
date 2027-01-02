@@ -215,7 +215,7 @@ func (s *Service) eraseRequestsAfter(ctx context.Context, buyerID ids.BuyerID, a
 
 type requester struct {
 	buyerID   ids.BuyerID
-	storeID   uuid.UUID
+	storeID   ids.StoreID
 	requestID uuid.UUID
 }
 
@@ -226,11 +226,11 @@ func requesterBuyers(r requester) []ids.BuyerID {
 	return []ids.BuyerID{r.buyerID}
 }
 
-func requesterStores(r requester) []uuid.UUID {
-	if r.storeID == uuid.Nil() {
+func requesterStores(r requester) []ids.StoreID {
+	if r.storeID.IsZero() {
 		return nil
 	}
-	return []uuid.UUID{r.storeID}
+	return []ids.StoreID{r.storeID}
 }
 
 var purgeBuyerHolds = platformretention.Policy[requester]{Job: "procurement.purge_buyer", Buyers: requesterBuyers, Stores: requesterStores}
@@ -246,7 +246,7 @@ func heldError(err error) error {
 	return nil
 }
 
-func (s *Service) requestHeld(ctx context.Context, q *store.Queries, policy platformretention.Policy[requester], buyerID *ids.BuyerID, requestID uuid.UUID, extraStores ...uuid.UUID) (bool, error) {
+func (s *Service) requestHeld(ctx context.Context, q *store.Queries, policy platformretention.Policy[requester], buyerID *ids.BuyerID, requestID uuid.UUID, extraStores ...ids.StoreID) (bool, error) {
 	stores, err := q.ListRequestStores(ctx, requestID)
 	if err != nil {
 		return false, fmt.Errorf("retention：讀取需求 %s 往來的店家：%w", requestID, err)

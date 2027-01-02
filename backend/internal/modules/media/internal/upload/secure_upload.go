@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type SecureResult struct {
@@ -125,7 +126,7 @@ func (s *Service) BeginSecureUpload(ctx context.Context, uploader model.Uploader
 	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		return s.q(ctx).InsertSecureUpload(ctx, store.InsertSecureUploadParams{
 			ID: uploadID, TokenHash: hashToken(token), UploaderAccountID: uploaderAccount(uploader), UploaderAdminID: uploaderAdmin(uploader),
-			DelegatedStoreID: delegatedStore(uploader),
+			DelegatedStoreID: ids.UUIDPtr(delegatedStore(uploader)),
 			DeclaredSize:     size, PlannedAssetID: assetID, ChunkCount: i32(count), KekID: kekID, WrappedDek: wrapped,
 			ExpiresAt: expiresAt, Now: now,
 		})

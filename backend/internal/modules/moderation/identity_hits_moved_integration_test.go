@@ -7,7 +7,6 @@ import (
 	"slices"
 	"testing"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -108,7 +107,7 @@ func TestTaxIDGainedByTheSanctionedAccountAfterTheSanctionListsAndBlocksTheSameA
 func TestCurrentHashesStopHittingWhenTheSanctionIsRevoked(t *testing.T) {
 	t.Parallel()
 	f := setupSanctions(t)
-	m, accountO, accountR := f.gainedIdentities(t, func(storeID uuid.UUID) Measure { return f.suspend(t, storeID) })
+	m, accountO, accountR := f.gainedIdentities(t, func(storeID ids.StoreID) Measure { return f.suspend(t, storeID) })
 	want := []ids.AccountID{accountO, accountR}
 	slices.SortFunc(want, ids.AccountID.Compare)
 	if got := f.hitAccounts(t, m.ID, m.AccountID, f.now); !slices.Equal(got, want) {
@@ -133,7 +132,7 @@ func TestHitsStopAtExpiryWithoutWaitingForTheSnapshotCleanup(t *testing.T) {
 	t.Parallel()
 	f := setupSanctions(t)
 	endsAt := f.now.Add(72 * time.Hour)
-	m, accountO, accountR := f.gainedIdentities(t, func(storeID uuid.UUID) Measure {
+	m, accountO, accountR := f.gainedIdentities(t, func(storeID ids.StoreID) Measure {
 		return f.violate(t, storeID, SeverityHigh, MeasureSuspension, &endsAt)
 	})
 	want := []ids.AccountID{accountO, accountR}

@@ -348,7 +348,7 @@ func TestPurgeJobsAreUniquePerSubject(t *testing.T) {
 				return err
 			}
 		}
-		for _, id := range []uuid.UUID{idfixture.Store(3), idfixture.Store(3), idfixture.Store(3), idfixture.Store(4)} {
+		for _, id := range []ids.StoreID{idfixture.Store(3), idfixture.Store(3), idfixture.Store(3), idfixture.Store(4)} {
 			if err := purge.EnqueueStore(ctx, client, id); err != nil {
 				return err
 			}

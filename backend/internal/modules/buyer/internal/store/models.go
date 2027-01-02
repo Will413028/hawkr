@@ -20,7 +20,7 @@ type BuyerBlockedBuyer struct {
 
 type BuyerBlockedStore struct {
 	BlockerBuyerID ids.BuyerID
-	StoreID        uuid.UUID
+	StoreID        ids.StoreID
 	CreatedAt      time.Time
 }
 
@@ -72,7 +72,7 @@ type BuyerRestriction struct {
 
 type BuyerSellerSubscription struct {
 	BuyerID   ids.BuyerID
-	StoreID   uuid.UUID
+	StoreID   ids.StoreID
 	CreatedAt time.Time
 }
 

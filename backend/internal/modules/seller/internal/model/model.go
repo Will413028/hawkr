@@ -189,7 +189,7 @@ func (c Conditions) OnboardingComplete() bool { return c.KYCApproved && c.Transf
 
 type Store struct {
 	Profile
-	StoreID              uuid.UUID
+	StoreID              ids.StoreID
 	StoreCode            int64
 	AccountID            ids.AccountID
 	Version              int64
@@ -229,10 +229,10 @@ func ClosedByValues() []ClosedBy {
 
 type StoreCursor struct {
 	CreatedAt time.Time
-	StoreID   uuid.UUID
+	StoreID   ids.StoreID
 }
 
-func (c StoreCursor) Valid() bool { return c.StoreID != uuid.Nil() && !c.CreatedAt.IsZero() }
+func (c StoreCursor) Valid() bool { return !c.StoreID.IsZero() && !c.CreatedAt.IsZero() }
 
 type StoreListInput struct {
 	Statuses []Status
@@ -274,7 +274,7 @@ type ApplyInput struct {
 }
 
 type UpdateProfileInput struct {
-	StoreID                   uuid.UUID
+	StoreID                   ids.StoreID
 	ExpectedVersion           int64
 	StoreName                 *string
 	Description, ContactPhone *string
@@ -290,7 +290,7 @@ type UpdateProfileInput struct {
 type StoreProfileWritten struct {
 	OccurredAt    time.Time
 	EventID       uuid.UUID
-	StoreID       uuid.UUID
+	StoreID       ids.StoreID
 	Version       int64
 	StoreName     string
 	ChangedFields []string
@@ -312,7 +312,7 @@ const (
 type StoreOpened struct {
 	OccurredAt time.Time
 	EventID    uuid.UUID
-	StoreID    uuid.UUID
+	StoreID    ids.StoreID
 	StoreCode  int64
 	AccountID  ids.AccountID
 }
@@ -320,7 +320,7 @@ type StoreOpened struct {
 type StoreSuspended struct {
 	OccurredAt   time.Time
 	EventID      uuid.UUID
-	StoreID      uuid.UUID
+	StoreID      ids.StoreID
 	AccountID    ids.AccountID
 	SuspensionID uuid.UUID
 }
@@ -328,7 +328,7 @@ type StoreSuspended struct {
 type StoreUnsuspended struct {
 	OccurredAt   time.Time
 	EventID      uuid.UUID
-	StoreID      uuid.UUID
+	StoreID      ids.StoreID
 	AccountID    ids.AccountID
 	SuspensionID uuid.UUID
 }
@@ -336,7 +336,7 @@ type StoreUnsuspended struct {
 type StoreClosing struct {
 	OccurredAt time.Time
 	EventID    uuid.UUID
-	StoreID    uuid.UUID
+	StoreID    ids.StoreID
 	StoreCode  int64
 	AccountID  ids.AccountID
 	Reason     ClosedBy
@@ -345,7 +345,7 @@ type StoreClosing struct {
 type StoreClosingReasonAdded struct {
 	OccurredAt time.Time
 	EventID    uuid.UUID
-	StoreID    uuid.UUID
+	StoreID    ids.StoreID
 	AccountID  ids.AccountID
 	Reason     ClosedBy
 }
@@ -353,7 +353,7 @@ type StoreClosingReasonAdded struct {
 type StoreResumed struct {
 	OccurredAt time.Time
 	EventID    uuid.UUID
-	StoreID    uuid.UUID
+	StoreID    ids.StoreID
 	StoreCode  int64
 	AccountID  ids.AccountID
 }
@@ -361,7 +361,7 @@ type StoreResumed struct {
 type StoreClosed struct {
 	OccurredAt time.Time
 	EventID    uuid.UUID
-	StoreID    uuid.UUID
+	StoreID    ids.StoreID
 	StoreCode  int64
 	AccountID  ids.AccountID
 }
@@ -369,7 +369,7 @@ type StoreClosed struct {
 type StoreReopened struct {
 	OccurredAt time.Time
 	EventID    uuid.UUID
-	StoreID    uuid.UUID
+	StoreID    ids.StoreID
 	StoreCode  int64
 	AccountID  ids.AccountID
 }
@@ -377,7 +377,7 @@ type StoreReopened struct {
 type StoreRetired struct {
 	OccurredAt time.Time
 	EventID    uuid.UUID
-	StoreID    uuid.UUID
+	StoreID    ids.StoreID
 	StoreCode  int64
 	AccountID  ids.AccountID
 }
@@ -390,7 +390,7 @@ func Error(ctx context.Context, err error) error {
 }
 
 type StoreAccount struct {
-	StoreID   uuid.UUID
+	StoreID   ids.StoreID
 	AccountID ids.AccountID
 }
 

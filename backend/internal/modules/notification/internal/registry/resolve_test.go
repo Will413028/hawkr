@@ -19,9 +19,9 @@ import (
 
 type fakeResolver struct {
 	buyers    map[ids.BuyerID]ids.AccountID
-	stores    map[uuid.UUID]ids.AccountID
+	stores    map[ids.StoreID]ids.AccountID
 	followers []FollowerRef
-	suspended map[uuid.UUID]bool
+	suspended map[ids.StoreID]bool
 	reporters map[uuid.UUID]map[model.Audience][]ReporterRef
 }
 
@@ -35,8 +35,8 @@ func (f fakeResolver) BuyerAccounts(_ context.Context, buyerIDs []ids.BuyerID) (
 	return out, nil
 }
 
-func (f fakeResolver) StoreAccounts(_ context.Context, idList []uuid.UUID) (map[uuid.UUID]ids.AccountID, error) {
-	out := map[uuid.UUID]ids.AccountID{}
+func (f fakeResolver) StoreAccounts(_ context.Context, idList []ids.StoreID) (map[ids.StoreID]ids.AccountID, error) {
+	out := map[ids.StoreID]ids.AccountID{}
 	for _, id := range idList {
 		if a, ok := f.stores[id]; ok {
 			out[id] = a
@@ -45,7 +45,7 @@ func (f fakeResolver) StoreAccounts(_ context.Context, idList []uuid.UUID) (map[
 	return out, nil
 }
 
-func (f fakeResolver) StoreSuspended(_ context.Context, id uuid.UUID) (bool, error) {
+func (f fakeResolver) StoreSuspended(_ context.Context, id ids.StoreID) (bool, error) {
 	return f.suspended[id], nil
 }
 
@@ -53,11 +53,11 @@ func (fakeResolver) BuyersBlockedBetween(context.Context, ids.BuyerID, ids.Buyer
 	return false, nil
 }
 
-func (fakeResolver) BuyerBlocksStore(context.Context, ids.BuyerID, uuid.UUID) (bool, error) {
+func (fakeResolver) BuyerBlocksStore(context.Context, ids.BuyerID, ids.StoreID) (bool, error) {
 	return false, nil
 }
 
-func (fakeResolver) StoreBlocksBuyer(context.Context, uuid.UUID, ids.BuyerID) (bool, error) {
+func (fakeResolver) StoreBlocksBuyer(context.Context, ids.StoreID, ids.BuyerID) (bool, error) {
 	return false, nil
 }
 
@@ -71,7 +71,7 @@ func (f fakeResolver) CaseReporters(_ context.Context, caseID uuid.UUID, audienc
 	return out, nil
 }
 
-func (f fakeResolver) StoreFollowers(_ context.Context, _ uuid.UUID, after ids.BuyerID, limit int, _ time.Time) ([]FollowerRef, error) {
+func (f fakeResolver) StoreFollowers(_ context.Context, _ ids.StoreID, after ids.BuyerID, limit int, _ time.Time) ([]FollowerRef, error) {
 	var out []FollowerRef
 	for _, r := range f.followers {
 		if r.BuyerID.Compare(after) > 0 && len(out) < limit {
@@ -83,7 +83,7 @@ func (f fakeResolver) StoreFollowers(_ context.Context, _ uuid.UUID, after ids.B
 
 type expandParams struct {
 	BuyerID ids.BuyerID `json:"buyer_id"`
-	StoreID uuid.UUID   `json:"store_id"`
+	StoreID ids.StoreID `json:"store_id"`
 	EventID string      `json:"EventID"`
 }
 
@@ -148,7 +148,7 @@ func broadcastDef() Definition[expandParams] {
 func TestExpandResolvesRecipientSelfAndActorAccounts(t *testing.T) {
 	t.Parallel()
 	e := Define(buyerExpandDef())
-	r := fakeResolver{buyers: map[ids.BuyerID]ids.AccountID{idfixture.Buyer(5): idfixture.Account(105)}, stores: map[uuid.UUID]ids.AccountID{idfixture.Store(9): idfixture.Account(209)}}
+	r := fakeResolver{buyers: map[ids.BuyerID]ids.AccountID{idfixture.Buyer(5): idfixture.Account(105)}, stores: map[ids.StoreID]ids.AccountID{idfixture.Store(9): idfixture.Account(209)}}
 	raw := json.RawMessage(`{"buyer_id":"00000000-0000-7000-800b-000000000005","store_id":"00000000-0000-7000-800c-000000000009","EventID":"e1"}`)
 	x, ok, err := e.Expand(context.Background(), r, raw)
 	if err != nil || !ok {
@@ -207,7 +207,7 @@ func TestExpandRejectsAnInvalidShapeAsPermanent(t *testing.T) {
 		"BUYER 沒有 buyer_id": {Recipient: Recipient{AccountID: idfixture.Account(1)}},
 		"BUYER 帶 store_id":  {Recipient: Recipient{AccountID: idfixture.Account(1), StoreID: idfixture.Store(3)}, BuyerID: idfixture.Buyer(2)},
 		"沒有帳號":              {BuyerID: idfixture.Buyer(2)},
-		"actor 身分面不合法":      {Recipient: Recipient{AccountID: idfixture.Account(1)}, BuyerID: idfixture.Buyer(2), Actors: []Actor{{Principal: NewPrincipal("SELLER", idfixture.Store(1))}}},
+		"actor 身分面不合法":      {Recipient: Recipient{AccountID: idfixture.Account(1)}, BuyerID: idfixture.Buyer(2), Actors: []Actor{{Principal: NewPrincipal("SELLER", idfixture.Store(1).UUID())}}},
 		"actor 沒有 ID":       {Recipient: Recipient{AccountID: idfixture.Account(1)}, BuyerID: idfixture.Buyer(2), Actors: []Actor{{Principal: NewPrincipal(model.AudienceStore, uuid.Nil())}}},
 	}
 	for name, x := range bad {
@@ -243,23 +243,23 @@ func TestExpandPassesResolverErrorsThroughAsTransient(t *testing.T) {
 
 func TestSpawnedKeyIsPerParentAndPerRecipient(t *testing.T) {
 	t.Parallel()
-	a := SpawnedKey("child", "parent:1", idfixture.Store(7))
-	if a != SpawnedKey("child", "parent:1", idfixture.Store(7)) {
+	a := SpawnedKey("child", "parent:1", idfixture.Store(7).UUID())
+	if a != SpawnedKey("child", "parent:1", idfixture.Store(7).UUID()) {
 		t.Error("同一個母意圖與收件人的鍵要決定性")
 	}
-	if a == SpawnedKey("child", "parent:1", idfixture.Store(8)) {
+	if a == SpawnedKey("child", "parent:1", idfixture.Store(8).UUID()) {
 		t.Error("不同收件人的鍵不能相同")
 	}
-	if a == SpawnedKey("child", "parent:2", idfixture.Store(7)) {
+	if a == SpawnedKey("child", "parent:2", idfixture.Store(7).UUID()) {
 		t.Error("不同母意圖的鍵不能相同")
 	}
-	if a == SpawnedKey("other", "parent:1", idfixture.Store(7)) {
+	if a == SpawnedKey("other", "parent:1", idfixture.Store(7).UUID()) {
 		t.Error("不同子型別的鍵不能相同")
 	}
-	if long := SpawnedKey("child", strings.Repeat("x", 300), idfixture.Store(7)); len(long) > MaxIdempotencyKeyLen {
+	if long := SpawnedKey("child", strings.Repeat("x", 300), idfixture.Store(7).UUID()); len(long) > MaxIdempotencyKeyLen {
 		t.Errorf("鍵長 %d 超過上限", len(long))
 	}
-	if SpawnedKey("child", strings.Repeat("x", 300), idfixture.Store(7)) == SpawnedKey("child", strings.Repeat("x", 300), idfixture.Store(8)) {
+	if SpawnedKey("child", strings.Repeat("x", 300), idfixture.Store(7).UUID()) == SpawnedKey("child", strings.Repeat("x", 300), idfixture.Store(8).UUID()) {
 		t.Error("過長改存雜湊時收件人仍要進鍵")
 	}
 }
@@ -323,10 +323,10 @@ func TestSpawnRejectsAnInvalidCursorOrPageRequest(t *testing.T) {
 		d   Definition[expandParams]
 		req PageRequest
 	}{
-		"游標沒有前進":     {page(TargetPage{Next: idfixture.Store(3)}), PageRequest{After: idfixture.Store(3), Limit: 5}},
-		"游標落在最後一個之前": {page(TargetPage{Targets: []Target{{ID: idfixture.Store(9), Params: 1}}, Next: idfixture.Store(4)}), PageRequest{After: idfixture.Store(3), Limit: 5}},
-		"ID 重複":      {page(TargetPage{Targets: []Target{{ID: idfixture.Store(5), Params: 1}, {ID: idfixture.Store(5), Params: 2}}, Next: idfixture.Store(5)}), PageRequest{Limit: 10}},
-		"一頁超過要求":     {page(TargetPage{Targets: []Target{{ID: idfixture.Store(1), Params: 1}, {ID: idfixture.Store(2), Params: 2}}, Done: true}), PageRequest{Limit: 1}},
+		"游標沒有前進":     {page(TargetPage{Next: idfixture.Store(3).UUID()}), PageRequest{After: idfixture.Store(3).UUID(), Limit: 5}},
+		"游標落在最後一個之前": {page(TargetPage{Targets: []Target{{ID: idfixture.Store(9).UUID(), Params: 1}}, Next: idfixture.Store(4).UUID()}), PageRequest{After: idfixture.Store(3).UUID(), Limit: 5}},
+		"ID 重複":      {page(TargetPage{Targets: []Target{{ID: idfixture.Store(5).UUID(), Params: 1}, {ID: idfixture.Store(5).UUID(), Params: 2}}, Next: idfixture.Store(5).UUID()}), PageRequest{Limit: 10}},
+		"一頁超過要求":     {page(TargetPage{Targets: []Target{{ID: idfixture.Store(1).UUID(), Params: 1}, {ID: idfixture.Store(2).UUID(), Params: 2}}, Done: true}), PageRequest{Limit: 1}},
 		"limit 超過上限": {broadcastDef(), PageRequest{Limit: MaxFollowerPage + 1}},
 		"limit 0":    {broadcastDef(), PageRequest{}},
 		"非母意圖":       {buyerExpandDef(), PageRequest{Limit: 10}},
@@ -361,8 +361,8 @@ func TestSpawnPassesTransientTargetErrorsThrough(t *testing.T) {
 func TestNonPositiveIDsAndInvalidInputAreBadParams(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	for _, id := range []uuid.UUID{uuid.Nil()} {
-		if _, err := BuyerRecipient(ctx, fakeResolver{}, ids.From[ids.BuyerID](id)); !errors.Is(err, ErrBadParams) {
+	for _, id := range []ids.StoreID{ids.StoreID{}} {
+		if _, err := BuyerRecipient(ctx, fakeResolver{}, ids.From[ids.BuyerID](id.UUID())); !errors.Is(err, ErrBadParams) {
 			t.Errorf("BuyerRecipient(%s)：%v，預期 ErrBadParams", id, err)
 		}
 		if _, err := StoreRecipient(ctx, fakeResolver{}, id); !errors.Is(err, ErrBadParams) {
@@ -391,7 +391,7 @@ func TestSpawnRejectsNonIncreasingIDs(t *testing.T) {
 	t.Parallel()
 	d := broadcastDef()
 	d.Broadcast.Targets = func(context.Context, Resolver, expandParams, PageRequest) (TargetPage, error) {
-		return TargetPage{Targets: []Target{{ID: idfixture.Store(5), Params: 1}, {ID: idfixture.Store(5), Params: 2}}, Next: idfixture.Store(5)}, nil
+		return TargetPage{Targets: []Target{{ID: idfixture.Store(5).UUID(), Params: 1}, {ID: idfixture.Store(5).UUID(), Params: 2}}, Next: idfixture.Store(5).UUID()}, nil
 	}
 	if _, err := Define(d).Spawn(context.Background(), fakeResolver{}, json.RawMessage(`{}`), PageRequest{Limit: 10}); !errors.Is(err, ErrBadParams) {
 		t.Fatalf("%v，預期 ErrBadParams（重複的 ID 會讓游標原地踏步）", err)

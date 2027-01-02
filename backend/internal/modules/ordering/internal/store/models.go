@@ -18,7 +18,7 @@ type BuyerPubBlockedBuyer struct {
 
 type BuyerPubBlockedStore struct {
 	BlockerBuyerID ids.BuyerID
-	StoreID        uuid.UUID
+	StoreID        ids.StoreID
 }
 
 type BuyerPubClosedBuyer struct {
@@ -90,7 +90,7 @@ type OrderingOrder struct {
 	QuoteAcceptanceID      *uuid.UUID
 	OrderNo                string
 	BuyerID                ids.BuyerID
-	StoreID                uuid.UUID
+	StoreID                ids.StoreID
 	Status                 string
 	Currency               string
 	ItemsSubtotal          int64
@@ -144,7 +144,7 @@ type OrderingOrderRefund struct {
 	ID             uuid.UUID
 	OrderNo        string
 	BuyerID        ids.BuyerID
-	StoreID        uuid.UUID
+	StoreID        ids.StoreID
 	Status         string
 	Currency       string
 	PayableAmount  int64

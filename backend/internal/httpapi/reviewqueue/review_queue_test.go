@@ -24,6 +24,7 @@ import (
 	rq "github.com/Will413028/hawkr/backend/internal/modules/reviewqueue"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -72,11 +73,11 @@ func caseItem(id string, due time.Time) rq.Item {
 }
 
 type fakeNames struct {
-	names map[uuid.UUID]string
-	calls [][]uuid.UUID
+	names map[ids.StoreID]string
+	calls [][]ids.StoreID
 }
 
-func (f *fakeNames) StoreNames(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]string, error) {
+func (f *fakeNames) StoreNames(_ context.Context, ids []ids.StoreID) (map[ids.StoreID]string, error) {
 	f.calls = append(f.calls, slices.Clone(ids))
 	return f.names, nil
 }
@@ -127,7 +128,7 @@ func TestStoreNamesAreFilledForItemsWithoutOne(t *testing.T) {
 		{Kind: rq.PaymentAccountCreateFailed, ItemID: "1", StoreID: &s1, Start: now, Due: now.Add(24 * time.Hour)},
 		{Kind: rq.PaymentAccountCreateFailed, ItemID: "2", StoreID: &s2, StoreName: "已有店名", Start: now, Due: now.Add(25 * time.Hour)},
 	}}
-	names := &fakeNames{names: map[uuid.UUID]string{idfixture.Store(1): "收款店", idfixture.Store(2): "不該用到"}}
+	names := &fakeNames{names: map[ids.StoreID]string{idfixture.Store(1): "收款店", idfixture.Store(2): "不該用到"}}
 	h := NewAdmin(f, names, &fakeMismatches{}, func() time.Time { return now })
 	resp, err := list(t, h, asOwner, &adminpb.ListReviewQueueRequest{})
 	if err != nil {
@@ -136,7 +137,7 @@ func TestStoreNamesAreFilledForItemsWithoutOne(t *testing.T) {
 	if len(resp.Items) != 2 || resp.Items[0].GetStoreName() != "收款店" || resp.Items[1].GetStoreName() != "已有店名" {
 		t.Fatalf("items=%v", resp.Items)
 	}
-	if len(names.calls) != 1 || !slices.Equal(names.calls[0], []uuid.UUID{idfixture.Store(1)}) {
+	if len(names.calls) != 1 || !slices.Equal(names.calls[0], []ids.StoreID{idfixture.Store(1)}) {
 		t.Fatalf("店名查詢=%v", names.calls)
 	}
 }

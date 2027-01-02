@@ -327,7 +327,7 @@ type ListSkuRestockStatesParams struct {
 type ListSkuRestockStatesRow struct {
 	SkuID       ids.SkuID
 	ProductID   uuid.UUID
-	StoreID     uuid.UUID
+	StoreID     ids.StoreID
 	Title       string
 	StockQty    int32
 	CoverKey    string

@@ -87,7 +87,7 @@ func newCatalogSocialReviewFixture(t *testing.T) *catalogSocialReviewFixture {
 	return f
 }
 
-func (f *catalogSocialReviewFixture) order(ctx context.Context, orderNo string, buyerID ids.BuyerID, storeID uuid.UUID, itemID, productID uuid.UUID) {
+func (f *catalogSocialReviewFixture) order(ctx context.Context, orderNo string, buyerID ids.BuyerID, storeID ids.StoreID, itemID, productID uuid.UUID) {
 	f.t.Helper()
 	id, err := orderfixture.Insert(ctx, f.d, orderfixture.Order{BuyerID: buyerID, StoreID: storeID, Payable: 120, CompletedAt: f.now})
 	if err != nil {
@@ -124,7 +124,7 @@ func (f *catalogSocialReviewFixture) waitForWaiters(ctx context.Context, sql str
 	}
 }
 
-func (f *catalogSocialReviewFixture) seedStore(ctx context.Context, suffix int64) uuid.UUID {
+func (f *catalogSocialReviewFixture) seedStore(ctx context.Context, suffix int64) ids.StoreID {
 	f.t.Helper()
 	accountID, err := sellerfixture.NewAccount(ctx, f.d, f.now)
 	if err != nil {
@@ -157,7 +157,7 @@ func (f *catalogSocialReviewFixture) newBuyer(ctx context.Context, subject strin
 	return p.BuyerID
 }
 
-func (f *catalogSocialReviewFixture) createProduct(ctx context.Context, storeID uuid.UUID, accountID ids.AccountID, status catalog.ProductStatus) catalog.Product {
+func (f *catalogSocialReviewFixture) createProduct(ctx context.Context, storeID ids.StoreID, accountID ids.AccountID, status catalog.ProductStatus) catalog.Product {
 	f.t.Helper()
 	f.seq++
 	cats, err := f.catalog.Categories(ctx)

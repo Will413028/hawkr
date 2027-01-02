@@ -15,6 +15,7 @@ import (
 	. "github.com/Will413028/hawkr/backend/internal/modules/shipping"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func (f *fixture) behind(t *testing.T, first func(context.Context) error, second func(context.Context) error) error {
@@ -60,7 +61,7 @@ func (f *fixture) awaitAdvisoryWaiter(t *testing.T, done chan error) {
 	}
 }
 
-func (f *fixture) createProfile(t *testing.T, storeID uuid.UUID, name string, isDefault bool) func(context.Context) error {
+func (f *fixture) createProfile(t *testing.T, storeID ids.StoreID, name string, isDefault bool) func(context.Context) error {
 	t.Helper()
 	in := f.profileInput(t, storeID, name, isDefault, twZone("台灣", 60))
 	return func(ctx context.Context) error {

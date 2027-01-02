@@ -5,13 +5,14 @@ import (
 
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func ptr[T any](v T) *T { return &v }
 
 func audienceBase() AudienceInput {
-	return AudienceInput{SchemaVersion: SchemaV3, StoreIDs: []uuid.UUID{idfixture.Store(7), idfixture.Store(3)}}
+	return AudienceInput{SchemaVersion: SchemaV3, StoreIDs: []ids.StoreID{idfixture.Store(7), idfixture.Store(3)}}
 }
 
 func sellerBase() SellerFacingInput {
@@ -59,12 +60,12 @@ func TestPartsRejectUnknownSchemaVersions(t *testing.T) {
 func TestEveryAudienceFieldChangesTheHash(t *testing.T) {
 	want, _ := Audience(audienceBase())
 	for name, f := range map[string]func(*AudienceInput){
-		"order":     func(i *AudienceInput) { i.StoreIDs = []uuid.UUID{idfixture.Store(3), idfixture.Store(7)} },
-		"one fewer": func(i *AudienceInput) { i.StoreIDs = []uuid.UUID{idfixture.Store(7)} },
+		"order":     func(i *AudienceInput) { i.StoreIDs = []ids.StoreID{idfixture.Store(3), idfixture.Store(7)} },
+		"one fewer": func(i *AudienceInput) { i.StoreIDs = []ids.StoreID{idfixture.Store(7)} },
 		"one more": func(i *AudienceInput) {
-			i.StoreIDs = []uuid.UUID{idfixture.Store(7), idfixture.Store(3), idfixture.Store(9)}
+			i.StoreIDs = []ids.StoreID{idfixture.Store(7), idfixture.Store(3), idfixture.Store(9)}
 		},
-		"another store": func(i *AudienceInput) { i.StoreIDs = []uuid.UUID{idfixture.Store(7), idfixture.Store(4)} },
+		"another store": func(i *AudienceInput) { i.StoreIDs = []ids.StoreID{idfixture.Store(7), idfixture.Store(4)} },
 	} {
 		in := audienceBase()
 		f(&in)
@@ -73,7 +74,7 @@ func TestEveryAudienceFieldChangesTheHash(t *testing.T) {
 		}
 	}
 	empty, nilIDs := audienceBase(), audienceBase()
-	empty.StoreIDs, nilIDs.StoreIDs = []uuid.UUID{}, nil
+	empty.StoreIDs, nilIDs.StoreIDs = []ids.StoreID{}, nil
 	a, _ := Audience(empty)
 	b, _ := Audience(nilIDs)
 	if a != b {

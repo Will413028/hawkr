@@ -64,7 +64,7 @@ func (w *CatalogWorld) Exec(sql string, args ...any) {
 	}
 }
 
-func (w *CatalogWorld) Store() (storeID uuid.UUID, accountID ids.AccountID) {
+func (w *CatalogWorld) Store() (storeID ids.StoreID, accountID ids.AccountID) {
 	w.T.Helper()
 	ctx := context.Background()
 	w.mu.Lock()
@@ -77,7 +77,7 @@ func (w *CatalogWorld) Store() (storeID uuid.UUID, accountID ids.AccountID) {
 	return SellingStore(w.T, w.DB, accountID, w.Now()), accountID
 }
 
-func (w *CatalogWorld) SetExposable(storeID uuid.UUID, ok bool) {
+func (w *CatalogWorld) SetExposable(storeID ids.StoreID, ok bool) {
 	w.T.Helper()
 	if err := sellerfixture.SetPayoutCapability(context.Background(), w.DB, storeID, w.Now(), ok); err != nil {
 		w.T.Fatal(err)
@@ -103,7 +103,7 @@ func (w *CatalogWorld) Input(accountID ids.AccountID, title string, stock int32)
 	return catalog.ProductInput{Title: title, CategoryID: w.Leaf(), Skus: []catalog.SkuInput{{Price: 100, Currency: "TWD", StockQty: stock}}, Gallery: []catalog.Image{{Token: token}}}
 }
 
-func (w *CatalogWorld) Create(storeID uuid.UUID, accountID ids.AccountID, in catalog.ProductInput) catalog.Product {
+func (w *CatalogWorld) Create(storeID ids.StoreID, accountID ids.AccountID, in catalog.ProductInput) catalog.Product {
 	w.T.Helper()
 	p, err := w.Module.CreateProduct(context.Background(), storeID, media.Uploader{AccountID: accountID}, in, nil)
 	if err != nil {
@@ -112,7 +112,7 @@ func (w *CatalogWorld) Create(storeID uuid.UUID, accountID ids.AccountID, in cat
 	return p
 }
 
-func (w *CatalogWorld) SetStatus(storeID uuid.UUID, id uuid.UUID, to catalog.ProductStatus) {
+func (w *CatalogWorld) SetStatus(storeID ids.StoreID, id uuid.UUID, to catalog.ProductStatus) {
 	w.T.Helper()
 	cur, err := w.Module.Product(context.Background(), storeID, id)
 	if err != nil {
@@ -123,7 +123,7 @@ func (w *CatalogWorld) SetStatus(storeID uuid.UUID, id uuid.UUID, to catalog.Pro
 	}
 }
 
-func (w *CatalogWorld) Active(storeID uuid.UUID, accountID ids.AccountID, in catalog.ProductInput) catalog.Product {
+func (w *CatalogWorld) Active(storeID ids.StoreID, accountID ids.AccountID, in catalog.ProductInput) catalog.Product {
 	w.T.Helper()
 	p := w.Create(storeID, accountID, in)
 	w.SetStatus(storeID, p.ID, catalog.StatusActive)

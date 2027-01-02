@@ -85,7 +85,7 @@ func (a buyerOrders) MerchantSummary(ctx context.Context, buyerID ids.BuyerID) (
 	return out, nil
 }
 
-func (a buyerOrders) SpendingRecords(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID, after *httpbuyer.SpendingPosition, size int) (httpbuyer.SpendingPage, error) {
+func (a buyerOrders) SpendingRecords(ctx context.Context, buyerID ids.BuyerID, storeID ids.StoreID, after *httpbuyer.SpendingPosition, size int) (httpbuyer.SpendingPage, error) {
 	var cursor *ordering.OrderCursor
 	if after != nil {
 		cursor = &ordering.OrderCursor{PlacedAt: after.PlacedAt, ID: after.ID}

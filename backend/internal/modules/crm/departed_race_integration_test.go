@@ -6,7 +6,6 @@ import (
 	"context"
 	"testing"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/crm"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -31,7 +30,7 @@ func closeBuyerOutside(d *db.DB, buyerID ids.BuyerID) error {
 	return tx.Commit(ctx)
 }
 
-func retireStoreOutside(d *db.DB, storeID uuid.UUID) error {
+func retireStoreOutside(d *db.DB, storeID ids.StoreID) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	tx, err := d.Pool().Begin(ctx)
@@ -115,7 +114,7 @@ func TestATagCommittedAfterTheStoreRetiredIsHiddenThenErased(t *testing.T) {
 	if _, err := f.m.SweepErase(ctx); err != nil || f.q.count("crm.erase_party") != 1 {
 		t.Fatalf("補掃要排清除：jobs=%d err=%v", f.q.count("crm.erase_party"), err)
 	}
-	if err := f.m.ErasePartyData(ctx, "STORE", f.storeB); err != nil {
+	if err := f.m.ErasePartyData(ctx, "STORE", f.storeB.UUID()); err != nil {
 		t.Fatal(err)
 	}
 	if n := f.scalar("SELECT count(*) FROM crm.tags WHERE store_id = $1", f.storeB); n != 0 {

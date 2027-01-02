@@ -32,7 +32,7 @@ func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.D
 type CreateInput struct {
 	model.CampaignSpec
 	TargetType model.TargetType
-	StoreID    uuid.UUID
+	StoreID    ids.StoreID
 	Currency   string
 
 	TotalLimit int32
@@ -55,8 +55,8 @@ func validateCreateInput(ctx context.Context, in CreateInput) (string, []ids.Buy
 	if len(in.TargetBuyers) > model.MaxTargetBuyers {
 		return "", nil, false, model.Invalid(ctx, "StoreID", model.InvalidStoreOrTargetInvalid)
 	}
-	seller := in.Issuer.StoreID != uuid.Nil()
-	if !seller && in.StoreID != uuid.Nil() {
+	seller := !in.Issuer.StoreID.IsZero()
+	if !seller && !in.StoreID.IsZero() {
 		return "", nil, false, model.Invalid(ctx, "StoreID", model.InvalidStoreOrTargetInvalid)
 	}
 	switch in.TargetType {
@@ -78,7 +78,7 @@ func validateCreateInput(ctx context.Context, in CreateInput) (string, []ids.Buy
 	if seller && in.TargetType == model.TargetDesignated && len(buyers) == 0 {
 		return "", nil, false, model.Invalid(ctx, "TargetBuyers", model.InvalidDesignatedNeedsBuyers)
 	}
-	if seller && in.StoreID != uuid.Nil() && in.StoreID != in.Issuer.StoreID {
+	if seller && !in.StoreID.IsZero() && in.StoreID != in.Issuer.StoreID {
 		return "", nil, false, model.Invalid(ctx, "StoreID", model.InvalidOwnStoreOnly)
 	}
 	if !money.Accepted(in.Currency) {
@@ -118,7 +118,7 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (model.Campaign, e
 	} else {
 		p.IssuerType = "ADMIN"
 		p.IssuerAdminID = &in.Issuer.AdminID
-		if in.StoreID != uuid.Nil() {
+		if !in.StoreID.IsZero() {
 			p.StoreID = &in.StoreID
 		}
 	}
@@ -148,7 +148,7 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (model.Campaign, e
 	return out, err
 }
 
-func (s *Service) checkQuota(ctx context.Context, q *store.Queries, storeID uuid.UUID, now time.Time) error {
+func (s *Service) checkQuota(ctx context.Context, q *store.Queries, storeID ids.StoreID, now time.Time) error {
 	if err := q.InsertQuotaIfAbsent(ctx, store.InsertQuotaIfAbsentParams{StoreID: storeID, Now: now}); err != nil {
 		return err
 	}
@@ -166,8 +166,8 @@ func (s *Service) checkQuota(ctx context.Context, q *store.Queries, storeID uuid
 	return nil
 }
 
-func (s *Service) SetQuota(ctx context.Context, storeID uuid.UUID, maxCount int32) error {
-	if storeID == uuid.Nil() {
+func (s *Service) SetQuota(ctx context.Context, storeID ids.StoreID, maxCount int32) error {
+	if storeID.IsZero() {
 		return model.Invalid(ctx, "StoreID", model.InvalidStoreInvalid)
 	}
 	if maxCount < 0 {
@@ -224,7 +224,7 @@ func (s *Service) publish(ctx context.Context, id uuid.UUID, platformOnly bool) 
 type EndInput struct {
 	CampaignID uuid.UUID
 
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 
 	AdminID uuid.UUID
 	Reason  string
@@ -252,7 +252,7 @@ func (s *Service) End(ctx context.Context, in EndInput) (EndResult, error) {
 		if err != nil {
 			return err
 		}
-		if in.StoreID != uuid.Nil() && (row.IssuerStoreID == nil || *row.IssuerStoreID != in.StoreID) {
+		if !in.StoreID.IsZero() && (row.IssuerStoreID == nil || *row.IssuerStoreID != in.StoreID) {
 			return model.NotFound(ctx, model.ReasonCampaignNotFound)
 		}
 		if in.PlatformOnly && row.IssuerStoreID != nil {
@@ -279,7 +279,7 @@ func (s *Service) End(ctx context.Context, in EndInput) (EndResult, error) {
 		if in.AdminID != uuid.Nil() {
 			log.OperatorAdminID = &in.AdminID
 		}
-		if in.StoreID != uuid.Nil() {
+		if !in.StoreID.IsZero() {
 			log.OperatorStoreID = &in.StoreID
 		}
 		if reason != "" {

@@ -44,11 +44,11 @@ func TestAdaptersSkipMissingRowsAndReportReadFailures(t *testing.T) {
 	missingAccount := idfixture.Account(987654321)
 	reads := map[string]func(context.Context) (int, error){
 		"店家帳號": func(ctx context.Context) (int, error) {
-			m, err := direct.StoreAccounts(ctx, []uuid.UUID{missing.UUID()})
+			m, err := direct.StoreAccounts(ctx, []ids.StoreID{ids.From[ids.StoreID](missing.UUID())})
 			return len(m), err
 		},
 		"停用店家的帳號": func(ctx context.Context) (int, error) {
-			m, err := retained.StoreAccounts(ctx, []uuid.UUID{missing.UUID()})
+			m, err := retained.StoreAccounts(ctx, []ids.StoreID{ids.From[ids.StoreID](missing.UUID())})
 			return len(m), err
 		},
 		"停用買家的帳號": func(ctx context.Context) (int, error) {

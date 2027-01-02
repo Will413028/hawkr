@@ -8,7 +8,6 @@ import (
 	"sync"
 	"testing"
 	"time"
-	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
@@ -30,7 +29,7 @@ func (f *fixture) waitUntilBlocked(t *testing.T) {
 	}
 }
 
-func (f *fixture) lockOpen(storeIDs ...uuid.UUID) error {
+func (f *fixture) lockOpen(storeIDs ...ids.StoreID) error {
 	return f.db.InTx(context.Background(), func(ctx context.Context) error { return f.module.LockOpen(ctx, storeIDs) })
 }
 
@@ -56,7 +55,7 @@ func TestACloseWaitsForTheCheckoutHoldingTheStoreAndThenStopsOrders(t *testing.T
 			defer open()
 			go func() {
 				checkout <- f.db.InTx(ctx, func(ctx context.Context) error {
-					if err := f.module.LockOpen(ctx, []uuid.UUID{s.StoreID}); err != nil {
+					if err := f.module.LockOpen(ctx, []ids.StoreID{s.StoreID}); err != nil {
 						return err
 					}
 					close(held)
@@ -217,7 +216,7 @@ func TestLockingStoresFollowsTheAccountLockOrder(t *testing.T) {
 		}
 		if !started {
 			started = true
-			for _, ids := range [][]uuid.UUID{{first.StoreID, second.StoreID}, {second.StoreID, first.StoreID}} {
+			for _, ids := range [][]ids.StoreID{{first.StoreID, second.StoreID}, {second.StoreID, first.StoreID}} {
 				go func() { checkouts <- f.lockOpen(ids...) }()
 			}
 			close(held)

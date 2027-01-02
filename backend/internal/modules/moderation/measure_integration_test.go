@@ -73,7 +73,7 @@ func expiryJobs(t *testing.T, f *fixture) map[string]time.Time {
 
 type consumers struct{ store, capability, acting, listed bool }
 
-func (f *fixture) consumersOf(t *testing.T, accountID ids.AccountID, storeID uuid.UUID) consumers {
+func (f *fixture) consumersOf(t *testing.T, accountID ids.AccountID, storeID ids.StoreID) consumers {
 	t.Helper()
 	ctx := context.Background()
 	s, err := f.seller.Store(ctx, storeID)
@@ -96,7 +96,7 @@ func (f *fixture) consumersOf(t *testing.T, accountID ids.AccountID, storeID uui
 	return consumers{store: s.Suspended(), capability: missing, acting: apperr.KindOf(actingErr) == apperr.KindPermissionDenied, listed: listed}
 }
 
-func (f *fixture) wantSuspended(t *testing.T, label string, accountID ids.AccountID, storeID uuid.UUID, want bool) {
+func (f *fixture) wantSuspended(t *testing.T, label string, accountID ids.AccountID, storeID ids.StoreID, want bool) {
 	t.Helper()
 	got := f.consumersOf(t, accountID, storeID)
 	if got != (consumers{want, want, want, want}) {
@@ -443,7 +443,7 @@ func TestCreateMeasureValidates(t *testing.T) {
 		"沒有給賣家的理由": func(in *CreateMeasureInput) { in.Statement = " " },
 		"沒有第一則註記":  func(in *CreateMeasureInput) { in.Note = "" },
 		"沒有管理員":    func(in *CreateMeasureInput) { in.AdminID = idfixture.Admin(0) },
-		"沒有店家":     func(in *CreateMeasureInput) { in.StoreID = uuid.Nil() },
+		"沒有店家":     func(in *CreateMeasureInput) { in.StoreID = ids.StoreID{} },
 	} {
 		if err := missing(mut); apperr.KindOf(err) != apperr.KindInvalidInput {
 			t.Errorf("%s：%v", name, err)
@@ -2565,7 +2565,7 @@ func TestStoreOwnershipIsTakenFromTheStore(t *testing.T) {
 	f := setupSanctions(t)
 	ctx := context.Background()
 	accountID, s := f.open(t)
-	missing := uuid.NewV7()
+	missing := ids.New[ids.StoreID](uuid.NewV7)
 	reporter, _ := f.newBuyer(t)
 	root := f.contentMatchRoot(t, s.StoreID, contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, policy.Spam, SeverityLow)
 	candidate := f.registerMatchCandidate(t, root, root, contentkind.Post)

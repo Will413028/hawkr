@@ -280,7 +280,7 @@ func TestClearingAcceptanceDataWaitsForEveryHeldParty(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for name, subject := range map[string]preservation.Subject{"買家帳號": preservation.Account(idfixture.Account(1041)), "店家": preservation.Store(storeID), "店主帳號": preservation.Account(idfixture.Account(idfixture.Number(idfixture.Offset(storeID, int64(2000)))))} {
+	for name, subject := range map[string]preservation.Subject{"買家帳號": preservation.Account(idfixture.Account(1041)), "店家": preservation.Store(storeID), "店主帳號": preservation.Account(idfixture.Account(idfixture.Number(idfixture.OffsetStore(storeID, int64(2000)).UUID())))} {
 		release := f.hold(subject)
 		clear()
 		f.want(name+"保留中", "buyer_quote_acceptances", "id = $1 AND order_data_cleared_at IS NULL AND request_hash IS NOT NULL", 1, c.acceptance)

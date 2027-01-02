@@ -18,7 +18,7 @@ type Subject struct {
 	SubmissionReviewID *uuid.UUID
 }
 
-func Record(ctx context.Context, q *store.Queries, newID func() uuid.UUID, storeID uuid.UUID, accountID ids.AccountID, accepted []model.AgreementAcceptance, at time.Time, subject Subject, src Source) error {
+func Record(ctx context.Context, q *store.Queries, newID func() uuid.UUID, storeID ids.StoreID, accountID ids.AccountID, accepted []model.AgreementAcceptance, at time.Time, subject Subject, src Source) error {
 	ip, ua := model.ClientIPAddr(src.ClientIP), model.UserAgentText(src.UserAgent)
 	for _, a := range accepted {
 		if err := q.InsertAgreementAcceptance(ctx, store.InsertAgreementAcceptanceParams{

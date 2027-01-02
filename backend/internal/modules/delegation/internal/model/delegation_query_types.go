@@ -5,12 +5,13 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/text"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type AuditLogFilter struct {
 	SessionID    *uuid.UUID
 	AdminID      *uuid.UUID
-	StoreID      *uuid.UUID
+	StoreID      *ids.StoreID
 	Action       AuditAction
 	ResourceType AuditResourceType
 	Result       AuditResult
@@ -54,7 +55,7 @@ type DelegationSummary struct {
 
 type DelegationSessionFilter struct {
 	AdminID     *uuid.UUID
-	StoreID     *uuid.UUID
+	StoreID     *ids.StoreID
 	DisplayCode string
 
 	From *time.Time

@@ -80,7 +80,7 @@ func TestSubscriberStatsCountsEachWindowHalfOpenForTheStore(t *testing.T) {
 	var buyerIDs []ids.BuyerID
 	for index, follow := range []struct {
 		at    time.Time
-		store uuid.UUID
+		store ids.StoreID
 	}{
 		{previous.Start.Add(-time.Second), idfixture.Store(20)},
 		{previous.Start, idfixture.Store(20)},
@@ -144,7 +144,7 @@ func TestReadErrorsReturnNilCollections(t *testing.T) {
 	assertNil(addresses, err)
 	favorites, err := fixture.module.BatchCheckFavorites(ctx, buyer.BuyerID, []uuid.UUID{pid(10)})
 	assertNil(favorites, err)
-	counts, err := fixture.module.SubscriberCounts(ctx, []uuid.UUID{idfixture.Store(20)})
+	counts, err := fixture.module.SubscriberCounts(ctx, []ids.StoreID{idfixture.Store(20)})
 	assertNil(counts, err)
 	if stats, err := fixture.module.SubscriberStats(ctx, idfixture.Store(20), []TimeWindow{{Start: time.Unix(1, 0), End: time.Unix(2, 0)}}); err == nil || stats.New != nil || stats.Total != 0 {
 		t.Fatalf("failed read returned stats: %+v, %v", stats, err)

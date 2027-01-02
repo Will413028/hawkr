@@ -64,8 +64,8 @@ var scenarios = []ch.Scenario[*connectDriver]{
 			t.Errorf("讀回 hashtag %v，預期 [t%s]", got.Hashtags, n)
 		}
 		list := ch.Must(t, ch.Ret(d.SellerList(ctx, ch.Seller, n)))
-		if ids(list) != created.ID {
-			t.Errorf("賣家列表 %v，預期只有 %s", ids(list), created.ID)
+		if joinedIDs(list) != created.ID {
+			t.Errorf("賣家列表 %v，預期只有 %s", joinedIDs(list), created.ID)
 		}
 	}},
 	{Name: "new product starts as a draft", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
@@ -86,7 +86,7 @@ var scenarios = []ch.Scenario[*connectDriver]{
 		if pub.Name != p.Name || !pub.Purchasable {
 			t.Errorf("公開商品頁 %+v，預期名稱 %q 而且可購買", pub, p.Name)
 		}
-		if got := ids(ch.Must(t, ch.Ret(d.PublicList(ctx, ch.Anonymous, PublicQuery{Keyword: n})))); got != p.ID {
+		if got := joinedIDs(ch.Must(t, ch.Ret(d.PublicList(ctx, ch.Anonymous, PublicQuery{Keyword: n})))); got != p.ID {
 			t.Errorf("公開列表 %v，預期只有 %s", got, p.ID)
 		}
 
@@ -94,19 +94,19 @@ var scenarios = []ch.Scenario[*connectDriver]{
 		if got := ch.Must(t, ch.Ret(d.SellerGet(ctx, ch.Seller, p.ID))); got.Status != StatusArchived {
 			t.Errorf("下架後狀態 %s，預期 %s", got.Status, StatusArchived)
 		}
-		if got := ids(ch.Must(t, ch.Ret(d.PublicList(ctx, ch.Anonymous, PublicQuery{Keyword: n})))); got != "" {
+		if got := joinedIDs(ch.Must(t, ch.Ret(d.PublicList(ctx, ch.Anonymous, PublicQuery{Keyword: n})))); got != "" {
 			t.Errorf("下架後公開列表 %v，預期沒有", got)
 		}
 		pub = ch.Must(t, ch.Ret(d.PublicGet(ctx, ch.Anonymous, p.ID)))
 		if pub.Purchasable {
 			t.Errorf("下架後商品頁仍可購買：%+v", pub)
 		}
-		if got := ids(ch.Must(t, ch.Ret(d.SellerList(ctx, ch.Seller, n)))); got != p.ID {
+		if got := joinedIDs(ch.Must(t, ch.Ret(d.SellerList(ctx, ch.Seller, n)))); got != p.ID {
 			t.Errorf("下架後賣家列表 %v，預期仍有 %s", got, p.ID)
 		}
 
 		ch.Must(t, ch.Ret(struct{}{}, d.SellerSetListed(ctx, ch.Seller, p.ID, true)))
-		if got := ids(ch.Must(t, ch.Ret(d.PublicList(ctx, ch.Anonymous, PublicQuery{Keyword: n})))); got != p.ID {
+		if got := joinedIDs(ch.Must(t, ch.Ret(d.PublicList(ctx, ch.Anonymous, PublicQuery{Keyword: n})))); got != p.ID {
 			t.Errorf("重新上架後公開列表 %v，預期 %s", got, p.ID)
 		}
 	}},
@@ -132,7 +132,7 @@ var scenarios = []ch.Scenario[*connectDriver]{
 		ch.Must(t, ch.Ret(struct{}{}, d.SellerDelete(ctx, ch.Seller, p.ID)))
 		_, err := d.SellerGet(ctx, ch.Seller, p.ID)
 		ch.WantKind(t, err, ch.ErrNotFound)
-		if got := ids(ch.Must(t, ch.Ret(d.SellerList(ctx, ch.Seller, n)))); got != "" {
+		if got := joinedIDs(ch.Must(t, ch.Ret(d.SellerList(ctx, ch.Seller, n)))); got != "" {
 			t.Errorf("刪除後賣家列表 %v，預期沒有", got)
 		}
 		_, err = d.PublicGet(ctx, ch.Anonymous, p.ID)
@@ -154,7 +154,7 @@ var scenarios = []ch.Scenario[*connectDriver]{
 		wantDenied(t, d, err)
 		wantDenied(t, d, d.SellerSetListed(ctx, ch.Seller2, p.ID, true))
 		wantDenied(t, d, d.SellerDelete(ctx, ch.Seller2, p.ID))
-		if got := ids(ch.Must(t, ch.Ret(d.SellerList(ctx, ch.Seller2, n)))); got != "" {
+		if got := joinedIDs(ch.Must(t, ch.Ret(d.SellerList(ctx, ch.Seller2, n)))); got != "" {
 			t.Errorf("別家店的賣家列表 %v，預期沒有", got)
 		}
 		got := ch.Must(t, ch.Ret(d.SellerGet(ctx, ch.Seller, p.ID)))
@@ -166,11 +166,11 @@ var scenarios = []ch.Scenario[*connectDriver]{
 		n := ch.Nonce()
 		cheap := listedWith(ctx, t, d, ch.Seller, ProductInput{Name: n + " 便宜", Price: 100, Stock: 5})
 		dear := listedWith(ctx, t, d, ch.Seller2, ProductInput{Name: n + " 昂貴", Price: 900, Stock: 5})
-		if got := ids(ch.Must(t, ch.Ret(d.PublicList(ctx, ch.Anonymous, PublicQuery{Keyword: n})))); got != join(cheap.ID, dear.ID) {
+		if got := joinedIDs(ch.Must(t, ch.Ret(d.PublicList(ctx, ch.Anonymous, PublicQuery{Keyword: n})))); got != join(cheap.ID, dear.ID) {
 			t.Errorf("公開列表 %v，預期 %s", got, join(cheap.ID, dear.ID))
 		}
 		byStore := ch.Must(t, ch.Ret(d.PublicList(ctx, ch.Anonymous, PublicQuery{Keyword: n, StoreID: d.StoreOf(ch.Seller2)})))
-		if got := ids(byStore); got != dear.ID {
+		if got := joinedIDs(byStore); got != dear.ID {
 			t.Errorf("以店家篩選 %v，預期只有 %s", got, dear.ID)
 		}
 		for _, p := range byStore {
@@ -178,17 +178,17 @@ var scenarios = []ch.Scenario[*connectDriver]{
 				t.Errorf("以店家篩選的商品 %s 的店家 %s，預期 %s", p.ID, p.StoreID, d.StoreOf(ch.Seller2))
 			}
 		}
-		if got := ids(ch.Must(t, ch.Ret(d.PublicList(ctx, ch.Anonymous, PublicQuery{Keyword: n, PriceMin: 500})))); got != dear.ID {
+		if got := joinedIDs(ch.Must(t, ch.Ret(d.PublicList(ctx, ch.Anonymous, PublicQuery{Keyword: n, PriceMin: 500})))); got != dear.ID {
 			t.Errorf("最低價 500 篩選 %v，預期只有 %s", got, dear.ID)
 		}
-		if got := ids(ch.Must(t, ch.Ret(d.PublicList(ctx, ch.Anonymous, PublicQuery{Keyword: n, PriceMax: 500})))); got != cheap.ID {
+		if got := joinedIDs(ch.Must(t, ch.Ret(d.PublicList(ctx, ch.Anonymous, PublicQuery{Keyword: n, PriceMax: 500})))); got != cheap.ID {
 			t.Errorf("最高價 500 篩選 %v，預期只有 %s", got, cheap.ID)
 		}
 	}},
 	{Name: "public list filters by category", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		n := ch.Nonce()
 		p := listed(ctx, t, d, ch.Seller, n)
-		if got := ids(ch.Must(t, ch.Ret(d.PublicList(ctx, ch.Anonymous, PublicQuery{Keyword: n, CategoryID: p.CategoryID})))); got != p.ID {
+		if got := joinedIDs(ch.Must(t, ch.Ret(d.PublicList(ctx, ch.Anonymous, PublicQuery{Keyword: n, CategoryID: p.CategoryID})))); got != p.ID {
 			t.Errorf("以分類篩選 %v，預期 %s", got, p.ID)
 		}
 		other := ""
@@ -201,21 +201,21 @@ var scenarios = []ch.Scenario[*connectDriver]{
 		if other == "" {
 			return
 		}
-		if got := ids(ch.Must(t, ch.Ret(d.PublicList(ctx, ch.Anonymous, PublicQuery{Keyword: n, CategoryID: other})))); got != "" {
+		if got := joinedIDs(ch.Must(t, ch.Ret(d.PublicList(ctx, ch.Anonymous, PublicQuery{Keyword: n, CategoryID: other})))); got != "" {
 			t.Errorf("以別的分類篩選 %v，預期沒有", got)
 		}
 	}},
 	{Name: "search and suggestions find listed products by name", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		n := ch.Nonce()
 		p := listed(ctx, t, d, ch.Seller, n)
-		if got := ids(ch.Must(t, ch.Ret(d.Search(ctx, ch.Anonymous, n)))); got != p.ID {
+		if got := joinedIDs(ch.Must(t, ch.Ret(d.Search(ctx, ch.Anonymous, n)))); got != p.ID {
 			t.Errorf("搜尋 %q 得到 %v，預期 %s", n, got, p.ID)
 		}
 		if got := ch.Must(t, ch.Ret(d.Suggest(ctx, ch.Anonymous, n))); !slices.Contains(got, p.Name) {
 			t.Errorf("建議 %q 得到 %v，預期含 %q", n, got, p.Name)
 		}
 		ch.Must(t, ch.Ret(struct{}{}, d.SellerSetListed(ctx, ch.Seller, p.ID, false)))
-		if got := ids(ch.Must(t, ch.Ret(d.Search(ctx, ch.Anonymous, n)))); got != "" {
+		if got := joinedIDs(ch.Must(t, ch.Ret(d.Search(ctx, ch.Anonymous, n)))); got != "" {
 			t.Errorf("下架後搜尋 %q 得到 %v，預期沒有", n, got)
 		}
 	}},
@@ -258,7 +258,7 @@ var scenarios = []ch.Scenario[*connectDriver]{
 				t.Errorf("%s：err = %v，預期 %v", name, err, ch.ErrInvalid)
 			}
 		}
-		if got := ids(ch.Must(t, ch.Ret(d.SellerList(ctx, ch.Seller, n)))); got != "" {
+		if got := joinedIDs(ch.Must(t, ch.Ret(d.SellerList(ctx, ch.Seller, n)))); got != "" {
 			t.Errorf("被拒絕的輸入建出了商品：%v", got)
 		}
 	}},
@@ -296,7 +296,7 @@ var scenarios = []ch.Scenario[*connectDriver]{
 		n := ch.Nonce()
 		a := createIn(ctx, t, d, ch.Seller, n)
 		b := listed(ctx, t, d, ch.Seller2, n)
-		if got := ids(ch.Must(t, ch.Ret(d.AdminList(ctx, ch.Admin, n)))); got != join(a.ID, b.ID) {
+		if got := joinedIDs(ch.Must(t, ch.Ret(d.AdminList(ctx, ch.Admin, n)))); got != join(a.ID, b.ID) {
 			t.Errorf("後台列表 %v，預期 %s", got, join(a.ID, b.ID))
 		}
 		got := ch.Must(t, ch.Ret(d.AdminGet(ctx, ch.Admin, b.ID)))
@@ -368,7 +368,7 @@ func listed(ctx context.Context, t ch.T, d *connectDriver, c ch.Caller, nonce st
 	return listedWith(ctx, t, d, c, ProductInput{Name: nonce + " 商品", Price: 200, Stock: 10})
 }
 
-func ids(ps []Product) string {
+func joinedIDs(ps []Product) string {
 	out := make([]string, 0, len(ps))
 	for _, p := range ps {
 		out = append(out, p.ID)

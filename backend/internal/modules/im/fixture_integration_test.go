@@ -91,7 +91,7 @@ type orders struct {
 	paidCalls int
 }
 
-func (o *orders) PaidOrderBetween(ctx context.Context, _ ids.BuyerID, _ uuid.UUID) (bool, error) {
+func (o *orders) PaidOrderBetween(ctx context.Context, _ ids.BuyerID, _ ids.StoreID) (bool, error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	o.paidCalls++
@@ -101,7 +101,7 @@ func (o *orders) PaidOrderBetween(ctx context.Context, _ ids.BuyerID, _ uuid.UUI
 	return o.paid, o.err
 }
 
-func (o *orders) OpenOrderBetween(ctx context.Context, _ ids.BuyerID, _ uuid.UUID) (bool, error) {
+func (o *orders) OpenOrderBetween(ctx context.Context, _ ids.BuyerID, _ ids.StoreID) (bool, error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	o.calls++
@@ -153,7 +153,7 @@ func (b *buyers) ProfileByBuyerID(context.Context, ids.BuyerID) (buyer.Profile, 
 	return buyer.Profile{}, nil
 }
 
-func (b *buyers) IsBlockingStore(context.Context, ids.BuyerID, uuid.UUID) (bool, error) {
+func (b *buyers) IsBlockingStore(context.Context, ids.BuyerID, ids.StoreID) (bool, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	return b.blocking, b.blockErr
@@ -162,14 +162,14 @@ func (b *buyers) IsBlockingStore(context.Context, ids.BuyerID, uuid.UUID) (bool,
 type stores struct {
 	mu         sync.Mutex
 	owner      *seller.Module
-	byID       map[uuid.UUID]seller.Store
+	byID       map[ids.StoreID]seller.Store
 	err        error
 	block      bool
 	blockErr   error
 	afterCheck func()
 }
 
-func (s *stores) Store(ctx context.Context, id uuid.UUID) (seller.Store, error) {
+func (s *stores) Store(ctx context.Context, id ids.StoreID) (seller.Store, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.err != nil {
@@ -181,7 +181,7 @@ func (s *stores) Store(ctx context.Context, id uuid.UUID) (seller.Store, error) 
 	return s.owner.Store(ctx, id)
 }
 
-func (s *stores) RequireNotRetired(ctx context.Context, id uuid.UUID) error {
+func (s *stores) RequireNotRetired(ctx context.Context, id ids.StoreID) error {
 	err := s.owner.RequireNotRetired(ctx, id)
 	if err == nil && s.afterCheck != nil {
 		s.afterCheck()
@@ -189,17 +189,17 @@ func (s *stores) RequireNotRetired(ctx context.Context, id uuid.UUID) error {
 	return err
 }
 
-func (s *stores) StoreBlocksBuyer(context.Context, uuid.UUID, ids.BuyerID) (bool, error) {
+func (s *stores) StoreBlocksBuyer(context.Context, ids.StoreID, ids.BuyerID) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.block, s.blockErr
 }
 
-func (s *stores) StoresBlockingBuyer(_ context.Context, _ ids.BuyerID, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
-	return s.blockedAll(ids)
+func (s *stores) StoresBlockingBuyer(_ context.Context, _ ids.BuyerID, storeIDs []ids.StoreID) (map[ids.StoreID]bool, error) {
+	return s.blockedAll(storeIDs)
 }
 
-func (s *stores) BuyersBlockedByStore(_ context.Context, _ uuid.UUID, buyerIDs []ids.BuyerID) (map[ids.BuyerID]bool, error) {
+func (s *stores) BuyersBlockedByStore(_ context.Context, _ ids.StoreID, buyerIDs []ids.BuyerID) (map[ids.BuyerID]bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	out := map[ids.BuyerID]bool{}
@@ -211,19 +211,19 @@ func (s *stores) BuyersBlockedByStore(_ context.Context, _ uuid.UUID, buyerIDs [
 	return out, s.blockErr
 }
 
-func (s *stores) blockedAll(ids []uuid.UUID) (map[uuid.UUID]bool, error) {
+func (s *stores) blockedAll(storeIDs []ids.StoreID) (map[ids.StoreID]bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	out := map[uuid.UUID]bool{}
+	out := map[ids.StoreID]bool{}
 	if s.block {
-		for _, id := range ids {
+		for _, id := range storeIDs {
 			out[id] = true
 		}
 	}
 	return out, s.blockErr
 }
 
-func activeStore(id uuid.UUID, account ids.AccountID) seller.Store {
+func activeStore(id ids.StoreID, account ids.AccountID) seller.Store {
 	return seller.Store{
 		StoreID: id, AccountID: account, Status: seller.Active, Sanctions: seller.NoSanctions(),
 		Conditions: seller.Conditions{Derived: true, Active: true, NotClosing: true},
@@ -246,8 +246,8 @@ type fixture struct {
 
 	clockMu sync.Mutex
 	now     time.Time
-	s1      uuid.UUID
-	s2      uuid.UUID
+	s1      ids.StoreID
+	s2      ids.StoreID
 	sent    []im.MessageSent
 }
 
@@ -277,7 +277,7 @@ func setup(t *testing.T) *fixture {
 	))
 	f := &fixture{
 		db: database, bus: events.NewBus(), jobs: &queue{},
-		buyers: &buyers{accounts: map[ids.BuyerID]ids.AccountID{}}, stores: &stores{byID: map[uuid.UUID]seller.Store{}}, orders: &orders{paid: true},
+		buyers: &buyers{accounts: map[ids.BuyerID]ids.AccountID{}}, stores: &stores{byID: map[ids.StoreID]seller.Store{}}, orders: &orders{paid: true},
 		now: time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC),
 	}
 	logger := slog.New(slog.NewTextHandler(&strings.Builder{}, nil))
@@ -368,11 +368,11 @@ func (f *fixture) scalar(t *testing.T, sql string, args ...any) int64 {
 	return n
 }
 
-func (f *fixture) buyerParty(id uuid.UUID) im.Party {
-	return im.Party{Kind: im.PartyBuyer, BuyerID: ids.From[ids.BuyerID](id)}
+func (f *fixture) buyerParty(id ids.BuyerID) im.Party {
+	return im.Party{Kind: im.PartyBuyer, BuyerID: id}
 }
 
-func (f *fixture) storeParty(t *testing.T, id uuid.UUID) im.Party {
+func (f *fixture) storeParty(t *testing.T, id ids.StoreID) im.Party {
 	t.Helper()
 	st, err := f.stores.Store(context.Background(), id)
 	if err != nil {
@@ -381,9 +381,9 @@ func (f *fixture) storeParty(t *testing.T, id uuid.UUID) im.Party {
 	return im.Party{Kind: im.PartyStore, Store: &st}
 }
 
-func (f *fixture) say(t *testing.T, from im.Party, counterpart uuid.UUID, text string) im.Message {
+func (f *fixture) say(t *testing.T, from im.Party, counterpart interface{ UUID() uuid.UUID }, text string) im.Message {
 	t.Helper()
-	m, err := f.m.Send(context.Background(), im.SendInput{RequestID: uuid.NewV4(), Sender: from, CounterpartID: counterpart, Type: im.TypeText, Text: text})
+	m, err := f.m.Send(context.Background(), im.SendInput{RequestID: uuid.NewV4(), Sender: from, CounterpartID: counterpart.UUID(), Type: im.TypeText, Text: text})
 	if err != nil {
 		t.Fatalf("send %q: %v", text, err)
 	}
@@ -392,7 +392,7 @@ func (f *fixture) say(t *testing.T, from im.Party, counterpart uuid.UUID, text s
 
 func kindOf(err error) apperr.Kind { return apperr.KindOf(err) }
 
-func (f *fixture) conversation(t *testing.T, buyerID ids.BuyerID, storeID uuid.UUID) uuid.UUID {
+func (f *fixture) conversation(t *testing.T, buyerID ids.BuyerID, storeID ids.StoreID) uuid.UUID {
 	t.Helper()
 	var id uuid.UUID
 	if err := f.db.Conn(context.Background()).QueryRow(context.Background(), "SELECT id FROM im.conversations WHERE buyer_id = $1 AND store_id = $2", buyerID, storeID).Scan(&id); err != nil {

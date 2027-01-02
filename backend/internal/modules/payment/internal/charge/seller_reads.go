@@ -10,6 +10,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 )
@@ -25,13 +26,13 @@ func monthBounds(m model.EarningsMonth) (from, until time.Time, err error) {
 	return from, from.AddDate(0, 1, 0), nil
 }
 
-func (s *Service) EarningsSummary(ctx context.Context, storeID uuid.UUID, month model.EarningsMonth) ([]model.CurrencySummary, error) {
+func (s *Service) EarningsSummary(ctx context.Context, storeID ids.StoreID, month model.EarningsMonth) ([]model.CurrencySummary, error) {
 	from, until, err := monthBounds(month)
 	if err != nil {
 		return nil, err
 	}
 	rows, err := store.New(s.d.DB.Conn(ctx)).StoreEarningsSummary(ctx, store.StoreEarningsSummaryParams{
-		StoreID: storeID, FromTime: from, UntilTime: until,
+		StoreID: storeID.UUID(), FromTime: from, UntilTime: until,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("charge：讀店家月收入摘要：%w", err)
@@ -58,13 +59,13 @@ func keysetStart(size int32, after *model.TimeCursor) (int32, *time.Time, *uuid.
 	return size, &at, &id, nil
 }
 
-func (s *Service) EarningsEntries(ctx context.Context, storeID uuid.UUID, pageSize int32, after *model.TimeCursor) (model.EarningsEntryPage, error) {
+func (s *Service) EarningsEntries(ctx context.Context, storeID ids.StoreID, pageSize int32, after *model.TimeCursor) (model.EarningsEntryPage, error) {
 	size, beforeTime, beforeID, err := keysetStart(pageSize, after)
 	if err != nil {
 		return model.EarningsEntryPage{}, err
 	}
 	rows, err := store.New(s.d.DB.Conn(ctx)).StoreEarningsEntries(ctx, store.StoreEarningsEntriesParams{
-		StoreID: storeID, BeforeTime: beforeTime, BeforeID: beforeID, MaxRows: size + 1,
+		StoreID: storeID.UUID(), BeforeTime: beforeTime, BeforeID: beforeID, MaxRows: size + 1,
 	})
 	if err != nil {
 		return model.EarningsEntryPage{}, fmt.Errorf("charge：讀店家收入明細：%w", err)
@@ -86,13 +87,13 @@ func (s *Service) EarningsEntries(ctx context.Context, storeID uuid.UUID, pageSi
 	return out, nil
 }
 
-func (s *Service) PayoutTransfers(ctx context.Context, storeID uuid.UUID, pageSize int32, after *model.TimeCursor) (model.PayoutTransferPage, error) {
+func (s *Service) PayoutTransfers(ctx context.Context, storeID ids.StoreID, pageSize int32, after *model.TimeCursor) (model.PayoutTransferPage, error) {
 	size, beforeTime, beforeID, err := keysetStart(pageSize, after)
 	if err != nil {
 		return model.PayoutTransferPage{}, err
 	}
 	rows, err := store.New(s.d.DB.Conn(ctx)).StorePayoutTransfers(ctx, store.StorePayoutTransfersParams{
-		StoreID: storeID, BeforeTime: beforeTime, BeforeID: beforeID, MaxRows: size + 1,
+		StoreID: storeID.UUID(), BeforeTime: beforeTime, BeforeID: beforeID, MaxRows: size + 1,
 	})
 	if err != nil {
 		return model.PayoutTransferPage{}, fmt.Errorf("charge：讀店家轉入紀錄：%w", err)

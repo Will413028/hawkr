@@ -3,15 +3,15 @@ package charge
 import (
 	"context"
 	"fmt"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
-func (s *Service) sellerDisputes(ctx context.Context, storeID uuid.UUID, orderNo string) ([]model.SellerDispute, error) {
+func (s *Service) sellerDisputes(ctx context.Context, storeID ids.StoreID, orderNo string) ([]model.SellerDispute, error) {
 	q := store.New(s.d.DB.Conn(ctx))
-	order, err := q.SellerOrderSettlement(ctx, store.SellerOrderSettlementParams{StoreID: storeID, OrderNo: orderNo})
+	order, err := q.SellerOrderSettlement(ctx, store.SellerOrderSettlementParams{StoreID: storeID.UUID(), OrderNo: orderNo})
 	if err != nil {
 		return nil, fmt.Errorf("charge：讀訂單應收：%w", err)
 	}

@@ -364,7 +364,7 @@ type SeverityChange struct{ From, To Severity }
 type Measure struct {
 	ID                          uuid.UUID
 	AccountID                   ids.AccountID
-	StoreID                     uuid.UUID
+	StoreID                     ids.StoreID
 	BuyerID                     ids.BuyerID
 	Kind                        MeasureKind
 	Basis                       seller.MeasureBasis
@@ -409,7 +409,7 @@ func LinkedIdentityValues() []seller.LinkedIdentity {
 
 type LinkedAccount struct {
 	AccountID                  ids.AccountID
-	StoreID                    uuid.UUID
+	StoreID                    ids.StoreID
 	StoreCode                  int64
 	Matched                    seller.LinkedIdentity
 	LinkedMeasureID            *uuid.UUID
@@ -929,7 +929,7 @@ type CreateMeasureInput struct {
 	Action    string
 	AdminID   uuid.UUID
 	RequestID *uuid.UUID
-	StoreID   uuid.UUID
+	StoreID   ids.StoreID
 	Kind      MeasureKind
 	Statement string
 	EndsAt    *time.Time
@@ -983,7 +983,7 @@ type MatchReview struct {
 	MatchEventID     uuid.UUID
 	Version          int64
 	Status           MatchReviewStatus
-	StoreID          uuid.UUID
+	StoreID          ids.StoreID
 	StoreName        string
 	AccountID        ids.AccountID
 	SourceMeasureID  uuid.UUID
@@ -1026,7 +1026,7 @@ const (
 )
 
 type AssessRepostInput struct {
-	StoreID        uuid.UUID
+	StoreID        ids.StoreID
 	Content        contentkind.ContentRef
 	Identity       string
 	EvidenceRef    *contentkind.EvidenceSnapshotRef
@@ -1082,7 +1082,7 @@ type ResolveMatchReviewResult struct {
 
 type CreateContentMatchMeasureInput struct {
 	MatchEventID         uuid.UUID
-	StoreID              uuid.UUID
+	StoreID              ids.StoreID
 	Statement            string
 	DerivedFromMeasureID uuid.UUID
 	Takedown             ContentTakedown
@@ -1240,7 +1240,7 @@ const (
 func SubjectKindValues() []SubjectKind { return []SubjectKind{SubjectStore, SubjectBuyer} }
 
 type AdminMeasureListInput struct {
-	StoreID      uuid.UUID
+	StoreID      ids.StoreID
 	AccountID    ids.AccountID
 	BuyerID      ids.BuyerID
 	SubjectKind  *SubjectKind
@@ -1272,7 +1272,7 @@ type MeasureCreated struct {
 	EventID              uuid.UUID
 	MeasureID            uuid.UUID
 	DerivedFromMeasureID *uuid.UUID
-	StoreID              uuid.UUID
+	StoreID              ids.StoreID
 	AccountID            ids.AccountID
 	Kind                 MeasureKind
 	Basis                seller.MeasureBasis
@@ -1291,7 +1291,7 @@ type MeasureRevised struct {
 	OccurredAt time.Time
 	EventID    uuid.UUID
 	MeasureID  uuid.UUID
-	StoreID    uuid.UUID
+	StoreID    ids.StoreID
 	AccountID  ids.AccountID
 	Revision   int32
 	EndsAt     *time.Time
@@ -1309,7 +1309,7 @@ type TerminationTookEffect struct {
 	OccurredAt     time.Time
 	EventID        uuid.UUID
 	MeasureID      uuid.UUID
-	StoreID        uuid.UUID
+	StoreID        ids.StoreID
 	AccountID      ids.AccountID
 	AppealDeadline *time.Time
 }
@@ -1318,7 +1318,7 @@ type MeasureEnded struct {
 	OccurredAt time.Time
 	EventID    uuid.UUID
 	MeasureID  uuid.UUID
-	StoreID    uuid.UUID
+	StoreID    ids.StoreID
 	AccountID  ids.AccountID
 
 	RequestID  uuid.UUID
@@ -1329,7 +1329,7 @@ type MeasureRevoked struct {
 	OccurredAt time.Time
 	EventID    uuid.UUID
 	MeasureID  uuid.UUID
-	StoreID    uuid.UUID
+	StoreID    ids.StoreID
 	AccountID  ids.AccountID
 	Reason     RevokeReason
 
@@ -1346,7 +1346,7 @@ type MeasureRequestSubmitted struct {
 	MeasureID  uuid.UUID
 	RequestID  uuid.UUID
 	Kind       RequestKind
-	StoreID    uuid.UUID
+	StoreID    ids.StoreID
 	AccountID  ids.AccountID
 }
 
@@ -1356,7 +1356,7 @@ type MeasureRequestDecided struct {
 	MeasureID  uuid.UUID
 	RequestID  uuid.UUID
 	Kind       RequestKind
-	StoreID    uuid.UUID
+	StoreID    ids.StoreID
 	AccountID  ids.AccountID
 	Outcome    RequestState
 	Suspension SuspensionAfter
@@ -1369,7 +1369,7 @@ type MeasureRequestClosed struct {
 	RequestID  uuid.UUID
 	Kind       RequestKind
 	Cause      RequestCloseCause
-	StoreID    uuid.UUID
+	StoreID    ids.StoreID
 	AccountID  ids.AccountID
 }
 

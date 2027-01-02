@@ -33,7 +33,7 @@ type Payload struct {
 	Conv string `json:"c,omitempty"`
 
 	Buyer ids.BuyerID `json:"b,omitzero"`
-	Store uuid.UUID   `json:"s,omitzero"`
+	Store ids.StoreID `json:"s,omitzero"`
 
 	Seq int64 `json:"q,omitempty"`
 
@@ -42,19 +42,19 @@ type Payload struct {
 
 var ErrPayload = errors.New("im live：不合法的通知")
 
-func Message(conv uuid.UUID, buyer ids.BuyerID, store uuid.UUID, seq int64) Payload {
+func Message(conv uuid.UUID, buyer ids.BuyerID, store ids.StoreID, seq int64) Payload {
 	return Payload{V: payloadVersion, Kind: KindMessage, Conv: conv.String(), Buyer: buyer, Store: store, Seq: seq}
 }
 
-func Visible(conv uuid.UUID, buyer ids.BuyerID, store uuid.UUID, seq int64) Payload {
+func Visible(conv uuid.UUID, buyer ids.BuyerID, store ids.StoreID, seq int64) Payload {
 	return Payload{V: payloadVersion, Kind: KindVisible, Conv: conv.String(), Buyer: buyer, Store: store, Seq: seq}
 }
 
-func Read(conv uuid.UUID, buyer ids.BuyerID, store uuid.UUID, seq int64, side string) Payload {
+func Read(conv uuid.UUID, buyer ids.BuyerID, store ids.StoreID, seq int64, side string) Payload {
 	return Payload{V: payloadVersion, Kind: KindRead, Conv: conv.String(), Buyer: buyer, Store: store, Seq: seq, Side: side}
 }
 
-func ReadBatch(buyer ids.BuyerID, store uuid.UUID) Payload {
+func ReadBatch(buyer ids.BuyerID, store ids.StoreID) Payload {
 	return Payload{V: payloadVersion, Kind: KindReadBatch, Buyer: buyer, Store: store}
 }
 
@@ -76,15 +76,15 @@ func Decode(s string) (Payload, uuid.UUID, error) {
 	}
 	switch p.Kind {
 	case KindMessage, KindVisible:
-		if p.Buyer.IsZero() || p.Store == uuid.Nil() || p.Seq <= 0 {
+		if p.Buyer.IsZero() || p.Store.IsZero() || p.Seq <= 0 {
 			return Payload{}, uuid.UUID{}, fmt.Errorf("%w：缺欄位", ErrPayload)
 		}
 	case KindRead:
-		if p.Buyer.IsZero() || p.Store == uuid.Nil() || p.Seq <= 0 || (p.Side != SideBuyer && p.Side != SideStore) {
+		if p.Buyer.IsZero() || p.Store.IsZero() || p.Seq <= 0 || (p.Side != SideBuyer && p.Side != SideStore) {
 			return Payload{}, uuid.UUID{}, fmt.Errorf("%w：缺欄位", ErrPayload)
 		}
 	case KindReadBatch:
-		if (!p.Buyer.IsZero()) == (p.Store != uuid.Nil()) {
+		if (!p.Buyer.IsZero()) == (!p.Store.IsZero()) {
 			return Payload{}, uuid.UUID{}, fmt.Errorf("%w：批次已讀要剛好一方", ErrPayload)
 		}
 		return p, uuid.UUID{}, nil

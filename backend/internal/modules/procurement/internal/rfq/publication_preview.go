@@ -150,16 +150,16 @@ func checkAudienceShape(l uitext.Locale, in PreviewPublicationInput) error {
 	return nil
 }
 
-func resolveStores(ctx context.Context, q *store.Queries, in PreviewPublicationInput) ([]uuid.UUID, error) {
+func resolveStores(ctx context.Context, q *store.Queries, in PreviewPublicationInput) ([]ids.StoreID, error) {
 	candidates, err := q.ListCandidates(ctx, store.ListCandidatesParams{CandidateSetID: in.CandidateSetID, BuyerID: in.BuyerID.UUID()})
 	if err != nil {
 		return nil, fmt.Errorf("rfq：讀取候選：%w", err)
 	}
-	byID := make(map[uuid.UUID]uuid.UUID, len(candidates))
+	byID := make(map[uuid.UUID]ids.StoreID, len(candidates))
 	for _, c := range candidates {
 		byID[c.ID] = c.StoreID
 	}
-	out := make([]uuid.UUID, 0, len(in.SelectedCandidateIDs))
+	out := make([]ids.StoreID, 0, len(in.SelectedCandidateIDs))
 	for i, id := range in.SelectedCandidateIDs {
 		storeID, ok := byID[id]
 		if !ok {

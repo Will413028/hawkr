@@ -30,7 +30,7 @@ type fulfillmentCapture struct {
 type fulfillmentOrder struct {
 	No      string
 	ID      uuid.UUID
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 	SkuID   ids.SkuID
 	Owner   Owner
 	Amount  int64
@@ -146,7 +146,7 @@ func TestStep5aShipOrderRecordsShipmentDeadlineAndRejectsWrongStoreAndStatus(t *
 	captured := f.captureFulfillmentEvents()
 	o := f.paidOrder(t, "s5a-ship", nil, 1)
 
-	if _, err := f.ordering.ShipOrder(ctx, ShipOrderInput{StoreID: uuid.NewV7(), OrderNo: o.No, Carrier: CarrierBlackCat, TrackingNo: "T"}); apperr.KindOf(err) != apperr.KindNotFound {
+	if _, err := f.ordering.ShipOrder(ctx, ShipOrderInput{StoreID: ids.New[ids.StoreID](uuid.NewV7), OrderNo: o.No, Carrier: CarrierBlackCat, TrackingNo: "T"}); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("non-owner store must get not_found, got %v", err)
 	}
 	if _, err := f.ordering.ShipOrder(ctx, ShipOrderInput{StoreID: o.StoreID, OrderNo: o.No, Carrier: "", TrackingNo: "T"}); apperr.KindOf(err) != apperr.KindInvalidInput {

@@ -18,7 +18,7 @@ type BuyerPubBlockedBuyer struct {
 
 type BuyerPubBlockedStore struct {
 	BlockerBuyerID ids.BuyerID
-	StoreID        uuid.UUID
+	StoreID        ids.StoreID
 }
 
 type BuyerPubClosedBuyer struct {
@@ -34,14 +34,14 @@ type BuyerPubInactiveBuyer struct {
 }
 
 type CrmCustomer struct {
-	StoreID      uuid.UUID
+	StoreID      ids.StoreID
 	BuyerID      ids.BuyerID
 	CustomerType string
 	UpdatedAt    time.Time
 }
 
 type CrmCustomerTag struct {
-	StoreID   uuid.UUID
+	StoreID   ids.StoreID
 	BuyerID   ids.BuyerID
 	TagID     uuid.UUID
 	CreatedAt time.Time
@@ -49,7 +49,7 @@ type CrmCustomerTag struct {
 
 type CrmTag struct {
 	ID        uuid.UUID
-	StoreID   uuid.UUID
+	StoreID   ids.StoreID
 	Name      string
 	CreatedAt time.Time
 	UpdatedAt time.Time
@@ -67,16 +67,16 @@ type SellerPubBankAccountHit struct {
 	SourceID   uuid.UUID
 	AccountID  ids.AccountID
 	FirstHitAt time.Time
-	StoreID    uuid.UUID
+	StoreID    ids.StoreID
 	Restricted bool
 }
 
 type SellerPubExposableStore struct {
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 }
 
 type SellerPubRetiredStore struct {
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 }
 
 type SellerPubReviewItem struct {
@@ -92,14 +92,14 @@ type SellerPubReviewItem struct {
 	RequestID        *uuid.UUID
 	KycApplicationID *uuid.UUID
 	MatchReviewID    *uuid.UUID
-	StoreID          *uuid.UUID
+	StoreID          *ids.StoreID
 	StoreName        *string
 	StartAt          time.Time
 	DueAt            time.Time
 }
 
 type SellerPubStoreStanding struct {
-	StoreID     uuid.UUID
+	StoreID     ids.StoreID
 	AccountID   ids.AccountID
 	StoreName   *string
 	Closed      bool

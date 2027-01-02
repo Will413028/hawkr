@@ -5,12 +5,12 @@ package sellerfixture
 import (
 	"context"
 	"testing"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
-func PaymentSeesClosed(t testing.TB, d *db.DB, storeID uuid.UUID) bool {
+func PaymentSeesClosed(t testing.TB, d *db.DB, storeID ids.StoreID) bool {
 	t.Helper()
 	var n int64
 	if err := d.Conn(context.Background()).QueryRow(context.Background(), "SELECT count(*) FROM payment.closed_stores WHERE store_id = $1", storeID).Scan(&n); err != nil {

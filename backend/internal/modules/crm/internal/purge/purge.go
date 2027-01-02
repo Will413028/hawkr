@@ -26,6 +26,13 @@ const (
 
 func (k Kind) Valid() bool { return k == Buyer || k == Store }
 
+func (k Kind) store(id uuid.UUID) (ids.StoreID, bool) {
+	if k != Store {
+		return ids.StoreID{}, false
+	}
+	return ids.From[ids.StoreID](id), true
+}
+
 const batchSize = 500
 
 const sweepBatch = 100
@@ -85,13 +92,13 @@ func (s *Service) Sweep(ctx context.Context) (int, error) {
 
 type customer struct {
 	buyerID ids.BuyerID
-	storeID uuid.UUID
+	storeID ids.StoreID
 }
 
 var eraseHolds = retention.Policy[customer]{
 	Job:    "crm.erase_party",
 	Buyers: func(c customer) []ids.BuyerID { return nonZero(c.buyerID) },
-	Stores: func(c customer) []uuid.UUID { return nonZero(c.storeID) },
+	Stores: func(c customer) []ids.StoreID { return nonZero(c.storeID) },
 }
 
 func nonZero[I comparable](id I) []I {
@@ -114,11 +121,12 @@ func (s *Service) Erase(ctx context.Context, kind Kind, id uuid.UUID) error {
 		func(ctx context.Context, free, _ []customer) (int64, error) {
 			return int64(len(free)), s.deleteCustomers(ctx, kind, id, free)
 		})
-	if err != nil || kind != Store {
+	storeID, isStore := kind.store(id)
+	if err != nil || !isStore {
 		return err
 	}
 	for {
-		n, err := s.eraseTagBatch(ctx, id)
+		n, err := s.eraseTagBatch(ctx, storeID)
 		if err != nil {
 			return err
 		}
@@ -132,11 +140,14 @@ func (s *Service) lockCustomers(ctx context.Context, kind Kind, id uuid.UUID, af
 	q := s.q(ctx)
 	var others []uuid.UUID
 	var err error
+	storeID, _ := kind.store(id)
 	if kind == Buyer {
-		others, err = q.LockCustomersByBuyer(ctx, store.LockCustomersByBuyerParams{BuyerID: ids.From[ids.BuyerID](id), AfterID: after.storeID, MaxRows: batchSize})
+		var stores []ids.StoreID
+		stores, err = q.LockCustomersByBuyer(ctx, store.LockCustomersByBuyerParams{BuyerID: ids.From[ids.BuyerID](id), AfterID: after.storeID.UUID(), MaxRows: batchSize})
+		others = ids.UUIDs(stores)
 	} else {
 		var buyers []ids.BuyerID
-		buyers, err = q.LockCustomersByStore(ctx, store.LockCustomersByStoreParams{StoreID: id, AfterID: after.buyerID.UUID(), MaxRows: batchSize})
+		buyers, err = q.LockCustomersByStore(ctx, store.LockCustomersByStoreParams{StoreID: storeID, AfterID: after.buyerID.UUID(), MaxRows: batchSize})
 		others = ids.UUIDs(buyers)
 	}
 	if err != nil {
@@ -145,9 +156,9 @@ func (s *Service) lockCustomers(ctx context.Context, kind Kind, id uuid.UUID, af
 	out := make([]customer, len(others))
 	for i, other := range others {
 		if kind == Buyer {
-			out[i] = customer{buyerID: ids.From[ids.BuyerID](id), storeID: other}
+			out[i] = customer{buyerID: ids.From[ids.BuyerID](id), storeID: ids.From[ids.StoreID](other)}
 		} else {
-			out[i] = customer{buyerID: ids.From[ids.BuyerID](other), storeID: id}
+			out[i] = customer{buyerID: ids.From[ids.BuyerID](other), storeID: storeID}
 		}
 	}
 	return out, nil
@@ -160,7 +171,7 @@ func (s *Service) deleteCustomers(ctx context.Context, kind Kind, id uuid.UUID, 
 	others := make([]uuid.UUID, len(rows))
 	for i, c := range rows {
 		if kind == Buyer {
-			others[i] = c.storeID
+			others[i] = c.storeID.UUID()
 		} else {
 			others[i] = c.buyerID.UUID()
 		}
@@ -168,10 +179,11 @@ func (s *Service) deleteCustomers(ctx context.Context, kind Kind, id uuid.UUID, 
 	if kind == Buyer {
 		return s.q(ctx).DeleteBuyerCustomers(ctx, store.DeleteBuyerCustomersParams{BuyerID: ids.From[ids.BuyerID](id), StoreIds: others})
 	}
-	return s.q(ctx).DeleteStoreCustomers(ctx, store.DeleteStoreCustomersParams{StoreID: id, BuyerIds: others})
+	storeID, _ := kind.store(id)
+	return s.q(ctx).DeleteStoreCustomers(ctx, store.DeleteStoreCustomersParams{StoreID: storeID, BuyerIds: others})
 }
 
-func (s *Service) eraseTagBatch(ctx context.Context, storeID uuid.UUID) (int, error) {
+func (s *Service) eraseTagBatch(ctx context.Context, storeID ids.StoreID) (int, error) {
 	n := 0
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		n = 0

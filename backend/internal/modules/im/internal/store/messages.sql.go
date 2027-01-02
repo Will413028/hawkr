@@ -61,7 +61,7 @@ type GetMessageForRelayRow struct {
 	CreatedAt        time.Time
 	ErasedAt         *time.Time
 	BuyerID          ids.BuyerID
-	StoreID          uuid.UUID
+	StoreID          ids.StoreID
 	Hidden           bool
 	ReceiverInactive bool
 	AuthorGone       bool
@@ -420,7 +420,7 @@ type LockBuyerMessageBatchRow struct {
 	ID           uuid.UUID
 	ImageAssetID *uuid.UUID
 	BuyerID      ids.BuyerID
-	StoreID      uuid.UUID
+	StoreID      ids.StoreID
 }
 
 func (q *Queries) LockBuyerMessageBatch(ctx context.Context, arg LockBuyerMessageBatchParams) ([]LockBuyerMessageBatchRow, error) {
@@ -479,7 +479,7 @@ FOR NO KEY UPDATE OF m
 `
 
 type LockStoreMessageBatchParams struct {
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 	AfterID uuid.UUID
 	MaxRows int32
 }
@@ -488,7 +488,7 @@ type LockStoreMessageBatchRow struct {
 	ID           uuid.UUID
 	ImageAssetID *uuid.UUID
 	BuyerID      ids.BuyerID
-	StoreID      uuid.UUID
+	StoreID      ids.StoreID
 }
 
 func (q *Queries) LockStoreMessageBatch(ctx context.Context, arg LockStoreMessageBatchParams) ([]LockStoreMessageBatchRow, error) {
@@ -542,7 +542,7 @@ WHERE c.buyer_id = $1 AND c.store_id = $2
 
 type MessageByRequestParams struct {
 	BuyerID    ids.BuyerID
-	StoreID    uuid.UUID
+	StoreID    ids.StoreID
 	SenderKind string
 	RequestID  uuid.UUID
 }
@@ -594,7 +594,7 @@ WHERE m.id = $1
 type MessagePartiesRow struct {
 	ConversationID uuid.UUID
 	BuyerID        ids.BuyerID
-	StoreID        uuid.UUID
+	StoreID        ids.StoreID
 }
 
 func (q *Queries) MessageParties(ctx context.Context, messageID uuid.UUID) (MessagePartiesRow, error) {
@@ -637,7 +637,7 @@ type MessagesForReportRow struct {
 	CreatedAt      time.Time
 	ErasedAt       *time.Time
 	BuyerID        ids.BuyerID
-	StoreID        uuid.UUID
+	StoreID        ids.StoreID
 	Hidden         bool
 	AuthorGone     bool
 }

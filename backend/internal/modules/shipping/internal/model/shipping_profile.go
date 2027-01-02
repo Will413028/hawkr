@@ -8,6 +8,7 @@ import (
 	shippingtext "github.com/Will413028/hawkr/backend/internal/modules/shipping/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/modules/shipping/internal/zone"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -43,12 +44,12 @@ type ShippingProfile struct {
 const ShippingProfileCatalogSubscriber = "catalog.shipping_profile_deleted"
 
 type ShippingProfileDeleted struct {
-	StoreID   uuid.UUID
+	StoreID   ids.StoreID
 	ProfileID uuid.UUID
 }
 
 type ShippingProfileInput struct {
-	StoreID         uuid.UUID
+	StoreID         ids.StoreID
 	ProfileID       uuid.UUID
 	ExpectedVersion int64
 	Name            string
@@ -59,7 +60,7 @@ type ShippingProfileInput struct {
 
 type ShippingOption struct {
 	ID        uuid.UUID
-	StoreID   uuid.UUID
+	StoreID   ids.StoreID
 	Name      string
 	Version   int64
 	ZoneCount int32
@@ -68,7 +69,7 @@ type ShippingOption struct {
 }
 
 type ShippingOptionInput struct {
-	StoreID         uuid.UUID
+	StoreID         ids.StoreID
 	OptionID        uuid.UUID
 	ExpectedVersion int64
 	Name            string

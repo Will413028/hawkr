@@ -72,7 +72,7 @@ func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 type acting struct{ w *httpapitest.CatalogWorld }
 
 func (a acting) ActingStore(ctx context.Context, accountID ids.AccountID, _ seller.Capability) (seller.Store, error) {
-	var id uuid.UUID
+	var id ids.StoreID
 	if err := a.w.DB.Pool().QueryRow(ctx, `SELECT store_id FROM seller.stores WHERE account_id = $1`, accountID).Scan(&id); err != nil {
 		return seller.Store{}, apperr.DeveloperOnly(apperr.KindNotFound, "no store")
 	}
@@ -98,11 +98,11 @@ var integrationAccess = map[string]rpc.Access{
 
 type cards struct{}
 
-func (cards) StoreCards(_ context.Context, ids []uuid.UUID) ([]seller.StoreCard, error) {
+func (cards) StoreCards(_ context.Context, ids []ids.StoreID) ([]seller.StoreCard, error) {
 	out := make([]seller.StoreCard, len(ids))
 	for i, id := range ids {
 		name := "店" + id.String()
-		out[i] = seller.StoreCard{StoreID: id, StoreCode: idfixture.Number(id), Name: &name, Status: seller.CardOpen}
+		out[i] = seller.StoreCard{StoreID: id, StoreCode: idfixture.Number(id.UUID()), Name: &name, Status: seller.CardOpen}
 	}
 	return out, nil
 }

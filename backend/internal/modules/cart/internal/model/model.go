@@ -2,7 +2,6 @@ package model
 
 import (
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -70,7 +69,7 @@ type ShippingDestination struct {
 }
 
 type StoreGroup struct {
-	StoreID          uuid.UUID
+	StoreID          ids.StoreID
 	Currency         string
 	Lines            []LineView
 	SelectedSubtotal int64

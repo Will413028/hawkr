@@ -9,6 +9,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -66,7 +67,7 @@ func TestValidateAuthorizationChange(t *testing.T) {
 		t.Fatal(err)
 	}
 	bad := map[string]func(*model.DelegationAuthorizationChange){
-		"店家":     func(c *model.DelegationAuthorizationChange) { c.StoreID = uuid.Nil() },
+		"店家":     func(c *model.DelegationAuthorizationChange) { c.StoreID = ids.StoreID{} },
 		"依據":     func(c *model.DelegationAuthorizationChange) { c.Source = "email" },
 		"編號太短":   func(c *model.DelegationAuthorizationChange) { c.SourceReference = "C-1" },
 		"編號沒有數字": func(c *model.DelegationAuthorizationChange) { c.SourceReference = "CONTRACT" },

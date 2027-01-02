@@ -519,7 +519,7 @@ func TestReconcileDeletesSnapshotsOfEndedSanctions(t *testing.T) {
 	f.savedDraft(t, kycDraft(accountID))
 	_, err := sellerfixture.Close(ctx, f.db, f.module, accountID)
 	must(t, err)
-	var storeID uuid.UUID
+	var storeID ids.StoreID
 	must(t, f.db.Conn(ctx).QueryRow(ctx, "SELECT store_id FROM seller.stores WHERE account_id=$1", accountID).Scan(&storeID))
 	f.insertEndedRisk(t, storeID)
 	if _, err := f.module.ReconcileSuspensions(ctx); err != nil {
@@ -1661,7 +1661,7 @@ func TestKYCCompanyDocumentElementProblemsAreIndexed(t *testing.T) {
 	}
 }
 
-func editStore(f *fixture, t *testing.T, storeID uuid.UUID, in UpdateProfileInput) (Store, error) {
+func editStore(f *fixture, t *testing.T, storeID ids.StoreID, in UpdateProfileInput) (Store, error) {
 	t.Helper()
 	cur, err := f.module.Store(context.Background(), storeID)
 	must(t, err)

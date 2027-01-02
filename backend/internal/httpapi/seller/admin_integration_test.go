@@ -222,7 +222,7 @@ func (f *adminFixture) scan(t *testing.T, dest any, query string, args ...any) {
 	}
 }
 
-func sid(id uuid.UUID) string { return id.String() }
+func sid(id ids.StoreID) string { return id.String() }
 
 func TestAdminServicesRejectCustomersAndVisitorsAndWriteNothing(t *testing.T) {
 	t.Parallel()
@@ -500,7 +500,7 @@ type deletionState struct {
 	attempts       int64
 }
 
-func (f *adminFixture) deletionState(t *testing.T, accountID ids.AccountID, storeID uuid.UUID) deletionState {
+func (f *adminFixture) deletionState(t *testing.T, accountID ids.AccountID, storeID ids.StoreID) deletionState {
 	t.Helper()
 	ctx := context.Background()
 	account, err := f.id.Account(ctx, accountID)
@@ -658,7 +658,7 @@ func TestDeleteAccountValidatesItsInput(t *testing.T) {
 	}
 }
 
-func (f *adminFixture) suspendWithRisk(t *testing.T, storeID uuid.UUID) uuid.UUID {
+func (f *adminFixture) suspendWithRisk(t *testing.T, storeID ids.StoreID) uuid.UUID {
 	t.Helper()
 	res, err := f.moderation.CreateMeasure(context.Background(), moderation.CreateMeasureInput{Action: "test",
 		AdminID: f.adminID, StoreID: storeID, Kind: moderation.MeasureSuspension, Statement: "風險處置", ReviewBy: ptr(f.now().Add(7 * 24 * time.Hour)), Note: "內部",
@@ -842,7 +842,7 @@ func TestGetMeasureLinkedAccountCarriesTheLinkedTerminationOption(t *testing.T) 
 	}
 }
 
-func (f *adminFixture) submitKYC(t *testing.T, storeID uuid.UUID, taxID string) {
+func (f *adminFixture) submitKYC(t *testing.T, storeID ids.StoreID, taxID string) {
 	t.Helper()
 	ctx := context.Background()
 	var accountID ids.AccountID

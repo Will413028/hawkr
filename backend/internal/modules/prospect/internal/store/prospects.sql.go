@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -308,7 +309,7 @@ RETURNING prospect_id, version, display_name, vendor_type, status, outreach_stat
 `
 
 type ConvertProspectParams struct {
-	StoreID    *uuid.UUID
+	StoreID    *ids.StoreID
 	Now        *time.Time
 	AdminID    *uuid.UUID
 	ProspectID uuid.UUID

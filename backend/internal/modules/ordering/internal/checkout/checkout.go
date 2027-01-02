@@ -44,12 +44,12 @@ type Buyers interface {
 }
 
 type Stores interface {
-	LockOpen(ctx context.Context, storeIDs []uuid.UUID) error
-	StoreIDsByAccount(ctx context.Context, accountID ids.AccountID) ([]uuid.UUID, error)
+	LockOpen(ctx context.Context, storeIDs []ids.StoreID) error
+	StoreIDsByAccount(ctx context.Context, accountID ids.AccountID) ([]ids.StoreID, error)
 }
 
 type Shipping interface {
-	QuoteStoreShippingFee(ctx context.Context, storeID uuid.UUID, lines []shipping.ShippingQuoteLine, dest postaladdr.Address) (shipping.ShippingQuote, error)
+	QuoteStoreShippingFee(ctx context.Context, storeID ids.StoreID, lines []shipping.ShippingQuoteLine, dest postaladdr.Address) (shipping.ShippingQuote, error)
 }
 
 type Catalog interface {
@@ -82,7 +82,7 @@ type Deps struct {
 }
 
 type Spending interface {
-	StoresWithSpending(ctx context.Context, buyerID ids.BuyerID) ([]uuid.UUID, error)
+	StoresWithSpending(ctx context.Context, buyerID ids.BuyerID) ([]ids.StoreID, error)
 }
 
 type repo interface {
@@ -95,7 +95,7 @@ type repo interface {
 	InsertOrderShippingProfile(ctx context.Context, arg store.InsertOrderShippingProfileParams) error
 	InsertOrderItem(ctx context.Context, arg store.InsertOrderItemParams) error
 	PublishOrderPlaced(ctx context.Context, evt model.OrderPlaced) error
-	PublishSellerOrdersChanged(ctx context.Context, storeID uuid.UUID) error
+	PublishSellerOrdersChanged(ctx context.Context, storeID ids.StoreID) error
 	PublishCheckoutPaid(ctx context.Context, checkoutID uuid.UUID, paidAt time.Time) error
 }
 
@@ -142,7 +142,7 @@ func (r pgRepo) PublishCheckoutPaid(ctx context.Context, checkoutID uuid.UUID, p
 	return grouppaid.Publish(ctx, r.db, r.events, checkoutID, paidAt)
 }
 
-func (r pgRepo) PublishSellerOrdersChanged(ctx context.Context, storeID uuid.UUID) error {
+func (r pgRepo) PublishSellerOrdersChanged(ctx context.Context, storeID ids.StoreID) error {
 	return model.PublishSellerOrdersChanged(ctx, r.events, storeID)
 }
 
@@ -192,7 +192,7 @@ func newWithRepo(d Deps, r repo) *Service {
 }
 
 type preparedStore struct {
-	storeID       uuid.UUID
+	storeID       ids.StoreID
 	items         []model.CheckoutItemInput
 	itemsSubtotal int64
 	quoteLines    []shipping.ShippingQuoteLine
@@ -246,7 +246,7 @@ func (s *Service) Preview(ctx context.Context, in model.PreviewCheckoutInput) (m
 		quotes[i] = quote
 		selectedOpts[i] = opt
 	}
-	discountByStore := map[uuid.UUID]int64{}
+	discountByStore := map[ids.StoreID]int64{}
 	if in.VoucherID != nil {
 		shares := make([]coupon.OrderShare, len(prepared.stores))
 		for i, ps := range prepared.stores {
@@ -290,7 +290,7 @@ func (s *Service) memberStores(ctx context.Context, buyerID ids.BuyerID) (coupon
 	return coupon.NewMemberStores(buyerID, stores), nil
 }
 
-func buildPreviewResult(prepared preparedCheckout, quotes []shipping.ShippingQuote, selectedOpts []shipping.ShippingOptionQuote, discountByStore map[uuid.UUID]int64) model.PreviewCheckoutResult {
+func buildPreviewResult(prepared preparedCheckout, quotes []shipping.ShippingQuote, selectedOpts []shipping.ShippingOptionQuote, discountByStore map[ids.StoreID]int64) model.PreviewCheckoutResult {
 	stores := make([]model.CheckoutStorePreview, len(prepared.stores))
 	var itemsSubtotal, shippingFeeTotal, discountTotal, payableTotal int64
 	for i, ps := range prepared.stores {
@@ -415,7 +415,7 @@ func (s *Service) Confirm(ctx context.Context, in model.ConfirmCheckoutInput) (m
 			return err
 		}
 
-		storeIDs := make([]uuid.UUID, len(prepared.stores))
+		storeIDs := make([]ids.StoreID, len(prepared.stores))
 		for i, ps := range prepared.stores {
 			storeIDs[i] = ps.storeID
 		}
@@ -464,8 +464,8 @@ func (s *Service) Confirm(ctx context.Context, in model.ConfirmCheckoutInput) (m
 		}
 		var createdOrders []model.CreatedOrder
 		orderNos, err := s.repo.InsertOrdersWithNos(ctx, len(preparedTx.stores), func(ctx context.Context, candidateNos []string) error {
-			discountByStore := map[uuid.UUID]int64{}
-			allocatedStore := map[uuid.UUID]bool{}
+			discountByStore := map[ids.StoreID]int64{}
+			allocatedStore := map[ids.StoreID]bool{}
 			if normIn.VoucherID != nil {
 				shares := make([]coupon.OrderShare, len(preparedTx.stores))
 				for i, psTx := range preparedTx.stores {
@@ -662,8 +662,8 @@ func (s *Service) insertStoreOrderChildren(ctx context.Context, orderID uuid.UUI
 	return nil
 }
 
-func allSelectionsInStores(selByStore map[uuid.UUID]string, stores []preparedStore) bool {
-	set := make(map[uuid.UUID]bool, len(stores))
+func allSelectionsInStores(selByStore map[ids.StoreID]string, stores []preparedStore) bool {
+	set := make(map[ids.StoreID]bool, len(stores))
 	for _, ps := range stores {
 		set[ps.storeID] = true
 	}
@@ -675,7 +675,7 @@ func allSelectionsInStores(selByStore map[uuid.UUID]string, stores []preparedSto
 	return true
 }
 
-func exactStoreSelectionMatch(stores []preparedStore, selMap map[uuid.UUID]model.ConfirmStoreSelection) bool {
+func exactStoreSelectionMatch(stores []preparedStore, selMap map[ids.StoreID]model.ConfirmStoreSelection) bool {
 	if len(stores) != len(selMap) {
 		return false
 	}
@@ -687,7 +687,7 @@ func exactStoreSelectionMatch(stores []preparedStore, selMap map[uuid.UUID]model
 	return true
 }
 
-func (s *Service) quoteAllAndMatch(ctx context.Context, currency string, stores []preparedStore, dest postaladdr.Address, selMap map[uuid.UUID]model.ConfirmStoreSelection) ([]shipping.ShippingQuote, []shipping.ShippingOptionQuote, int32, int32, error) {
+func (s *Service) quoteAllAndMatch(ctx context.Context, currency string, stores []preparedStore, dest postaladdr.Address, selMap map[ids.StoreID]model.ConfirmStoreSelection) ([]shipping.ShippingQuote, []shipping.ShippingOptionQuote, int32, int32, error) {
 	quotes := make([]shipping.ShippingQuote, len(stores))
 	opts := make([]shipping.ShippingOptionQuote, len(stores))
 	var maxHandlingDays, maxTransitDays int32
@@ -772,7 +772,7 @@ func (s *Service) buildPreparedCheckout(ctx context.Context, l uitext.Locale, it
 		return preparedCheckout{}, err
 	}
 	var currency string
-	byStore := map[uuid.UUID]*preparedStore{}
+	byStore := map[ids.StoreID]*preparedStore{}
 	for _, it := range items {
 		snap, ok := snaps[it.SkuID]
 		if !ok {
@@ -948,14 +948,14 @@ func validateItems(l uitext.Locale, items []model.CheckoutItemInput, maxItems in
 	return skuIDs, nil
 }
 
-func validatePreviewSelections(l uitext.Locale, sels []model.PreviewStoreSelection) (map[uuid.UUID]string, error) {
+func validatePreviewSelections(l uitext.Locale, sels []model.PreviewStoreSelection) (map[ids.StoreID]string, error) {
 	if len(sels) > model.MaxPreviewCheckoutRequestStoreSelections {
 		return nil, apperr.ForUser(apperr.KindInvalidInput, text.OrderingStoreSelectionMismatch(l)).On("store_selections")
 	}
-	out := make(map[uuid.UUID]string, len(sels))
+	out := make(map[ids.StoreID]string, len(sels))
 	for i, sel := range sels {
 		prefix := apperr.IndexedField("store_selections", i)
-		if sel.StoreID == uuid.Nil() {
+		if sel.StoreID.IsZero() {
 			return nil, apperr.ForUser(apperr.KindInvalidInput, text.OrderingStoreSelectionMismatch(l)).On(prefix + ".store_id")
 		}
 		if _, dup := out[sel.StoreID]; dup {
@@ -986,7 +986,7 @@ func NormalizeRecipient(l uitext.Locale, r model.ShippingRecipient) (model.Shipp
 	return r, nil
 }
 
-func normalizeAndValidateConfirm(l uitext.Locale, in model.ConfirmCheckoutInput) (model.ConfirmCheckoutInput, []ids.SkuID, map[uuid.UUID]model.ConfirmStoreSelection, error) {
+func normalizeAndValidateConfirm(l uitext.Locale, in model.ConfirmCheckoutInput) (model.ConfirmCheckoutInput, []ids.SkuID, map[ids.StoreID]model.ConfirmStoreSelection, error) {
 	if in.Owner.BuyerID.IsZero() || in.Owner.AccountID.IsZero() {
 		return model.ConfirmCheckoutInput{}, nil, nil, apperr.DeveloperOnly(apperr.KindInvalidInput, "buyer and account are required")
 	}
@@ -1005,11 +1005,11 @@ func normalizeAndValidateConfirm(l uitext.Locale, in model.ConfirmCheckoutInput)
 	if len(in.StoreSelections) == 0 || len(in.StoreSelections) > model.MaxConfirmCheckoutRequestStoreSelections {
 		return model.ConfirmCheckoutInput{}, nil, nil, apperr.ForUser(apperr.KindInvalidInput, text.OrderingStoreSelectionMismatch(l)).On("store_selections")
 	}
-	selMap := make(map[uuid.UUID]model.ConfirmStoreSelection, len(in.StoreSelections))
+	selMap := make(map[ids.StoreID]model.ConfirmStoreSelection, len(in.StoreSelections))
 	normSels := make([]model.ConfirmStoreSelection, len(in.StoreSelections))
 	for i, sel := range in.StoreSelections {
 		prefix := apperr.IndexedField("store_selections", i)
-		if sel.StoreID == uuid.Nil() {
+		if sel.StoreID.IsZero() {
 			return model.ConfirmCheckoutInput{}, nil, nil, apperr.ForUser(apperr.KindInvalidInput, text.OrderingStoreSelectionMismatch(l)).On(prefix + ".store_id")
 		}
 		if _, dup := selMap[sel.StoreID]; dup {

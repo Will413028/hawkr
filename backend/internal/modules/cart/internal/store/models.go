@@ -18,7 +18,7 @@ type BuyerPubBlockedBuyer struct {
 
 type BuyerPubBlockedStore struct {
 	BlockerBuyerID ids.BuyerID
-	StoreID        uuid.UUID
+	StoreID        ids.StoreID
 }
 
 type BuyerPubClosedBuyer struct {
@@ -48,7 +48,7 @@ type CartCartLine struct {
 
 type CartCartShippingSelection struct {
 	BuyerID   ids.BuyerID
-	StoreID   uuid.UUID
+	StoreID   ids.StoreID
 	OptionID  *uuid.UUID
 	UpdatedAt time.Time
 }

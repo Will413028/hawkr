@@ -66,7 +66,7 @@ func (m *Module) EnqueueClosingStores(ctx context.Context) error {
 	return m.request.EnqueueClosingStores(ctx)
 }
 
-func (m *Module) AdvanceClosingStore(ctx context.Context, storeID uuid.UUID) error {
+func (m *Module) AdvanceClosingStore(ctx context.Context, storeID ids.StoreID) error {
 	return m.request.AdvanceClosingStore(ctx, storeID)
 }
 
@@ -128,7 +128,7 @@ func (m *Module) OnSellerRefundIssued(ctx context.Context, e ordering.SellerRefu
 	return m.orderEnded(ctx, e.StoreID, e.BuyerID)
 }
 
-func (m *Module) orderEnded(ctx context.Context, storeID uuid.UUID, buyerID ids.BuyerID) error {
+func (m *Module) orderEnded(ctx context.Context, storeID ids.StoreID, buyerID ids.BuyerID) error {
 	if err := m.request.StoreProgressed(ctx, storeID); err != nil {
 		return err
 	}

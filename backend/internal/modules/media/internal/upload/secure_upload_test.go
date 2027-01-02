@@ -6,12 +6,12 @@ import (
 	"io"
 	"log/slog"
 	"testing"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/secure"
 	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -104,7 +104,7 @@ func TestSecureChunkCountAndLength(t *testing.T) {
 func TestOwnedBy_BindsDelegatedStore(t *testing.T) {
 	admin := model.Uploader{AdminID: idfixture.Account(7).UUID()}
 	account := model.Uploader{AccountID: idfixture.Account(7)}
-	delegated := func(store uuid.UUID) model.Uploader {
+	delegated := func(store ids.StoreID) model.Uploader {
 		return model.Uploader{AdminID: idfixture.Account(7).UUID(), Store: store}
 	}
 	row := func(u model.Uploader) store.MediaStagedUpload {

@@ -15,7 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-func msgPayload(c uuid.UUID, b ids.BuyerID, s uuid.UUID, q int64) string {
+func msgPayload(c uuid.UUID, b ids.BuyerID, s ids.StoreID, q int64) string {
 	return Message(c, b, s, q).Encode()
 }
 
@@ -102,7 +102,7 @@ func TestPartyKeyIncludesKind(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	store5, err := h.Subscribe(t.Context(), storeParty(idfixture.Buyer(5).UUID()), nil)
+	store5, err := h.Subscribe(t.Context(), storeParty(ids.From[ids.StoreID](idfixture.Buyer(5).UUID())), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -199,7 +199,7 @@ func TestForeignCursorsAreSilentlyIgnored(t *testing.T) {
 	r := newFakeReader()
 	h := newTestHub(t, r, Config{Logger: slog.New(slog.DiscardHandler)})
 	foreign := uuid.NewV7()
-	r.owner[foreign] = partyKey{model.PartyBuyer, idfixture.Store(99)}
+	r.owner[foreign] = partyKey{model.PartyBuyer, idfixture.Store(99).UUID()}
 	r.add(foreign, 1, model.PartyStore)
 	sub, err := h.Subscribe(t.Context(), buyerParty(idfixture.Buyer(5).UUID()), map[uuid.UUID]int64{foreign: 0})
 	if err != nil {
@@ -335,7 +335,7 @@ func TestBeatExtendsEveryStreamWithItsIdentity(t *testing.T) {
 	}
 	want := map[Stream]bool{
 		{ID: a.id, Kind: model.PartyBuyer, PartyID: idfixture.Buyer(5).UUID()}: true,
-		{ID: b.id, Kind: model.PartyStore, PartyID: idfixture.Store(5)}:        true,
+		{ID: b.id, Kind: model.PartyStore, PartyID: idfixture.Store(5).UUID()}: true,
 	}
 	got := streams.extended[0]
 	if len(got) != len(want) {

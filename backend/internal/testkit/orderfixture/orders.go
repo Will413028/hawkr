@@ -12,7 +12,7 @@ import (
 )
 
 type Order struct {
-	StoreID     uuid.UUID
+	StoreID     ids.StoreID
 	BuyerID     ids.BuyerID
 	Payable     int64
 	Status      string

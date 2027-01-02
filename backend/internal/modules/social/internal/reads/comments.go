@@ -8,6 +8,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/jet/table"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/visibility"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 const (
@@ -96,7 +97,7 @@ func topLevelComments(postID uuid.UUID, v visibility.Viewer, pg CommentPage, con
 	}, withVisibleReply)
 }
 
-func storeScope(storeID uuid.UUID, postID *uuid.UUID) func(c visibility.Comments) []BoolExpression {
+func storeScope(storeID ids.StoreID, postID *uuid.UUID) func(c visibility.Comments) []BoolExpression {
 	return func(c visibility.Comments) []BoolExpression {
 		p := visibility.OwnerPosts("cp", storeID)
 		match := []BoolExpression{p.T.ID.EQ(c.T.PostID)}
@@ -107,16 +108,16 @@ func storeScope(storeID uuid.UUID, postID *uuid.UUID) func(c visibility.Comments
 	}
 }
 
-func ListStoreTopLevelComments(storeID uuid.UUID, postID *uuid.UUID, pg CommentPage) SelectStatement {
+func ListStoreTopLevelComments(storeID ids.StoreID, postID *uuid.UUID, pg CommentPage) SelectStatement {
 	return topLevelList(visibility.Anonymous, pg, storeScope(storeID, postID), withVisibleReply)
 }
 
-func ListStoreUnrepliedComments(storeID uuid.UUID, postID *uuid.UUID, pg CommentPage) SelectStatement {
+func ListStoreUnrepliedComments(storeID ids.StoreID, postID *uuid.UUID, pg CommentPage) SelectStatement {
 	shown := func(c, _ visibility.Comments, visible BoolExpression) BoolExpression {
-		authoredByStore := c.T.ActorKind.EQ(NewEnumValue("STORE")).AND(c.T.ActorID.EQ(UUID(storeID)))
+		authoredByStore := c.T.ActorKind.EQ(NewEnumValue("STORE")).AND(c.T.ActorID.EQ(visibility.StoreLiteral(storeID)))
 		sr := visibility.CommentsOf("sr", visibility.Anonymous)
 		storeReplied := EXISTS(SELECT(sr.T.ID).FROM(sr.T).WHERE(sr.Where(
-			sr.T.ParentID.EQ(c.T.ID), sr.Counted(), sr.T.ActorKind.EQ(NewEnumValue("STORE")), sr.T.ActorID.EQ(UUID(storeID)),
+			sr.T.ParentID.EQ(c.T.ID), sr.Counted(), sr.T.ActorKind.EQ(NewEnumValue("STORE")), sr.T.ActorID.EQ(visibility.StoreLiteral(storeID)),
 		)))
 		return visible.AND(NOT(authoredByStore)).AND(NOT(storeReplied))
 	}
@@ -131,7 +132,7 @@ func ListTopLevelComments(postID uuid.UUID, now time.Time, v visibility.Viewer, 
 	return topLevelComments(postID, v, pg, postContainer(visibility.ReadablePosts("cp", now, v), postID))
 }
 
-func ListOwnerTopLevelComments(postID uuid.UUID, storeID uuid.UUID, pg CommentPage) SelectStatement {
+func ListOwnerTopLevelComments(postID uuid.UUID, storeID ids.StoreID, pg CommentPage) SelectStatement {
 	return topLevelComments(postID, visibility.Anonymous, pg, postContainer(visibility.OwnerPosts("cp", storeID), postID))
 }
 
@@ -160,12 +161,12 @@ func ListReplies(parentID uuid.UUID, now time.Time, v visibility.Viewer, pg Comm
 	return replies(parentID, v, pg, visibility.ReadablePosts("p", now, v))
 }
 
-func ListOwnerReplies(parentID uuid.UUID, storeID uuid.UUID, pg CommentPage) SelectStatement {
+func ListOwnerReplies(parentID uuid.UUID, storeID ids.StoreID, pg CommentPage) SelectStatement {
 	return replies(parentID, visibility.Anonymous, pg, visibility.OwnerPosts("p", storeID))
 }
 
 type StoreIDRow struct {
-	StoreID uuid.UUID `db:"store_id"`
+	StoreID ids.StoreID `db:"store_id"`
 }
 
 func ReadableCommentPost(id uuid.UUID, now time.Time, v visibility.Viewer) SelectStatement {

@@ -4,11 +4,11 @@ import (
 	"context"
 	"fmt"
 	"time"
-	"uuid"
 
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
@@ -22,21 +22,21 @@ const (
 )
 
 type PurgeRetiredStoreArgs struct {
-	StoreID uuid.UUID `json:"store_id" river:"unique"`
+	StoreID ids.StoreID `json:"store_id" river:"unique"`
 }
 
 func (PurgeRetiredStoreArgs) Kind() string { return "catalog.purge_retired_store" }
 
 func (PurgeRetiredStoreArgs) InsertOpts() river.InsertOpts { return jobs.UniqueByArgs(10) }
 
-func EnqueueRetiredStore(ctx context.Context, jc jobs.Enqueuer, storeID uuid.UUID) error {
+func EnqueueRetiredStore(ctx context.Context, jc jobs.Enqueuer, storeID ids.StoreID) error {
 	opts := PurgeRetiredStoreArgs{}.InsertOpts()
 	return jc.Enqueue(ctx, PurgeRetiredStoreArgs{StoreID: storeID}, &opts)
 }
 
-var retiredStoreHolds = retention.Policy[uuid.UUID]{Job: "catalog.purge_retired_store", Stores: retention.Self[uuid.UUID]}
+var retiredStoreHolds = retention.Policy[ids.StoreID]{Job: "catalog.purge_retired_store", Stores: retention.Self[ids.StoreID]}
 
-func (s *Service) PurgeRetiredStore(ctx context.Context, storeID uuid.UUID) (int, error) {
+func (s *Service) PurgeRetiredStore(ctx context.Context, storeID ids.StoreID) (int, error) {
 	total := 0
 	for {
 		var n int
@@ -82,13 +82,13 @@ func (s *Service) PurgeRetiredStore(ctx context.Context, storeID uuid.UUID) (int
 }
 
 func (s *Service) SweepRetiredStores(ctx context.Context) (int, error) {
-	return jobs.EnqueuePages(ctx, s.d.DB, retiredSweepBatch, func(ctx context.Context, after uuid.UUID) ([]uuid.UUID, error) {
+	return jobs.EnqueuePages(ctx, s.d.DB, retiredSweepBatch, func(ctx context.Context, after ids.StoreID) ([]ids.StoreID, error) {
 		stores, err := s.q(ctx).ListRetiredStoresWithProducts(ctx, store.ListRetiredStoresWithProductsParams{AfterStoreID: after, MaxRows: retiredSweepBatch})
 		if err != nil {
 			return nil, fmt.Errorf("catalog：找出還有商品的退場店家：%w", err)
 		}
 		return stores, nil
-	}, func(ctx context.Context, id uuid.UUID) error {
+	}, func(ctx context.Context, id ids.StoreID) error {
 		return EnqueueRetiredStore(ctx, s.d.Jobs, id)
 	})
 }

@@ -74,7 +74,7 @@ type hookedStores struct {
 	hook *checkHook
 }
 
-func (s *hookedStores) RequireNotRetired(ctx context.Context, storeID uuid.UUID) error {
+func (s *hookedStores) RequireNotRetired(ctx context.Context, storeID ids.StoreID) error {
 	err := s.Stores.RequireNotRetired(ctx, storeID)
 	s.hook.fire(ctx, "store")
 	return err
@@ -178,7 +178,7 @@ func TestAStoreInboxRowCommittedAfterItsStoreRetiredIsClearedBySweep(t *testing.
 	f.wantNoRecipientData(t, acct)
 }
 
-func (f *fixture) retireWithoutWaiting(t *testing.T, storeID uuid.UUID) {
+func (f *fixture) retireWithoutWaiting(t *testing.T, storeID ids.StoreID) {
 	t.Helper()
 	ctx := context.Background()
 	tx, err := f.db.Pool().Begin(ctx)

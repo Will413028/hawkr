@@ -16,19 +16,20 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type fakeAdminModule struct {
 	AdminModule
 	byIDs    []model.Store
-	idsAsked [][]uuid.UUID
+	idsAsked [][]ids.StoreID
 	stores   model.Store
 	list     model.StoreListInput
 	listPage model.StorePage
 }
 
-func (f *fakeAdminModule) Store(context.Context, uuid.UUID) (model.Store, error) {
+func (f *fakeAdminModule) Store(context.Context, ids.StoreID) (model.Store, error) {
 	return f.stores, nil
 }
 
@@ -37,7 +38,7 @@ func (f *fakeAdminModule) AdminStores(_ context.Context, in model.StoreListInput
 	return f.listPage, nil
 }
 
-func (f *fakeAdminModule) StoresByIDs(_ context.Context, ids []uuid.UUID) ([]model.Store, error) {
+func (f *fakeAdminModule) StoresByIDs(_ context.Context, ids []ids.StoreID) ([]model.Store, error) {
 	f.idsAsked = append(f.idsAsked, ids)
 	return f.byIDs, nil
 }

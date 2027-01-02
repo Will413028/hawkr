@@ -37,7 +37,7 @@ type fakeRepo struct {
 	checkoutPaid       []uuid.UUID
 }
 
-func (f *fakeRepo) PublishSellerOrdersChanged(context.Context, uuid.UUID) error {
+func (f *fakeRepo) PublishSellerOrdersChanged(context.Context, ids.StoreID) error {
 	return nil
 }
 
@@ -164,26 +164,26 @@ type storePorts interface {
 }
 
 type fakeStores struct {
-	ownIDs   []uuid.UUID
+	ownIDs   []ids.StoreID
 	quote    shipping.ShippingQuote
-	byStore  map[uuid.UUID]shipping.ShippingQuote
+	byStore  map[ids.StoreID]shipping.ShippingQuote
 	quoteErr error
 	lockErr  error
 	steps    *[]string
 }
 
-func (f fakeStores) LockOpen(_ context.Context, storeIDs []uuid.UUID) error {
+func (f fakeStores) LockOpen(_ context.Context, storeIDs []ids.StoreID) error {
 	if f.steps != nil {
 		*f.steps = append(*f.steps, fmt.Sprintf("lock stores %v", storeIDs))
 	}
 	return f.lockErr
 }
 
-func (f fakeStores) StoreIDsByAccount(context.Context, ids.AccountID) ([]uuid.UUID, error) {
+func (f fakeStores) StoreIDsByAccount(context.Context, ids.AccountID) ([]ids.StoreID, error) {
 	return f.ownIDs, nil
 }
 
-func (f fakeStores) QuoteStoreShippingFee(_ context.Context, storeID uuid.UUID, _ []shipping.ShippingQuoteLine, _ postaladdr.Address) (shipping.ShippingQuote, error) {
+func (f fakeStores) QuoteStoreShippingFee(_ context.Context, storeID ids.StoreID, _ []shipping.ShippingQuoteLine, _ postaladdr.Address) (shipping.ShippingQuote, error) {
 	if f.quoteErr != nil {
 		return shipping.ShippingQuote{}, f.quoteErr
 	}
@@ -289,7 +289,7 @@ func validTWDest() postaladdr.Address {
 	}
 }
 
-func sampleSnap(skuID ids.SkuID, prodID uuid.UUID, storeID uuid.UUID, price int64, stock int32) catalog.SkuSnapshot {
+func sampleSnap(skuID ids.SkuID, prodID uuid.UUID, storeID ids.StoreID, price int64, stock int32) catalog.SkuSnapshot {
 	return catalog.SkuSnapshot{
 		SkuID:        skuID,
 		ProductID:    prodID,
@@ -334,9 +334,9 @@ func sampleShippingQuote() shipping.ShippingQuote {
 	}
 }
 
-type fakeSpending []uuid.UUID
+type fakeSpending []ids.StoreID
 
-func (f fakeSpending) StoresWithSpending(context.Context, ids.BuyerID) ([]uuid.UUID, error) {
+func (f fakeSpending) StoresWithSpending(context.Context, ids.BuyerID) ([]ids.StoreID, error) {
 	return f, nil
 }
 
@@ -419,7 +419,7 @@ func TestConfirmCheckoutPrechecksRejectSelfBuyPriceChangeAndUncoveredCalendar(t 
 		}
 	}
 
-	selfBuySvc := newTestService(t, buildCalendar(t, 2026, 2027), &fakeBuyers{}, fakeStores{ownIDs: []uuid.UUID{idfixture.Store(201)}, quote: sampleShippingQuote()},
+	selfBuySvc := newTestService(t, buildCalendar(t, 2026, 2027), &fakeBuyers{}, fakeStores{ownIDs: []ids.StoreID{idfixture.Store(201)}, quote: sampleShippingQuote()},
 		&fakeCatalog{snaps: map[ids.SkuID]catalog.SkuSnapshot{skuID: sampleSnap(skuID, prodID, idfixture.Store(201), 250, 5)}}, fakeCoupon{})
 	if _, err := selfBuySvc.Confirm(context.Background(), baseInput()); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("self buy err = %v", err)
@@ -890,7 +890,7 @@ func TestMultiStorePreviewConfirmCouponAllocationAndMixedZeroYuan(t *testing.T) 
 		skuA: sampleSnap(skuA, prodA, idfixture.Store(201), 200, 5),
 		skuB: sampleSnap(skuB, prodB, idfixture.Store(202), 500, 5),
 	}
-	stores := fakeStores{byStore: map[uuid.UUID]shipping.ShippingQuote{idfixture.Store(201): quoteA, idfixture.Store(202): quoteB}}
+	stores := fakeStores{byStore: map[ids.StoreID]shipping.ShippingQuote{idfixture.Store(201): quoteA, idfixture.Store(202): quoteB}}
 	alloc := []coupon.OrderDiscount{
 		{OrderNo: "ORD-20261210-U0001", StoreID: idfixture.Store(201), Discount: 280},
 		{OrderNo: "ORD-20261210-U0002", StoreID: idfixture.Store(202), Discount: 100},
@@ -950,7 +950,7 @@ func TestMultiStorePreviewConfirmCouponAllocationAndMixedZeroYuan(t *testing.T) 
 	if lockedIn.LockKey != "checkout:"+conf.CheckoutID.String() || len(lockedIn.Orders) != 2 {
 		t.Fatalf("coupon.Lock input mismatch: %+v", lockedIn)
 	}
-	for storeID, want := range map[uuid.UUID]bool{idfixture.Store(201): true, idfixture.Store(202): false} {
+	for storeID, want := range map[ids.StoreID]bool{idfixture.Store(201): true, idfixture.Store(202): false} {
 		if got, err := lockedIn.Members.Spent(idfixture.Buyer(101), storeID); err != nil || got != want {
 			t.Fatalf("coupon.Lock 拿到的消費事實：Spent(101, %s) = %v, %v，預期 %v", storeID, got, err, want)
 		}
@@ -974,7 +974,7 @@ func TestMultiStoreStoreVoucherOnlySetsVoucherOnMatchedStoreAndRejectsSelfBuyOnS
 		{SkuID: skuB, Quantity: 1, ExpectedUnitPrice: 400, ExpectedCurrency: "TWD"},
 	}
 
-	selfBuySecond := newTestService(t, buildCalendar(t, 2026, 2027), &fakeBuyers{}, fakeStores{ownIDs: []uuid.UUID{idfixture.Store(202)}, quote: sampleShippingQuote()},
+	selfBuySecond := newTestService(t, buildCalendar(t, 2026, 2027), &fakeBuyers{}, fakeStores{ownIDs: []ids.StoreID{idfixture.Store(202)}, quote: sampleShippingQuote()},
 		&fakeCatalog{snaps: snaps}, fakeCoupon{})
 	if _, err := selfBuySecond.Preview(context.Background(), model.PreviewCheckoutInput{
 		Owner: model.Owner{BuyerID: idfixture.Buyer(101), AccountID: idfixture.Account(1)}, Items: items, Destination: validTWDest(),

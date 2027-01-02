@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/auditreason"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -196,7 +197,7 @@ func (s *Service) ListDocumentAccesses(ctx context.Context, in model.KYCAuditLis
 	return page, nil
 }
 
-func (s *Service) ForStore(ctx context.Context, storeID uuid.UUID) (view model.KYCApplication, ok bool, err error) {
+func (s *Service) ForStore(ctx context.Context, storeID ids.StoreID) (view model.KYCApplication, ok bool, err error) {
 	if err := model.Positive(storeID); err != nil {
 		return model.KYCApplication{}, false, err
 	}

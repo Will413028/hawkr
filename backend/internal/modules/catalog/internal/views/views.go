@@ -25,7 +25,7 @@ type Visitor struct {
 	AccountID  ids.AccountID
 	IP         string
 	UserAgent  string
-	OwnStoreID uuid.UUID
+	OwnStoreID ids.StoreID
 }
 
 type Deps struct {
@@ -52,15 +52,15 @@ func (s *Service) Record(ctx context.Context, productID uuid.UUID, v Visitor) er
 		return err
 	}
 	if _, err := s.q(ctx).InsertProductView(ctx, store.InsertProductViewParams{
-		ViewDay: key.Day, ViewerKey: key.Sum, ProductID: productID, OwnStoreID: v.OwnStoreID, At: s.d.Now().UTC(),
+		ViewDay: key.Day, ViewerKey: key.Sum, ProductID: productID, OwnStoreID: v.OwnStoreID.UUID(), At: s.d.Now().UTC(),
 	}); err != nil {
 		return fmt.Errorf("catalog：記錄商品瀏覽：%w", err)
 	}
 	return nil
 }
 
-func (s *Service) Between(ctx context.Context, storeID uuid.UUID, start, end time.Time) (int64, error) {
-	if storeID == uuid.Nil() {
+func (s *Service) Between(ctx context.Context, storeID ids.StoreID, start, end time.Time) (int64, error) {
+	if storeID.IsZero() {
 		return 0, apperr.DeveloperOnly(apperr.KindInvalidInput, "store ID must be positive")
 	}
 	for _, t := range []time.Time{start, end} {

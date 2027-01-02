@@ -35,17 +35,17 @@ import (
 )
 
 type ProfileProductCounts interface {
-	ShippingProfileUsage(ctx context.Context, storeID uuid.UUID) (map[uuid.UUID]int64, error)
+	ShippingProfileUsage(ctx context.Context, storeID ids.StoreID) (map[uuid.UUID]int64, error)
 }
 
 type Module interface {
 	LookupBusinessRegistration(ctx context.Context, taxID string) (model.Registration, bool, error)
 	Apply(context.Context, model.ApplyInput) (model.Store, error)
 	StoreOpening(ctx context.Context, accountID ids.AccountID) (model.StoreOpening, error)
-	Store(ctx context.Context, storeID uuid.UUID) (model.Store, error)
+	Store(ctx context.Context, storeID ids.StoreID) (model.Store, error)
 	AccountStores(ctx context.Context, accountID ids.AccountID) ([]model.Store, error)
 	UpdateProfile(context.Context, model.UpdateProfileInput, *delegatedactor.Actor) (model.Store, error)
-	CompleteOnboarding(ctx context.Context, storeID uuid.UUID, expectedVersion int64) (model.Store, error)
+	CompleteOnboarding(ctx context.Context, storeID ids.StoreID, expectedVersion int64) (model.Store, error)
 	CloseCurrent(context.Context, ids.AccountID) (model.Store, error)
 	CancelClosing(context.Context, ids.AccountID) (model.Store, error)
 	SaveKYCDraft(context.Context, model.KYCDraftInput) (model.KYCApplication, error)
@@ -66,16 +66,16 @@ type Sanctions interface {
 }
 
 type Shipping interface {
-	ShippingProfiles(ctx context.Context, storeID uuid.UUID) ([]modshipping.ShippingProfile, error)
-	ShippingProfile(ctx context.Context, storeID uuid.UUID, profileID uuid.UUID) (modshipping.ShippingProfile, error)
-	ShippingFeeConfigured(ctx context.Context, storeID uuid.UUID) (bool, error)
+	ShippingProfiles(ctx context.Context, storeID ids.StoreID) ([]modshipping.ShippingProfile, error)
+	ShippingProfile(ctx context.Context, storeID ids.StoreID, profileID uuid.UUID) (modshipping.ShippingProfile, error)
+	ShippingFeeConfigured(ctx context.Context, storeID ids.StoreID) (bool, error)
 	CreateShippingProfile(context.Context, modshipping.ShippingProfileInput) (modshipping.ShippingProfile, error)
 	UpdateShippingProfile(context.Context, modshipping.ShippingProfileInput) (modshipping.ShippingProfile, error)
-	DeleteShippingProfile(ctx context.Context, storeID uuid.UUID, profileID uuid.UUID, expectedVersion int64) error
-	ShippingOptions(ctx context.Context, storeID uuid.UUID) ([]modshipping.ShippingOption, error)
+	DeleteShippingProfile(ctx context.Context, storeID ids.StoreID, profileID uuid.UUID, expectedVersion int64) error
+	ShippingOptions(ctx context.Context, storeID ids.StoreID) ([]modshipping.ShippingOption, error)
 	CreateShippingOption(context.Context, modshipping.ShippingOptionInput) (modshipping.ShippingOption, error)
 	UpdateShippingOption(context.Context, modshipping.ShippingOptionInput) (modshipping.ShippingOption, error)
-	DeleteShippingOption(ctx context.Context, storeID uuid.UUID, optionID uuid.UUID, expectedVersion int64) error
+	DeleteShippingOption(ctx context.Context, storeID ids.StoreID, optionID uuid.UUID, expectedVersion int64) error
 }
 
 type Followers interface {
@@ -84,7 +84,7 @@ type Followers interface {
 }
 
 type ClosingOrders interface {
-	CountUnsettledOrders(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID) (int32, error)
+	CountUnsettledOrders(ctx context.Context, buyerID ids.BuyerID, storeID ids.StoreID) (int32, error)
 }
 
 type App struct {

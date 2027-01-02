@@ -48,8 +48,8 @@ func (f *fakeMedia) MarkDeleted(_ context.Context, ids []uuid.UUID) error {
 func testParties() retention.PartyAccounts {
 	return partyfixture.Each(func(_ context.Context, id ids.BuyerID) (ids.AccountID, error) {
 		return idfixture.Account(idfixture.Number(idfixture.Offset(id.UUID(), int64(1000)))), nil
-	}, func(_ context.Context, id uuid.UUID) (ids.AccountID, error) {
-		return idfixture.Account(idfixture.Number(idfixture.Offset(id, int64(2000)))), nil
+	}, func(_ context.Context, id ids.StoreID) (ids.AccountID, error) {
+		return idfixture.Account(idfixture.Number(idfixture.OffsetStore(id, int64(2000)).UUID())), nil
 	})
 }
 
@@ -157,7 +157,7 @@ func TestCleanupKeepsSnapshotsOfAHeldPartyUntilReleased(t *testing.T) {
 		owner   preservation.Owner
 	}{
 		{"author account", preservation.Account(idfixture.Account(1002)), preservation.OwnerIdentity},
-		{"store", preservation.Subject{Kind: preservation.SubjectStore, ID: idfixture.Store(1)}, preservation.OwnerSeller},
+		{"store", preservation.Subject{Kind: preservation.SubjectStore, ID: idfixture.Store(1).UUID()}, preservation.OwnerSeller},
 		{"store owner account", preservation.Account(idfixture.Account(2001)), preservation.OwnerIdentity},
 	} {
 		w := newWorld(t)
@@ -193,7 +193,7 @@ func TestFreezeReportRefusesATargetLockedInAnotherTransaction(t *testing.T) {
 	if _, err := w.d.Pool().Exec(ctx, `INSERT INTO im.messages (id, conversation_id, seq, sender_kind, request_id, message_type, content, created_at) VALUES ($1, $2, 1, 'BUYER', $3, 'TEXT', 'x', $4)`, messageID, conversationID, uuid.NewV7(), now); err != nil {
 		t.Fatal(err)
 	}
-	reported := model.ReportedMessage{ConversationID: conversationID, BuyerID: idfixture.Buyer(1), StoreID: idfixture.Store(1), Message: model.ReportedChatMessage{ID: messageID, Seq: 1, SenderKind: model.PartyBuyer, SenderID: idfixture.Store(1), Type: model.TypeText, Text: "x", CreatedAt: now}}
+	reported := model.ReportedMessage{ConversationID: conversationID, BuyerID: idfixture.Buyer(1), StoreID: idfixture.Store(1), Message: model.ReportedChatMessage{ID: messageID, Seq: 1, SenderKind: model.PartyBuyer, SenderID: idfixture.Store(1).UUID(), Type: model.TypeText, Text: "x", CreatedAt: now}}
 	var target evidence.Target
 	lock := func(ctx context.Context) error {
 		locked, err := w.service.LockReportTarget(ctx, messageID)

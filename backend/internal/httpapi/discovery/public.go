@@ -22,6 +22,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/discovery"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -42,11 +43,11 @@ type CollectionFirstPager interface {
 }
 
 type Cards interface {
-	StoreCards(ctx context.Context, storeIDs []uuid.UUID) ([]seller.StoreCard, error)
+	StoreCards(ctx context.Context, storeIDs []ids.StoreID) ([]seller.StoreCard, error)
 }
 
 type FollowerCounts interface {
-	SubscriberCounts(ctx context.Context, storeIDs []uuid.UUID) (map[uuid.UUID]int64, error)
+	SubscriberCounts(ctx context.Context, storeIDs []ids.StoreID) (map[ids.StoreID]int64, error)
 }
 
 type Public struct {
@@ -94,26 +95,26 @@ func (h *Public) SuggestRecommendedSellers(ctx context.Context, req *connect.Req
 		}
 		return connect.NewResponse(out), nil
 	}
-	ids := make([]uuid.UUID, len(rec.Sellers))
+	matched := make([]ids.StoreID, len(rec.Sellers))
 	for i, s := range rec.Sellers {
-		ids[i] = s.StoreID
+		matched[i] = s.StoreID
 	}
-	cards, err := h.cards.StoreCards(ctx, ids)
+	cards, err := h.cards.StoreCards(ctx, matched)
 	if err != nil {
 		return nil, err
 	}
-	cardOf := make(map[uuid.UUID]seller.StoreCard, len(cards))
+	cardOf := make(map[ids.StoreID]seller.StoreCard, len(cards))
 	for _, c := range cards {
 		cardOf[c.StoreID] = c
 	}
-	followers, err := h.followers.SubscriberCounts(ctx, ids)
+	followers, err := h.followers.SubscriberCounts(ctx, matched)
 	if err != nil {
 		h.log.WarnContext(ctx, "discovery.follower_count_unavailable", "error", err)
 		followers = nil
 	}
 	var (
 		kept     []discovery.RankedSeller
-		keptIDs  []uuid.UUID
+		keptIDs  []ids.StoreID
 		keptCard []*commonpb.StoreCard
 	)
 	for _, s := range rec.Sellers {

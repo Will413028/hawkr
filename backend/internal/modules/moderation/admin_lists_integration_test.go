@@ -242,7 +242,7 @@ func TestAdminReadsBuyerMeasuresAndTheirNotes(t *testing.T) {
 		must(t, err)
 		var out []uuid.UUID
 		for _, m := range page.Items {
-			if m.BuyerID != buyerID || m.StoreID != uuid.Nil() || len(m.Findings) != 1 {
+			if m.BuyerID != buyerID || !m.StoreID.IsZero() || len(m.Findings) != 1 {
 				t.Fatalf("措施 = %+v", m)
 			}
 			out = append(out, m.ID)

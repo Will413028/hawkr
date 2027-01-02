@@ -7,6 +7,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
@@ -16,10 +17,10 @@ func TestBetweenRejectsPeriodsThatAreNotWholeTaipeiDays(t *testing.T) {
 	utc := time.Date(2026, 10, 3, 0, 0, 0, 0, time.UTC)
 	s := New(Deps{})
 	for name, c := range map[string]struct {
-		store    uuid.UUID
+		store    ids.StoreID
 		from, to time.Time
 	}{
-		"store 0":      {uuid.Nil(), day, day.AddDate(0, 0, 1)},
+		"store 0":      {ids.StoreID{}, day, day.AddDate(0, 0, 1)},
 		"起點不是台北 00:00": {idfixture.Store(1), day.Add(time.Hour), day.AddDate(0, 0, 2)},
 		"終點不是台北 00:00": {idfixture.Store(1), day, day.AddDate(0, 0, 2).Add(-time.Nanosecond)},
 		"UTC 午夜不是台北午夜": {idfixture.Store(1), utc, utc.AddDate(0, 0, 2)},

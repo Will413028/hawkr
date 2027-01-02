@@ -197,7 +197,7 @@ var testTwin = registry.Define(registry.Definition[likeParams]{
 
 type storeNoteParams struct {
 	AccountID ids.AccountID `json:"account_id"`
-	StoreID   uuid.UUID     `json:"store_id"`
+	StoreID   ids.StoreID   `json:"store_id"`
 	EventID   string        `json:"event_id"`
 }
 
@@ -264,26 +264,26 @@ func (testRegistry) All() []registry.Entry {
 
 type fakeStores struct {
 	mu      sync.Mutex
-	retired map[uuid.UUID]bool
+	retired map[ids.StoreID]bool
 }
 
-func (f *fakeStores) RequireNotRetired(ctx context.Context, storeID uuid.UUID) error {
+func (f *fakeStores) RequireNotRetired(ctx context.Context, storeID ids.StoreID) error {
 	if _, ok := db.TxFrom(ctx); !ok {
 		panic("RequireNotRetired 必須在 transaction 內呼叫")
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if storeID.Compare(uuid.Nil()) <= 0 || f.retired[storeID] {
+	if storeID.IsZero() || f.retired[storeID] {
 		return apperr.DeveloperOnly(apperr.KindNotFound, "store retired")
 	}
 	return nil
 }
 
-func fakeStoreAccount(_ context.Context, storeID uuid.UUID) (ids.AccountID, error) {
-	return idfixture.Account(idfixture.Number(idfixture.Offset(storeID, int64(7000000)))), nil
+func fakeStoreAccount(_ context.Context, storeID ids.StoreID) (ids.AccountID, error) {
+	return idfixture.Account(idfixture.Number(idfixture.OffsetStore(storeID, int64(7000000)).UUID())), nil
 }
 
-func (f *fakeStores) retire(storeID uuid.UUID) {
+func (f *fakeStores) retire(storeID ids.StoreID) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.retired[storeID] = true
@@ -344,7 +344,7 @@ func setupIntake(t *testing.T) *fixture {
 	owners := sellerfixture.NewProviders(t, d, time.Now, log)
 	buyers := buyer.New(buyer.Deps{NewID: uuid.NewV7, Preservation: preservation.New(preservation.Deps{DB: d, Now: time.Now}), DB: d, Events: bus, Now: time.Now, Logger: log, Media: owners.Media, Jobs: owners.Jobs})
 	events.Subscribe[identity.AccountCreated](bus, buyers.OnAccountCreated)
-	stores := &fakeStores{retired: map[uuid.UUID]bool{}}
+	stores := &fakeStores{retired: map[ids.StoreID]bool{}}
 	rec := &recorder{}
 	push, mail, contacts := fcm.NewFake(nil), resend.NewFake(nil), &fakeContacts{m: map[ids.AccountID]identity.ContactEmail{}}
 	hook := &checkHook{}
@@ -457,7 +457,7 @@ func TestSuspendedEventCreatesTheInboxRow(t *testing.T) {
 		t.Fatalf("排入 %d 個 job，預期 1", n)
 	}
 	var typ, aud string
-	var storeID *uuid.UUID
+	var storeID *ids.StoreID
 	var params string
 	var readAt *time.Time
 	err := f.db.Pool().QueryRow(context.Background(),

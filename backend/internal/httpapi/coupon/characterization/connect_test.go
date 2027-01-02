@@ -327,7 +327,7 @@ func (d *connectDriver) ensureCustomers(ctx context.Context, c ch.Caller, accoun
 	if len(accounts) == 0 || d.ids[c].Store == "" {
 		return nil
 	}
-	store, err := uuid.Parse(d.ids[c].Store)
+	store, err := ids.Parse[ids.StoreID](d.ids[c].Store)
 	if err != nil {
 		return err
 	}

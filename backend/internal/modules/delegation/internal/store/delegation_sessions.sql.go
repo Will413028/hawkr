@@ -22,7 +22,7 @@ WHERE target_store_id = $1
 `
 
 type CountActiveDelegationSessionsOfStoreParams struct {
-	TargetStoreID uuid.UUID
+	TargetStoreID ids.StoreID
 	Now           time.Time
 	IdleSince     time.Time
 }
@@ -104,7 +104,7 @@ SELECT EXISTS (
 ) AS taken
 `
 
-func (q *Queries) DelegationStoreSlotTaken(ctx context.Context, targetStoreID uuid.UUID) (bool, error) {
+func (q *Queries) DelegationStoreSlotTaken(ctx context.Context, targetStoreID ids.StoreID) (bool, error) {
 	row := q.db.QueryRow(ctx, delegationStoreSlotTaken, targetStoreID)
 	var taken bool
 	err := row.Scan(&taken)
@@ -271,7 +271,7 @@ WHERE target_store_id = $1
 `
 
 type GetActiveDelegationSessionOfStoreParams struct {
-	TargetStoreID uuid.UUID
+	TargetStoreID ids.StoreID
 	Now           time.Time
 	IdleSince     time.Time
 }
@@ -396,7 +396,7 @@ WHERE id = $1 AND target_store_id = $2
 
 type GetStoreDelegationSessionParams struct {
 	ID            uuid.UUID
-	TargetStoreID uuid.UUID
+	TargetStoreID ids.StoreID
 }
 
 func (q *Queries) GetStoreDelegationSession(ctx context.Context, arg GetStoreDelegationSessionParams) (DelegationDelegatedOperationSession, error) {
@@ -458,7 +458,7 @@ type InsertDelegationSessionParams struct {
 	DisplayCode           string
 	ActorAdminID          uuid.UUID
 	ActorDisplayName      string
-	TargetStoreID         uuid.UUID
+	TargetStoreID         ids.StoreID
 	TargetSellerAccountID ids.AccountID
 	TargetStoreName       string
 	ReasonCode            string
@@ -612,7 +612,7 @@ LIMIT $4
 `
 
 type ListStoreDelegationSessionsParams struct {
-	TargetStoreID  uuid.UUID
+	TargetStoreID  ids.StoreID
 	AfterCreatedAt *time.Time
 	AfterID        *uuid.UUID
 	RowLimit       int32

@@ -6,29 +6,31 @@ import (
 	"encoding/json"
 	"fmt"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type AudienceInput struct {
 	SchemaVersion string
-	StoreIDs      []uuid.UUID
+	StoreIDs      []ids.StoreID
 }
 
 func Audience(in AudienceInput) (string, error) {
 	switch in.SchemaVersion {
 	case SchemaV3:
-		ids := in.StoreIDs
-		if ids == nil {
-			ids = []uuid.UUID{}
+		storeIDs := in.StoreIDs
+		if storeIDs == nil {
+			storeIDs = []ids.StoreID{}
 		}
-		return sum(audienceV3{SchemaVersion: in.SchemaVersion, StoreIDs: ids})
+		return sum(audienceV3{SchemaVersion: in.SchemaVersion, StoreIDs: storeIDs})
 	default:
 		return "", errVersion(in.SchemaVersion)
 	}
 }
 
 type audienceV3 struct {
-	SchemaVersion string      `json:"schemaVersion"`
-	StoreIDs      []uuid.UUID `json:"storeIds"`
+	SchemaVersion string        `json:"schemaVersion"`
+	StoreIDs      []ids.StoreID `json:"storeIds"`
 }
 
 type SellerFacingInput struct {

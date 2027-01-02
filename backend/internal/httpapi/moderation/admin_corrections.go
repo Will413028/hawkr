@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func correctionInput(field string, msg *adminpb.LiftCorrection) (moderation.CorrectionInput, error) {
@@ -146,8 +147,8 @@ func markCleared(images []*adminpb.EvidenceImage, cleared map[uuid.UUID]time.Tim
 	}
 }
 
-func (h *Admin) markSnapshotCleared(ctx context.Context, snapshot contentkind.EvidenceSnapshotRef, content contentkind.ContentRef, storeID uuid.UUID, images []*adminpb.EvidenceImage) error {
-	if (content.Kind != contentkind.Product && content.Kind != contentkind.Post) || storeID == uuid.Nil() || len(images) == 0 {
+func (h *Admin) markSnapshotCleared(ctx context.Context, snapshot contentkind.EvidenceSnapshotRef, content contentkind.ContentRef, storeID ids.StoreID, images []*adminpb.EvidenceImage) error {
+	if (content.Kind != contentkind.Product && content.Kind != contentkind.Post) || storeID.IsZero() || len(images) == 0 {
 		return nil
 	}
 	cleared, err := h.sanctions.ClearedSnapshotImages(ctx, snapshot, content, storeID)

@@ -9,7 +9,6 @@ import (
 	"slices"
 	"testing"
 	"time"
-	"uuid"
 
 	"connectrpc.com/connect"
 	moneypb "google.golang.org/genproto/googleapis/type/money"
@@ -34,18 +33,18 @@ type paymentModule struct {
 
 	account       payment.Account
 	configured    bool
-	sessionFor    uuid.UUID
+	sessionFor    ids.StoreID
 	runtimes      []payment.EmbeddedRuntime
 	calls         int
 	returnURL     string
 	refreshURL    string
 	err           error
 	session       payment.OnboardingSession
-	syncedFor     []uuid.UUID
+	syncedFor     []ids.StoreID
 	syncErr       error
-	earningsStore uuid.UUID
+	earningsStore ids.StoreID
 	order         payment.OrderEarnings
-	reads         []uuid.UUID
+	reads         []ids.StoreID
 	balances      payment.StoreBalances
 	month         payment.EarningsMonth
 	summaries     []payment.CurrencySummary
@@ -54,23 +53,23 @@ type paymentModule struct {
 	transfers     payment.PayoutTransferPage
 }
 
-func (m *paymentModule) OrderEarnings(_ context.Context, storeID uuid.UUID, _ string) (payment.OrderEarnings, error) {
+func (m *paymentModule) OrderEarnings(_ context.Context, storeID ids.StoreID, _ string) (payment.OrderEarnings, error) {
 	m.earningsStore = storeID
 	return m.order, m.err
 }
 
-func (m *paymentModule) Account(_ context.Context, storeID uuid.UUID) (payment.Account, error) {
+func (m *paymentModule) Account(_ context.Context, storeID ids.StoreID) (payment.Account, error) {
 	return m.account, m.err
 }
 
 func (m *paymentModule) Configured() bool { return m.configured }
 
-func (m *paymentModule) SyncAccountUnlessFresh(_ context.Context, storeID uuid.UUID) error {
+func (m *paymentModule) SyncAccountUnlessFresh(_ context.Context, storeID ids.StoreID) error {
 	m.syncedFor = append(m.syncedFor, storeID)
 	return m.syncErr
 }
 
-func (m *paymentModule) CreateOnboardingSession(_ context.Context, storeID uuid.UUID, returnURL, refreshURL string, runtimes []payment.EmbeddedRuntime) (payment.OnboardingSession, error) {
+func (m *paymentModule) CreateOnboardingSession(_ context.Context, storeID ids.StoreID, returnURL, refreshURL string, runtimes []payment.EmbeddedRuntime) (payment.OnboardingSession, error) {
 	m.calls++
 	m.sessionFor, m.returnURL, m.refreshURL, m.runtimes = storeID, returnURL, refreshURL, runtimes
 	if m.err != nil {
@@ -158,7 +157,7 @@ func TestCreatePaymentOnboardingSessionBuildsTheReturnUrlsFromTheRequestLocale(t
 		"App zh-TW": {destApp, uitext.ZhTW, origin + "/seller-app/payment-return?state=done&store=" + idfixture.Store(11).String(), origin + "/seller-app/payment-return?state=expired&store=" + idfixture.Store(11).String()},
 		"App en":    {destApp, uitext.EN, origin + "/seller-app/payment-return?state=done&store=" + idfixture.Store(11).String(), origin + "/seller-app/payment-return?state=expired&store=" + idfixture.Store(11).String()},
 	} {
-		m.sessionFor = uuid.Nil()
+		m.sessionFor = ids.StoreID{}
 		ctx := uitext.WithLocale(accountContext(idfixture.Account(7)), c.locale)
 		if _, err := app.CreatePaymentOnboardingSession(declared(ctx, "CreatePaymentOnboardingSession"), connect.NewRequest(&pb.CreatePaymentOnboardingSessionRequest{StoreId: idfixture.Store(11).String(), Destination: c.dest})); err != nil {
 			t.Fatalf("%s：%v", name, err)
@@ -172,7 +171,7 @@ func TestCreatePaymentOnboardingSessionBuildsTheReturnUrlsFromTheRequestLocale(t
 func TestTheOwnerOpensAPaymentAccountForAnyOfTheirStoresAndReturnsToThatStore(t *testing.T) {
 	t.Parallel()
 	origin := mustWebOrigin(t).Origin()
-	for name, storeID := range map[string]uuid.UUID{"關閉中": idfixture.Store(12), "已關閉": idfixture.Store(13), "停權": idfixture.Store(14)} {
+	for name, storeID := range map[string]ids.StoreID{"關閉中": idfixture.Store(12), "已關閉": idfixture.Store(13), "停權": idfixture.Store(14)} {
 		app, payments := ownershipFixture(t)
 		id := storeID.String()
 		if _, err := app.CreatePaymentOnboardingSession(declared(accountContext(idfixture.Account(7)), "CreatePaymentOnboardingSession"), connect.NewRequest(&pb.CreatePaymentOnboardingSessionRequest{StoreId: id, Destination: destEarnings})); err != nil {
@@ -359,7 +358,7 @@ func TestGetMyOrderEarningsOmitsTheNetAmountWhileTheSettlementCurrencyIsUnknown(
 	}
 }
 
-func (p *paymentModule) HasUnsettledPayouts(context.Context, uuid.UUID) (bool, error) {
+func (p *paymentModule) HasUnsettledPayouts(context.Context, ids.StoreID) (bool, error) {
 	return p.owed, nil
 }
 
@@ -368,6 +367,6 @@ type closingOrders struct {
 	err   error
 }
 
-func (o *closingOrders) CountUnsettledOrders(context.Context, ids.BuyerID, uuid.UUID) (int32, error) {
+func (o *closingOrders) CountUnsettledOrders(context.Context, ids.BuyerID, ids.StoreID) (int32, error) {
 	return o.count, o.err
 }

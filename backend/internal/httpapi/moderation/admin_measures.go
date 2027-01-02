@@ -136,7 +136,7 @@ func (h *Admin) CreateMeasure(ctx context.Context, req *connect.Request[adminpb.
 		actor := adminaudit.Actor{AdminID: adminID, Action: req.Spec().Procedure}
 		return h.createBuyerMeasure(ctx, msg, spec, moderation.CreateBuyerMeasureInput{Actor: actor, RequestID: reqID, CaseID: caseID, Statement: msg.GetStatement()})
 	}
-	storeID, err := rpc.ParseID("store_id", msg.GetStoreId())
+	storeID, err := rpc.ParseEntityID[ids.StoreID]("store_id", msg.GetStoreId())
 	if err != nil {
 		return nil, err
 	}
@@ -289,7 +289,7 @@ func (h *Admin) createBuyerMeasure(ctx context.Context, msg *adminpb.CreateMeasu
 	return connect.NewResponse(&adminpb.CreateMeasureResponse{Measure: measure}), nil
 }
 
-func (h *Admin) takedownContents(ctx context.Context, storeID uuid.UUID, refs []contentkind.ContentRef) ([]moderation.TakedownContent, error) {
+func (h *Admin) takedownContents(ctx context.Context, storeID ids.StoreID, refs []contentkind.ContentRef) ([]moderation.TakedownContent, error) {
 	if err := moderation.ValidateContentRefs("Takedown.Contents", refs); err != nil {
 		return nil, rpc.WithFieldPaths(err, createTakedownPaths)
 	}
@@ -303,7 +303,8 @@ func (h *Admin) takedownContents(ctx context.Context, storeID uuid.UUID, refs []
 		if err != nil {
 			return nil, err
 		}
-		if !sn.Exists || sn.StoreID != storeID || sn.Author.Kind != social.ActorStore || sn.Author.ID != storeID {
+		authorStore, byStore := sn.Author.Store()
+		if !sn.Exists || sn.StoreID != storeID || !byStore || authorStore != storeID {
 			return nil, rpc.WithFieldPaths(apperr.ForUser(apperr.KindInvalidInput, text.SellerTakedownContentUnavailable()).On(apperr.IndexedField("Takedown.Contents", i)), createTakedownPaths)
 		}
 		out = append(out, moderation.TakedownContent{ContentRef: c})
@@ -380,7 +381,7 @@ func (h *Admin) GetMeasure(ctx context.Context, req *connect.Request[adminpb.Get
 		return nil, err
 	}
 	out := &adminpb.GetMeasureResponse{Measure: measure}
-	if m.StoreID != uuid.Nil() && m.Kind == moderation.MeasureContentTakedown {
+	if !m.StoreID.IsZero() && m.Kind == moderation.MeasureContentTakedown {
 		if out.ViolatingImagesCleared, err = h.sanctions.ViolatingImagesCleared(ctx, id); err != nil {
 			return nil, err
 		}
@@ -396,7 +397,7 @@ func (h *Admin) ListMeasures(ctx context.Context, req *connect.Request[adminpb.L
 	in := moderation.AdminMeasureListInput{PageSize: msg.GetPageSize(), ReviewDue: msg.GetReviewDue()}
 	var err error
 	if msg.GetStoreId() != "" {
-		if in.StoreID, err = rpc.ParseID("store_id", msg.GetStoreId()); err != nil {
+		if in.StoreID, err = rpc.ParseEntityID[ids.StoreID]("store_id", msg.GetStoreId()); err != nil {
 			return nil, err
 		}
 	}
@@ -787,7 +788,7 @@ func (h *Admin) ListViolations(ctx context.Context, req *connect.Request[adminpb
 	in := moderation.ViolationListInput{PageSize: msg.GetPageSize()}
 	var err error
 	if msg.GetStoreId() != "" {
-		if in.StoreID, err = rpc.ParseID("store_id", msg.GetStoreId()); err != nil {
+		if in.StoreID, err = rpc.ParseEntityID[ids.StoreID]("store_id", msg.GetStoreId()); err != nil {
 			return nil, err
 		}
 	}

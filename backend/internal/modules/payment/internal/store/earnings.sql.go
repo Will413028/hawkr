@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -167,7 +168,7 @@ ORDER BY o.id
 
 type EarningsPlatformTargetsRow struct {
 	PaymentOrderID uuid.UUID
-	StoreID        uuid.UUID
+	StoreID        ids.StoreID
 	Currency       string
 	Net            int64
 	Seq            int32
@@ -209,7 +210,7 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 type InsertEarningsEntryParams struct {
 	ID             uuid.UUID
 	PaymentOrderID uuid.UUID
-	StoreID        uuid.UUID
+	StoreID        ids.StoreID
 	SourceKind     string
 	SourceID       uuid.UUID
 	Seq            int32

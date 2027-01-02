@@ -115,7 +115,7 @@ func (s *Service) enqueue(ctx context.Context, args interface {
 var personalDataHolds = retention.Policy[store.OrderingOrder]{
 	Job:    KindPurgePersonalData,
 	Buyers: func(o store.OrderingOrder) []ids.BuyerID { return retention.Self(o.BuyerID) },
-	Stores: func(o store.OrderingOrder) []uuid.UUID { return retention.Self(o.StoreID) },
+	Stores: func(o store.OrderingOrder) []ids.StoreID { return retention.Self(o.StoreID) },
 }
 
 func (s *Service) ClearedQuoteAcceptances(ctx context.Context, acceptanceIDs []uuid.UUID) ([]uuid.UUID, error) {

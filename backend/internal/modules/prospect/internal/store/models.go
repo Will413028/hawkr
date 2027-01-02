@@ -7,6 +7,7 @@ package store
 import (
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -19,7 +20,7 @@ type ProspectProspect struct {
 	OutreachStatus   string
 	Live             *bool
 	TaxID            *string
-	ConvertedStoreID *uuid.UUID
+	ConvertedStoreID *ids.StoreID
 	ConvertedAt      *time.Time
 	MergedInto       *uuid.UUID
 	Category         *string

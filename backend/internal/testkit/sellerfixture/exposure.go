@@ -114,7 +114,7 @@ func fillSubscriber[E any](bus *events.Bus, name string) {
 	}
 }
 
-func ExposableStore(ctx context.Context, d *db.DB, accountID ids.AccountID, now time.Time, setup ...func(*events.Bus, *seller.Module)) (uuid.UUID, error) {
+func ExposableStore(ctx context.Context, d *db.DB, accountID ids.AccountID, now time.Time, setup ...func(*events.Bus, *seller.Module)) (ids.StoreID, error) {
 	return ExposableStoreNamed(ctx, d, accountID, now, "測試店", setup...)
 }
 
@@ -133,20 +133,20 @@ func NewAccount(ctx context.Context, d *db.DB, now time.Time) (ids.AccountID, er
 	return login.AccountID, nil
 }
 
-func ExposableStoreNamed(ctx context.Context, d *db.DB, accountID ids.AccountID, now time.Time, name string, setup ...func(*events.Bus, *seller.Module)) (uuid.UUID, error) {
+func ExposableStoreNamed(ctx context.Context, d *db.DB, accountID ids.AccountID, now time.Time, name string, setup ...func(*events.Bus, *seller.Module)) (ids.StoreID, error) {
 	clock := func() time.Time { return now }
 	module, err := newModuleWithSetup(d, events.NewBus(), clock, setup)
 	if err != nil {
-		return uuid.Nil(), err
+		return ids.StoreID{}, err
 	}
 	identityModule := identity.New(identity.Deps{NewID: uuid.NewV7, Preservation: preservation.New(preservation.Deps{DB: d, Now: clock}), Jobs: jobs.NewDiscard(), DB: d, Events: events.NewBus(), Now: clock, Logger: discardLogger()})
 	_, ok, err := identityModule.ContactEmail(ctx, accountID)
 	if err != nil {
-		return uuid.Nil(), err
+		return ids.StoreID{}, err
 	}
 	if !ok {
 		if _, err := identityModule.SetSelfEnteredEmail(ctx, accountID, fmt.Sprintf("sellerfixture-%s@example.test", accountID)); err != nil {
-			return uuid.Nil(), err
+			return ids.StoreID{}, err
 		}
 	}
 	created, err := module.Apply(ctx, seller.ApplyInput{
@@ -154,53 +154,53 @@ func ExposableStoreNamed(ctx context.Context, d *db.DB, accountID ids.AccountID,
 		AcceptedAgreements: seller.CurrentApplyAcceptances(),
 	})
 	if err != nil {
-		return uuid.Nil(), err
+		return ids.StoreID{}, err
 	}
 	logoToken, err := stageLogo(ctx, d, accountID, clock)
 	if err != nil {
-		return uuid.Nil(), err
+		return ids.StoreID{}, err
 	}
 	supportEmail := fmt.Sprintf("sellerfixture-support-%s@example.test", accountID)
 	if _, err := module.UpdateProfile(ctx, seller.UpdateProfileInput{
 		StoreID: created.StoreID, ExpectedVersion: created.Version, LogoToken: logoToken, UploaderID: accountID, SupportEmail: &supportEmail,
 	}, nil); err != nil {
-		return uuid.Nil(), err
+		return ids.StoreID{}, err
 	}
 	sellerType := seller.KYCIndividual
 	productType := "蔬果"
 	draft, err := module.SaveKYCDraft(ctx, seller.KYCDraftInput{AccountID: accountID, SellerType: &sellerType, ProductType: &productType})
 	if err != nil {
-		return uuid.Nil(), err
+		return ids.StoreID{}, err
 	}
 	submitted, err := module.SubmitKYC(ctx, seller.SubmitKYCInput{
 		AcceptedAgreements: seller.CurrentKYCAcceptances(), AccountID: accountID, ExpectedVersion: draft.Version,
 	})
 	if err != nil {
-		return uuid.Nil(), err
+		return ids.StoreID{}, err
 	}
 	if _, err := module.ApproveKYC(ctx, seller.ApproveKYCInput{
 		ApplicationID: submitted.ID, ExpectedVersion: submitted.Version, AdminID: idfixture.Admin(1),
 	}); err != nil {
-		return uuid.Nil(), err
+		return ids.StoreID{}, err
 	}
 	if err := d.InTx(ctx, func(txCtx context.Context) error {
 		return module.OnPayoutAccountChanged(txCtx, payment.PayoutAccountChanged{
 			OccurredAt: now, StoreID: created.StoreID, Provider: "fixture", TransfersActive: true,
 		})
 	}); err != nil {
-		return uuid.Nil(), err
+		return ids.StoreID{}, err
 	}
-	exposed, err := module.ExposableStores(ctx, []uuid.UUID{created.StoreID})
+	exposed, err := module.ExposableStores(ctx, []ids.StoreID{created.StoreID})
 	if err != nil {
-		return uuid.Nil(), err
+		return ids.StoreID{}, err
 	}
 	if len(exposed) != 1 || exposed[0].StoreID != created.StoreID {
-		return uuid.Nil(), fmt.Errorf("sellerfixture: store %s was not exposable after seller operations", created.StoreID)
+		return ids.StoreID{}, fmt.Errorf("sellerfixture: store %s was not exposable after seller operations", created.StoreID)
 	}
 	return created.StoreID, nil
 }
 
-func SetPayoutCapability(ctx context.Context, d *db.DB, storeID uuid.UUID, now time.Time, active bool) error {
+func SetPayoutCapability(ctx context.Context, d *db.DB, storeID ids.StoreID, now time.Time, active bool) error {
 	module, err := NewModule(d, func() time.Time { return now })
 	if err != nil {
 		return err
@@ -212,7 +212,7 @@ func SetPayoutCapability(ctx context.Context, d *db.DB, storeID uuid.UUID, now t
 	})
 }
 
-func BlockBuyer(ctx context.Context, d *db.DB, storeID uuid.UUID, buyerID ids.BuyerID, now time.Time) error {
+func BlockBuyer(ctx context.Context, d *db.DB, storeID ids.StoreID, buyerID ids.BuyerID, now time.Time) error {
 	module, err := NewModule(d, func() time.Time { return now })
 	if err != nil {
 		return err

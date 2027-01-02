@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -27,7 +28,7 @@ FROM payment.payment_orders
 WHERE store_id = $1 AND released_at IS NOT NULL AND settle_blocked_reason = 'ACCOUNT_INACTIVE'
 `
 
-func (q *Queries) CountOrdersWaitingForAccount(ctx context.Context, storeID uuid.UUID) (int64, error) {
+func (q *Queries) CountOrdersWaitingForAccount(ctx context.Context, storeID ids.StoreID) (int64, error) {
 	row := q.db.QueryRow(ctx, countOrdersWaitingForAccount, storeID)
 	var total int64
 	err := row.Scan(&total)

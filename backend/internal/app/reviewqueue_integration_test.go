@@ -48,7 +48,7 @@ func reviewQueueMust(t *testing.T, err error) {
 	}
 }
 
-func reviewQueueSeedStore(t *testing.T, d *db.DB, n int, name string) uuid.UUID {
+func reviewQueueSeedStore(t *testing.T, d *db.DB, n int, name string) ids.StoreID {
 	t.Helper()
 	ctx := context.Background()
 	accountID, err := sellerfixture.NewAccount(ctx, d, reviewQueueBase)
@@ -58,7 +58,7 @@ func reviewQueueSeedStore(t *testing.T, d *db.DB, n int, name string) uuid.UUID 
 	return id
 }
 
-func reviewQueueSeedDeadlineCase(t *testing.T, d *db.DB, storeID uuid.UUID, limit time.Duration, opened time.Time) {
+func reviewQueueSeedDeadlineCase(t *testing.T, d *db.DB, storeID ids.StoreID, limit time.Duration, opened time.Time) {
 	t.Helper()
 	ctx := context.Background()
 	_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO moderation.cases (id, target_kind, content_id, subject_store_id, severity, due_at, opened_at)
@@ -115,7 +115,7 @@ func reviewQueueReference(t *testing.T, d *db.DB, now time.Time) []reviewqueue.I
 	for rows.Next() {
 		var (
 			kind, id string
-			store    *uuid.UUID
+			store    *ids.StoreID
 			name     *string
 			it       reviewqueue.Item
 		)
@@ -510,7 +510,7 @@ type reviewQueueCase struct {
 func reviewQueueSeedCase(t *testing.T, d *db.DB, c reviewQueueCase, contentID *uuid.UUID, buyerID *ids.BuyerID) {
 	t.Helper()
 	ctx := context.Background()
-	var subjectStore *uuid.UUID
+	var subjectStore *ids.StoreID
 	if buyerID == nil {
 		subjectStore = new(idfixture.Store(1))
 	}

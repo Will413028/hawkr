@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 )
 
@@ -119,7 +120,7 @@ func (s *Service) ListMovements(ctx context.Context, f model.MovementFilter, aft
 	return out, nil
 }
 
-func toMovement(m store.PaymentMovement, storeID uuid.UUID) model.Movement {
+func toMovement(m store.PaymentMovement, storeID ids.StoreID) model.Movement {
 	return model.Movement{
 		ID: m.ID, PaymentOrderID: m.PaymentOrderID, StoreID: storeID, Kind: model.MovementKind(m.Kind), TargetMovementID: m.TargetMovementID, Amount: m.Amount, Currency: m.Currency,
 		Status: model.MovementStatus(m.Status), FailureReason: derefString(m.FailureReason), ProviderErrorCode: derefString(m.ProviderErrorCode), CreatedAt: m.CreatedAt,

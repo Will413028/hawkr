@@ -47,7 +47,7 @@ func (g gatedStreams) Subscribe(context.Context, im.Party, map[uuid.UUID]int64) 
 type chatBuyers struct{}
 
 func (chatBuyers) CurrentBuyerID(context.Context, ids.AccountID) (ids.BuyerID, error) {
-	return ids.From[ids.BuyerID](idfixture.Store(70)), nil
+	return idfixture.Buyer(70), nil
 }
 func (chatBuyers) BatchDisplay(context.Context, []ids.BuyerID) ([]buyer.Display, error) {
 	return nil, nil
@@ -61,7 +61,7 @@ func (chatStores) ActingStore(context.Context, ids.AccountID, seller.Capability)
 func (chatStores) CurrentStore(context.Context, ids.AccountID) (seller.Store, error) {
 	return seller.Store{}, errors.New("unused")
 }
-func (chatStores) StoreCards(context.Context, []uuid.UUID) ([]seller.StoreCard, error) {
+func (chatStores) StoreCards(context.Context, []ids.StoreID) ([]seller.StoreCard, error) {
 	return nil, nil
 }
 

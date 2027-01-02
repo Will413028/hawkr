@@ -35,11 +35,11 @@ type Buyers interface {
 }
 
 type Stores interface {
-	RequireNotRetired(ctx context.Context, storeID uuid.UUID) error
+	RequireNotRetired(ctx context.Context, storeID ids.StoreID) error
 }
 
 type Signals interface {
-	InboxChanged(ctx context.Context, accountID ids.AccountID, audience model.Audience, storeID uuid.UUID, hint model.StateHint, itemID uuid.UUID) error
+	InboxChanged(ctx context.Context, accountID ids.AccountID, audience model.Audience, storeID ids.StoreID, hint model.StateHint, itemID uuid.UUID) error
 }
 
 type Registry interface {
@@ -47,7 +47,7 @@ type Registry interface {
 }
 
 type Deps struct {
-	StoreAccounts func(context.Context, []uuid.UUID) (map[uuid.UUID]ids.AccountID, error)
+	StoreAccounts func(context.Context, []ids.StoreID) (map[ids.StoreID]ids.AccountID, error)
 	DB            *db.DB
 	Accounts      Accounts
 	Buyers        Buyers
@@ -215,8 +215,8 @@ func (s *Service) skipRecipient(ctx context.Context, intentID uuid.UUID, to regi
 	if releasable {
 		return s.scrubSkipped(ctx, intentID)
 	}
-	var storeID *uuid.UUID
-	if to.StoreID != uuid.Nil() {
+	var storeID *ids.StoreID
+	if !to.StoreID.IsZero() {
 		storeID = &to.StoreID
 	}
 	if err := store.New(s.d.DB.Conn(ctx)).KeepIntentForRecipient(ctx, store.KeepIntentForRecipientParams{ID: intentID, AccountID: &to.AccountID, StoreID: storeID}); err != nil {
@@ -228,8 +228,8 @@ func (s *Service) skipRecipient(ctx context.Context, intentID uuid.UUID, to regi
 var skippedIntentHolds = retention.Policy[registry.Recipient]{
 	Job:      KindProcessIntent,
 	Accounts: func(to registry.Recipient) []ids.AccountID { return retention.Self(to.AccountID) },
-	Stores: func(to registry.Recipient) []uuid.UUID {
-		if to.StoreID == uuid.Nil() {
+	Stores: func(to registry.Recipient) []ids.StoreID {
+		if to.StoreID.IsZero() {
 			return nil
 		}
 		return retention.Self(to.StoreID)
@@ -269,8 +269,8 @@ func (s *Service) logGone(ctx context.Context, intent store.NotificationIntent, 
 
 func (s *Service) deliver(ctx context.Context, intent store.NotificationIntent, spec registry.Spec, r registry.Resolved) (bool, uuid.UUID, error) {
 	q := store.New(s.d.DB.Conn(ctx))
-	var storeID *uuid.UUID
-	if r.Recipient.StoreID != uuid.Nil() {
+	var storeID *ids.StoreID
+	if !r.Recipient.StoreID.IsZero() {
 		storeID = &r.Recipient.StoreID
 	}
 	overrides, err := q.PreferenceOverrides(ctx, store.PreferenceOverridesParams{
@@ -318,7 +318,7 @@ func (s *Service) deliver(ctx context.Context, intent store.NotificationIntent, 
 	return touchedInbox, itemID, nil
 }
 
-func (s *Service) writeInbox(ctx context.Context, q *store.Queries, intent store.NotificationIntent, spec registry.Spec, r registry.Resolved, storeID *uuid.UUID, now time.Time) (uuid.UUID, error) {
+func (s *Service) writeInbox(ctx context.Context, q *store.Queries, intent store.NotificationIntent, spec registry.Spec, r registry.Resolved, storeID *ids.StoreID, now time.Time) (uuid.UUID, error) {
 	linked, err := q.InboxItemIntentLinked(ctx, intent.ID)
 	if err != nil {
 		return uuid.Nil(), fmt.Errorf("檢查收件匣連結：%w", err)

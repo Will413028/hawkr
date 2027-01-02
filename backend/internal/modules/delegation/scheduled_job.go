@@ -10,6 +10,7 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
@@ -55,7 +56,7 @@ func (m *Module) PublishScheduled(ctx context.Context, scheduleID uuid.UUID) err
 	})
 }
 
-func (m *Module) mayPublish(ctx context.Context, ref string, storeID uuid.UUID) (bool, error) {
+func (m *Module) mayPublish(ctx context.Context, ref string, storeID ids.StoreID) (bool, error) {
 	sessionID, parsed := parseSessionRef(ref)
 	if !parsed {
 		return false, nil

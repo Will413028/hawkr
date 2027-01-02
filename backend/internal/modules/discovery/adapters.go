@@ -8,6 +8,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type collectionGetter interface {
@@ -43,20 +44,20 @@ func (o discoveryOrders) StoreOrderStats(ctx context.Context, days int) ([]Order
 }
 
 type storeRatings interface {
-	StoreRatingStats(ctx context.Context, storeIDs []uuid.UUID) (map[uuid.UUID]review.StoreRating, error)
+	StoreRatingStats(ctx context.Context, storeIDs []ids.StoreID) (map[ids.StoreID]review.StoreRating, error)
 }
 
 type discoveryReviews struct{ client storeRatings }
 
-func (r discoveryReviews) StoreRatingStats(ctx context.Context, storeIDs []uuid.UUID) (map[uuid.UUID]RatingStats, error) {
+func (r discoveryReviews) StoreRatingStats(ctx context.Context, storeIDs []ids.StoreID) (map[ids.StoreID]RatingStats, error) {
 	if len(storeIDs) == 0 {
-		return map[uuid.UUID]RatingStats{}, nil
+		return map[ids.StoreID]RatingStats{}, nil
 	}
 	stats, err := r.client.StoreRatingStats(ctx, storeIDs)
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[uuid.UUID]RatingStats, len(stats))
+	out := make(map[ids.StoreID]RatingStats, len(stats))
 	for id, s := range stats {
 		out[id] = RatingStats(s)
 	}

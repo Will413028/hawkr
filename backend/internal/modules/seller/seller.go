@@ -171,7 +171,7 @@ func NewReader(d *db.DB, now func() time.Time, log *slog.Logger) *Reader {
 	return &Reader{profile: profile.New(profile.Deps{DB: d, Now: now, Logger: log})}
 }
 
-func (r *Reader) Store(ctx context.Context, storeID uuid.UUID) (Store, error) {
+func (r *Reader) Store(ctx context.Context, storeID ids.StoreID) (Store, error) {
 	return r.profile.Store(ctx, storeID)
 }
 
@@ -418,23 +418,23 @@ func (m *Module) CurrentStore(ctx context.Context, accountID ids.AccountID) (Sto
 	return m.profile.CurrentStore(ctx, accountID)
 }
 
-func (m *Module) Store(ctx context.Context, storeID uuid.UUID) (Store, error) {
+func (m *Module) Store(ctx context.Context, storeID ids.StoreID) (Store, error) {
 	return m.profile.Store(ctx, storeID)
 }
 
-func (m *Module) StoreCurrency(ctx context.Context, storeID uuid.UUID) (string, error) {
+func (m *Module) StoreCurrency(ctx context.Context, storeID ids.StoreID) (string, error) {
 	return m.profile.StoreCurrency(ctx, storeID)
 }
 
-func (m *Module) StoresByIDs(ctx context.Context, storeIDs []uuid.UUID) ([]Store, error) {
+func (m *Module) StoresByIDs(ctx context.Context, storeIDs []ids.StoreID) ([]Store, error) {
 	return m.profile.StoresByIDs(ctx, storeIDs)
 }
 
-func (m *Module) ExposableStores(ctx context.Context, storeIDs []uuid.UUID) ([]ExposableStore, error) {
+func (m *Module) ExposableStores(ctx context.Context, storeIDs []ids.StoreID) ([]ExposableStore, error) {
 	return m.profile.ExposableStores(ctx, storeIDs)
 }
 
-func (m *Module) PublicStores(ctx context.Context, storeIDs []uuid.UUID) ([]Store, error) {
+func (m *Module) PublicStores(ctx context.Context, storeIDs []ids.StoreID) ([]Store, error) {
 	return m.profile.PublicStores(ctx, storeIDs)
 }
 
@@ -446,15 +446,15 @@ func (m *Module) ListPublicStores(ctx context.Context, in ListPublicStoresInput)
 	return m.profile.ListPublicStores(ctx, in)
 }
 
-func (m *Module) StoreCards(ctx context.Context, storeIDs []uuid.UUID) ([]StoreCard, error) {
+func (m *Module) StoreCards(ctx context.Context, storeIDs []ids.StoreID) ([]StoreCard, error) {
 	return m.profile.StoreCards(ctx, storeIDs)
 }
 
-func (m *Module) StoreFacts(ctx context.Context, storeID uuid.UUID) (StoreFacts, error) {
+func (m *Module) StoreFacts(ctx context.Context, storeID ids.StoreID) (StoreFacts, error) {
 	return m.profile.StoreFacts(ctx, storeID)
 }
 
-func (m *Module) StoreIDsByAccount(ctx context.Context, accountID ids.AccountID) ([]uuid.UUID, error) {
+func (m *Module) StoreIDsByAccount(ctx context.Context, accountID ids.AccountID) ([]ids.StoreID, error) {
 	return m.profile.StoreIDsByAccount(ctx, accountID)
 }
 
@@ -466,7 +466,7 @@ func (m *Module) UpdateProfile(ctx context.Context, in UpdateProfileInput, actor
 	return m.profile.UpdateProfile(ctx, in, actor)
 }
 
-func (m *Module) CompleteOnboarding(ctx context.Context, storeID uuid.UUID, expectedVersion int64) (Store, error) {
+func (m *Module) CompleteOnboarding(ctx context.Context, storeID ids.StoreID, expectedVersion int64) (Store, error) {
 	return m.profile.CompleteOnboarding(ctx, storeID, expectedVersion)
 }
 
@@ -478,15 +478,15 @@ func (m *Module) CancelClosing(ctx context.Context, accountID ids.AccountID) (St
 	return m.closing.CancelClosing(ctx, accountID)
 }
 
-func (m *Module) ListClosingStores(ctx context.Context, afterStoreID uuid.UUID, limit int) ([]StoreAccount, error) {
+func (m *Module) ListClosingStores(ctx context.Context, afterStoreID ids.StoreID, limit int) ([]StoreAccount, error) {
 	return m.closing.ListClosingStores(ctx, afterStoreID, limit)
 }
 
-func (m *Module) StoreIsClosing(ctx context.Context, storeID uuid.UUID) (bool, error) {
+func (m *Module) StoreIsClosing(ctx context.Context, storeID ids.StoreID) (bool, error) {
 	return m.closing.StoreIsClosing(ctx, storeID)
 }
 
-func (m *Module) CancelsUnshippedOrders(ctx context.Context, storeID uuid.UUID) (bool, error) {
+func (m *Module) CancelsUnshippedOrders(ctx context.Context, storeID ids.StoreID) (bool, error) {
 	return m.closing.CancelsUnshippedOrders(ctx, storeID)
 }
 
@@ -498,7 +498,7 @@ func (m *Module) AccountStores(ctx context.Context, accountID ids.AccountID) ([]
 	return m.profile.AccountStores(ctx, accountID)
 }
 
-func (m *Module) CloseIfClosing(ctx context.Context, storeID uuid.UUID) (bool, error) {
+func (m *Module) CloseIfClosing(ctx context.Context, storeID ids.StoreID) (bool, error) {
 	return m.closing.CloseIfClosing(ctx, storeID)
 }
 
@@ -506,7 +506,7 @@ func (m *Module) AdminStores(ctx context.Context, in StoreListInput) (StorePage,
 	return m.profile.AdminList(ctx, in)
 }
 
-func (m *Module) AdminRevealContact(ctx context.Context, actor adminaudit.Actor, storeID uuid.UUID, grounds reveal.ContactGrounds) (Store, error) {
+func (m *Module) AdminRevealContact(ctx context.Context, actor adminaudit.Actor, storeID ids.StoreID, grounds reveal.ContactGrounds) (Store, error) {
 	return m.profile.AdminRevealContact(ctx, actor, storeID, grounds)
 }
 
@@ -514,23 +514,23 @@ func (m *Module) AdminStoreStats(ctx context.Context) (StoreStats, error) {
 	return m.profile.AdminStats(ctx)
 }
 
-func (m *Module) LockForDeletion(ctx context.Context, storeID uuid.UUID) error {
+func (m *Module) LockForDeletion(ctx context.Context, storeID ids.StoreID) error {
 	return m.closing.Lock(ctx, storeID)
 }
 
-func (m *Module) RequireNotRetired(ctx context.Context, storeID uuid.UUID) error {
+func (m *Module) RequireNotRetired(ctx context.Context, storeID ids.StoreID) error {
 	return m.closing.RequireNotRetired(ctx, storeID)
 }
 
-func (m *Module) LockNotRetired(ctx context.Context, storeID uuid.UUID) error {
+func (m *Module) LockNotRetired(ctx context.Context, storeID ids.StoreID) error {
 	return m.closing.LockNotRetired(ctx, storeID)
 }
 
-func (m *Module) RequireOpen(ctx context.Context, storeIDs []uuid.UUID) error {
+func (m *Module) RequireOpen(ctx context.Context, storeIDs []ids.StoreID) error {
 	return m.profile.RequireOpen(ctx, storeIDs)
 }
 
-func (m *Module) LockOpen(ctx context.Context, storeIDs []uuid.UUID) error {
+func (m *Module) LockOpen(ctx context.Context, storeIDs []ids.StoreID) error {
 	return m.profile.LockOpen(ctx, storeIDs)
 }
 
@@ -538,15 +538,15 @@ type StoreAccount = model.StoreAccount
 
 const MaxLiveStoresPage = model.MaxLiveStoresPage
 
-func (m *Module) ListLiveStoreAccounts(ctx context.Context, afterStoreID uuid.UUID, limit int) ([]StoreAccount, error) {
+func (m *Module) ListLiveStoreAccounts(ctx context.Context, afterStoreID ids.StoreID, limit int) ([]StoreAccount, error) {
 	return m.closing.ListLiveStoreAccounts(ctx, afterStoreID, limit)
 }
 
-func (m *Module) BeginDeletion(ctx context.Context, storeID uuid.UUID) error {
+func (m *Module) BeginDeletion(ctx context.Context, storeID ids.StoreID) error {
 	return m.closing.BeginDeletion(ctx, storeID)
 }
 
-func (m *Module) CloseForDeletion(ctx context.Context, storeID uuid.UUID) error {
+func (m *Module) CloseForDeletion(ctx context.Context, storeID ids.StoreID) error {
 	return m.closing.CloseForDeletion(ctx, storeID)
 }
 
@@ -592,7 +592,7 @@ func (m *Module) ReconcileSuspensions(ctx context.Context) (int, error) {
 	return m.suspension.Reconcile(ctx)
 }
 
-func AccountLookup(database *db.DB) func(context.Context, []uuid.UUID) (map[uuid.UUID]ids.AccountID, error) {
+func AccountLookup(database *db.DB) func(context.Context, []ids.StoreID) (map[ids.StoreID]ids.AccountID, error) {
 	return profile.AccountLookup(database)
 }
 

@@ -18,7 +18,7 @@ type compiled struct {
 	payload      model.SellerFacing
 	sellerHash   string
 	audienceHash string
-	storeIDs     []uuid.UUID
+	storeIDs     []ids.StoreID
 }
 
 func compile(ctx context.Context, q *store.Queries, buyerID ids.BuyerID, a store.ProcurementRfqPublicationApproval) (compiled, error) {
@@ -34,7 +34,7 @@ func compile(ctx context.Context, q *store.Queries, buyerID ids.BuyerID, a store
 	if err != nil {
 		return compiled{}, fmt.Errorf("rfq：讀取核准 %s 的受眾：%w", a.ID, err)
 	}
-	c := compiled{storeIDs: make([]uuid.UUID, 0, len(recipients))}
+	c := compiled{storeIDs: make([]ids.StoreID, 0, len(recipients))}
 	for _, r := range recipients {
 		c.storeIDs = append(c.storeIDs, r.StoreID)
 	}
@@ -88,7 +88,7 @@ func SellerFacingHash(ctx context.Context, q *store.Queries, buyerID ids.BuyerID
 	return c.sellerHash, err
 }
 
-func audienceInput(a store.ProcurementRfqPublicationApproval, storeIDs []uuid.UUID) rfqhash.AudienceInput {
+func audienceInput(a store.ProcurementRfqPublicationApproval, storeIDs []ids.StoreID) rfqhash.AudienceInput {
 	return rfqhash.AudienceInput{SchemaVersion: a.SchemaVersion, StoreIDs: storeIDs}
 }
 

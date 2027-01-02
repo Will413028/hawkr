@@ -21,12 +21,13 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type Stores interface {
-	Store(ctx context.Context, storeID uuid.UUID) (seller.Store, error)
+	Store(ctx context.Context, storeID ids.StoreID) (seller.Store, error)
 }
 
 type Deps struct {
@@ -48,7 +49,7 @@ func New(d Deps) *Service {
 
 const nameKey = "shipping_profiles_store_name_key"
 
-func (s *Service) List(ctx context.Context, storeID uuid.UUID) ([]model.ShippingProfile, error) {
+func (s *Service) List(ctx context.Context, storeID ids.StoreID) ([]model.ShippingProfile, error) {
 	if err := model.Positive(storeID); err != nil {
 		return nil, err
 	}
@@ -56,14 +57,14 @@ func (s *Service) List(ctx context.Context, storeID uuid.UUID) ([]model.Shipping
 	return profiles, err
 }
 
-func (s *Service) Get(ctx context.Context, storeID uuid.UUID, profileID uuid.UUID) (model.ShippingProfile, error) {
+func (s *Service) Get(ctx context.Context, storeID ids.StoreID, profileID uuid.UUID) (model.ShippingProfile, error) {
 	if err := errors.Join(model.Positive(storeID), model.Present(profileID)); err != nil {
 		return model.ShippingProfile{}, err
 	}
 	return loadProfile(ctx, store.New(s.d.DB.Conn(ctx)), storeID, profileID)
 }
 
-func loadProfile(ctx context.Context, q *store.Queries, storeID uuid.UUID, profileID uuid.UUID) (model.ShippingProfile, error) {
+func loadProfile(ctx context.Context, q *store.Queries, storeID ids.StoreID, profileID uuid.UUID) (model.ShippingProfile, error) {
 	profiles, _, err := load(ctx, q, store.ShippingSettingsParams{StoreID: storeID, ProfileIds: []uuid.UUID{profileID}})
 	if err != nil {
 		return model.ShippingProfile{}, err
@@ -75,14 +76,14 @@ func loadProfile(ctx context.Context, q *store.Queries, storeID uuid.UUID, profi
 	return profiles[i], nil
 }
 
-func (s *Service) Configured(ctx context.Context, storeID uuid.UUID) (bool, error) {
+func (s *Service) Configured(ctx context.Context, storeID ids.StoreID) (bool, error) {
 	if err := model.Positive(storeID); err != nil {
 		return false, err
 	}
 	return store.New(s.d.DB.Conn(ctx)).ShippingProfileConfigured(ctx, storeID)
 }
 
-func (s *Service) InStore(ctx context.Context, storeID uuid.UUID, profileID uuid.UUID) (bool, error) {
+func (s *Service) InStore(ctx context.Context, storeID ids.StoreID, profileID uuid.UUID) (bool, error) {
 	if err := errors.Join(model.Positive(storeID), model.Present(profileID)); err != nil {
 		return false, err
 	}
@@ -136,7 +137,7 @@ type storedOption struct {
 	Name string    `json:"name"`
 }
 
-func (s *Service) Quote(ctx context.Context, storeID uuid.UUID, lines []model.QuoteLine, dest postaladdr.Address) (model.ShippingQuote, error) {
+func (s *Service) Quote(ctx context.Context, storeID ids.StoreID, lines []model.QuoteLine, dest postaladdr.Address) (model.ShippingQuote, error) {
 	if err := model.Positive(storeID); err != nil {
 		return model.ShippingQuote{}, err
 	}
@@ -403,8 +404,8 @@ func (s *Service) Update(ctx context.Context, in model.ShippingProfileInput) (mo
 	return s.Get(ctx, in.StoreID, in.ProfileID)
 }
 
-func (s *Service) lockForWrite(ctx context.Context, q *store.Queries, storeID uuid.UUID) (seller.Store, error) {
-	if err := q.LockStoreShipping(ctx, storeID); err != nil {
+func (s *Service) lockForWrite(ctx context.Context, q *store.Queries, storeID ids.StoreID) (seller.Store, error) {
+	if err := q.LockStoreShipping(ctx, storeID.UUID()); err != nil {
 		return seller.Store{}, err
 	}
 	current, err := s.d.Stores.Store(ctx, storeID)
@@ -429,7 +430,7 @@ func (s *Service) beginWrite(ctx context.Context, q *store.Queries, in model.Shi
 	return now, nil
 }
 
-func (s *Service) Delete(ctx context.Context, storeID uuid.UUID, profileID uuid.UUID, expectedVersion int64) error {
+func (s *Service) Delete(ctx context.Context, storeID ids.StoreID, profileID uuid.UUID, expectedVersion int64) error {
 	if err := errors.Join(model.Positive(storeID), model.Present(profileID)); err != nil {
 		return err
 	}

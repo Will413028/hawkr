@@ -8,10 +8,11 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-func (s *Service) SeedApproved(ctx context.Context, q *store.Queries, storeID uuid.UUID, in model.KYCDraftInput, now time.Time) (store.SellerKycApplication, uuid.UUID, error) {
+func (s *Service) SeedApproved(ctx context.Context, q *store.Queries, storeID ids.StoreID, in model.KYCDraftInput, now time.Time) (store.SellerKycApplication, uuid.UUID, error) {
 	now = now.UTC()
 	row, _, err := applyDraft(uitext.LocaleFrom(ctx), store.SellerKycApplication{ApplicationID: uuid.NewV7(), StoreID: storeID}, in, true, now)
 	if err != nil {

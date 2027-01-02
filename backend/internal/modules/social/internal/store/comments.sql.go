@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -55,7 +56,7 @@ WHERE c.id = $1
 
 type GetCommentRow struct {
 	SocialComment SocialComment
-	PostStoreID   uuid.UUID
+	PostStoreID   ids.StoreID
 }
 
 func (q *Queries) GetComment(ctx context.Context, id uuid.UUID) (GetCommentRow, error) {
@@ -165,7 +166,7 @@ FOR NO KEY UPDATE OF c
 
 type LockCommentRow struct {
 	SocialComment SocialComment
-	PostStoreID   uuid.UUID
+	PostStoreID   ids.StoreID
 }
 
 func (q *Queries) LockComment(ctx context.Context, id uuid.UUID) (LockCommentRow, error) {

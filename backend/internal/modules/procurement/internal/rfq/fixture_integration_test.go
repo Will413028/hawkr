@@ -96,16 +96,16 @@ func (f *fixture) service() rfq.Service {
 
 type stores struct {
 	mu      sync.Mutex
-	blocked map[uuid.UUID]bool
-	closed  map[uuid.UUID]bool
+	blocked map[ids.StoreID]bool
+	closed  map[ids.StoreID]bool
 	err     error
 }
 
-func (s *stores) StoreIDsBlockingBuyer(_ context.Context, _ ids.BuyerID, ids []uuid.UUID) (map[uuid.UUID]struct{}, error) {
+func (s *stores) StoreIDsBlockingBuyer(_ context.Context, _ ids.BuyerID, storeIDs []ids.StoreID) (map[ids.StoreID]struct{}, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	out := map[uuid.UUID]struct{}{}
-	for _, id := range ids {
+	out := map[ids.StoreID]struct{}{}
+	for _, id := range storeIDs {
 		if s.blocked[id] {
 			out[id] = struct{}{}
 		}
@@ -113,11 +113,11 @@ func (s *stores) StoreIDsBlockingBuyer(_ context.Context, _ ids.BuyerID, ids []u
 	return out, s.err
 }
 
-func (s *stores) OpenStoreIDs(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]struct{}, error) {
+func (s *stores) OpenStoreIDs(_ context.Context, storeIDs []ids.StoreID) (map[ids.StoreID]struct{}, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	out := map[uuid.UUID]struct{}{}
-	for _, id := range ids {
+	out := map[ids.StoreID]struct{}{}
+	for _, id := range storeIDs {
 		if !s.closed[id] {
 			out[id] = struct{}{}
 		}
@@ -125,7 +125,7 @@ func (s *stores) OpenStoreIDs(_ context.Context, ids []uuid.UUID) (map[uuid.UUID
 	return out, s.err
 }
 
-func (s *stores) set(blocked, closed map[uuid.UUID]bool, err error) {
+func (s *stores) set(blocked map[ids.StoreID]bool, closed map[ids.StoreID]bool, err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.blocked, s.closed, s.err = blocked, closed, err
@@ -156,28 +156,28 @@ func (f *fixture) revise(edit func(*store.InsertRevisionParams)) {
 	f.revision = p.ID
 }
 
-func (f *fixture) searched(stores ...uuid.UUID) (uuid.UUID, []uuid.UUID) {
+func (f *fixture) searched(stores ...ids.StoreID) (uuid.UUID, []uuid.UUID) {
 	f.t.Helper()
-	set, ids := f.seedSearch(stores...)
+	set, idList := f.seedSearch(stores...)
 	f.exec(`UPDATE procurement.requests SET status = 'MATCHING' WHERE id = $1`, f.request)
-	return set, ids
+	return set, idList
 }
 
-func (f *fixture) seedSearch(stores ...uuid.UUID) (uuid.UUID, []uuid.UUID) {
+func (f *fixture) seedSearch(stores ...ids.StoreID) (uuid.UUID, []uuid.UUID) {
 	f.t.Helper()
 	ctx := context.Background()
 	q := store.New(f.d.Conn(ctx))
 	set := uuid.NewV7()
 	must(f.t, q.InsertCandidateSet(ctx, store.InsertCandidateSetParams{ID: set, RequestID: f.request, RequestRevisionID: f.revision, BuyerID: f.buyer.UUID(), Now: f.now}))
-	ids := make([]uuid.UUID, len(stores))
+	idList := make([]uuid.UUID, len(stores))
 	for i, s := range stores {
-		ids[i] = uuid.NewV7()
-		must(f.t, q.InsertCandidate(ctx, store.InsertCandidateParams{ID: ids[i], CandidateSetID: set, StoreID: s, SourceID: "p", Rank: int32(i), Now: f.now}))
+		idList[i] = uuid.NewV7()
+		must(f.t, q.InsertCandidate(ctx, store.InsertCandidateParams{ID: idList[i], CandidateSetID: set, StoreID: s, SourceID: "p", Rank: int32(i), Now: f.now}))
 	}
 	f.exec(`INSERT INTO procurement.agent_runs (id, buyer_id, request_id, candidate_set_id, run_type, status, client_request_id, created_at, updated_at)
 		VALUES ($1, $2, $3, $4, 'CANDIDATE_SEARCH', 'SUCCEEDED', $5, $6, $6)`, uuid.NewV7(), f.buyer, f.request, set, uuid.NewV7(), f.now.Add(time.Duration(f.count("procurement.agent_runs WHERE request_id = $1", f.request))*time.Second))
-	f.lastSet, f.lastCands, f.lastSetRev = set, ids, f.revision
-	return set, ids
+	f.lastSet, f.lastCands, f.lastSetRev = set, idList, f.revision
+	return set, idList
 }
 
 func (f *fixture) exec(sql string, args ...any) {

@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -43,7 +44,7 @@ type DelegatedWrite struct {
 	Version *int64
 }
 
-func (m *Module) operableStore(ctx context.Context, storeID uuid.UUID) (seller.Store, error) {
+func (m *Module) operableStore(ctx context.Context, storeID ids.StoreID) (seller.Store, error) {
 	st, state, err := readStore(ctx, m.seller, storeID)
 	switch {
 	case err != nil:
@@ -347,7 +348,7 @@ func (m *Module) recordPostWrite(ctx context.Context, w postWrite, e social.Post
 	return m.recordPostWriteBy(ctx, w, a, e.PostID, e.StoreID, e.Preview, e.Version)
 }
 
-func (m *Module) recordPostWriteBy(ctx context.Context, w postWrite, a *delegatedactor.Actor, postID uuid.UUID, storeID uuid.UUID, preview string, version int64) error {
+func (m *Module) recordPostWriteBy(ctx context.Context, w postWrite, a *delegatedactor.Actor, postID uuid.UUID, storeID ids.StoreID, preview string, version int64) error {
 	if err := m.checkWriteStore(ctx, "貼文", storeID, a); err != nil {
 		return err
 	}
@@ -525,7 +526,7 @@ func (m *Module) OnSellerRefundIssued(ctx context.Context, e ordering.SellerRefu
 
 func BatchResourceName(n int) string { return fmt.Sprintf("%d 項商品", n) }
 
-func (m *Module) checkWriteStore(ctx context.Context, what string, storeID uuid.UUID, a *delegatedactor.Actor) error {
+func (m *Module) checkWriteStore(ctx context.Context, what string, storeID ids.StoreID, a *delegatedactor.Actor) error {
 	if storeID != a.StoreID {
 		return fmt.Errorf("delegation：%s寫入事件的店家 %s 與代行者的店家 %s 不一致", what, storeID, a.StoreID)
 	}

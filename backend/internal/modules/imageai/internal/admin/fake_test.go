@@ -10,6 +10,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -27,12 +28,12 @@ type txKey struct{}
 
 type fakeQ struct {
 	styles map[uuid.UUID]store.ImageaiStyle
-	quotas map[uuid.UUID]store.ImageaiQuota
+	quotas map[ids.StoreID]store.ImageaiQuota
 	onLock func(uuid.UUID)
 }
 
 func newFakeQ() *fakeQ {
-	return &fakeQ{styles: map[uuid.UUID]store.ImageaiStyle{}, quotas: map[uuid.UUID]store.ImageaiQuota{}}
+	return &fakeQ{styles: map[uuid.UUID]store.ImageaiStyle{}, quotas: map[ids.StoreID]store.ImageaiQuota{}}
 }
 
 func (f *fakeQ) ListStylesForAdmin(_ context.Context, category string) ([]store.ImageaiStyle, error) {
@@ -144,7 +145,7 @@ func (f *fakeQ) DeleteStyle(_ context.Context, id uuid.UUID) (int64, error) {
 	return 1, nil
 }
 
-func (f *fakeQ) GetQuota(_ context.Context, id uuid.UUID) (store.ImageaiQuota, error) {
+func (f *fakeQ) GetQuota(_ context.Context, id ids.StoreID) (store.ImageaiQuota, error) {
 	q, ok := f.quotas[id]
 	if !ok {
 		return store.ImageaiQuota{}, pgx.ErrNoRows
@@ -152,7 +153,7 @@ func (f *fakeQ) GetQuota(_ context.Context, id uuid.UUID) (store.ImageaiQuota, e
 	return q, nil
 }
 
-func (f *fakeQ) LockQuota(ctx context.Context, id uuid.UUID) (store.ImageaiQuota, error) {
+func (f *fakeQ) LockQuota(ctx context.Context, id ids.StoreID) (store.ImageaiQuota, error) {
 	return f.GetQuota(ctx, id)
 }
 
@@ -175,7 +176,7 @@ func (f *fakeQ) UpdateQuota(_ context.Context, a store.UpdateQuotaParams) (store
 	return q, nil
 }
 
-func (f *fakeQ) DeleteQuota(_ context.Context, id uuid.UUID) (int64, error) {
+func (f *fakeQ) DeleteQuota(_ context.Context, id ids.StoreID) (int64, error) {
 	if _, ok := f.quotas[id]; !ok {
 		return 0, nil
 	}
@@ -225,16 +226,16 @@ func (f *fakeMedia) MarkDeleted(ctx context.Context, ids []uuid.UUID) error {
 	return nil
 }
 
-type fakeStores struct{ missing map[uuid.UUID]bool }
+type fakeStores struct{ missing map[ids.StoreID]bool }
 
-func (f fakeStores) Exists(_ context.Context, id uuid.UUID) error {
+func (f fakeStores) Exists(_ context.Context, id ids.StoreID) error {
 	if f.missing[id] {
 		return apperr.DeveloperOnly(apperr.KindNotFound, "seller: store not found")
 	}
 	return nil
 }
 
-func (f fakeStores) LockNotRetired(ctx context.Context, id uuid.UUID) error {
+func (f fakeStores) LockNotRetired(ctx context.Context, id ids.StoreID) error {
 	if ctx.Value(txKey{}) == nil {
 		panic("LockNotRetired 必須在 transaction 內呼叫")
 	}
@@ -258,7 +259,7 @@ var (
 
 func newHarness(t *testing.T) *harness {
 	t.Helper()
-	h := &harness{q: newFakeQ(), audit: &fakeAudit{}, media: &fakeMedia{}, stores: fakeStores{missing: map[uuid.UUID]bool{}}}
+	h := &harness{q: newFakeQ(), audit: &fakeAudit{}, media: &fakeMedia{}, stores: fakeStores{missing: map[ids.StoreID]bool{}}}
 	h.s = New(Deps{
 		Tx: func(ctx context.Context, fn func(context.Context) error) error {
 			return fn(context.WithValue(ctx, txKey{}, true))
@@ -267,7 +268,7 @@ func newHarness(t *testing.T) *harness {
 		Audit:  h.audit,
 		Media:  h.media,
 		Stores: h.stores,
-		Used:   func(context.Context, uuid.UUID) (int32, error) { return h.used, nil },
+		Used:   func(context.Context, ids.StoreID) (int32, error) { return h.used, nil },
 		NewID: func() uuid.UUID {
 			h.ids++
 			return uuid.MustParse("00000000-0000-7000-8000-" + strings.Repeat("0", 11) + string(rune('0'+h.ids)))

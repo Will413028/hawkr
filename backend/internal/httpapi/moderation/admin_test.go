@@ -541,7 +541,7 @@ func TestGetCaseReadsTheReferencedOwnerSnapshot(t *testing.T) {
 	}{
 		"社群": {
 			owner:   moderation.CaseSnapshot{OwnerKind: "SOCIAL", SnapshotID: id},
-			readers: EvidenceOwners{Social: socialEvidenceFake{id: {ID: id, Kind: "COMMENT", AuthorKind: "STORE", AuthorID: idfixture.Store(7), StoreID: idfixture.Store(7), Content: social.EvidenceContent{Body: "本文", AuthoredAt: at, Images: []social.EvidenceImage{{SecureAssetID: uuid.NewV7()}}}}}},
+			readers: EvidenceOwners{Social: socialEvidenceFake{id: {ID: id, Kind: "COMMENT", AuthorKind: "STORE", AuthorID: idfixture.Store(7).UUID(), StoreID: idfixture.Store(7), Content: social.EvidenceContent{Body: "本文", AuthoredAt: at, Images: []social.EvidenceImage{{SecureAssetID: uuid.NewV7()}}}}}},
 			check: func(s *adminpb.ReportedContentSnapshot) bool {
 				return s.GetSocial().GetAuthorId() == idfixture.Store(7).String() && s.GetSocial().GetBody() == "本文" && len(s.GetSocial().GetImages()) == 1
 			},
@@ -569,7 +569,7 @@ func TestGetCaseReadsTheReferencedOwnerSnapshot(t *testing.T) {
 		},
 		"聊天": {
 			owner:   moderation.CaseSnapshot{OwnerKind: "IM", SnapshotID: id},
-			readers: EvidenceOwners{IM: imEvidenceFake{id: {ID: id, StoreID: idfixture.Store(4), AuthorKind: "STORE", AuthorID: idfixture.Store(4), Content: im.EvidenceContent{Body: "訊息", ConversationID: uuid.NewV7(), Seq: 6, Context: []im.EvidenceContext{{Seq: 5, SenderKind: "BUYER", SenderID: idfixture.Buyer(9).UUID(), Type: "TEXT", Hidden: true, SentAt: at}}}}}},
+			readers: EvidenceOwners{IM: imEvidenceFake{id: {ID: id, StoreID: idfixture.Store(4), AuthorKind: "STORE", AuthorID: idfixture.Store(4).UUID(), Content: im.EvidenceContent{Body: "訊息", ConversationID: uuid.NewV7(), Seq: 6, Context: []im.EvidenceContext{{Seq: 5, SenderKind: "BUYER", SenderID: idfixture.Buyer(9).UUID(), Type: "TEXT", Hidden: true, SentAt: at}}}}}},
 			check: func(s *adminpb.ReportedContentSnapshot) bool {
 				x := s.GetChat()
 				return x.GetSeq() == 6 && len(x.GetContext()) == 1 && x.GetContext()[0].GetHidden() && x.GetContext()[0].GetSenderId() == idfixture.Buyer(9).String()
@@ -619,7 +619,7 @@ func TestGetCaseOmitsMismatchedOwnerSnapshot(t *testing.T) {
 		Case:      moderation.Case{ID: uuid.NewV7(), Version: 1, OpenedAt: time.Now()},
 		Snapshots: []moderation.CaseSnapshot{{OwnerKind: "SOCIAL", SnapshotID: expectedID}},
 	}}
-	owners := EvidenceOwners{Social: socialEvidenceFake{expectedID: {ID: returnedID, Kind: "COMMENT", AuthorKind: "STORE", AuthorID: idfixture.Store(8), StoreID: idfixture.Store(8)}}}
+	owners := EvidenceOwners{Social: socialEvidenceFake{expectedID: {ID: returnedID, Kind: "COMMENT", AuthorKind: "STORE", AuthorID: idfixture.Store(8).UUID(), StoreID: idfixture.Store(8)}}}
 	resp, err := newAdminEnv(t, f, owners).GetCase(t.Context(), connect.NewRequest(&adminpb.GetCaseRequest{Id: f.detail.Case.ID.String()}))
 	if err != nil {
 		t.Fatal(err)

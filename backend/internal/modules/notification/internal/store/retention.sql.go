@@ -85,7 +85,7 @@ WHERE l.intent_id = ANY($1::uuid[])
 type IntentInboxRecipientsRow struct {
 	IntentID  uuid.UUID
 	AccountID ids.AccountID
-	StoreID   *uuid.UUID
+	StoreID   *ids.StoreID
 }
 
 func (q *Queries) IntentInboxRecipients(ctx context.Context, intentIds []uuid.UUID) ([]IntentInboxRecipientsRow, error) {
@@ -116,7 +116,7 @@ WHERE id = $3
 
 type KeepIntentForRecipientParams struct {
 	AccountID *ids.AccountID
-	StoreID   *uuid.UUID
+	StoreID   *ids.StoreID
 	ID        uuid.UUID
 }
 
@@ -202,15 +202,15 @@ type ListRetiredStoresAfterParams struct {
 	MaxRows      int32
 }
 
-func (q *Queries) ListRetiredStoresAfter(ctx context.Context, arg ListRetiredStoresAfterParams) ([]uuid.UUID, error) {
+func (q *Queries) ListRetiredStoresAfter(ctx context.Context, arg ListRetiredStoresAfterParams) ([]ids.StoreID, error) {
 	rows, err := q.db.Query(ctx, listRetiredStoresAfter, arg.AfterStoreID, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.StoreID{}
 	for rows.Next() {
-		var store_id uuid.UUID
+		var store_id ids.StoreID
 		if err := rows.Scan(&store_id); err != nil {
 			return nil, err
 		}
@@ -317,7 +317,7 @@ type LockExpiredDeliveriesParams struct {
 type LockExpiredDeliveriesRow struct {
 	ID        uuid.UUID
 	AccountID ids.AccountID
-	StoreID   *uuid.UUID
+	StoreID   *ids.StoreID
 	CreatedAt time.Time
 }
 
@@ -370,7 +370,7 @@ type LockExpiredInboxItemsParams struct {
 type LockExpiredInboxItemsRow struct {
 	ID        uuid.UUID
 	AccountID ids.AccountID
-	StoreID   *uuid.UUID
+	StoreID   *ids.StoreID
 	UpdatedAt time.Time
 }
 
@@ -425,7 +425,7 @@ type LockExpiredIntentsParams struct {
 type LockExpiredIntentsRow struct {
 	ID            uuid.UUID
 	KeptAccountID *ids.AccountID
-	KeptStoreID   *uuid.UUID
+	KeptStoreID   *ids.StoreID
 	CreatedAt     time.Time
 }
 
@@ -482,7 +482,7 @@ type LockRecipientDeliveryTextParams struct {
 
 type LockRecipientDeliveryTextRow struct {
 	ID      uuid.UUID
-	StoreID *uuid.UUID
+	StoreID *ids.StoreID
 }
 
 func (q *Queries) LockRecipientDeliveryText(ctx context.Context, arg LockRecipientDeliveryTextParams) ([]LockRecipientDeliveryTextRow, error) {
@@ -539,7 +539,7 @@ type LockRecipientInboxItemsParams struct {
 
 type LockRecipientInboxItemsRow struct {
 	ID        uuid.UUID
-	StoreID   *uuid.UUID
+	StoreID   *ids.StoreID
 	KeepsLink bool
 }
 

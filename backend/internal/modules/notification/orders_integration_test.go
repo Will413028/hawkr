@@ -21,7 +21,7 @@ type orderEnv struct {
 	buyerAccount  ids.AccountID
 	buyerID       ids.BuyerID
 	sellerAccount ids.AccountID
-	storeID       uuid.UUID
+	storeID       ids.StoreID
 }
 
 func setupOrders(t *testing.T) *orderEnv {

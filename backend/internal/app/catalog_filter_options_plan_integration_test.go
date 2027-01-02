@@ -7,13 +7,15 @@ import (
 	"math"
 	"testing"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func TestFilterOptionQueriesOverOneHundredThousandProductsInEveryLeaf(t *testing.T) {
 	t.Parallel()
 	f := newVisibilityFixture(t)
 	ctx := context.Background()
-	var storeIDs []uuid.UUID
+	var storeIDs []ids.StoreID
 	for range 200 {
 		id, _ := f.store()
 		storeIDs = append(storeIDs, id)
@@ -61,17 +63,17 @@ func TestFilterOptionQueriesOverOneHundredThousandProductsInEveryLeaf(t *testing
 		priceMin   *int64
 		priceMax   *int64
 		hashtags   []string
-		stores     []uuid.UUID
+		stores     []ids.StoreID
 		onSale     bool
 		pattern    string
 	}
 	low, high := int64(100), int64(10000)
 	scenarios := []scenario{
-		{name: "unfiltered", categories: []uuid.UUID{}, hashtags: []string{}, stores: []uuid.UUID{}},
-		{name: "one top category", categories: []uuid.UUID{top}, hashtags: []string{}, stores: []uuid.UUID{}},
-		{name: "loose keyword", categories: []uuid.UUID{}, hashtags: []string{}, stores: []uuid.UUID{}, pattern: "%茶葉%"},
+		{name: "unfiltered", categories: []uuid.UUID{}, hashtags: []string{}, stores: []ids.StoreID{}},
+		{name: "one top category", categories: []uuid.UUID{top}, hashtags: []string{}, stores: []ids.StoreID{}},
+		{name: "loose keyword", categories: []uuid.UUID{}, hashtags: []string{}, stores: []ids.StoreID{}, pattern: "%茶葉%"},
 		{name: "all conditions", categories: []uuid.UUID{top}, priceMin: &low, priceMax: &high, hashtags: []string{"tea"}, stores: storeIDs[20:80], onSale: true, pattern: "%茶葉%"},
-		{name: "few matches", categories: []uuid.UUID{}, hashtags: []string{}, stores: []uuid.UUID{}, pattern: "%稀有%"},
+		{name: "few matches", categories: []uuid.UUID{}, hashtags: []string{}, stores: []ids.StoreID{}, pattern: "%稀有%"},
 	}
 	for _, s := range scenarios {
 		var currency any

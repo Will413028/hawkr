@@ -31,7 +31,7 @@ type Deps struct {
 	NewID func() uuid.UUID
 	Now   func() time.Time
 
-	Written func(ctx context.Context, storeID uuid.UUID, productID uuid.UUID, set bool, change model.StockChange, actor *delegatedactor.Actor) error
+	Written func(ctx context.Context, storeID ids.StoreID, productID uuid.UUID, set bool, change model.StockChange, actor *delegatedactor.Actor) error
 }
 
 type Service struct{ d Deps }
@@ -72,15 +72,15 @@ func (s *Service) Deduct(ctx context.Context, key string, items []model.StockIte
 	})
 }
 
-func (s *Service) Adjust(ctx context.Context, storeID uuid.UUID, skuID ids.SkuID, delta int32, actor *delegatedactor.Actor) error {
-	if storeID == uuid.Nil() || delta == 0 || skuID.IsZero() {
+func (s *Service) Adjust(ctx context.Context, storeID ids.StoreID, skuID ids.SkuID, delta int32, actor *delegatedactor.Actor) error {
+	if storeID.IsZero() || delta == 0 || skuID.IsZero() {
 		return model.ErrInvalidStockInput
 	}
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
 		now := s.d.Now()
 		opID := s.d.NewID()
-		if err := q.InsertStoreStockOperation(ctx, store.InsertStoreStockOperationParams{ID: opID, Kind: kindAdjust, StoreID: storeID, Now: now}); err != nil {
+		if err := q.InsertStoreStockOperation(ctx, store.InsertStoreStockOperationParams{ID: opID, Kind: kindAdjust, StoreID: storeID.UUID(), Now: now}); err != nil {
 			return err
 		}
 		affected, err := q.AdjustOwnSkuStock(ctx, store.AdjustOwnSkuStockParams{ID: skuID, StoreID: storeID, Delta: delta, Now: now})
@@ -107,15 +107,15 @@ func (s *Service) Adjust(ctx context.Context, storeID uuid.UUID, skuID ids.SkuID
 	})
 }
 
-func (s *Service) SetQuantity(ctx context.Context, storeID uuid.UUID, skuID ids.SkuID, quantity, expected int32, actor *delegatedactor.Actor) error {
-	if storeID == uuid.Nil() || skuID.IsZero() || quantity < 0 || expected < 0 {
+func (s *Service) SetQuantity(ctx context.Context, storeID ids.StoreID, skuID ids.SkuID, quantity, expected int32, actor *delegatedactor.Actor) error {
+	if storeID.IsZero() || skuID.IsZero() || quantity < 0 || expected < 0 {
 		return model.ErrInvalidStockInput
 	}
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
 		now := s.d.Now()
 		opID := s.d.NewID()
-		if err := q.InsertStoreStockOperation(ctx, store.InsertStoreStockOperationParams{ID: opID, Kind: kindSet, StoreID: storeID, Now: now}); err != nil {
+		if err := q.InsertStoreStockOperation(ctx, store.InsertStoreStockOperationParams{ID: opID, Kind: kindSet, StoreID: storeID.UUID(), Now: now}); err != nil {
 			return err
 		}
 		affected, err := q.SetOwnSkuStock(ctx, store.SetOwnSkuStockParams{ID: skuID, StoreID: storeID, Quantity: quantity, Expected: expected, Now: now})
@@ -143,7 +143,7 @@ func (s *Service) SetQuantity(ctx context.Context, storeID uuid.UUID, skuID ids.
 	})
 }
 
-func (s *Service) written(ctx context.Context, q *store.Queries, storeID uuid.UUID, skuID ids.SkuID, set bool, change func(after int32) model.StockChange, actor *delegatedactor.Actor) error {
+func (s *Service) written(ctx context.Context, q *store.Queries, storeID ids.StoreID, skuID ids.SkuID, set bool, change func(after int32) model.StockChange, actor *delegatedactor.Actor) error {
 	if actor == nil {
 		return nil
 	}

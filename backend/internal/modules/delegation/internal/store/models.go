@@ -16,7 +16,7 @@ type DelegationAdminOperationAuditLog struct {
 	SessionID             uuid.UUID
 	ActorAdminID          uuid.UUID
 	ActorDisplayName      string
-	TargetStoreID         uuid.UUID
+	TargetStoreID         ids.StoreID
 	TargetSellerAccountID ids.AccountID
 	TargetStoreName       string
 	Origin                string
@@ -50,7 +50,7 @@ type DelegationDelegatedOperationSession struct {
 	DisplayCode           string
 	ActorAdminID          uuid.UUID
 	ActorDisplayName      string
-	TargetStoreID         uuid.UUID
+	TargetStoreID         ids.StoreID
 	TargetSellerAccountID ids.AccountID
 	TargetStoreName       string
 	ReasonCode            string
@@ -76,7 +76,7 @@ type DelegationDelegatedOperationSession struct {
 type DelegationDelegationAuthorizationAuditLog struct {
 	ID                   uuid.UUID
 	AuthorizationID      uuid.UUID
-	TargetStoreID        uuid.UUID
+	TargetStoreID        ids.StoreID
 	Action               string
 	ActorAdminID         uuid.UUID
 	ActorDisplayName     string
@@ -94,7 +94,7 @@ type DelegationDelegationAuthorizationAuditLog struct {
 
 type DelegationSellerDelegationAuthorization struct {
 	ID                  uuid.UUID
-	TargetStoreID       uuid.UUID
+	TargetStoreID       ids.StoreID
 	Source              string
 	SourceReference     string
 	GrantedCapabilities []string

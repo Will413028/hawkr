@@ -14,7 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
-func (f *productFixture) active(storeID uuid.UUID, acct ids.AccountID, in ProductInput) Product {
+func (f *productFixture) active(storeID ids.StoreID, acct ids.AccountID, in ProductInput) Product {
 	f.t.Helper()
 	p := f.create(storeID, acct, in)
 	f.activate(storeID, p.ID)
@@ -26,7 +26,7 @@ func stocked(in ProductInput, qty int32) ProductInput {
 	return in
 }
 
-func (f *productFixture) mustProduct(storeID uuid.UUID, id uuid.UUID) Product {
+func (f *productFixture) mustProduct(storeID ids.StoreID, id uuid.UUID) Product {
 	f.t.Helper()
 	p, err := f.m.Product(f.ct, storeID, id)
 	if err != nil {
@@ -159,7 +159,7 @@ func TestSetStockChecksTheExpectedQuantityAndWritesTheLedger(t *testing.T) {
 	}
 
 	for name, c := range map[string]struct {
-		store    uuid.UUID
+		store    ids.StoreID
 		sku      ids.SkuID
 		qty, exp int32
 		want     error
@@ -452,12 +452,12 @@ func TestPublicFiltersAndStoreScopedList(t *testing.T) {
 	lo, hi := int64(400), int64(600)
 	same("price range", list(PublicFilter{PriceMin: &lo, PriceMax: &hi, PriceCurrency: "TWD"}), pb)
 	same("a price range in another currency matches nothing", list(PublicFilter{PriceMin: &lo, PriceMax: &hi, PriceCurrency: "USD"}))
-	same("stores", list(PublicFilter{StoreIDs: []uuid.UUID{a, c}}), pa, pc)
+	same("stores", list(PublicFilter{StoreIDs: []ids.StoreID{a, c}}), pa, pc)
 	if _, err := f.m.ListPublicProducts(f.ct, f.clock(), PublicFilter{Hashtags: []string{"bad tag!"}}, "", nil, 10); !errors.Is(err, ErrInvalidInput) {
 		t.Fatalf("an invalid hashtag name is a client error: %v", err)
 	}
 
-	of, err := f.m.ListPublicProductsOfStores(f.ct, f.clock(), []uuid.UUID{a, b}, nil, 50)
+	of, err := f.m.ListPublicProductsOfStores(f.ct, f.clock(), []ids.StoreID{a, b}, nil, 50)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -468,7 +468,7 @@ func TestPublicFiltersAndStoreScopedList(t *testing.T) {
 		t.Fatalf("no followed store is an empty feed, never everything: %v %v", empty.Items, err)
 	}
 	f.setExposable(a, false)
-	if of, _ = f.m.ListPublicProductsOfStores(f.ct, f.clock(), []uuid.UUID{a, b}, nil, 50); len(of.Items) != 1 {
+	if of, _ = f.m.ListPublicProductsOfStores(f.ct, f.clock(), []ids.StoreID{a, b}, nil, 50); len(of.Items) != 1 {
 		t.Fatalf("a store that is not exposable drops out of the feed: %d", len(of.Items))
 	}
 }

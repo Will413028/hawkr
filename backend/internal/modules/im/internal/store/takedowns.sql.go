@@ -50,7 +50,7 @@ type LockMessagesForTakedownRow struct {
 	ID             uuid.UUID
 	ConversationID uuid.UUID
 	BuyerID        ids.BuyerID
-	StoreID        uuid.UUID
+	StoreID        ids.StoreID
 	Seq            int64
 	SenderKind     string
 }
@@ -90,7 +90,7 @@ WHERE m.id = ANY($1::uuid[])
 
 type MessageContentsByIDsRow struct {
 	ID      uuid.UUID
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 	Body    string
 }
 

@@ -7,8 +7,8 @@ package store
 import (
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/jackc/pgx/v5/pgtype"
-	"uuid"
 )
 
 type DiscoveryHomeBlock struct {
@@ -34,7 +34,7 @@ type DiscoveryRecomputeState struct {
 }
 
 type DiscoverySellerScore struct {
-	StoreID               uuid.UUID
+	StoreID               ids.StoreID
 	Score                 float64
 	Demand                float64
 	Quality               float64

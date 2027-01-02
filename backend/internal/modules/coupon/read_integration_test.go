@@ -13,7 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
-func (f *fixture) sellerCampaign(store uuid.UUID, mod ...func(*coupon.CreateCampaignInput)) coupon.Campaign {
+func (f *fixture) sellerCampaign(store ids.StoreID, mod ...func(*coupon.CreateCampaignInput)) coupon.Campaign {
 	f.t.Helper()
 	f.advance(time.Second)
 	return f.campaign(append([]func(*coupon.CreateCampaignInput){func(in *coupon.CreateCampaignInput) {

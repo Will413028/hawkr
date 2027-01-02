@@ -55,7 +55,7 @@ func (s *Service) ListInbox(ctx context.Context, r Recipient, category *model.Pr
 		return Page{}, err
 	}
 	arg := store.ListInboxItemsParams{
-		AccountID: r.AccountID, Audience: string(r.Audience), StoreID: r.storeID(), Types: types, MaxRows: size + 1,
+		AccountID: r.AccountID, Audience: string(r.Audience), StoreID: ids.UUIDPtr(r.storeID()), Types: types, MaxRows: size + 1,
 	}
 	if after != nil {
 		arg.AfterUpdatedAt = &after.UpdatedAt
@@ -69,7 +69,7 @@ func (s *Service) ListInbox(ctx context.Context, r Recipient, category *model.Pr
 		if rows, err = q.ListInboxItems(ctx, arg); err != nil {
 			return fmt.Errorf("讀取收件匣：%w", err)
 		}
-		if page.Total, err = q.CountInboxItems(ctx, store.CountInboxItemsParams{AccountID: r.AccountID, Audience: string(r.Audience), StoreID: r.storeID(), Types: types}); err != nil {
+		if page.Total, err = q.CountInboxItems(ctx, store.CountInboxItemsParams{AccountID: r.AccountID, Audience: string(r.Audience), StoreID: ids.UUIDPtr(r.storeID()), Types: types}); err != nil {
 			return fmt.Errorf("計算收件匣筆數：%w", err)
 		}
 		return nil
@@ -156,7 +156,7 @@ func (s *Service) UnreadCount(ctx context.Context, r Recipient) (int64, error) {
 		return 0, err
 	}
 	n, err := store.New(s.d.DB.Conn(ctx)).CountUnreadInboxItems(ctx, store.CountUnreadInboxItemsParams{
-		AccountID: r.AccountID, Audience: string(r.Audience), StoreID: r.storeID(), Types: registry.TypeNames(s.d.Registry.All(), r.Audience, nil),
+		AccountID: r.AccountID, Audience: string(r.Audience), StoreID: ids.UUIDPtr(r.storeID()), Types: registry.TypeNames(s.d.Registry.All(), r.Audience, nil),
 	})
 	if err != nil {
 		return 0, fmt.Errorf("計算未讀數：%w", err)
@@ -169,7 +169,7 @@ func (s *Service) LatestInboxItemID(ctx context.Context, r Recipient) (*uuid.UUI
 		return nil, err
 	}
 	id, err := store.New(s.d.DB.Conn(ctx)).LatestInboxItemID(ctx, store.LatestInboxItemIDParams{
-		AccountID: r.AccountID, Audience: string(r.Audience), StoreID: r.storeID(), Types: registry.TypeNames(s.d.Registry.All(), r.Audience, nil),
+		AccountID: r.AccountID, Audience: string(r.Audience), StoreID: ids.UUIDPtr(r.storeID()), Types: registry.TypeNames(s.d.Registry.All(), r.Audience, nil),
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
@@ -202,7 +202,7 @@ func (s *Service) MarkAllRead(ctx context.Context, r Recipient) (int64, error) {
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		var err error
 		n, err = store.New(s.d.DB.Conn(ctx)).MarkAllInboxItemsRead(ctx, store.MarkAllInboxItemsReadParams{
-			Now: s.d.Now(), AccountID: r.AccountID, Audience: string(r.Audience), StoreID: r.storeID(),
+			Now: s.d.Now(), AccountID: r.AccountID, Audience: string(r.Audience), StoreID: ids.UUIDPtr(r.storeID()),
 			Types: registry.TypeNames(s.d.Registry.All(), r.Audience, nil),
 		})
 		if err != nil {
@@ -216,28 +216,28 @@ func (s *Service) MarkAllRead(ctx context.Context, r Recipient) (int64, error) {
 	return n, nil
 }
 
-func (s *Service) BatchDelete(ctx context.Context, accountID ids.AccountID, ids []uuid.UUID) error {
-	if len(ids) == 0 || len(ids) > MaxBatchDelete {
+func (s *Service) BatchDelete(ctx context.Context, accountID ids.AccountID, idList []uuid.UUID) error {
+	if len(idList) == 0 || len(idList) > MaxBatchDelete {
 		return apperr.ForUser(apperr.KindInvalidInput, text.InboxItemBatchInvalid(uitext.LocaleFrom(ctx))).On("Ids")
 	}
-	distinct := make(map[uuid.UUID]struct{}, len(ids))
-	for _, id := range ids {
+	distinct := make(map[uuid.UUID]struct{}, len(idList))
+	for _, id := range idList {
 		distinct[id] = struct{}{}
 	}
-	if len(distinct) != len(ids) {
+	if len(distinct) != len(idList) {
 		return apperr.ForUser(apperr.KindInvalidInput, text.InboxItemBatchInvalid(uitext.LocaleFrom(ctx))).On("Ids")
 	}
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
-		rows, err := store.New(s.d.DB.Conn(ctx)).DeleteInboxItems(ctx, store.DeleteInboxItemsParams{Ids: ids, AccountID: accountID})
+		rows, err := store.New(s.d.DB.Conn(ctx)).DeleteInboxItems(ctx, store.DeleteInboxItemsParams{Ids: idList, AccountID: accountID})
 		if err != nil {
 			return fmt.Errorf("刪除收件匣：%w", err)
 		}
-		if len(rows) != len(ids) {
+		if len(rows) != len(idList) {
 			return notFound(ctx)
 		}
 		type recipient struct {
 			audience string
-			storeID  uuid.UUID
+			storeID  ids.StoreID
 		}
 		seen := make(map[recipient]struct{}, len(rows))
 		for _, row := range rows {
@@ -257,8 +257,8 @@ func (s *Service) BatchDelete(ctx context.Context, accountID ids.AccountID, ids 
 	})
 }
 
-func (s *Service) Announcements(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]registry.AnnouncementText, error) {
-	rows, err := store.New(s.d.DB.Conn(ctx)).AnnouncementsByIDs(ctx, ids)
+func (s *Service) Announcements(ctx context.Context, idList []uuid.UUID) (map[uuid.UUID]registry.AnnouncementText, error) {
+	rows, err := store.New(s.d.DB.Conn(ctx)).AnnouncementsByIDs(ctx, idList)
 	if err != nil {
 		return nil, fmt.Errorf("讀取公告：%w", err)
 	}
@@ -269,7 +269,7 @@ func (s *Service) Announcements(ctx context.Context, ids []uuid.UUID) (map[uuid.
 	return out, nil
 }
 
-func (s *Service) StoreCodes(ctx context.Context, storeIDs []uuid.UUID) (map[uuid.UUID]int64, error) {
+func (s *Service) StoreCodes(ctx context.Context, storeIDs []ids.StoreID) (map[ids.StoreID]int64, error) {
 	if s.d.StoreCodes == nil {
 		return nil, fmt.Errorf("沒有設定店家 store_code 的來源")
 	}

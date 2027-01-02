@@ -41,7 +41,7 @@ func TestAuditRetentionKeepsRowsOfAHeldStoreOrSellerUntilReleased(t *testing.T) 
 	}
 	registry := preservation.New(preservation.Deps{DB: f.db, Now: time.Now})
 	for name, subject := range map[string]preservation.Subject{
-		"store":  {Kind: preservation.SubjectStore, ID: testStore},
+		"store":  {Kind: preservation.SubjectStore, ID: testStore.UUID()},
 		"seller": preservation.Account(account),
 	} {
 		insert(name, account)

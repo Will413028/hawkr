@@ -50,7 +50,7 @@ func (h *Public) ListClaimableCampaigns(ctx context.Context, req *connect.Reques
 	in := coupon.ClaimableInput{Size: size}
 	storeKey := ""
 	if msg.StoreId != nil {
-		if in.StoreID, err = rpc.ParseID("store_id", msg.GetStoreId()); err != nil {
+		if in.StoreID, err = rpc.ParseEntityID[ids.StoreID]("store_id", msg.GetStoreId()); err != nil {
 			return nil, err
 		}
 		storeKey = in.StoreID.String()

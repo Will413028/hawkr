@@ -64,7 +64,7 @@ type Catalog interface {
 }
 
 type Orders interface {
-	ReportableOrder(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID, productID *uuid.UUID, orderNo string) error
+	ReportableOrder(ctx context.Context, buyerID ids.BuyerID, storeID ids.StoreID, productID *uuid.UUID, orderNo string) error
 }
 
 type Deps struct {
@@ -95,11 +95,11 @@ func New(d Deps) *Service {
 
 func Validate(ctx context.Context, in model.SubmitInput) (model.SubmitInput, error) {
 	l := uitext.LocaleFrom(ctx)
-	if (!in.ReporterBuyerID.IsZero()) == (in.ReporterStoreID != uuid.Nil()) {
+	if (!in.ReporterBuyerID.IsZero()) == (!in.ReporterStoreID.IsZero()) {
 		fields := []string{"ReporterBuyerID", "ReporterStoreID"}
 		return in, apperr.ForUser(apperr.KindInvalidInput, moderationtext.ReportReporterRequired(l)).On(fields...)
 	}
-	if !in.Target.Validate() || (in.ReporterStoreID != uuid.Nil() && in.Target.Kind != model.TargetChatMessage) {
+	if !in.Target.Validate() || (!in.ReporterStoreID.IsZero() && in.Target.Kind != model.TargetChatMessage) {
 		return in, apperr.ForUser(apperr.KindInvalidInput, moderationtext.ReportTargetInvalid(l)).On("Target")
 	}
 	if in.RequestID == nil {
@@ -151,7 +151,7 @@ func (s *Service) Submit(ctx context.Context, in model.SubmitInput) (model.Submi
 }
 
 func (s *Service) reporterAccountID(ctx context.Context, in model.SubmitInput) (ids.AccountID, error) {
-	if in.ReporterStoreID != uuid.Nil() {
+	if !in.ReporterStoreID.IsZero() {
 		st, err := s.d.Seller.Store(ctx, in.ReporterStoreID)
 		if err != nil {
 			return ids.AccountID{}, err
@@ -163,7 +163,7 @@ func (s *Service) reporterAccountID(ctx context.Context, in model.SubmitInput) (
 
 func (s *Service) checkReporter(ctx context.Context, in model.SubmitInput) error {
 	var err error
-	if in.ReporterStoreID != uuid.Nil() {
+	if !in.ReporterStoreID.IsZero() {
 		err = s.d.Seller.LockNotRetired(ctx, in.ReporterStoreID)
 	} else {
 		err = s.d.Buyer.RequireNotClosed(ctx, in.ReporterBuyerID)
@@ -497,7 +497,7 @@ func (s *Service) checkAttachmentLimit(ctx context.Context, q *store.Queries, re
 	return nil
 }
 
-func (s *Service) checkOrder(ctx context.Context, in model.SubmitInput, storeID *uuid.UUID) error {
+func (s *Service) checkOrder(ctx context.Context, in model.SubmitInput, storeID *ids.StoreID) error {
 	if in.OrderNo == "" {
 		return nil
 	}
@@ -514,7 +514,7 @@ func (s *Service) checkOrder(ctx context.Context, in model.SubmitInput, storeID 
 func (s *Service) checkQuota(ctx context.Context, q *store.Queries, in model.SubmitInput, now time.Time) error {
 	var count int32
 	var err error
-	if in.ReporterStoreID != uuid.Nil() {
+	if !in.ReporterStoreID.IsZero() {
 		count, err = q.StoreDailyCount(ctx, store.StoreDailyCountParams{ReporterStoreID: &in.ReporterStoreID, Day: twtime.Day(now)})
 	} else {
 		count, err = q.BuyerDailyCount(ctx, store.BuyerDailyCountParams{ReporterBuyerID: &in.ReporterBuyerID, Day: twtime.Day(now)})
@@ -539,15 +539,15 @@ func buyerPtr(in model.SubmitInput) *ids.BuyerID {
 	return nil
 }
 
-func storePtr(in model.SubmitInput) *uuid.UUID {
-	if in.ReporterStoreID != uuid.Nil() {
+func storePtr(in model.SubmitInput) *ids.StoreID {
+	if !in.ReporterStoreID.IsZero() {
 		return &in.ReporterStoreID
 	}
 	return nil
 }
 
 func (s *Service) bump(ctx context.Context, q *store.Queries, in model.SubmitInput, now time.Time) (int32, error) {
-	if in.ReporterStoreID != uuid.Nil() {
+	if !in.ReporterStoreID.IsZero() {
 		return q.BumpStoreDailyCount(ctx, store.BumpStoreDailyCountParams{ReporterStoreID: &in.ReporterStoreID, Day: twtime.Day(now), DailyLimit: model.DailyReportLimit})
 	}
 	return q.BumpDailyCount(ctx, store.BumpDailyCountParams{ReporterBuyerID: &in.ReporterBuyerID, Day: twtime.Day(now), DailyLimit: model.DailyReportLimit})
@@ -627,7 +627,7 @@ func (s *Service) MyReport(ctx context.Context, buyerID ids.BuyerID, id uuid.UUI
 	return out, err
 }
 
-func (s *Service) MyStoreReports(ctx context.Context, storeID uuid.UUID, after *model.ReportCursor, size int32) (model.ReportPage, error) {
+func (s *Service) MyStoreReports(ctx context.Context, storeID ids.StoreID, after *model.ReportCursor, size int32) (model.ReportPage, error) {
 	size, err := pagination.PageSize(size, model.DefaultPageSize, model.MaxPageSize)
 	if err != nil {
 		return model.ReportPage{}, err
@@ -647,7 +647,7 @@ func (s *Service) MyStoreReports(ctx context.Context, storeID uuid.UUID, after *
 	return reportPage(items, rows, more, func(r store.ListReportsOfStoreReporterRow) store.ModerationReport { return r.ModerationReport }), nil
 }
 
-func reportItem(r store.ModerationReport, first store.ModerationReportSubmission, targetKind string, contentID *uuid.UUID, buyerID *ids.BuyerID, storeID *uuid.UUID, decision, decisionNote *string, closedAt *time.Time) model.ReportItem {
+func reportItem(r store.ModerationReport, first store.ModerationReportSubmission, targetKind string, contentID *uuid.UUID, buyerID *ids.BuyerID, storeID *ids.StoreID, decision, decisionNote *string, closedAt *time.Time) model.ReportItem {
 	t := model.Target{Kind: model.TargetKind(targetKind)}
 	if contentID != nil {
 		t.ContentID = *contentID
@@ -687,12 +687,14 @@ func (s *Service) openCase(ctx context.Context, q *store.Queries, in model.Submi
 	}
 	t := in.Target
 	var subjectBuyer *ids.BuyerID
-	var subjectStore *uuid.UUID
+	var subjectStore *ids.StoreID
 	switch subject.Kind {
 	case social.ActorBuyer:
 		subjectBuyer = new(ids.From[ids.BuyerID](subject.ID))
 	case social.ActorStore:
-		subjectStore = &subject.ID
+		if id, ok := subject.Store(); ok {
+			subjectStore = &id
+		}
 	default:
 		return store.ModerationCase{}, false, fmt.Errorf("moderation：案件的被檢舉方種類 %q 不認得", subject.Kind)
 	}
@@ -804,7 +806,7 @@ func (s *Service) freezeEvidence(ctx context.Context, in model.SubmitInput, now 
 				return missing()
 			}
 			kind = contentkind.ReviewReply
-			subject = social.Actor{Kind: social.ActorStore, ID: reported.StoreID}
+			subject = social.StoreActor(reported.StoreID)
 			if err := s.notSelf(ctx, in, subject); err != nil {
 				return "", uuid.Nil(), subjectNames{}, err
 			}
@@ -824,7 +826,7 @@ func (s *Service) freezeEvidence(ctx context.Context, in model.SubmitInput, now 
 		return model.EvidenceReview, snap.ID, subjectNames{}, nil
 	case model.TargetChatMessage:
 		party := im.Party{Kind: im.PartyBuyer, BuyerID: in.ReporterBuyerID}
-		if in.ReporterStoreID != uuid.Nil() {
+		if !in.ReporterStoreID.IsZero() {
 			st, err := s.d.Seller.Store(ctx, in.ReporterStoreID)
 			if err != nil {
 				return "", uuid.Nil(), subjectNames{}, contentNotFound(ctx, err)
@@ -862,7 +864,7 @@ func (s *Service) freezeEvidence(ctx context.Context, in model.SubmitInput, now 
 		if err != nil {
 			return "", uuid.Nil(), subjectNames{}, reportEvidenceError(ctx, err)
 		}
-		subject := social.Actor{Kind: social.ActorStore, ID: in.Target.StoreID}
+		subject := social.StoreActor(in.Target.StoreID)
 		same, err := s.sameAccount(ctx, in, subject)
 		if err != nil {
 			return "", uuid.Nil(), subjectNames{}, err
@@ -884,7 +886,7 @@ func (s *Service) freezeEvidence(ctx context.Context, in model.SubmitInput, now 
 		if err != nil {
 			return "", uuid.Nil(), subjectNames{}, reportEvidenceError(ctx, err)
 		}
-		subject := social.Actor{Kind: social.ActorStore, ID: target.StoreID()}
+		subject := social.StoreActor(target.StoreID())
 		if err := s.notSelf(ctx, in, subject); err != nil {
 			return "", uuid.Nil(), subjectNames{}, err
 		}
@@ -896,7 +898,8 @@ func (s *Service) freezeEvidence(ctx context.Context, in model.SubmitInput, now 
 		if err != nil {
 			return "", uuid.Nil(), subjectNames{}, reportEvidenceError(ctx, err)
 		}
-		reportedStore, err := s.d.Seller.Store(ctx, subject.ID)
+		storeID, _ := subject.Store()
+		reportedStore, err := s.d.Seller.Store(ctx, storeID)
 		if err != nil {
 			return "", uuid.Nil(), subjectNames{}, contentNotFound(ctx, err)
 		}
@@ -953,6 +956,7 @@ func (s *Service) sameAccount(ctx context.Context, in model.SubmitInput, author 
 		return false, err
 	}
 	buyerID, isBuyer := author.Buyer()
+	storeID, isStore := author.Store()
 	switch {
 	case isBuyer:
 		other, err := s.d.Buyer.AccountIDByBuyerID(ctx, buyerID)
@@ -963,8 +967,8 @@ func (s *Service) sameAccount(ctx context.Context, in model.SubmitInput, author 
 			return false, err
 		}
 		return other == reporter, nil
-	case author.Kind == social.ActorStore:
-		st, err := s.d.Seller.Store(ctx, author.ID)
+	case isStore:
+		st, err := s.d.Seller.Store(ctx, storeID)
 		if apperr.KindOf(err) == apperr.KindNotFound {
 			return false, nil
 		}

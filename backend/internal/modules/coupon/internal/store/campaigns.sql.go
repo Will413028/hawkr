@@ -19,7 +19,7 @@ WHERE issuer_store_id = $1 AND status = 'ACTIVE' AND end_at >= $2
 `
 
 type CountActiveSellerCampaignsParams struct {
-	StoreID *uuid.UUID
+	StoreID *ids.StoreID
 	Now     time.Time
 }
 
@@ -151,7 +151,7 @@ const getSellerQuota = `-- name: GetSellerQuota :one
 SELECT max_campaign_count FROM coupon.seller_coupon_quotas WHERE store_id = $1
 `
 
-func (q *Queries) GetSellerQuota(ctx context.Context, storeID uuid.UUID) (int32, error) {
+func (q *Queries) GetSellerQuota(ctx context.Context, storeID ids.StoreID) (int32, error) {
 	row := q.db.QueryRow(ctx, getSellerQuota, storeID)
 	var max_campaign_count int32
 	err := row.Scan(&max_campaign_count)
@@ -217,10 +217,10 @@ type InsertCampaignParams struct {
 	ThresholdAmount   int64
 	Currency          string
 	TargetType        string
-	StoreID           *uuid.UUID
+	StoreID           *ids.StoreID
 	IssuerType        string
 	IssuerAdminID     *uuid.UUID
-	IssuerStoreID     *uuid.UUID
+	IssuerStoreID     *ids.StoreID
 	StartAt           time.Time
 	EndAt             time.Time
 	TotalLimit        *int32
@@ -258,7 +258,7 @@ ON CONFLICT (store_id) DO NOTHING
 `
 
 type InsertQuotaIfAbsentParams struct {
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 	Now     time.Time
 }
 
@@ -482,7 +482,7 @@ LIMIT $5
 `
 
 type ListSellerCampaignsParams struct {
-	StoreID        *uuid.UUID
+	StoreID        *ids.StoreID
 	Status         *string
 	AfterCreatedAt *time.Time
 	AfterID        *uuid.UUID
@@ -565,7 +565,7 @@ const lockQuota = `-- name: LockQuota :one
 SELECT max_campaign_count FROM coupon.seller_coupon_quotas WHERE store_id = $1 FOR UPDATE
 `
 
-func (q *Queries) LockQuota(ctx context.Context, storeID uuid.UUID) (int32, error) {
+func (q *Queries) LockQuota(ctx context.Context, storeID ids.StoreID) (int32, error) {
 	row := q.db.QueryRow(ctx, lockQuota, storeID)
 	var max_campaign_count int32
 	err := row.Scan(&max_campaign_count)
@@ -597,7 +597,7 @@ ON CONFLICT (store_id) DO UPDATE SET max_campaign_count = EXCLUDED.max_campaign_
 `
 
 type UpsertQuotaParams struct {
-	StoreID          uuid.UUID
+	StoreID          ids.StoreID
 	MaxCampaignCount int32
 	Now              time.Time
 }

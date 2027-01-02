@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/delegationfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
@@ -32,7 +33,7 @@ func (f *fixture) exec(t *testing.T, sql string, args ...any) {
 	}
 }
 
-func (f *fixture) exposableStore(t *testing.T) uuid.UUID {
+func (f *fixture) exposableStore(t *testing.T) ids.StoreID {
 	t.Helper()
 	account, err := sellerfixture.NewAccount(context.Background(), f.db, f.now)
 	if err != nil {
@@ -45,7 +46,7 @@ func (f *fixture) exposableStore(t *testing.T) uuid.UUID {
 	return storeID
 }
 
-func (f *fixture) draftPost(t *testing.T, storeID uuid.UUID) social.Post {
+func (f *fixture) draftPost(t *testing.T, storeID ids.StoreID) social.Post {
 	t.Helper()
 	st, err := f.sellers.Store(context.Background(), storeID)
 	if err != nil {
@@ -58,7 +59,7 @@ func (f *fixture) draftPost(t *testing.T, storeID uuid.UUID) social.Post {
 	return p
 }
 
-func (f *fixture) scheduledPost(t *testing.T, storeID uuid.UUID, sessionID uuid.UUID, lead time.Duration) (social.Post, social.Schedule) {
+func (f *fixture) scheduledPost(t *testing.T, storeID ids.StoreID, sessionID uuid.UUID, lead time.Duration) (social.Post, social.Schedule) {
 	t.Helper()
 	p := f.draftPost(t, storeID)
 	st, err := f.sellers.Store(context.Background(), storeID)
@@ -119,7 +120,7 @@ func (f *fixture) publishDue(t *testing.T, s social.Schedule) {
 }
 
 type scheduler struct {
-	storeID uuid.UUID
+	storeID ids.StoreID
 	admin   uuid.UUID
 	session issuedSession
 }

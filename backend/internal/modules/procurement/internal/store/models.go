@@ -18,7 +18,7 @@ type BuyerPubBlockedBuyer struct {
 
 type BuyerPubBlockedStore struct {
 	BlockerBuyerID ids.BuyerID
-	StoreID        uuid.UUID
+	StoreID        ids.StoreID
 }
 
 type BuyerPubClosedBuyer struct {
@@ -93,7 +93,7 @@ type ProcurementBuyerQuoteAcceptance struct {
 	SellerResponseVersion     int32
 	SellerResponsePayloadHash string
 	SellerFacingHash          string
-	StoreID                   uuid.UUID
+	StoreID                   ids.StoreID
 	Currency                  string
 	GoodsAmount               int64
 	ShippingAmount            int64
@@ -121,7 +121,7 @@ type ProcurementBuyerShortlistEntry struct {
 type ProcurementCandidate struct {
 	ID             uuid.UUID
 	CandidateSetID uuid.UUID
-	StoreID        uuid.UUID
+	StoreID        ids.StoreID
 	SourceID       string
 	Rank           int32
 	Selected       bool
@@ -238,14 +238,14 @@ type ProcurementRfqPublicationApproval struct {
 type ProcurementRfqPublicationApprovalRecipient struct {
 	ApprovalID uuid.UUID
 	Position   int32
-	StoreID    uuid.UUID
+	StoreID    ids.StoreID
 }
 
 type ProcurementRfqPublicationInvite struct {
 	ID            uuid.UUID
 	PublicationID uuid.UUID
 	Position      int32
-	StoreID       uuid.UUID
+	StoreID       ids.StoreID
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
 }
@@ -254,7 +254,7 @@ type ProcurementSellerResponse struct {
 	ID                    uuid.UUID
 	PublicationID         uuid.UUID
 	RequestID             uuid.UUID
-	StoreID               uuid.UUID
+	StoreID               ids.StoreID
 	LatestVersion         int32
 	WithdrawnVersion      *int32
 	WithdrawnAt           *time.Time

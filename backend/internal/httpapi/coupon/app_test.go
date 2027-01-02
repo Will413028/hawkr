@@ -57,7 +57,7 @@ type fakeModule struct {
 	endIn        coupon.EndCampaignInput
 	claimedBy    ids.BuyerID
 	claimedWith  coupon.MemberStores
-	detailStore  uuid.UUID
+	detailStore  ids.StoreID
 
 	vouchers  coupon.VoucherPage
 	view      coupon.VoucherView
@@ -112,7 +112,7 @@ func (f *fakeModule) ListSellerCampaigns(_ context.Context, in coupon.SellerList
 	return f.list, f.err
 }
 
-func (f *fakeModule) GetSellerCampaign(_ context.Context, storeID uuid.UUID, _ uuid.UUID) (coupon.CampaignDetail, error) {
+func (f *fakeModule) GetSellerCampaign(_ context.Context, storeID ids.StoreID, _ uuid.UUID) (coupon.CampaignDetail, error) {
 	f.calls = append(f.calls, "GetSellerCampaign")
 	if f.events != nil {
 		*f.events = append(*f.events, "GetSellerCampaign")
@@ -153,7 +153,7 @@ type fakeCustomers struct {
 	calls     int
 }
 
-func (f *fakeCustomers) CustomersAmong(_ context.Context, storeID uuid.UUID, buyerIDs []ids.BuyerID) (map[ids.BuyerID]bool, error) {
+func (f *fakeCustomers) CustomersAmong(_ context.Context, storeID ids.StoreID, buyerIDs []ids.BuyerID) (map[ids.BuyerID]bool, error) {
 	f.calls++
 	f.asked = append(f.asked, buyerIDs...)
 	if f.err != nil {
@@ -185,7 +185,7 @@ func (f *fakeStores) ActingStore(_ context.Context, _ ids.AccountID, c seller.Ca
 	return seller.Store{StoreID: callerStoreID, AccountID: callerAccount}, nil
 }
 
-func (f *fakeStores) StoreCards(context.Context, []uuid.UUID) ([]seller.StoreCard, error) {
+func (f *fakeStores) StoreCards(context.Context, []ids.StoreID) ([]seller.StoreCard, error) {
 	f.cardsCalls++
 	if f.events != nil {
 		*f.events = append(*f.events, "StoreCards")
@@ -194,11 +194,11 @@ func (f *fakeStores) StoreCards(context.Context, []uuid.UUID) ([]seller.StoreCar
 }
 
 type fakeSpending struct {
-	stores []uuid.UUID
+	stores []ids.StoreID
 	asked  []ids.BuyerID
 }
 
-func (f *fakeSpending) StoresWithSpending(_ context.Context, buyerID ids.BuyerID) ([]uuid.UUID, error) {
+func (f *fakeSpending) StoresWithSpending(_ context.Context, buyerID ids.BuyerID) ([]ids.StoreID, error) {
 	f.asked = append(f.asked, buyerID)
 	return f.stores, nil
 }
@@ -219,7 +219,7 @@ func newRig(t *testing.T) *rig {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := &rig{module: &fakeModule{}, buyers: &fakeBuyers{}, custs: &fakeCustomers{customers: map[ids.BuyerID]bool{idfixture.Buyer(9): true, idfixture.Buyer(10): true}}, stores: &fakeStores{cards: []seller.StoreCard{{StoreID: callerStoreID, Status: seller.CardOpen}}}, spent: &fakeSpending{stores: []uuid.UUID{idfixture.Store(11)}}}
+	r := &rig{module: &fakeModule{}, buyers: &fakeBuyers{}, custs: &fakeCustomers{customers: map[ids.BuyerID]bool{idfixture.Buyer(9): true, idfixture.Buyer(10): true}}, stores: &fakeStores{cards: []seller.StoreCard{{StoreID: callerStoreID, Status: seller.CardOpen}}}, spent: &fakeSpending{stores: []ids.StoreID{idfixture.Store(11)}}}
 	r.app, err = NewApp(r.module, r.caller(), r.buyers, r.custs, r.stores, r.spent, im, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
@@ -708,7 +708,7 @@ func TestToCampaignDoesNotInventMissingStoreCard(t *testing.T) {
 	}
 	name := "真實店家"
 	realCard := &commonpb.StoreCard{Id: callerStoreID.String(), Name: &name}
-	out, err = toCampaign(c, map[uuid.UUID]*commonpb.StoreCard{callerStoreID: realCard})
+	out, err = toCampaign(c, map[ids.StoreID]*commonpb.StoreCard{callerStoreID: realCard})
 	if err != nil {
 		t.Fatal(err)
 	}

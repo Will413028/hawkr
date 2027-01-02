@@ -276,7 +276,7 @@ func (m *Module) MyReports(ctx context.Context, buyerID ids.BuyerID, after *Repo
 	return m.report.MyReports(ctx, buyerID, after, size)
 }
 
-func (m *Module) MyStoreReports(ctx context.Context, storeID uuid.UUID, after *ReportCursor, size int32) (ReportPage, error) {
+func (m *Module) MyStoreReports(ctx context.Context, storeID ids.StoreID, after *ReportCursor, size int32) (ReportPage, error) {
 	return m.report.MyStoreReports(ctx, storeID, after, size)
 }
 

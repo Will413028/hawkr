@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -20,7 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
-func (f *fixture) beginDeletion(t *testing.T, accountID ids.AccountID, storeID uuid.UUID) {
+func (f *fixture) beginDeletion(t *testing.T, accountID ids.AccountID, storeID ids.StoreID) {
 	t.Helper()
 	ctx := context.Background()
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
@@ -31,9 +30,9 @@ func (f *fixture) beginDeletion(t *testing.T, accountID ids.AccountID, storeID u
 	}))
 }
 
-func (f *fixture) kycReviewStarts(t *testing.T, at time.Time) map[uuid.UUID]time.Time {
+func (f *fixture) kycReviewStarts(t *testing.T, at time.Time) map[ids.StoreID]time.Time {
 	t.Helper()
-	out := map[uuid.UUID]time.Time{}
+	out := map[ids.StoreID]time.Time{}
 	for _, r := range f.reviewOf(t, "review_kyc_application", at) {
 		out[*r.StoreID] = *r.Start
 		if want := r.Start.Add(168 * time.Hour); !r.Due.Equal(want) {
@@ -43,7 +42,7 @@ func (f *fixture) kycReviewStarts(t *testing.T, at time.Time) map[uuid.UUID]time
 	return out
 }
 
-func (f *fixture) deadlineOf(t *testing.T, storeID uuid.UUID) *seller.Deadline {
+func (f *fixture) deadlineOf(t *testing.T, storeID ids.StoreID) *seller.Deadline {
 	t.Helper()
 	a, ok, err := f.seller.StoreKYC(context.Background(), storeID)
 	must(t, err)
@@ -324,17 +323,17 @@ func TestAwaitingReviewIsOneDefinitionAcrossTheQueueTheListAndTheStats(t *testin
 		t.Fatalf("身分命中不列在原因裡（不透露）：%v", a)
 	}
 
-	queue := map[uuid.UUID]bool{}
+	queue := map[ids.StoreID]bool{}
 	for id := range f.kycReviewStarts(t, f.now) {
 		queue[id] = true
 	}
-	list := map[uuid.UUID]bool{}
+	list := map[ids.StoreID]bool{}
 	page, err := f.seller.AdminStores(ctx, seller.StoreListInput{KYCAwaitingReview: true, Statuses: []seller.Status{seller.Active, seller.Closing, seller.Closed}})
 	must(t, err)
 	for _, item := range page.Items {
 		list[item.Store.StoreID] = true
 	}
-	goSet := map[uuid.UUID]bool{}
+	goSet := map[ids.StoreID]bool{}
 	all, err := f.seller.AdminKYCApplications(ctx, seller.KYCListInput{Status: ptr(seller.KYCStatusSubmitted)})
 	must(t, err)
 	for _, item := range all.Items {
@@ -346,8 +345,8 @@ func TestAwaitingReviewIsOneDefinitionAcrossTheQueueTheListAndTheStats(t *testin
 	}
 	stats, err := f.seller.AdminStoreStats(ctx)
 	must(t, err)
-	want := map[uuid.UUID]bool{operating.StoreID: true, reopenedStore.StoreID: true, hitStore.StoreID: true}
-	for name, got := range map[string]map[uuid.UUID]bool{"待辦": queue, "清單": list, "Go（核准原因為空）": goSet} {
+	want := map[ids.StoreID]bool{operating.StoreID: true, reopenedStore.StoreID: true, hitStore.StoreID: true}
+	for name, got := range map[string]map[ids.StoreID]bool{"待辦": queue, "清單": list, "Go（核准原因為空）": goSet} {
 		if len(got) != len(want) {
 			t.Errorf("%s：%v，預期 %v", name, got, want)
 			continue

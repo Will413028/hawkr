@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/workqueue"
 )
 
@@ -131,11 +132,11 @@ func (s *Service) reconcileItem(ctx context.Context, it workqueue.Item[uuid.UUID
 	return s.Reconcile(ctx, it.Key)
 }
 
-func (s *Service) RequeueStoreOrders(ctx context.Context, storeID uuid.UUID) error {
-	return store.New(s.d.DB.Conn(ctx)).RequestSettleForStoreAccount(ctx, store.RequestSettleForStoreAccountParams{StoreID: storeID, Now: s.d.Now().UTC()})
+func (s *Service) RequeueStoreOrders(ctx context.Context, storeID ids.StoreID) error {
+	return store.New(s.d.DB.Conn(ctx)).RequestSettleForStoreAccount(ctx, store.RequestSettleForStoreAccountParams{StoreID: storeID.UUID(), Now: s.d.Now().UTC()})
 }
 
-func (s *Service) OrdersWaitingForAccount(ctx context.Context, storeID uuid.UUID) (int64, error) {
+func (s *Service) OrdersWaitingForAccount(ctx context.Context, storeID ids.StoreID) (int64, error) {
 	return store.New(s.d.DB.Conn(ctx)).CountOrdersWaitingForAccount(ctx, storeID)
 }
 

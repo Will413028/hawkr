@@ -250,7 +250,7 @@ func TestCustomersAmong(t *testing.T) {
 	if got, err := f.m.CustomersAmong(ctx, f.storeA, []ids.BuyerID{buyer1}); err != nil || len(got) != 0 {
 		t.Fatalf("已關閉的買家：%v %v", got, err)
 	}
-	f.markInactive("STORE", f.storeB)
+	f.markInactive("STORE", f.storeB.UUID())
 	wantKind(t, errOnly(f.m.CustomersAmong(ctx, f.storeB, []ids.BuyerID{buyer2})), apperr.KindNotFound, crm.ReasonCustomerNotFound)
 }
 
@@ -267,18 +267,18 @@ func TestVIPStatuses(t *testing.T) {
 	if _, err := f.m.SetCustomerType(ctx, f.storeA, buyer2, crm.TypeVIP); err != nil {
 		t.Fatal(err)
 	}
-	got, err := f.m.VIPStatuses(ctx, buyer1, []uuid.UUID{f.storeA, f.storeB, f.storeC, f.storeA})
+	got, err := f.m.VIPStatuses(ctx, buyer1, []ids.StoreID{f.storeA, f.storeB, f.storeC, f.storeA})
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := map[uuid.UUID]bool{f.storeA: true, f.storeB: false, f.storeC: false}
+	want := map[ids.StoreID]bool{f.storeA: true, f.storeB: false, f.storeC: false}
 	if len(got) != len(want) || got[f.storeA] != true || got[f.storeB] != false || got[f.storeC] != false {
 		t.Fatalf("got %v，預期 %v", got, want)
 	}
 	if got, err := f.m.VIPStatuses(ctx, buyer1, nil); err != nil || got == nil || len(got) != 0 {
 		t.Fatalf("空清單：%v %v，預期空 map", got, err)
 	}
-	var tooMany []uuid.UUID
+	var tooMany []ids.StoreID
 	for n := int64(1); n <= int64(crm.MaxStoreIDs)+1; n++ {
 		i := idfixture.Store(n)
 		tooMany = append(tooMany, i)
@@ -286,7 +286,7 @@ func TestVIPStatuses(t *testing.T) {
 	if _, err := f.m.VIPStatuses(ctx, buyer1, tooMany); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("超過上限：err=%v", err)
 	}
-	if _, err := f.m.VIPStatuses(ctx, buyer1, []uuid.UUID{f.storeA, uuid.Nil()}); apperr.KindOf(err) != apperr.KindInvalidInput {
+	if _, err := f.m.VIPStatuses(ctx, buyer1, []ids.StoreID{f.storeA, ids.StoreID{}}); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("非正整數：err=%v", err)
 	}
 }

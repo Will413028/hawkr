@@ -135,9 +135,9 @@ func (s *Service) AdminMeasures(ctx context.Context, in sanction.AdminMeasureLis
 		}
 		requestKind = (*string)(in.RequestKind)
 	}
-	var storeID *uuid.UUID
+	var storeID *ids.StoreID
 	var accountID *ids.AccountID
-	if in.StoreID != uuid.Nil() {
+	if !in.StoreID.IsZero() {
 		storeID = &in.StoreID
 	}
 	if !in.AccountID.IsZero() {
@@ -161,7 +161,7 @@ func (s *Service) AdminMeasures(ctx context.Context, in sanction.AdminMeasureLis
 		switch {
 		case in.ReviewDue:
 			rows, err := q.AdminMeasuresReviewDue(ctx, store.AdminMeasuresReviewDueParams{
-				ActiveIds: active, ScheduledIds: scheduled, Now: now, StoreID: storeID, AccountID: ids.UUIDPtr(accountID), BuyerID: db.NullID(in.BuyerID.UUID()), SubjectKind: subject, Basis: basis, RequestState: requestState, RequestKind: requestKind, State: state,
+				ActiveIds: active, ScheduledIds: scheduled, Now: now, StoreID: ids.UUIDPtr(storeID), AccountID: ids.UUIDPtr(accountID), BuyerID: db.NullID(in.BuyerID.UUID()), SubjectKind: subject, Basis: basis, RequestState: requestState, RequestKind: requestKind, State: state,
 				SourceAuthorityOrderID: in.SourceAuthorityOrderID, AfterAt: after, AfterID: afterID, PageSize: size + 1,
 			})
 			if err != nil {
@@ -172,7 +172,7 @@ func (s *Service) AdminMeasures(ctx context.Context, in sanction.AdminMeasureLis
 			}
 		case inbox:
 			rows, err := q.AdminMeasuresPendingRequests(ctx, store.AdminMeasuresPendingRequestsParams{
-				StoreID: storeID, AccountID: ids.UUIDPtr(accountID), BuyerID: db.NullID(in.BuyerID.UUID()), SubjectKind: subject, Now: now, Basis: basis, RequestKind: requestKind, State: state, ActiveIds: active, ScheduledIds: scheduled,
+				StoreID: ids.UUIDPtr(storeID), AccountID: ids.UUIDPtr(accountID), BuyerID: db.NullID(in.BuyerID.UUID()), SubjectKind: subject, Now: now, Basis: basis, RequestKind: requestKind, State: state, ActiveIds: active, ScheduledIds: scheduled,
 				SourceAuthorityOrderID: in.SourceAuthorityOrderID, AfterAt: after, AfterID: afterID, PageSize: size + 1,
 			})
 			if err != nil {
@@ -183,7 +183,7 @@ func (s *Service) AdminMeasures(ctx context.Context, in sanction.AdminMeasureLis
 			}
 		default:
 			rows, err := q.AdminMeasures(ctx, store.AdminMeasuresParams{
-				StoreID: storeID, AccountID: ids.UUIDPtr(accountID), BuyerID: db.NullID(in.BuyerID.UUID()), SubjectKind: subject, Now: now, Basis: basis, RequestState: requestState, RequestKind: requestKind, State: state, ActiveIds: active, ScheduledIds: scheduled,
+				StoreID: ids.UUIDPtr(storeID), AccountID: ids.UUIDPtr(accountID), BuyerID: db.NullID(in.BuyerID.UUID()), SubjectKind: subject, Now: now, Basis: basis, RequestState: requestState, RequestKind: requestKind, State: state, ActiveIds: active, ScheduledIds: scheduled,
 				SourceAuthorityOrderID: in.SourceAuthorityOrderID, AfterAt: after, AfterID: afterID, PageSize: size + 1,
 			})
 			if err != nil {
@@ -199,7 +199,7 @@ func (s *Service) AdminMeasures(ctx context.Context, in sanction.AdminMeasureLis
 	return page, err
 }
 
-func (s *Service) StoreWithActive(ctx context.Context, storeID uuid.UUID) (sanction.StoreMeasures, error) {
+func (s *Service) StoreWithActive(ctx context.Context, storeID ids.StoreID) (sanction.StoreMeasures, error) {
 	if err := sanction.Positive(storeID); err != nil {
 		return sanction.StoreMeasures{}, err
 	}

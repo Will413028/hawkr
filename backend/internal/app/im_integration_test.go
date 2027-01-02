@@ -37,7 +37,7 @@ func TestIMDeletionTimingSubscribesOnlyToBuyerDeleted(t *testing.T) {
 		t.Fatal(err)
 	}
 	send := func(text string) error {
-		_, err := m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: im.Party{Kind: im.PartyBuyer, BuyerID: buyerID}, CounterpartID: storeID, Type: im.TypeText, Text: text})
+		_, err := m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: im.Party{Kind: im.PartyBuyer, BuyerID: buyerID}, CounterpartID: storeID.UUID(), Type: im.TypeText, Text: text})
 		return err
 	}
 	count := func(sql string) int64 {

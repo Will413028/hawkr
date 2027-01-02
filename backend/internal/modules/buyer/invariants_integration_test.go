@@ -160,7 +160,7 @@ func TestLongSuggestedNicknameAndClosedPrincipals(t *testing.T) {
 	}
 	must(t, fixture.module.CloseForDeletion(ctx, buyer.BuyerID))
 	current := profile(t, fixture, idfixture.Account(2))
-	resolved, err := fixture.module.ResolvePrincipals(ctx, []ids.BuyerID{buyer.BuyerID, current.BuyerID, ids.From[ids.BuyerID](idfixture.Store(999999))})
+	resolved, err := fixture.module.ResolvePrincipals(ctx, []ids.BuyerID{buyer.BuyerID, current.BuyerID, idfixture.Buyer(999999)})
 	must(t, err)
 	if len(resolved) != 1 || resolved[current.BuyerID] != idfixture.Account(2) {
 		t.Fatalf("closed or missing principal resolved: %v", resolved)

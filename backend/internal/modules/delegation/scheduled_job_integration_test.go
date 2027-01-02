@@ -7,11 +7,11 @@ import (
 	"errors"
 	"testing"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func TestEachDelegatedScheduleEnqueuesOneJobAtItsPublishTime(t *testing.T) {
@@ -79,7 +79,7 @@ func TestAnAuthorizationReadFailureRetriesAndThenExhausts(t *testing.T) {
 	post, sched := f.scheduledPost(t, sc.storeID, sc.session.Session.ID, time.Hour)
 	f.now = sched.PublishAt
 	boom := errors.New("seller read failed")
-	f.storeFn = func(uuid.UUID) (seller.Store, error) { return seller.Store{}, boom }
+	f.storeFn = func(ids.StoreID) (seller.Store, error) { return seller.Store{}, boom }
 	if err := f.m.PublishScheduledAttempt(ctx, sched.ID, false); !errors.Is(err, boom) {
 		t.Fatalf("授權讀取失敗要回錯誤讓工作重試：%v", err)
 	}

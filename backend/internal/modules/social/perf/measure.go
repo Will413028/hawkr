@@ -172,8 +172,8 @@ func run(ctx context.Context, dsn string, reps int, outDir, queriesDir, only str
 
 	published := `p.deleted_at IS NULL AND p.status = 'PUBLISHED'`
 	exposable := `EXISTS (SELECT 1 FROM seller.pub_exposable_stores($1::timestamptz) e WHERE e.store_id = p.store_id)`
-	hotStore := scalar[uuid.UUID](ctx, conn, `SELECT p.store_id FROM social.posts p WHERE `+published+` AND `+exposable+` GROUP BY p.store_id ORDER BY count(*) DESC LIMIT 1`, now)
-	coldStore := scalar[uuid.UUID](ctx, conn, `SELECT p.store_id FROM social.posts p WHERE `+published+` AND `+exposable+` GROUP BY p.store_id ORDER BY abs(count(*) - 3), p.store_id LIMIT 1`, now)
+	hotStore := scalar[ids.StoreID](ctx, conn, `SELECT p.store_id FROM social.posts p WHERE `+published+` AND `+exposable+` GROUP BY p.store_id ORDER BY count(*) DESC LIMIT 1`, now)
+	coldStore := scalar[ids.StoreID](ctx, conn, `SELECT p.store_id FROM social.posts p WHERE `+published+` AND `+exposable+` GROUP BY p.store_id ORDER BY abs(count(*) - 3), p.store_id LIMIT 1`, now)
 	hotTag := scalar[string](ctx, conn, `SELECT h.name FROM social.post_hashtags h JOIN social.posts p ON p.id = h.post_id WHERE `+published+` GROUP BY h.name ORDER BY count(*) DESC LIMIT 1`)
 	coldTag := scalar[string](ctx, conn, `SELECT h.name FROM social.post_hashtags h JOIN social.posts p ON p.id = h.post_id WHERE `+published+` GROUP BY h.name ORDER BY count(*), h.name LIMIT 1`)
 	cjkPrefix := scalar[string](ctx, conn, `SELECT left(h.name, 1) FROM social.post_hashtags h WHERE h.name >= E'一' GROUP BY 1 ORDER BY count(*) DESC LIMIT 1`)
@@ -188,10 +188,10 @@ func run(ctx context.Context, dsn string, reps int, outDir, queriesDir, only str
 	coldBatchUpper := scalar[string](ctx, conn, `SELECT post_id::text FROM social.post_stats ORDER BY post_id OFFSET 40500 LIMIT 1`)
 	hotParent := scalar[string](ctx, conn, `SELECT parent_id::text FROM social.comments WHERE post_id = $1::uuid AND parent_id IS NOT NULL GROUP BY parent_id ORDER BY count(*) DESC LIMIT 1`, hotPost)
 	hotReply := scalar[string](ctx, conn, `SELECT id::text FROM social.comments WHERE parent_id = $1::uuid ORDER BY created_at, id LIMIT 1`, hotParent)
-	hotForumStore := scalar[uuid.UUID](ctx, conn, `SELECT store_id FROM social.forum_entries GROUP BY store_id ORDER BY count(*) DESC LIMIT 1`)
+	hotForumStore := scalar[ids.StoreID](ctx, conn, `SELECT store_id FROM social.forum_entries GROUP BY store_id ORDER BY count(*) DESC LIMIT 1`)
 	hotForumParent := scalar[string](ctx, conn, `SELECT parent_id::text FROM social.forum_entries WHERE store_id = $1 AND parent_id IS NOT NULL GROUP BY parent_id ORDER BY count(*) DESC LIMIT 1`, hotForumStore)
 	hotForumReply := scalar[string](ctx, conn, `SELECT id::text FROM social.forum_entries WHERE parent_id = $1::uuid ORDER BY created_at, id LIMIT 1`, hotForumParent)
-	hotPostStore := scalar[uuid.UUID](ctx, conn, `SELECT store_id FROM social.posts WHERE id = $1::uuid`, hotPost)
+	hotPostStore := scalar[ids.StoreID](ctx, conn, `SELECT store_id FROM social.posts WHERE id = $1::uuid`, hotPost)
 
 	type cursor struct {
 		ts time.Time

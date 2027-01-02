@@ -58,7 +58,7 @@ ON CONFLICT (store_id, buyer_id) DO NOTHING
 `
 
 type InsertCustomerParams struct {
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 	BuyerID ids.BuyerID
 	Now     time.Time
 }
@@ -528,15 +528,15 @@ type ListVIPStoresParams struct {
 	StoreIds []uuid.UUID
 }
 
-func (q *Queries) ListVIPStores(ctx context.Context, arg ListVIPStoresParams) ([]uuid.UUID, error) {
+func (q *Queries) ListVIPStores(ctx context.Context, arg ListVIPStoresParams) ([]ids.StoreID, error) {
 	rows, err := q.db.Query(ctx, listVIPStores, arg.BuyerID, arg.StoreIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.StoreID{}
 	for rows.Next() {
-		var store_id uuid.UUID
+		var store_id ids.StoreID
 		if err := rows.Scan(&store_id); err != nil {
 			return nil, err
 		}
@@ -556,7 +556,7 @@ WHERE store_id = $3 AND buyer_id = $4
 type SetCustomerTypeParams struct {
 	CustomerType string
 	Now          time.Time
-	StoreID      uuid.UUID
+	StoreID      ids.StoreID
 	BuyerID      ids.BuyerID
 }
 

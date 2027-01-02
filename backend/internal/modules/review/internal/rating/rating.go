@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/revalidate"
 	"github.com/Will413028/hawkr/backend/internal/platform/workqueue"
@@ -63,7 +64,7 @@ type Deps struct {
 }
 
 type Stores interface {
-	Store(ctx context.Context, storeID uuid.UUID) (seller.Store, error)
+	Store(ctx context.Context, storeID ids.StoreID) (seller.Store, error)
 }
 
 type Service struct {
@@ -140,7 +141,7 @@ func (s *Service) project(ctx context.Context, productID uuid.UUID) error {
 	return s.bust(ctx, storeID, productID)
 }
 
-func (s *Service) bust(ctx context.Context, storeID uuid.UUID, productID uuid.UUID) error {
+func (s *Service) bust(ctx context.Context, storeID ids.StoreID, productID uuid.UUID) error {
 	tags := []string{revalidate.ProductTag(productID)}
 	st, err := s.d.Stores.Store(ctx, storeID)
 	switch {

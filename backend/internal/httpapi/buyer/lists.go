@@ -42,10 +42,10 @@ type listModule interface {
 	RemoveFavorite(context.Context, ids.BuyerID, uuid.UUID) error
 	ListFollows(context.Context, model.ListInput) (model.Page, error)
 	FollowCount(context.Context, ids.BuyerID) (int64, error)
-	CheckFollow(context.Context, ids.BuyerID, uuid.UUID) (bool, error)
-	BatchCheckFollows(context.Context, ids.BuyerID, []uuid.UUID) (map[uuid.UUID]bool, error)
-	Follow(context.Context, ids.BuyerID, uuid.UUID) error
-	Unfollow(context.Context, ids.BuyerID, uuid.UUID) error
+	CheckFollow(context.Context, ids.BuyerID, ids.StoreID) (bool, error)
+	BatchCheckFollows(context.Context, ids.BuyerID, []ids.StoreID) (map[ids.StoreID]bool, error)
+	Follow(context.Context, ids.BuyerID, ids.StoreID) error
+	Unfollow(context.Context, ids.BuyerID, ids.StoreID) error
 	ListVisits(context.Context, model.ProductListInput) (model.ProductPage, error)
 	RecordVisit(context.Context, ids.BuyerID, uuid.UUID) error
 	ClearVisits(context.Context, ids.BuyerID) error
@@ -60,13 +60,13 @@ func encodeCursor[C any](scope string, c *C) string {
 	return rpc.TokenFor(scope, c)
 }
 
-func (h *App) storeCards(ctx context.Context, storeIDs []uuid.UUID) (map[uuid.UUID]*commonpb.StoreCard, error) {
+func (h *App) storeCards(ctx context.Context, storeIDs []ids.StoreID) (map[ids.StoreID]*commonpb.StoreCard, error) {
 	cards, err := h.ports.Stores.StoreCards(ctx, storeIDs)
 	if err != nil {
 		return nil, apperr.WithCause(apperr.ForUser(apperr.KindUnavailable, text.CommonStoreUnavailable(uitext.LocaleFrom(ctx))), err)
 	}
-	out := make(map[uuid.UUID]*commonpb.StoreCard, len(cards))
-	cardIDs := make([]uuid.UUID, len(cards))
+	out := make(map[ids.StoreID]*commonpb.StoreCard, len(cards))
+	cardIDs := make([]ids.StoreID, len(cards))
 	rated := make([]*commonpb.StoreCard, len(cards))
 	for i, c := range cards {
 		if rated[i], err = httpseller.ToStoreCard(h.images, c); err != nil {
@@ -78,8 +78,8 @@ func (h *App) storeCards(ctx context.Context, storeIDs []uuid.UUID) (map[uuid.UU
 	return out, nil
 }
 
-func itemIDs(items []model.Item) []uuid.UUID {
-	out := make([]uuid.UUID, len(items))
+func itemIDs(items []model.Item) []ids.StoreID {
+	out := make([]ids.StoreID, len(items))
 	for i, item := range items {
 		out[i] = item.ID
 	}
@@ -100,17 +100,17 @@ func (h *App) productCards(ctx context.Context, buyerID ids.BuyerID, items []mod
 	if err != nil {
 		return nil, apperr.ForUser(apperr.KindUnavailable, text.CommonProductsUnavailable(uitext.LocaleFrom(ctx)))
 	}
-	storeSet := map[uuid.UUID]bool{}
+	storeSet := map[ids.StoreID]bool{}
 	for _, p := range products {
 		if !p.Visible {
 			continue
 		}
-		if p.StoreID == uuid.Nil() {
+		if p.StoreID.IsZero() {
 			return nil, apperr.DeveloperOnly(apperr.KindUnavailable, "the store data of a product is incomplete")
 		}
 		storeSet[p.StoreID] = true
 	}
-	storeIDs := make([]uuid.UUID, 0, len(storeSet))
+	storeIDs := make([]ids.StoreID, 0, len(storeSet))
 	for id := range storeSet {
 		storeIDs = append(storeIDs, id)
 	}
@@ -209,16 +209,16 @@ func (h *App) CheckFavorite(ctx context.Context, req *connect.Request[pb.CheckFa
 	return connect.NewResponse(&pb.CheckFavoriteResponse{Favorited: yes}), nil
 }
 
-func batchIDs(values []string, field string) ([]uuid.UUID, error) {
-	ids := make([]uuid.UUID, len(values))
+func batchIDs(values []string, field string) ([]ids.StoreID, error) {
+	out := make([]ids.StoreID, len(values))
 	for i, value := range values {
-		id, err := rpc.ParseID(field, value)
+		id, err := rpc.ParseEntityID[ids.StoreID](field, value)
 		if err != nil {
 			return nil, err
 		}
-		ids[i] = id
+		out[i] = id
 	}
-	return ids, nil
+	return out, nil
 }
 
 func batchUUIDs(values []string, field string) ([]uuid.UUID, error) {
@@ -323,7 +323,7 @@ func (h *App) CheckFollow(ctx context.Context, req *connect.Request[pb.CheckFoll
 	if err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseID("store_id", req.Msg.GetStoreId())
+	id, err := rpc.ParseEntityID[ids.StoreID]("store_id", req.Msg.GetStoreId())
 	if err != nil {
 		return nil, err
 	}
@@ -361,11 +361,11 @@ func (h *App) FollowStore(ctx context.Context, req *connect.Request[pb.FollowSto
 	if err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseID("store_id", req.Msg.GetStoreId())
+	id, err := rpc.ParseEntityID[ids.StoreID]("store_id", req.Msg.GetStoreId())
 	if err != nil {
 		return nil, err
 	}
-	public, err := h.ports.Stores.PublicStores(ctx, []uuid.UUID{id})
+	public, err := h.ports.Stores.PublicStores(ctx, []ids.StoreID{id})
 	if err != nil {
 		return nil, apperr.ForUser(apperr.KindUnavailable, text.BuyerStoreLookupUnavailable(uitext.LocaleFrom(ctx)))
 	}
@@ -390,7 +390,7 @@ func (h *App) UnfollowStore(ctx context.Context, req *connect.Request[pb.Unfollo
 	if err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseID("store_id", req.Msg.GetStoreId())
+	id, err := rpc.ParseEntityID[ids.StoreID]("store_id", req.Msg.GetStoreId())
 	if err != nil {
 		return nil, err
 	}

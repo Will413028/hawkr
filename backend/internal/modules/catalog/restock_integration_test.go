@@ -21,7 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-func (f *productFixture) stocked(storeID uuid.UUID, acct ids.AccountID, title string, stock int32, active bool) (Product, ids.SkuID) {
+func (f *productFixture) stocked(storeID ids.StoreID, acct ids.AccountID, title string, stock int32, active bool) (Product, ids.SkuID) {
 	f.t.Helper()
 	in := f.input(title)
 	in.Skus[0].StockQty = stock
@@ -109,7 +109,7 @@ func (f *productFixture) cycle() {
 	f.drain()
 }
 
-func (f *productFixture) setStock(storeID uuid.UUID, sku ids.SkuID, quantity, expected int32) {
+func (f *productFixture) setStock(storeID ids.StoreID, sku ids.SkuID, quantity, expected int32) {
 	f.t.Helper()
 	if err := f.m.SetStock(f.ct, storeID, sku, quantity, expected, nil); err != nil {
 		f.t.Fatal(err)
@@ -120,7 +120,7 @@ func TestRestockIsNotifiedAfterStockReturnsByEveryPath(t *testing.T) {
 	t.Parallel()
 	type env struct {
 		f       *productFixture
-		storeID uuid.UUID
+		storeID ids.StoreID
 		sku     ids.SkuID
 	}
 	paths := []struct {
@@ -224,26 +224,26 @@ func TestRestockIsNotifiedOnceTheProductIsVisibleAgain(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		name string
-		hide func(f *productFixture, storeID uuid.UUID, product uuid.UUID)
-		show func(f *productFixture, storeID uuid.UUID, product uuid.UUID)
+		hide func(f *productFixture, storeID ids.StoreID, product uuid.UUID)
+		show func(f *productFixture, storeID ids.StoreID, product uuid.UUID)
 	}{
 		{"held for review",
-			func(f *productFixture, _ uuid.UUID, p uuid.UUID) {
+			func(f *productFixture, _ ids.StoreID, p uuid.UUID) {
 				f.exec(`INSERT INTO catalog.match_holds (product_id, created_at) VALUES ($1, $2)`, p, f.clock())
 			},
-			func(f *productFixture, _ uuid.UUID, p uuid.UUID) {
+			func(f *productFixture, _ ids.StoreID, p uuid.UUID) {
 				f.exec(`DELETE FROM catalog.match_holds WHERE product_id = $1`, p)
 			}},
 		{"taken down",
-			func(f *productFixture, _ uuid.UUID, p uuid.UUID) {
+			func(f *productFixture, _ ids.StoreID, p uuid.UUID) {
 				f.exec(`INSERT INTO catalog.content_takedowns (measure_id, product_id) VALUES ($1, $2)`, uuid.NewV7(), p)
 			},
-			func(f *productFixture, _ uuid.UUID, p uuid.UUID) {
+			func(f *productFixture, _ ids.StoreID, p uuid.UUID) {
 				f.exec(`DELETE FROM catalog.content_takedowns WHERE product_id = $1`, p)
 			}},
 		{"store suspended",
-			func(f *productFixture, storeID uuid.UUID, _ uuid.UUID) { f.setExposable(storeID, false) },
-			func(f *productFixture, storeID uuid.UUID, _ uuid.UUID) { f.setExposable(storeID, true) }},
+			func(f *productFixture, storeID ids.StoreID, _ uuid.UUID) { f.setExposable(storeID, false) },
+			func(f *productFixture, storeID ids.StoreID, _ uuid.UUID) { f.setExposable(storeID, true) }},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

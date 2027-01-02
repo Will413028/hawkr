@@ -37,7 +37,7 @@ func (s *Service) BuyerAfterSales(ctx context.Context, buyerID ids.BuyerID, open
 	return s.afterSalePage(ctx, keys, size)
 }
 
-func (s *Service) StoreAfterSales(ctx context.Context, storeID uuid.UUID, openOnly bool, after *model.OrderCursor, size int32) (model.AfterSalePage, error) {
+func (s *Service) StoreAfterSales(ctx context.Context, storeID ids.StoreID, openOnly bool, after *model.OrderCursor, size int32) (model.AfterSalePage, error) {
 	if err := checkAfterSalePage(storeID, size); err != nil {
 		return model.AfterSalePage{}, err
 	}
@@ -113,7 +113,7 @@ func (s *Service) BuyerAfterSale(ctx context.Context, buyerID ids.BuyerID, id uu
 	return v, err
 }
 
-func (s *Service) StoreAfterSale(ctx context.Context, storeID uuid.UUID, id uuid.UUID) (model.AfterSaleView, error) {
+func (s *Service) StoreAfterSale(ctx context.Context, storeID ids.StoreID, id uuid.UUID) (model.AfterSaleView, error) {
 	v, err := s.AfterSale(ctx, id)
 	if err == nil && v.Order.StoreID != storeID {
 		return model.AfterSaleView{}, afterSaleNotFound(ctx)
@@ -157,13 +157,13 @@ func (s *Service) afterSaleViews(ctx context.Context, keys []afterSaleKey) ([]mo
 	return out, nil
 }
 
-func (s *Service) EvidenceAsset(ctx context.Context, evidenceID uuid.UUID) (assetID uuid.UUID, buyerID ids.BuyerID, storeID uuid.UUID, err error) {
+func (s *Service) EvidenceAsset(ctx context.Context, evidenceID uuid.UUID) (assetID uuid.UUID, buyerID ids.BuyerID, storeID ids.StoreID, err error) {
 	row, err := s.q(ctx).GetAfterSaleEvidenceOwner(ctx, evidenceID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return uuid.UUID{}, ids.BuyerID{}, uuid.Nil(), afterSaleNotFound(ctx)
+		return uuid.UUID{}, ids.BuyerID{}, ids.StoreID{}, afterSaleNotFound(ctx)
 	}
 	if err != nil {
-		return uuid.UUID{}, ids.BuyerID{}, uuid.Nil(), err
+		return uuid.UUID{}, ids.BuyerID{}, ids.StoreID{}, err
 	}
 	return row.AssetID, row.BuyerID, row.StoreID, nil
 }

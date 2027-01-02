@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type Deps struct {
@@ -22,7 +23,7 @@ type Deps struct {
 
 	RoleAllows func(ctx context.Context, adminID uuid.UUID, perm adminperm.Permission) (bool, error)
 
-	StoreState func(ctx context.Context, storeID uuid.UUID) (model.StoreState, error)
+	StoreState func(ctx context.Context, storeID ids.StoreID) (model.StoreState, error)
 
 	CancelSchedules func(ctx context.Context, sessionIDs []uuid.UUID) error
 

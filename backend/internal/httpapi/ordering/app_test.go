@@ -75,7 +75,7 @@ func (m *fakeModule) ConfirmReceipt(_ context.Context, buyerID ids.BuyerID, orde
 }
 
 type fakeActing struct {
-	storeID  uuid.UUID
+	storeID  ids.StoreID
 	err      error
 	asked    seller.Capability
 	accounts []ids.AccountID
@@ -125,10 +125,10 @@ func (b fakeBuyers) CurrentBuyerID(_ context.Context, accountID ids.AccountID) (
 
 type fakeCards struct {
 	cards []seller.StoreCard
-	asked [][]uuid.UUID
+	asked [][]ids.StoreID
 }
 
-func (c *fakeCards) StoreCards(_ context.Context, ids []uuid.UUID) ([]seller.StoreCard, error) {
+func (c *fakeCards) StoreCards(_ context.Context, ids []ids.StoreID) ([]seller.StoreCard, error) {
 	c.asked = append(c.asked, ids)
 	var out []seller.StoreCard
 	for _, card := range c.cards {

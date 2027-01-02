@@ -126,9 +126,9 @@ func buyerParty(id uuid.UUID) model.Party {
 	return model.Party{Kind: model.PartyBuyer, BuyerID: ids.From[ids.BuyerID](id)}
 }
 
-func storeParty(id uuid.UUID) model.Party {
+func storeParty(id ids.StoreID) model.Party {
 	st := seller.Store{
-		StoreID: id, AccountID: idfixture.Account(idfixture.Number(idfixture.Offset(id, int64(2000)))), Status: seller.Active, Sanctions: seller.NoSanctions(),
+		StoreID: id, AccountID: idfixture.Account(idfixture.Number(idfixture.OffsetStore(id, int64(2000)).UUID())), Status: seller.Active, Sanctions: seller.NoSanctions(),
 		Conditions: seller.Conditions{Derived: true, Active: true, NotClosing: true},
 	}
 	return model.Party{Kind: model.PartyStore, Store: &st}

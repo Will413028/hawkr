@@ -9,7 +9,7 @@ import (
 )
 
 type DelegationTarget struct {
-	StoreID         uuid.UUID
+	StoreID         ids.StoreID
 	SellerAccountID ids.AccountID
 	StoreName       string
 }
@@ -46,7 +46,7 @@ type DelegationSession struct {
 
 type DelegationPreflightInput struct {
 	AdminID uuid.UUID
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 }
 
 type DelegationPreflight struct {
@@ -68,7 +68,7 @@ type StartDelegationInput struct {
 	AdminID uuid.UUID
 
 	AdminDisplayName string
-	StoreID          uuid.UUID
+	StoreID          ids.StoreID
 	Reason           DelegationReason
 	CaseReference    string
 	Capabilities     []Capability
@@ -92,7 +92,7 @@ type RevokeDelegationInput struct {
 }
 
 type RevokeStoreSessionsInput struct {
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 	AdminID uuid.UUID
 	Now     time.Time
 }
@@ -132,7 +132,7 @@ type SessionEnded struct {
 	OccurredAt time.Time
 
 	SessionID       uuid.UUID
-	StoreID         uuid.UUID
+	StoreID         ids.StoreID
 	SellerAccountID ids.AccountID
 	Reason          DelegationReason
 	EndReason       EndReason

@@ -140,12 +140,12 @@ func TestAdminReadsWriteNoAuditRow(t *testing.T) {
 func TestAdminGetSellerQuotaIsScopedToStore(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
-	for storeID, quota := range map[uuid.UUID]int32{storeA: 8, storeB: 13} {
+	for storeID, quota := range map[ids.StoreID]int32{storeA: 8, storeB: 13} {
 		if err := f.m.AdminSetSellerQuota(ctx, actor("set-quota"), storeID, quota); err != nil {
 			t.Fatal(err)
 		}
 	}
-	for storeID, want := range map[uuid.UUID]int32{storeA: 8, storeB: 13} {
+	for storeID, want := range map[ids.StoreID]int32{storeA: 8, storeB: 13} {
 		got, err := f.m.AdminGetSellerQuota(ctx, storeID)
 		if err != nil || got != want {
 			t.Errorf("店家 %s 配額 = %d，err=%v，預期 %d", storeID, got, err, want)
@@ -182,10 +182,10 @@ func TestAdminListCampaignsFiltersAndPages(t *testing.T) {
 	f.advance(time.Second)
 	shopA := f.sellerCampaign(storeA)
 	f.advance(time.Second)
-	shopB := f.sellerCampaign(idfixture.Offset(storeA, int64(1)))
+	shopB := f.sellerCampaign(idfixture.OffsetStore(storeA, int64(1)))
 	f.advance(time.Second)
 	draft := f.adminDraft()
-	if _, err := f.m.EndCampaign(ctx, coupon.EndCampaignInput{CampaignID: shopB.ID, StoreID: idfixture.Offset(storeA, int64(1))}); err != nil {
+	if _, err := f.m.EndCampaign(ctx, coupon.EndCampaignInput{CampaignID: shopB.ID, StoreID: idfixture.OffsetStore(storeA, int64(1))}); err != nil {
 		t.Fatal(err)
 	}
 

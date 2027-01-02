@@ -18,7 +18,7 @@ type BuyerPubBlockedBuyer struct {
 
 type BuyerPubBlockedStore struct {
 	BlockerBuyerID ids.BuyerID
-	StoreID        uuid.UUID
+	StoreID        ids.StoreID
 }
 
 type BuyerPubClosedBuyer struct {
@@ -43,10 +43,10 @@ type CouponCouponCampaign struct {
 	ThresholdAmount   int64
 	Currency          string
 	TargetType        string
-	StoreID           *uuid.UUID
+	StoreID           *ids.StoreID
 	IssuerType        string
 	IssuerAdminID     *uuid.UUID
-	IssuerStoreID     *uuid.UUID
+	IssuerStoreID     *ids.StoreID
 	StartAt           time.Time
 	EndAt             time.Time
 	TotalLimit        *int32
@@ -65,7 +65,7 @@ type CouponCouponRedemptionLog struct {
 	Action          string
 	OrderNo         *string
 	OperatorAdminID *uuid.UUID
-	OperatorStoreID *uuid.UUID
+	OperatorStoreID *ids.StoreID
 	Reason          *string
 	VoidedCount     *int32
 	CreatedAt       time.Time
@@ -92,7 +92,7 @@ type CouponCouponVoucher struct {
 }
 
 type CouponSellerCouponQuota struct {
-	StoreID          uuid.UUID
+	StoreID          ids.StoreID
 	MaxCampaignCount int32
 	UpdatedAt        time.Time
 }
@@ -106,7 +106,7 @@ type CouponVoucherOrder struct {
 	LockKey        string
 	VoucherID      uuid.UUID
 	OrderNo        string
-	StoreID        uuid.UUID
+	StoreID        ids.StoreID
 	DiscountAmount int64
 	Status         string
 }

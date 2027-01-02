@@ -100,8 +100,8 @@ func (d SubscriberDeps) validate() {
 }
 
 type sellerStores interface {
-	ExposableStores(ctx context.Context, storeIDs []uuid.UUID) ([]seller.ExposableStore, error)
-	StoresBlockingBuyer(ctx context.Context, buyerID ids.BuyerID, storeIDs []uuid.UUID) (map[uuid.UUID]bool, error)
+	ExposableStores(ctx context.Context, storeIDs []ids.StoreID) ([]seller.ExposableStore, error)
+	StoresBlockingBuyer(ctx context.Context, buyerID ids.BuyerID, storeIDs []ids.StoreID) (map[ids.StoreID]bool, error)
 }
 
 type sellerStoreGuard interface {

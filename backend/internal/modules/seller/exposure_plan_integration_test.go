@@ -8,9 +8,9 @@ import (
 	"fmt"
 	"strings"
 	"testing"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func (f *fixture) makeSeededStoresExposable(t *testing.T) {
@@ -90,17 +90,17 @@ func TestExposableStoresJoinProbesRestrictionsByAccount(t *testing.T) {
 		must(t, err)
 	}
 
-	var sample []uuid.UUID
+	var sample []ids.StoreID
 	rows, err := conn.Query(ctx, "SELECT store_id FROM seller.stores WHERE store_code > 2900000000 ORDER BY store_id LIMIT 100")
 	must(t, err)
 	for rows.Next() {
-		var id uuid.UUID
+		var id ids.StoreID
 		must(t, rows.Scan(&id))
 		sample = append(sample, id)
 	}
 	must(t, rows.Err())
 	rec := &recorder{inner: conn}
-	exposable, err := store.New(rec).ExposableStoreIDs(ctx, store.ExposableStoreIDsParams{StoreIds: sample, At: f.now})
+	exposable, err := store.New(rec).ExposableStoreIDs(ctx, store.ExposableStoreIDsParams{StoreIds: ids.UUIDs(sample), At: f.now})
 	must(t, err)
 	if len(exposable) == 0 || len(exposable) == len(sample) {
 		t.Fatalf("種子要同時有可曝光與停權中的店：%d／%d 可曝光", len(exposable), len(sample))

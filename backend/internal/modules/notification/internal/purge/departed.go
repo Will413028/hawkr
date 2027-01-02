@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"time"
-	"uuid"
 
 	"github.com/riverqueue/river"
 
@@ -20,7 +19,7 @@ const departedBatch = 500
 type DepartedCursor struct {
 	Stores         bool          `json:"stores"`
 	AfterAccountID ids.AccountID `json:"after_account_id,omitzero"`
-	AfterStoreID   uuid.UUID     `json:"after_store_id"`
+	AfterStoreID   ids.StoreID   `json:"after_store_id"`
 }
 
 func (s *Service) SweepDepartedPage(ctx context.Context, c DepartedCursor) (*DepartedCursor, error) {
@@ -58,14 +57,14 @@ func (s *Service) sweepAccount(ctx context.Context, accountID ids.AccountID) err
 
 func (s *Service) sweepRetiredStores(ctx context.Context, c DepartedCursor) (*DepartedCursor, error) {
 	q := store.New(s.d.DB.Conn(ctx))
-	ids, err := q.ListRetiredStoresAfter(ctx, store.ListRetiredStoresAfterParams{AfterStoreID: c.AfterStoreID, MaxRows: departedBatch})
+	storeIDs, err := q.ListRetiredStoresAfter(ctx, store.ListRetiredStoresAfterParams{AfterStoreID: c.AfterStoreID.UUID(), MaxRows: departedBatch})
 	if err != nil {
 		return nil, fmt.Errorf("找出已退場的店家：%w", err)
 	}
-	if len(ids) == 0 {
+	if len(storeIDs) == 0 {
 		return nil, nil
 	}
-	rows, err := q.ListStoreRecipientsHoldingData(ctx, ids)
+	rows, err := q.ListStoreRecipientsHoldingData(ctx, ids.UUIDs(storeIDs))
 	if err != nil {
 		return nil, fmt.Errorf("找出已退場店家的收件人：%w", err)
 	}
@@ -75,16 +74,16 @@ func (s *Service) sweepRetiredStores(ctx context.Context, c DepartedCursor) (*De
 			return nil, errors.Join(append(failures, err)...)
 		}
 		err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
-			return s.enqueue(ctx, RecipientArgs{AccountID: r.AccountID, Audience: string(model.AudienceStore), StoreID: r.StoreID})
+			return s.enqueue(ctx, RecipientArgs{AccountID: r.AccountID, Audience: string(model.AudienceStore), StoreID: ids.From[ids.StoreID](r.StoreID)})
 		})
 		if err != nil {
 			failures = append(failures, fmt.Errorf("帳號 %s 的店家 %s：%w", r.AccountID, r.StoreID, err))
 		}
 	}
-	if len(ids) < departedBatch {
+	if len(storeIDs) < departedBatch {
 		return nil, errors.Join(failures...)
 	}
-	return &DepartedCursor{Stores: true, AfterStoreID: ids[len(ids)-1]}, errors.Join(failures...)
+	return &DepartedCursor{Stores: true, AfterStoreID: storeIDs[len(storeIDs)-1]}, errors.Join(failures...)
 }
 
 type DepartedSweepArgs struct{}

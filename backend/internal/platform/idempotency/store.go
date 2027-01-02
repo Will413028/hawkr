@@ -14,6 +14,7 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
@@ -42,7 +43,7 @@ var (
 )
 
 type Key struct {
-	StoreID   uuid.UUID
+	StoreID   ids.StoreID
 	Method    string
 	RequestID uuid.UUID
 }
@@ -90,7 +91,7 @@ WHERE idempotency.store_requests.expires_at <= EXCLUDED.created_at`
 const purgeSQL = `DELETE FROM idempotency.store_requests WHERE expires_at <= $1`
 
 func (k Key) valid() error {
-	if k.StoreID == uuid.Nil() || k.Method == "" || len(k.Method) > 255 || k.RequestID == uuid.Nil() {
+	if k.StoreID.IsZero() || k.Method == "" || len(k.Method) > 255 || k.RequestID == uuid.Nil() {
 		return fmt.Errorf("idempotency：鍵不完整：%+v", k)
 	}
 	return nil

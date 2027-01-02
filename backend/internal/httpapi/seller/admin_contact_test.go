@@ -5,7 +5,6 @@ import (
 	"errors"
 	"strings"
 	"testing"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -32,7 +31,7 @@ type contactModule struct {
 	err      error
 }
 
-func (m *contactModule) AdminRevealContact(_ context.Context, actor adminaudit.Actor, _ uuid.UUID, grounds reveal.ContactGrounds) (model.Store, error) {
+func (m *contactModule) AdminRevealContact(_ context.Context, actor adminaudit.Actor, _ ids.StoreID, grounds reveal.ContactGrounds) (model.Store, error) {
 	m.actors, m.revealed = append(m.actors, actor), append(m.revealed, grounds)
 	if m.err != nil {
 		return storeWithContact(), m.err

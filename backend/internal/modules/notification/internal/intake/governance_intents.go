@@ -106,11 +106,11 @@ func moderationReportReceivedIntent(e moderation.ReportReceived) (name string, p
 	}, nil
 }
 
-func reporterNotice(reportID uuid.UUID, buyerID ids.BuyerID, storeID uuid.UUID, buyerName, storeName string) (string, error) {
+func reporterNotice(reportID uuid.UUID, buyerID ids.BuyerID, storeID ids.StoreID, buyerName, storeName string) (string, error) {
 	switch {
-	case !buyerID.IsZero() && storeID == uuid.Nil():
+	case !buyerID.IsZero() && storeID.IsZero():
 		return buyerName, nil
-	case storeID != uuid.Nil() && buyerID.IsZero():
+	case !storeID.IsZero() && buyerID.IsZero():
 		return storeName, nil
 	}
 	return "", fmt.Errorf("moderation 檢舉 %s 的檢舉人要恰好有買家或店家一個（%s、%s）", reportID, buyerID, storeID)

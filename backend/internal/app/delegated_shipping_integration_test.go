@@ -91,7 +91,7 @@ func (s *delegatedShipping) paidOrder() string {
 	return a.OrderNo
 }
 
-func (s *delegatedShipping) session(storeID uuid.UUID, caps ...delegation.Capability) uuid.UUID {
+func (s *delegatedShipping) session(storeID ids.StoreID, caps ...delegation.Capability) uuid.UUID {
 	s.t.Helper()
 	_, err := s.delegation.GrantDelegationAuthorization(s.ctx, delegation.DelegationAuthorizationChange{
 		AdminID: s.admin, StoreID: storeID, Source: delegation.AuthorizationContract, SourceReference: "CT-2026-0001",

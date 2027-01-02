@@ -91,7 +91,7 @@ func (s *Service) holdIfMatched(ctx context.Context, postID uuid.UUID) error {
 	return s.deleteHold(ctx, postID, p.StoreID)
 }
 
-func (s *Service) deleteHold(ctx context.Context, postID uuid.UUID, storeID uuid.UUID) error {
+func (s *Service) deleteHold(ctx context.Context, postID uuid.UUID, storeID ids.StoreID) error {
 	released, err := s.q(ctx).DeleteMatchHold(ctx, postID)
 	if err != nil {
 		return fmt.Errorf("social：解除貼文 %s 的扣住：%w", postID, err)
@@ -118,7 +118,7 @@ func (s *Service) ReleaseHold(ctx context.Context, postID uuid.UUID, identity st
 	})
 }
 
-func (s *Service) ClearStoreHolds(ctx context.Context, storeID uuid.UUID) error {
+func (s *Service) ClearStoreHolds(ctx context.Context, storeID ids.StoreID) error {
 	postIDs, err := s.q(ctx).DeleteStoreMatchHolds(ctx, storeID)
 	if err != nil {
 		return fmt.Errorf("social：清除店家 %s 的扣住：%w", storeID, err)
@@ -133,7 +133,7 @@ func (s *Service) ClearStoreHolds(ctx context.Context, storeID uuid.UUID) error 
 }
 
 func (s *Service) ListScreenable(ctx context.Context, accountIDs []ids.AccountID, after uuid.UUID, limit int32) ([]uuid.UUID, error) {
-	var storeIDs []uuid.UUID
+	var storeIDs []ids.StoreID
 	for _, accountID := range accountIDs {
 		ids, err := s.d.StoreIDsByAccount(ctx, accountID)
 		if err != nil {
@@ -141,12 +141,12 @@ func (s *Service) ListScreenable(ctx context.Context, accountIDs []ids.AccountID
 		}
 		storeIDs = append(storeIDs, ids...)
 	}
-	slices.SortFunc(storeIDs, uuid.UUID.Compare)
+	slices.SortFunc(storeIDs, ids.StoreID.Compare)
 	storeIDs = slices.Compact(storeIDs)
 	if len(storeIDs) == 0 {
 		return nil, nil
 	}
-	ids, err := s.q(ctx).ListScreenablePosts(ctx, store.ListScreenablePostsParams{StoreIds: storeIDs, AfterID: after, PageSize: limit})
+	ids, err := s.q(ctx).ListScreenablePosts(ctx, store.ListScreenablePostsParams{StoreIds: ids.UUIDs(storeIDs), AfterID: after, PageSize: limit})
 	if err != nil {
 		return nil, fmt.Errorf("social：列出可比對的貼文：%w", err)
 	}

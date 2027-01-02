@@ -28,7 +28,7 @@ type Owner interface {
 }
 
 type Decisions interface {
-	LockRepostParties(context.Context, uuid.UUID, contentmatch.Candidate) (bool, error)
+	LockRepostParties(context.Context, ids.StoreID, contentmatch.Candidate) (bool, error)
 	AssessRepostInTx(context.Context, sanction.AssessRepostInput) (sanction.AssessRepostResult, error)
 	DisabledSamples(context.Context, uuid.UUID) ([]uuid.UUID, error)
 	ReassessContent(context.Context, contentkind.ContentRef, uuid.UUID) error

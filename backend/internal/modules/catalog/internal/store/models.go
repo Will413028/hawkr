@@ -18,7 +18,7 @@ type BuyerPubBlockedBuyer struct {
 
 type BuyerPubBlockedStore struct {
 	BlockerBuyerID ids.BuyerID
-	StoreID        uuid.UUID
+	StoreID        ids.StoreID
 }
 
 type BuyerPubClosedBuyer struct {
@@ -52,7 +52,7 @@ type CatalogEvidenceSnapshot struct {
 	ContentKind    string
 	ContentID      uuid.UUID
 	ProductID      uuid.UUID
-	StoreID        uuid.UUID
+	StoreID        ids.StoreID
 	CapturedAt     time.Time
 	ContentVersion int64
 	Content        []byte
@@ -67,7 +67,7 @@ type CatalogMatchHold struct {
 
 type CatalogProduct struct {
 	ID                uuid.UUID
-	StoreID           uuid.UUID
+	StoreID           ids.StoreID
 	CategoryID        uuid.UUID
 	Title             string
 	Description       []byte
@@ -99,7 +99,7 @@ type CatalogProductCollection struct {
 	Currency    *string
 	Hashtags    []string
 	HashtagAll  bool
-	StoreIds    []uuid.UUID
+	StoreIds    []ids.StoreID
 	OnSale      bool
 	Sort        *string
 	Version     int64
@@ -157,7 +157,7 @@ type CatalogProductSku struct {
 }
 
 type CatalogProductView struct {
-	StoreID   uuid.UUID
+	StoreID   ids.StoreID
 	ViewDay   time.Time
 	ProductID uuid.UUID
 	ViewerKey []byte
@@ -195,7 +195,7 @@ type CatalogStockOperation struct {
 	ID                uuid.UUID
 	IdempotencyKey    *string
 	Kind              string
-	StoreID           *uuid.UUID
+	StoreID           *ids.StoreID
 	DeductOperationID *uuid.UUID
 	CreatedAt         time.Time
 }
@@ -204,16 +204,16 @@ type SellerPubBankAccountHit struct {
 	SourceID   uuid.UUID
 	AccountID  ids.AccountID
 	FirstHitAt time.Time
-	StoreID    uuid.UUID
+	StoreID    ids.StoreID
 	Restricted bool
 }
 
 type SellerPubExposableStore struct {
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 }
 
 type SellerPubRetiredStore struct {
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 }
 
 type SellerPubReviewItem struct {
@@ -229,14 +229,14 @@ type SellerPubReviewItem struct {
 	RequestID        *uuid.UUID
 	KycApplicationID *uuid.UUID
 	MatchReviewID    *uuid.UUID
-	StoreID          *uuid.UUID
+	StoreID          *ids.StoreID
 	StoreName        *string
 	StartAt          time.Time
 	DueAt            time.Time
 }
 
 type SellerPubStoreStanding struct {
-	StoreID     uuid.UUID
+	StoreID     ids.StoreID
 	AccountID   ids.AccountID
 	StoreName   *string
 	Closed      bool

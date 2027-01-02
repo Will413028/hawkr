@@ -58,13 +58,19 @@ func TestInvalidIDsRejectedBeforeDatabaseAccess(t *testing.T) {
 				_, err := module.CheckFavorite(ctx, ids.From[ids.BuyerID](invalidID), validUUID)
 				return err
 			},
-			"unfollow buyer":    func() error { return module.Unfollow(ctx, ids.From[ids.BuyerID](invalidID), idfixture.Store(1)) },
-			"unfollow store":    func() error { return module.Unfollow(ctx, idfixture.Buyer(1), invalidID) },
-			"check follow":      func() error { _, err := module.CheckFollow(ctx, idfixture.Buyer(1), invalidID); return err },
-			"clear visits":      func() error { return module.ClearVisits(ctx, ids.From[ids.BuyerID](invalidID)) },
-			"subscriber counts": func() error { _, err := module.SubscriberCounts(ctx, []uuid.UUID{invalidID}); return err },
+			"unfollow buyer": func() error { return module.Unfollow(ctx, ids.From[ids.BuyerID](invalidID), idfixture.Store(1)) },
+			"unfollow store": func() error { return module.Unfollow(ctx, idfixture.Buyer(1), ids.From[ids.StoreID](invalidID)) },
+			"check follow": func() error {
+				_, err := module.CheckFollow(ctx, idfixture.Buyer(1), ids.From[ids.StoreID](invalidID))
+				return err
+			},
+			"clear visits": func() error { return module.ClearVisits(ctx, ids.From[ids.BuyerID](invalidID)) },
+			"subscriber counts": func() error {
+				_, err := module.SubscriberCounts(ctx, []ids.StoreID{ids.From[ids.StoreID](invalidID)})
+				return err
+			},
 			"subscriber stats": func() error {
-				_, err := module.SubscriberStats(ctx, invalidID, []TimeWindow{{Start: time.Unix(1, 0), End: time.Unix(2, 0)}})
+				_, err := module.SubscriberStats(ctx, ids.From[ids.StoreID](invalidID), []TimeWindow{{Start: time.Unix(1, 0), End: time.Unix(2, 0)}})
 				return err
 			},
 			"entitlement":       func() error { _, err := module.Entitlement(ctx, ids.From[ids.BuyerID](invalidID)); return err },
@@ -101,16 +107,25 @@ func TestSubscriberStatsRejectsBadWindowsBeforeDatabaseAccess(t *testing.T) {
 func TestBatchBoundariesRejectedBeforeDatabaseAccess(t *testing.T) {
 	module := unbackedModule()
 	ctx := context.Background()
-	oversized := make([]uuid.UUID, MaxBatchSize+1)
+	oversized := make([]ids.StoreID, MaxBatchSize+1)
 	for index := range oversized {
 		oversized[index] = idfixture.Store(int64(index + 1))
 	}
-	for _, batch := range [][]uuid.UUID{{idfixture.Store(1), uuid.Nil()}, oversized} {
+	for _, batch := range [][]ids.StoreID{{idfixture.Store(1), ids.StoreID{}}, oversized} {
 		checks := map[string]func() error{
-			"display":    func() error { _, err := module.BatchDisplay(ctx, ids.FromSlice[ids.BuyerID](batch)); return err },
-			"meta":       func() error { _, err := module.BatchMeta(ctx, ids.FromSlice[ids.BuyerID](batch)); return err },
-			"principals": func() error { _, err := module.ResolvePrincipals(ctx, ids.FromSlice[ids.BuyerID](batch)); return err },
-			"counts":     func() error { _, err := module.SubscriberCounts(ctx, batch); return err },
+			"display": func() error {
+				_, err := module.BatchDisplay(ctx, ids.FromSlice[ids.BuyerID](ids.UUIDs(batch)))
+				return err
+			},
+			"meta": func() error {
+				_, err := module.BatchMeta(ctx, ids.FromSlice[ids.BuyerID](ids.UUIDs(batch)))
+				return err
+			},
+			"principals": func() error {
+				_, err := module.ResolvePrincipals(ctx, ids.FromSlice[ids.BuyerID](ids.UUIDs(batch)))
+				return err
+			},
+			"counts": func() error { _, err := module.SubscriberCounts(ctx, batch); return err },
 		}
 		for name, check := range checks {
 			t.Run(name, func(t *testing.T) {

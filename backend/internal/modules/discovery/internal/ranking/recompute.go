@@ -7,11 +7,11 @@ import (
 	"slices"
 	"time"
 	"unicode/utf8"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/discovery/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/discovery/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type Result struct {
@@ -33,28 +33,28 @@ func (s *Service) Recompute(ctx context.Context) (Result, error) {
 	if err != nil {
 		return Result{}, s.fail(ctx, started, "seller", err)
 	}
-	ids := make([]uuid.UUID, 0, len(publishedAt))
+	storeIDs := make([]ids.StoreID, 0, len(publishedAt))
 	for id := range publishedAt {
-		ids = append(ids, id)
+		storeIDs = append(storeIDs, id)
 	}
-	slices.SortFunc(ids, uuid.UUID.Compare)
+	slices.SortFunc(storeIDs, ids.StoreID.Compare)
 
 	orderStats, err := s.d.Orders.StoreOrderStats(ctx, model.StatsWindowDays)
 	if err != nil {
 		return Result{}, s.fail(ctx, started, "order", err)
 	}
-	statsByStore := make(map[uuid.UUID]model.OrderStats, len(orderStats))
+	statsByStore := make(map[ids.StoreID]model.OrderStats, len(orderStats))
 	for _, o := range orderStats {
 		statsByStore[o.StoreID] = o
 	}
 
-	ratings, err := s.ratings(ctx, ids)
+	ratings, err := s.ratings(ctx, storeIDs)
 	if err != nil {
 		return Result{}, s.fail(ctx, started, "review", err)
 	}
 
-	inputs := make([]model.Input, len(ids))
-	for i, id := range ids {
+	inputs := make([]model.Input, len(storeIDs))
+	for i, id := range storeIDs {
 		o := statsByStore[id]
 		inputs[i] = model.Input{
 			StoreID: id, PublishedAt: publishedAt[id],
@@ -100,16 +100,16 @@ func truncate(text string, n int) string {
 	return string([]rune(text)[:n-1]) + "…"
 }
 
-func (s *Service) exposable(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]time.Time, error) {
-	ids = slices.Clone(ids)
-	slices.SortFunc(ids, uuid.UUID.Compare)
-	ids = slices.Compact(ids)
-	asked := make(map[uuid.UUID]bool, len(ids))
-	for _, id := range ids {
+func (s *Service) exposable(ctx context.Context, idList []ids.StoreID) (map[ids.StoreID]time.Time, error) {
+	idList = slices.Clone(idList)
+	slices.SortFunc(idList, ids.StoreID.Compare)
+	idList = slices.Compact(idList)
+	asked := make(map[ids.StoreID]bool, len(idList))
+	for _, id := range idList {
 		asked[id] = true
 	}
-	out := make(map[uuid.UUID]time.Time, len(ids))
-	for batch := range slices.Chunk(ids, seller.MaxBatchSize) {
+	out := make(map[ids.StoreID]time.Time, len(idList))
+	for batch := range slices.Chunk(idList, seller.MaxBatchSize) {
 		got, err := s.d.Stores.ExposableStores(ctx, batch)
 		if err != nil {
 			return nil, err
@@ -124,13 +124,13 @@ func (s *Service) exposable(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID
 	return out, nil
 }
 
-func (s *Service) ratings(ctx context.Context, ids []uuid.UUID) ([]model.RatingStats, error) {
-	out := make([]model.RatingStats, len(ids))
-	position := make(map[uuid.UUID]int, len(ids))
-	for i, id := range ids {
+func (s *Service) ratings(ctx context.Context, storeIDs []ids.StoreID) ([]model.RatingStats, error) {
+	out := make([]model.RatingStats, len(storeIDs))
+	position := make(map[ids.StoreID]int, len(storeIDs))
+	for i, id := range storeIDs {
 		position[id] = i
 	}
-	for batch := range slices.Chunk(ids, MaxRatingBatch) {
+	for batch := range slices.Chunk(storeIDs, MaxRatingBatch) {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
@@ -138,7 +138,7 @@ func (s *Service) ratings(ctx context.Context, ids []uuid.UUID) ([]model.RatingS
 		if err != nil {
 			return nil, err
 		}
-		inBatch := make(map[uuid.UUID]bool, len(batch))
+		inBatch := make(map[ids.StoreID]bool, len(batch))
 		for _, id := range batch {
 			inBatch[id] = true
 		}
@@ -153,20 +153,20 @@ func (s *Service) ratings(ctx context.Context, ids []uuid.UUID) ([]model.RatingS
 }
 
 type scoreJSON struct {
-	StoreID               uuid.UUID `json:"store_id"`
-	Score                 float64   `json:"score"`
-	Demand                float64   `json:"demand"`
-	Quality               float64   `json:"quality"`
-	ReliabilityPenalty    float64   `json:"reliability_penalty"`
-	Newness               float64   `json:"newness"`
-	DistinctBuyers        int64     `json:"distinct_buyers"`
-	QualifyingOrders      int64     `json:"qualifying_orders"`
-	SellerCancelledOrders int64     `json:"seller_cancelled_orders"`
-	RatingCount           int64     `json:"rating_count"`
-	RatingAverage         *float64  `json:"rating_average"`
-	PublishedAt           time.Time `json:"published_at"`
-	FormulaVersion        int       `json:"formula_version"`
-	ComputedAt            time.Time `json:"computed_at"`
+	StoreID               ids.StoreID `json:"store_id"`
+	Score                 float64     `json:"score"`
+	Demand                float64     `json:"demand"`
+	Quality               float64     `json:"quality"`
+	ReliabilityPenalty    float64     `json:"reliability_penalty"`
+	Newness               float64     `json:"newness"`
+	DistinctBuyers        int64       `json:"distinct_buyers"`
+	QualifyingOrders      int64       `json:"qualifying_orders"`
+	SellerCancelledOrders int64       `json:"seller_cancelled_orders"`
+	RatingCount           int64       `json:"rating_count"`
+	RatingAverage         *float64    `json:"rating_average"`
+	PublishedAt           time.Time   `json:"published_at"`
+	FormulaVersion        int         `json:"formula_version"`
+	ComputedAt            time.Time   `json:"computed_at"`
 }
 
 func (s *Service) replace(ctx context.Context, scores []model.Score, started time.Time) (bool, error) {

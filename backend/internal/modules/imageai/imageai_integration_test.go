@@ -9,7 +9,6 @@ import (
 	"sync"
 	"testing"
 	"time"
-	"uuid"
 
 	"github.com/jackc/pgx/v5/pgconn"
 
@@ -17,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/llm"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
@@ -44,7 +44,7 @@ func exec(t *testing.T, d *db.DB, sql string, args ...any) {
 	}
 }
 
-func used(t *testing.T, d *db.DB, storeID uuid.UUID) int {
+func used(t *testing.T, d *db.DB, storeID ids.StoreID) int {
 	t.Helper()
 	var n int
 	err := d.Pool().QueryRow(context.Background(), `SELECT COALESCE(SUM(used), 0) FROM imageai.usage WHERE store_id = $1`, storeID).Scan(&n)
@@ -54,7 +54,7 @@ func used(t *testing.T, d *db.DB, storeID uuid.UUID) int {
 	return n
 }
 
-func setLimit(t *testing.T, d *db.DB, storeID uuid.UUID, limit int) {
+func setLimit(t *testing.T, d *db.DB, storeID ids.StoreID, limit int) {
 	t.Helper()
 	exec(t, d, `INSERT INTO imageai.quotas (store_id, weekly_limit, created_at, updated_at) VALUES ($1, $2, now(), now())`, storeID, limit)
 }
@@ -165,7 +165,7 @@ func TestStoreRetiredDeletesThatStoresQuotaAndUsageOnly(t *testing.T) {
 	ctx := context.Background()
 	bus := events.NewBus()
 	events.Subscribe(bus, m.OnStoreRetired)
-	for _, id := range []uuid.UUID{idfixture.Store(20), idfixture.Store(21)} {
+	for _, id := range []ids.StoreID{idfixture.Store(20), idfixture.Store(21)} {
 		setLimit(t, d, id, 5)
 		if _, err := m.ConsumeQuota(ctx, id); err != nil {
 			t.Fatal(err)
@@ -181,7 +181,7 @@ func TestStoreRetiredDeletesThatStoresQuotaAndUsageOnly(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	count := func(table string, id uuid.UUID) (n int) {
+	count := func(table string, id ids.StoreID) (n int) {
 		if err := d.Pool().QueryRow(ctx, `SELECT count(*) FROM imageai.`+table+` WHERE store_id = $1`, id).Scan(&n); err != nil {
 			t.Fatal(err)
 		}
@@ -319,7 +319,7 @@ func TestConsumeCountsAgainstANewerExistingPeriodWithoutMovingItBackwards(t *tes
 
 type stubGuard struct{ err error }
 
-func (g stubGuard) LockNotRetired(context.Context, uuid.UUID) error { return g.err }
+func (g stubGuard) LockNotRetired(context.Context, ids.StoreID) error { return g.err }
 
 func setupTransform(t *testing.T, guardErr error, gen *llm.FakeImage) (*db.DB, *imageai.Module) {
 	t.Helper()
@@ -328,7 +328,7 @@ func setupTransform(t *testing.T, guardErr error, gen *llm.FakeImage) (*db.DB, *
 	return d, imageai.NewForTest(imageai.Ports{Log: slog.New(slog.DiscardHandler), DB: d, Now: func() time.Time { return wednesday }, Seller: stubGuard{err: guardErr}, Images: llm.NewFakeImageModel(gen)})
 }
 
-func pngInput(storeID uuid.UUID) imageai.TransformInput {
+func pngInput(storeID ids.StoreID) imageai.TransformInput {
 	return imageai.TransformInput{StoreID: storeID, Image: append([]byte("\x89PNG\r\n\x1a\n"), make([]byte, 32)...), MimeType: "image/png", Prompt: "白底"}
 }
 

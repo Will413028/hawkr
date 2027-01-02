@@ -5,7 +5,6 @@ import (
 	"math"
 	"sort"
 	"time"
-	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -22,8 +21,8 @@ import (
 )
 
 type merchantCursor struct {
-	Spent   int64     `json:"spent"`
-	StoreID uuid.UUID `json:"store_id"`
+	Spent   int64       `json:"spent"`
+	StoreID ids.StoreID `json:"store_id"`
 }
 
 type spendingCursor struct {
@@ -53,16 +52,16 @@ func (h *App) ListMemberCards(ctx context.Context, req *connect.Request[pb.ListM
 	if err != nil {
 		return nil, err
 	}
-	if after != nil && (after.StoreID == uuid.Nil() || after.Spent < 0) {
+	if after != nil && (after.StoreID.IsZero() || after.Spent < 0) {
 		return nil, rpc.DeveloperError(connect.CodeInvalidArgument, "page_token is not valid")
 	}
 	rows, err := h.ports.Orders.MerchantSummary(ctx, buyerID)
 	if err != nil {
 		return nil, apperr.ForUser(apperr.KindUnavailable, text.BuyerSpendingSummaryUnavailable(uitext.LocaleFrom(ctx)))
 	}
-	seen := map[uuid.UUID]bool{}
+	seen := map[ids.StoreID]bool{}
 	for _, row := range rows {
-		if row.StoreID == uuid.Nil() || row.Spent < 0 || row.Refunded < 0 || row.Refunded > row.Spent || seen[row.StoreID] {
+		if row.StoreID.IsZero() || row.Spent < 0 || row.Refunded < 0 || row.Refunded > row.Spent || seen[row.StoreID] {
 			return nil, apperr.DeveloperOnly(apperr.KindUnavailable, "the spending summary is malformed")
 		}
 		seen[row.StoreID] = true
@@ -83,7 +82,7 @@ func (h *App) ListMemberCards(ctx context.Context, req *connect.Request[pb.ListM
 	if hasNext {
 		rows = rows[:pageSize]
 	}
-	storeIDs := make([]uuid.UUID, len(rows))
+	storeIDs := make([]ids.StoreID, len(rows))
 	for i, row := range rows {
 		storeIDs[i] = row.StoreID
 	}
@@ -114,7 +113,7 @@ func (h *App) ListMemberCards(ctx context.Context, req *connect.Request[pb.ListM
 	return connect.NewResponse(out), nil
 }
 
-func (h *App) storeCurrency(ctx context.Context, storeID uuid.UUID) (string, error) {
+func (h *App) storeCurrency(ctx context.Context, storeID ids.StoreID) (string, error) {
 	currency, err := h.ports.Stores.StoreCurrency(ctx, storeID)
 	if err != nil {
 		return "", currencyUnavailable(ctx, err)
@@ -126,7 +125,7 @@ func currencyUnavailable(ctx context.Context, err error) error {
 	return apperr.WithCause(apperr.ForUser(apperr.KindUnavailable, text.BuyerStoreCurrencyUnavailable(uitext.LocaleFrom(ctx))), err)
 }
 
-func (h *App) spendingCurrency(ctx context.Context, storeID uuid.UUID, empty bool) (string, error) {
+func (h *App) spendingCurrency(ctx context.Context, storeID ids.StoreID, empty bool) (string, error) {
 	currency, err := h.ports.Stores.StoreCurrency(ctx, storeID)
 	if empty && apperr.KindOf(err) == apperr.KindNotFound {
 		currency, _ = money.CurrencyForRegion(money.DefaultBuyerRegion)
@@ -145,7 +144,7 @@ func recordLess(a, b SpendingRecord) bool {
 	return a.OrderNo > b.OrderNo
 }
 
-func (h *App) allSpendingRecords(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID) ([]SpendingRecord, error) {
+func (h *App) allSpendingRecords(ctx context.Context, buyerID ids.BuyerID, storeID ids.StoreID) ([]SpendingRecord, error) {
 	const batchSize = 100
 	var rows []SpendingRecord
 	var after *SpendingPosition
@@ -184,7 +183,7 @@ func (h *App) ListSpendingRecords(ctx context.Context, req *connect.Request[pb.L
 	if err != nil {
 		return nil, err
 	}
-	storeID, err := rpc.ParseID("store_id", req.Msg.GetStoreId())
+	storeID, err := rpc.ParseEntityID[ids.StoreID]("store_id", req.Msg.GetStoreId())
 	if err != nil {
 		return nil, err
 	}

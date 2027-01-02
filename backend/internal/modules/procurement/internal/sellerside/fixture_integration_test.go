@@ -62,7 +62,7 @@ func (f *fakeStores) set(suspended, retired bool) {
 	f.suspended, f.retired = suspended, retired
 }
 
-func (f *fakeStores) RequireNotRetired(_ context.Context, _ uuid.UUID) error {
+func (f *fakeStores) RequireNotRetired(_ context.Context, _ ids.StoreID) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.retired {
@@ -71,7 +71,7 @@ func (f *fakeStores) RequireNotRetired(_ context.Context, _ uuid.UUID) error {
 	return nil
 }
 
-func (f *fakeStores) Store(_ context.Context, id uuid.UUID) (seller.Store, error) {
+func (f *fakeStores) Store(_ context.Context, id ids.StoreID) (seller.Store, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	st := seller.Store{StoreID: id, Status: seller.Active, Conditions: seller.Conditions{Derived: true, Active: true, NotClosing: true}}
@@ -81,7 +81,9 @@ func (f *fakeStores) Store(_ context.Context, id uuid.UUID) (seller.Store, error
 	return st, nil
 }
 
-func (f *fakeStores) StoreCurrency(_ context.Context, _ uuid.UUID) (string, error) { return "TWD", nil }
+func (f *fakeStores) StoreCurrency(_ context.Context, _ ids.StoreID) (string, error) {
+	return "TWD", nil
+}
 
 type fixture struct {
 	exactMatch  bool
@@ -170,7 +172,7 @@ func (f *fixture) publish() (uuid.UUID, string) {
 	set := uuid.NewV7()
 	must(f.t, q.InsertCandidateSet(ctx, store.InsertCandidateSetParams{ID: set, RequestID: f.request, RequestRevisionID: f.revision, BuyerID: f.buyer.UUID(), Now: f.now}))
 	var cands []uuid.UUID
-	for i, s := range []uuid.UUID{invitedStore, otherInvitedStore} {
+	for i, s := range []ids.StoreID{invitedStore, otherInvitedStore} {
 		cand := uuid.NewV7()
 		cands = append(cands, cand)
 		must(f.t, q.InsertCandidate(ctx, store.InsertCandidateParams{ID: cand, CandidateSetID: set, StoreID: s, SourceID: "p", Rank: int32(i), Now: f.now}))
@@ -223,14 +225,14 @@ func (f *fixture) validQuote() model.QuoteInput {
 	}
 }
 
-func (f *fixture) submitIn(store uuid.UUID, cid uuid.UUID, expectedResponse string, q model.QuoteInput) sellerside.SubmitInput {
+func (f *fixture) submitIn(store ids.StoreID, cid uuid.UUID, expectedResponse string, q model.QuoteInput) sellerside.SubmitInput {
 	return sellerside.SubmitInput{
 		StoreID: store, PublicationID: f.publication, ClientRequestID: cid, ExpectedPublicationVersion: "1", ExpectedSellerFacingHash: f.hash,
 		ExpectedResponseVersion: expectedResponse, Quote: q,
 	}
 }
 
-func (f *fixture) submit(store uuid.UUID, expectedResponse string, q model.QuoteInput) model.SellerResponseVersion {
+func (f *fixture) submit(store ids.StoreID, expectedResponse string, q model.QuoteInput) model.SellerResponseVersion {
 	f.t.Helper()
 	v, err := f.service().Submit(context.Background(), f.submitIn(store, uuid.NewV7(), expectedResponse, q))
 	must(f.t, err)
@@ -272,13 +274,13 @@ func wantClosed(t *testing.T, err error, want apperr.Reason) {
 
 type allStores struct{}
 
-func (allStores) StoreIDsBlockingBuyer(context.Context, ids.BuyerID, []uuid.UUID) (map[uuid.UUID]struct{}, error) {
-	return map[uuid.UUID]struct{}{}, nil
+func (allStores) StoreIDsBlockingBuyer(context.Context, ids.BuyerID, []ids.StoreID) (map[ids.StoreID]struct{}, error) {
+	return map[ids.StoreID]struct{}{}, nil
 }
 
-func (allStores) OpenStoreIDs(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]struct{}, error) {
-	out := make(map[uuid.UUID]struct{}, len(ids))
-	for _, id := range ids {
+func (allStores) OpenStoreIDs(_ context.Context, storeIDs []ids.StoreID) (map[ids.StoreID]struct{}, error) {
+	out := make(map[ids.StoreID]struct{}, len(storeIDs))
+	for _, id := range storeIDs {
 		out[id] = struct{}{}
 	}
 	return out, nil
@@ -288,12 +290,12 @@ type acceptParties struct{}
 
 func (acceptParties) RequireActive(context.Context, ids.BuyerID) error { return nil }
 
-func (acceptParties) RequireOpen(context.Context, []uuid.UUID) error { return nil }
+func (acceptParties) RequireOpen(context.Context, []ids.StoreID) error { return nil }
 
 func (acceptParties) LockActive(context.Context, ids.BuyerID) error { return nil }
 
 func (acceptParties) RequireUnrestricted(context.Context, ids.BuyerID) error { return nil }
-func (acceptParties) LockOpen(context.Context, []uuid.UUID) error            { return nil }
+func (acceptParties) LockOpen(context.Context, []ids.StoreID) error          { return nil }
 
 type acceptOrders struct{}
 

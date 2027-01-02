@@ -197,7 +197,7 @@ type GetUploadViewRow struct {
 	TokenHash           []byte
 	UploaderAccountID   *ids.AccountID
 	UploaderAdminID     *uuid.UUID
-	DelegatedStoreID    *uuid.UUID
+	DelegatedStoreID    *ids.StoreID
 	Visibility          string
 	DeclaredSize        int64
 	DeclaredContentType *string

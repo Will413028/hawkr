@@ -44,7 +44,7 @@ func (j *judgement) refuse(acceptability string, err error) {
 }
 
 type judgeFacts interface {
-	parties(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID) error
+	parties(ctx context.Context, buyerID ids.BuyerID, storeID ids.StoreID) error
 	response(ctx context.Context, q *store.Queries, seen store.ProcurementSellerResponse) (store.ProcurementSellerResponse, error)
 	currentRevision(ctx context.Context, q *store.Queries, buyerID ids.BuyerID, requestID uuid.UUID) (*store.ProcurementRequestRevision, error)
 	conversation(ctx context.Context, q *store.Queries, buyerID ids.BuyerID, requestID uuid.UUID) error
@@ -52,7 +52,7 @@ type judgeFacts interface {
 
 type lockedFacts struct{ s Service }
 
-func (f lockedFacts) parties(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID) error {
+func (f lockedFacts) parties(ctx context.Context, buyerID ids.BuyerID, storeID ids.StoreID) error {
 	return judgeParties(ctx, buyerID, storeID, f.s.Buyers.LockActive, f.s.Stores.LockOpen)
 }
 
@@ -74,7 +74,7 @@ func (lockedFacts) conversation(ctx context.Context, q *store.Queries, _ ids.Buy
 
 type readFacts struct{ s Service }
 
-func (f readFacts) parties(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID) error {
+func (f readFacts) parties(ctx context.Context, buyerID ids.BuyerID, storeID ids.StoreID) error {
 	return judgeParties(ctx, buyerID, storeID, f.s.Buyers.RequireActive, f.s.Stores.RequireOpen)
 }
 

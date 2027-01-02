@@ -31,7 +31,7 @@ DELETE FROM crm.customers WHERE store_id = $1 AND buyer_id = ANY($2::uuid[])
 `
 
 type DeleteStoreCustomersParams struct {
-	StoreID  uuid.UUID
+	StoreID  ids.StoreID
 	BuyerIds []uuid.UUID
 }
 
@@ -108,15 +108,15 @@ type LockCustomersByBuyerParams struct {
 	MaxRows int32
 }
 
-func (q *Queries) LockCustomersByBuyer(ctx context.Context, arg LockCustomersByBuyerParams) ([]uuid.UUID, error) {
+func (q *Queries) LockCustomersByBuyer(ctx context.Context, arg LockCustomersByBuyerParams) ([]ids.StoreID, error) {
 	rows, err := q.db.Query(ctx, lockCustomersByBuyer, arg.BuyerID, arg.AfterID, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.StoreID{}
 	for rows.Next() {
-		var store_id uuid.UUID
+		var store_id ids.StoreID
 		if err := rows.Scan(&store_id); err != nil {
 			return nil, err
 		}
@@ -137,7 +137,7 @@ FOR UPDATE
 `
 
 type LockCustomersByStoreParams struct {
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 	AfterID uuid.UUID
 	MaxRows int32
 }
@@ -172,7 +172,7 @@ FOR UPDATE
 `
 
 type LockUnusedTagsByStoreParams struct {
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 	MaxRows int32
 }
 

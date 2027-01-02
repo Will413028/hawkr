@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"time"
-	"uuid"
 
 	"github.com/riverqueue/river"
 
@@ -42,13 +41,13 @@ func (SweepArgs) InsertOpts() river.InsertOpts {
 
 type blockedStore struct {
 	buyerID ids.BuyerID
-	storeID uuid.UUID
+	storeID ids.StoreID
 }
 
 var clearHolds = retention.Policy[blockedStore]{
 	Job:    "seller.clear_buyer_blocks",
 	Buyers: func(b blockedStore) []ids.BuyerID { return retention.Self(b.buyerID) },
-	Stores: func(b blockedStore) []uuid.UUID { return retention.Self(b.storeID) },
+	Stores: func(b blockedStore) []ids.StoreID { return retention.Self(b.storeID) },
 }
 
 func (s *Service) EnqueueClear(ctx context.Context, buyerID ids.BuyerID) error {
@@ -80,11 +79,11 @@ func (s *Service) Clear(ctx context.Context, buyerID ids.BuyerID) error {
 		if err != nil || len(free) == 0 {
 			return err
 		}
-		releasable := make([]uuid.UUID, len(free))
+		releasable := make([]ids.StoreID, len(free))
 		for i, row := range free {
 			releasable[i] = row.storeID
 		}
-		return q.DeleteStoreBlocksOfStores(ctx, store.DeleteStoreBlocksOfStoresParams{BuyerID: buyerID, StoreIds: releasable})
+		return q.DeleteStoreBlocksOfStores(ctx, store.DeleteStoreBlocksOfStoresParams{BuyerID: buyerID, StoreIds: ids.UUIDs(releasable)})
 	})
 }
 

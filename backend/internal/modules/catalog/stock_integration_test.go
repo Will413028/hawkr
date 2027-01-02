@@ -27,9 +27,9 @@ type fixture struct {
 	ct             context.Context
 	rn             *restockRecorder
 	products       *productFixture
-	storeID        uuid.UUID
+	storeID        ids.StoreID
 	accountID      ids.AccountID
-	otherStoreID   uuid.UUID
+	otherStoreID   ids.StoreID
 	otherAccountID ids.AccountID
 }
 

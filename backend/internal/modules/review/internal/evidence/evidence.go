@@ -80,7 +80,7 @@ type Excerpt struct {
 	SnapshotID uuid.UUID
 	Kind       contentkind.Kind
 	ContentID  uuid.UUID
-	StoreID    uuid.UUID
+	StoreID    ids.StoreID
 	Excerpt    string
 	ImageCount int32
 	AuthoredAt time.Time
@@ -90,7 +90,7 @@ type Snapshot struct {
 	ID         uuid.UUID
 	Kind       contentkind.Kind
 	ContentID  uuid.UUID
-	StoreID    uuid.UUID
+	StoreID    ids.StoreID
 	AuthorKind string
 	AuthorID   uuid.UUID
 	CapturedAt time.Time
@@ -213,7 +213,7 @@ func (s *Service) freezeLocked(ctx context.Context, in FreezeInput, ref Ref) (Sn
 		return Snapshot{}, false, ErrEvidenceTargetNotFound
 	}
 	content := Content{Body: *r.ReplyContent, AuthoredAt: r.RepliedAt.UTC(), ProductID: r.ProductID, ReviewerID: r.BuyerID}
-	contentHash, err := hashContent(ref.Kind, content, r.StoreID, storeAuthor, r.StoreID, nil)
+	contentHash, err := hashContent(ref.Kind, content, r.StoreID, storeAuthor, r.StoreID.UUID(), nil)
 	if err != nil {
 		return Snapshot{}, false, fmt.Errorf("review: encode evidence snapshot: %w", err)
 	}
@@ -231,7 +231,7 @@ func (s *Service) freezeLocked(ctx context.Context, in FreezeInput, ref Ref) (Sn
 	id := s.newID()
 	inserted, err := q.InsertEvidenceSnapshot(ctx, store.InsertEvidenceSnapshotParams{
 		ID: id, CaptureID: in.CaptureID, ContentKind: string(ref.Kind), ContentID: ref.ID,
-		StoreID: r.StoreID, AuthorKind: storeAuthor, AuthorID: r.StoreID,
+		StoreID: r.StoreID, AuthorKind: storeAuthor, AuthorID: r.StoreID.UUID(),
 		CapturedAt: in.CapturedAt.UTC(), Content: encoded, ContentSha256: contentHash[:], CreatedAt: s.now().UTC(),
 	})
 	if err != nil {
@@ -244,7 +244,7 @@ func (s *Service) freezeLocked(ctx context.Context, in FreezeInput, ref Ref) (Sn
 		}
 		return s.reuseSnapshot(ctx, existing, in.CapturedAt)
 	}
-	return Snapshot{ID: id, Kind: ref.Kind, ContentID: ref.ID, StoreID: r.StoreID, AuthorKind: storeAuthor, AuthorID: r.StoreID, CapturedAt: in.CapturedAt.UTC(), Content: content}, true, nil
+	return Snapshot{ID: id, Kind: ref.Kind, ContentID: ref.ID, StoreID: r.StoreID, AuthorKind: storeAuthor, AuthorID: r.StoreID.UUID(), CapturedAt: in.CapturedAt.UTC(), Content: content}, true, nil
 }
 
 func (s *Service) freezeReview(ctx context.Context, in FreezeInput, ref Ref) (Snapshot, bool, error) {
@@ -315,11 +315,11 @@ func (s *Service) freezeReview(ctx context.Context, in FreezeInput, ref Ref) (Sn
 	return Snapshot{ID: rowID, Kind: ref.Kind, ContentID: ref.ID, StoreID: r.StoreID, AuthorKind: "BUYER", AuthorID: r.BuyerID.UUID(), CapturedAt: in.CapturedAt.UTC(), Content: content}, true, nil
 }
 
-func hashContent(kind contentkind.Kind, content Content, storeID uuid.UUID, authorKind string, authorID uuid.UUID, imageIDs []uuid.UUID) ([32]byte, error) {
+func hashContent(kind contentkind.Kind, content Content, storeID ids.StoreID, authorKind string, authorID uuid.UUID, imageIDs []uuid.UUID) ([32]byte, error) {
 	encoded, err := json.Marshal(struct {
 		Kind       contentkind.Kind `json:"kind"`
 		Content    Content          `json:"content"`
-		StoreID    uuid.UUID        `json:"store_id"`
+		StoreID    ids.StoreID      `json:"store_id"`
 		AuthorKind string           `json:"author_kind"`
 		AuthorID   uuid.UUID        `json:"author_id"`
 		ImageIDs   []uuid.UUID      `json:"image_ids"`
@@ -342,11 +342,11 @@ func (s *Service) HoldEvidenceSnapshot(ctx context.Context, id uuid.UUID, holder
 	return s.holds.Place(ctx, id, preservation.Holder{Kind: preservation.HolderKind(holderKind), ID: holderID})
 }
 
-func (s *Service) Excerpts(ctx context.Context, ids []uuid.UUID, excerptRunes int32) ([]Excerpt, error) {
-	if len(ids) == 0 {
+func (s *Service) Excerpts(ctx context.Context, idList []uuid.UUID, excerptRunes int32) ([]Excerpt, error) {
+	if len(idList) == 0 {
 		return nil, nil
 	}
-	rows, err := s.q(ctx).ListEvidenceExcerptsByIDs(ctx, store.ListEvidenceExcerptsByIDsParams{Ids: ids, ExcerptRunes: excerptRunes})
+	rows, err := s.q(ctx).ListEvidenceExcerptsByIDs(ctx, store.ListEvidenceExcerptsByIDsParams{Ids: idList, ExcerptRunes: excerptRunes})
 	if err != nil {
 		return nil, err
 	}
@@ -359,16 +359,16 @@ func (s *Service) Excerpts(ctx context.Context, ids []uuid.UUID, excerptRunes in
 				return nil, fmt.Errorf("review：解析證據 authored_at：%w", err)
 			}
 		}
-		out = append(out, Excerpt{SnapshotID: row.ID, Kind: contentkind.Kind(row.ContentKind), ContentID: row.ContentID, StoreID: row.StoreID, Excerpt: row.Excerpt, ImageCount: row.ImageCount, AuthoredAt: authoredAt})
+		out = append(out, Excerpt{SnapshotID: row.ID, Kind: contentkind.Kind(row.ContentKind), ContentID: row.ContentID, StoreID: ids.From[ids.StoreID](row.StoreID), Excerpt: row.Excerpt, ImageCount: row.ImageCount, AuthoredAt: authoredAt})
 	}
 	return out, nil
 }
 
-func (s *Service) Snapshots(ctx context.Context, ids []uuid.UUID) ([]Snapshot, error) {
-	if len(ids) == 0 {
+func (s *Service) Snapshots(ctx context.Context, idList []uuid.UUID) ([]Snapshot, error) {
+	if len(idList) == 0 {
 		return nil, nil
 	}
-	rows, err := s.q(ctx).ListEvidenceSnapshotsByIDs(ctx, ids)
+	rows, err := s.q(ctx).ListEvidenceSnapshotsByIDs(ctx, idList)
 	if err != nil {
 		return nil, err
 	}
@@ -383,8 +383,8 @@ func (s *Service) Snapshots(ctx context.Context, ids []uuid.UUID) ([]Snapshot, e
 	return out, nil
 }
 
-func (s *Service) SnapshotsByIDs(ctx context.Context, ids []uuid.UUID) ([]Snapshot, error) {
-	return s.Snapshots(ctx, ids)
+func (s *Service) SnapshotsByIDs(ctx context.Context, idList []uuid.UUID) ([]Snapshot, error) {
+	return s.Snapshots(ctx, idList)
 }
 
 func (s *Service) Cleanup(ctx context.Context) (int64, error) {
@@ -412,11 +412,11 @@ func (s *Service) PurgeUnheldOfAuthor(ctx context.Context, buyerID ids.BuyerID) 
 func (s Snapshot) SecureImageIDs() []uuid.UUID { return s.Content.secureImageIDs() }
 
 func (c Content) secureImageIDs() []uuid.UUID {
-	ids := make([]uuid.UUID, len(c.Images))
+	idList := make([]uuid.UUID, len(c.Images))
 	for i, image := range c.Images {
-		ids[i] = image.SecureAssetID
+		idList[i] = image.SecureAssetID
 	}
-	return pevidence.ImageIDs(ids...)
+	return pevidence.ImageIDs(idList...)
 }
 
 func secureImageIDs(raw []byte) ([]uuid.UUID, error) {

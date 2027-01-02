@@ -44,7 +44,7 @@ type Buyers interface {
 }
 
 type Stores interface {
-	Store(ctx context.Context, storeID uuid.UUID) (seller.Store, error)
+	Store(ctx context.Context, storeID ids.StoreID) (seller.Store, error)
 }
 
 type EvidencePurger interface {
@@ -97,7 +97,7 @@ type locked struct {
 	id      uuid.UUID
 	asset   *uuid.UUID
 	buyerID ids.BuyerID
-	storeID uuid.UUID
+	storeID ids.StoreID
 }
 
 var eraseHolds = retention.Policy[locked]{
@@ -108,11 +108,11 @@ var eraseHolds = retention.Policy[locked]{
 		}
 		return []ids.BuyerID{m.buyerID}
 	},
-	Stores: func(m locked) []uuid.UUID {
-		if m.storeID == uuid.Nil() {
+	Stores: func(m locked) []ids.StoreID {
+		if m.storeID.IsZero() {
 			return nil
 		}
-		return []uuid.UUID{m.storeID}
+		return []ids.StoreID{m.storeID}
 	},
 }
 
@@ -144,7 +144,7 @@ func (s *Service) Erase(ctx context.Context, kind model.PartyKind, id uuid.UUID)
 func (s *Service) partyReleasable(ctx context.Context, kind model.PartyKind, id uuid.UUID) (bool, error) {
 	releasable := false
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
-		party := locked{storeID: id}
+		party := locked{storeID: ids.From[ids.StoreID](id)}
 		if kind == model.PartyBuyer {
 			party = locked{buyerID: ids.From[ids.BuyerID](id)}
 		}
@@ -159,7 +159,7 @@ func (s *Service) partyAccount(ctx context.Context, kind model.PartyKind, id uui
 	if kind == model.PartyBuyer {
 		return s.d.Buyers.AccountIDByBuyerID(ctx, ids.From[ids.BuyerID](id))
 	}
-	st, err := s.d.Stores.Store(ctx, id)
+	st, err := s.d.Stores.Store(ctx, ids.From[ids.StoreID](id))
 	return st.AccountID, err
 }
 
@@ -175,7 +175,7 @@ func (s *Service) lockBatch(ctx context.Context, q *store.Queries, kind model.Pa
 		}
 		return batch, nil
 	}
-	rs, err := q.LockStoreMessageBatch(ctx, store.LockStoreMessageBatchParams{StoreID: id, AfterID: after, MaxRows: batchSize})
+	rs, err := q.LockStoreMessageBatch(ctx, store.LockStoreMessageBatchParams{StoreID: ids.From[ids.StoreID](id), AfterID: after, MaxRows: batchSize})
 	if err != nil {
 		return nil, fmt.Errorf("im：鎖定店家的訊息：%w", err)
 	}

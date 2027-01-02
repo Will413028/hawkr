@@ -13,13 +13,13 @@ import (
 )
 
 type fakeOpen struct {
-	open map[uuid.UUID]struct{}
+	open map[ids.StoreID]struct{}
 	err  error
-	got  []uuid.UUID
+	got  []ids.StoreID
 }
 
-func (f *fakeOpen) OpenStoreIDs(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]struct{}, error) {
-	f.got = ids
+func (f *fakeOpen) OpenStoreIDs(_ context.Context, storeIDs []ids.StoreID) (map[ids.StoreID]struct{}, error) {
+	f.got = storeIDs
 	return f.open, f.err
 }
 
@@ -27,16 +27,16 @@ func productID(n int64) uuid.UUID {
 	return uuid.MustParse(fmt.Sprintf("00000000-0000-7000-8000-%012d", n))
 }
 
-func found(ids ...uuid.UUID) []Hit {
-	out := make([]Hit, 0, len(ids))
-	for _, id := range ids {
-		out = append(out, Hit{ProductID: productID(idfixture.Number(id) * 100), StoreID: id})
+func found(idList ...ids.StoreID) []Hit {
+	out := make([]Hit, 0, len(idList))
+	for _, id := range idList {
+		out = append(out, Hit{ProductID: productID(idfixture.Number(id.UUID()) * 100), StoreID: id})
 	}
 	return out
 }
 
-func hitStores(fs []Hit) []uuid.UUID {
-	out := []uuid.UUID{}
+func hitStores(fs []Hit) []ids.StoreID {
+	out := []ids.StoreID{}
 	for _, f := range fs {
 		out = append(out, f.StoreID)
 	}
@@ -44,15 +44,15 @@ func hitStores(fs []Hit) []uuid.UUID {
 }
 
 func TestKeepOpenDropsStoresThatAreNotOpen(t *testing.T) {
-	gate := &fakeOpen{open: map[uuid.UUID]struct{}{idfixture.Store(30): {}, idfixture.Store(10): {}}}
+	gate := &fakeOpen{open: map[ids.StoreID]struct{}{idfixture.Store(30): {}, idfixture.Store(10): {}}}
 	got, err := KeepOpen(context.Background(), gate, found(idfixture.Store(10), idfixture.Store(20), idfixture.Store(30)))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []uuid.UUID{idfixture.Store(10), idfixture.Store(30)}; !reflect.DeepEqual(hitStores(got), want) {
+	if want := []ids.StoreID{idfixture.Store(10), idfixture.Store(30)}; !reflect.DeepEqual(hitStores(got), want) {
 		t.Fatalf("候選 = %v，要 %v", hitStores(got), want)
 	}
-	if want := []uuid.UUID{idfixture.Store(10), idfixture.Store(20), idfixture.Store(30)}; !reflect.DeepEqual(gate.got, want) {
+	if want := []ids.StoreID{idfixture.Store(10), idfixture.Store(20), idfixture.Store(30)}; !reflect.DeepEqual(gate.got, want) {
 		t.Fatalf("查了 %v，要把全部都問過 %v", gate.got, want)
 	}
 }
@@ -74,20 +74,20 @@ func TestKeepOpenWithNothingFoundSkipsTheLookup(t *testing.T) {
 }
 
 func TestKeepOpenDeduplicatesStoresKeepingTheFirst(t *testing.T) {
-	gate := &fakeOpen{open: map[uuid.UUID]struct{}{idfixture.Store(10): {}, idfixture.Store(20): {}}}
+	gate := &fakeOpen{open: map[ids.StoreID]struct{}{idfixture.Store(10): {}, idfixture.Store(20): {}}}
 	in := found(idfixture.Store(10), idfixture.Store(20), idfixture.Store(10))
 	in[2].ProductID = productID(7)
 	got, err := KeepOpen(context.Background(), gate, in)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []uuid.UUID{idfixture.Store(10), idfixture.Store(20)}; !reflect.DeepEqual(hitStores(got), want) {
+	if want := []ids.StoreID{idfixture.Store(10), idfixture.Store(20)}; !reflect.DeepEqual(hitStores(got), want) {
 		t.Fatalf("候選 = %v，要 %v", hitStores(got), want)
 	}
 	if got[0].ProductID == productID(7) {
 		t.Fatal("重複時要留第一筆")
 	}
-	if want := []uuid.UUID{idfixture.Store(10), idfixture.Store(20)}; !reflect.DeepEqual(gate.got, want) {
+	if want := []ids.StoreID{idfixture.Store(10), idfixture.Store(20)}; !reflect.DeepEqual(gate.got, want) {
 		t.Fatalf("查了 %v，要 %v", gate.got, want)
 	}
 }
@@ -126,29 +126,29 @@ func (f *fakeSearcher) Page(_ context.Context, q Query, after Cursor) (Page, err
 }
 
 type fakeBlocks struct {
-	blocked map[uuid.UUID]struct{}
+	blocked map[ids.StoreID]struct{}
 	err     error
-	batches [][]uuid.UUID
+	batches [][]ids.StoreID
 }
 
-func (f *fakeBlocks) StoreIDsBlockingBuyer(_ context.Context, _ ids.BuyerID, ids []uuid.UUID) (map[uuid.UUID]struct{}, error) {
-	f.batches = append(f.batches, ids)
+func (f *fakeBlocks) StoreIDsBlockingBuyer(_ context.Context, _ ids.BuyerID, storeIDs []ids.StoreID) (map[ids.StoreID]struct{}, error) {
+	f.batches = append(f.batches, storeIDs)
 	return f.blocked, f.err
 }
 
 type allOpen struct{}
 
-func (allOpen) OpenStoreIDs(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]struct{}, error) {
-	out := map[uuid.UUID]struct{}{}
-	for _, id := range ids {
+func (allOpen) OpenStoreIDs(_ context.Context, storeIDs []ids.StoreID) (map[ids.StoreID]struct{}, error) {
+	out := map[ids.StoreID]struct{}{}
+	for _, id := range storeIDs {
 		out[id] = struct{}{}
 	}
 	return out, nil
 }
 
-func seq(from, to uuid.UUID) []Hit {
+func seq(from ids.StoreID, to ids.StoreID) []Hit {
 	var out []Hit
-	for n := idfixture.Number(from); n <= idfixture.Number(to); n++ {
+	for n := idfixture.Number(from.UUID()); n <= idfixture.Number(to.UUID()); n++ {
 		out = append(out, Hit{ProductID: productID(n * 100), StoreID: idfixture.Store(n)})
 	}
 	return out
@@ -210,22 +210,22 @@ func TestSearchKeepsTheFirstProductOfEachStore(t *testing.T) {
 
 func TestSearchDropsClosedAndBlockingStoresBeforeCounting(t *testing.T) {
 	s := &fakeSearcher{pages: []Page{{Hits: seq(idfixture.Store(1), idfixture.Store(6)), Next: endCursor}}}
-	open := &fakeOpen{open: map[uuid.UUID]struct{}{idfixture.Store(1): {}, idfixture.Store(2): {}, idfixture.Store(3): {}, idfixture.Store(4): {}, idfixture.Store(5): {}}}
-	blocks := &fakeBlocks{blocked: map[uuid.UUID]struct{}{idfixture.Store(2): {}}}
+	open := &fakeOpen{open: map[ids.StoreID]struct{}{idfixture.Store(1): {}, idfixture.Store(2): {}, idfixture.Store(3): {}, idfixture.Store(4): {}, idfixture.Store(5): {}}}
+	blocks := &fakeBlocks{blocked: map[ids.StoreID]struct{}{idfixture.Store(2): {}}}
 	got, err := search(t, s, open, blocks)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []uuid.UUID{idfixture.Store(1), idfixture.Store(3), idfixture.Store(4), idfixture.Store(5)}; !reflect.DeepEqual(hitStores(got), want) {
+	if want := []ids.StoreID{idfixture.Store(1), idfixture.Store(3), idfixture.Store(4), idfixture.Store(5)}; !reflect.DeepEqual(hitStores(got), want) {
 		t.Fatalf("stores = %v，要 %v", hitStores(got), want)
 	}
-	if want := []uuid.UUID{idfixture.Store(1), idfixture.Store(2), idfixture.Store(3), idfixture.Store(4), idfixture.Store(5)}; len(blocks.batches) != 1 || !reflect.DeepEqual(blocks.batches[0], want) {
+	if want := []ids.StoreID{idfixture.Store(1), idfixture.Store(2), idfixture.Store(3), idfixture.Store(4), idfixture.Store(5)}; len(blocks.batches) != 1 || !reflect.DeepEqual(blocks.batches[0], want) {
 		t.Fatalf("封鎖只查通過 KeepOpen 的店：%v", blocks.batches)
 	}
 }
 
 func TestSearchCountsOnlyFilteredStoresTowardTheCap(t *testing.T) {
-	blocked := map[uuid.UUID]struct{}{}
+	blocked := map[ids.StoreID]struct{}{}
 	for n := int64(1); n <= int64(10); n++ {
 		i := idfixture.Store(n)
 		blocked[i] = struct{}{}

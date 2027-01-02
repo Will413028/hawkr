@@ -114,7 +114,7 @@ func requestPendingDeletion(t *testing.T, d *db.DB, accountID ids.AccountID) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var storeID uuid.UUID
+	var storeID ids.StoreID
 	if err := d.Pool().QueryRow(ctx, `SELECT COALESCE((SELECT store_id FROM seller.stores WHERE account_id = $1 ORDER BY store_id DESC LIMIT 1), '00000000-0000-7000-800c-000000000001')`, accountID).Scan(&storeID); err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +128,7 @@ func requestPendingDeletion(t *testing.T, d *db.DB, accountID ids.AccountID) {
 	}
 }
 
-func recordSeedProductView(t *testing.T, d *db.DB, storeID uuid.UUID) {
+func recordSeedProductView(t *testing.T, d *db.DB, storeID ids.StoreID) {
 	t.Helper()
 	ctx := context.Background()
 	var categoryID uuid.UUID
@@ -149,7 +149,7 @@ func recordSeedProductView(t *testing.T, d *db.DB, storeID uuid.UUID) {
 	}
 }
 
-func updateSeedProfile(t *testing.T, d *db.DB, storeID uuid.UUID, name, locality, prize string) {
+func updateSeedProfile(t *testing.T, d *db.DB, storeID ids.StoreID, name, locality, prize string) {
 	t.Helper()
 	module, err := sellerfixture.NewModule(d, time.Now)
 	if err != nil {
@@ -179,15 +179,15 @@ func TestDevSeedWritesStoresThatTheModuleServesAsExposable(t *testing.T) {
 	}
 	defer closeFn()
 	fixture := devSeedStores()
-	ids := make([]uuid.UUID, len(fixture))
+	storeIDs := make([]ids.StoreID, len(fixture))
 	for i, s := range fixture {
-		ids[i] = s.StoreID
+		storeIDs[i] = s.StoreID
 	}
-	got, err := module.ExposableStores(ctx, ids)
+	got, err := module.ExposableStores(ctx, storeIDs)
 	if err != nil {
 		t.Fatal(err)
 	}
-	exposable := map[uuid.UUID]bool{}
+	exposable := map[ids.StoreID]bool{}
 	for _, e := range got {
 		exposable[e.StoreID] = true
 	}
@@ -217,7 +217,7 @@ func TestDevSeedWritesStoresThatTheModuleServesAsExposable(t *testing.T) {
 	if err := module.CheckKYCKeys(ctx); err != nil {
 		t.Fatalf("CheckKYCKeys：%v", err)
 	}
-	if n := count(t, d, `SELECT count(*) FROM seller.stores WHERE store_id = ANY($1)`, ids); n != len(fixture) {
+	if n := count(t, d, `SELECT count(*) FROM seller.stores WHERE store_id = ANY($1)`, storeIDs); n != len(fixture) {
 		t.Errorf("seller.stores 有 %d 家種子店家，want %d", n, len(fixture))
 	}
 }
@@ -239,8 +239,8 @@ func TestDevSeedPaymentAccountsAreCreatedWithTheOwnersContactEmail(t *testing.T)
 	defer c.Close()
 	fake := paymenttest.NewFake()
 	fake.AutoActive = true
-	ids := []uuid.UUID{devSeedStoreA, devSeedStoreB}
-	if err := seedPaymentAccounts(ctx, c, paymenttest.Provider(fake), ids, &out); err != nil {
+	storeIDs := []ids.StoreID{devSeedStoreA, devSeedStoreB}
+	if err := seedPaymentAccounts(ctx, c, paymenttest.Provider(fake), storeIDs, &out); err != nil {
 		t.Fatal(err)
 	}
 	got := fake.ConfigureEmails()
@@ -270,7 +270,7 @@ func TestDevSeedPaymentAccountsFailsWhenAnOwnerHasNoContactEmail(t *testing.T) {
 	defer c.Close()
 	fake := paymenttest.NewFake()
 	fake.AutoActive = true
-	err = seedPaymentAccounts(ctx, c, paymenttest.Provider(fake), []uuid.UUID{devSeedStoreA}, &out)
+	err = seedPaymentAccounts(ctx, c, paymenttest.Provider(fake), []ids.StoreID{devSeedStoreA}, &out)
 	if err == nil || !strings.Contains(err.Error(), fmt.Sprint(devSeedStoreA)) {
 		t.Fatalf("err=%v，want 指名店家 %s 的錯誤", err, devSeedStoreA)
 	}
@@ -294,7 +294,7 @@ func TestDevSeedPaymentAccountsKeepsAnotherProvidersRowWithoutExternalID(t *test
 	fake := paymenttest.NewFake()
 	fake.AutoActive = true
 	out.Reset()
-	if err := seedPaymentAccounts(ctx, c, paymenttest.Provider(fake), []uuid.UUID{devSeedStoreA}, &out); err != nil {
+	if err := seedPaymentAccounts(ctx, c, paymenttest.Provider(fake), []ids.StoreID{devSeedStoreA}, &out); err != nil {
 		t.Fatalf("別的 provider 的列不該讓種子失敗：%v", err)
 	}
 	if !strings.Contains(out.String(), "提醒") {
@@ -350,7 +350,7 @@ func newAccount(t *testing.T, d *db.DB, id ids.AccountID) {
 	}
 }
 
-func openStore(t *testing.T, accountID ids.AccountID, name string) uuid.UUID {
+func openStore(t *testing.T, accountID ids.AccountID, name string) ids.StoreID {
 	t.Helper()
 	c, err := openSeller(context.Background(), nil, media.OpenStore)
 	if err != nil {
@@ -380,14 +380,14 @@ func TestDevSeedRerunRestoresSeedStoresAndLeavesOtherStoresUntouched(t *testing.
 	ctx := context.Background()
 	d := devSeedEnv(t)
 	fixture := devSeedStores()
-	ids := []uuid.UUID{fixture[0].StoreID, fixture[1].StoreID}
+	storeIDs := []ids.StoreID{fixture[0].StoreID, fixture[1].StoreID}
 	if err := devSeed(ctx, nil, new(bytes.Buffer)); err != nil {
 		t.Fatalf("dev-seed：%v", err)
 	}
 	newAccount(t, d, idfixture.Account(50001))
 	userStore := openStore(t, idfixture.Account(50001), "使用者的店")
-	insertRiskSuspension(t, d, ids[0], true)
-	updateSeedProfile(t, d, ids[1], "被改過", "63000050", "獎")
+	insertRiskSuspension(t, d, storeIDs[0], true)
+	updateSeedProfile(t, d, storeIDs[1], "被改過", "63000050", "獎")
 	userBefore := rowJSON(t, d, `SELECT to_jsonb(s)::text FROM seller.stores s WHERE store_id = $1`, userStore)
 	roleBefore := rowJSON(t, d, `SELECT to_jsonb(r)::text FROM identity.account_roles r WHERE account_id = '00000000-0000-7000-800a-00000000c351'`)
 
@@ -400,7 +400,7 @@ func TestDevSeedRerunRestoresSeedStoresAndLeavesOtherStoresUntouched(t *testing.
 		t.Fatal(err)
 	}
 	defer closeFn()
-	got, err := module.ExposableStores(ctx, ids)
+	got, err := module.ExposableStores(ctx, storeIDs)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -416,10 +416,10 @@ func TestDevSeedRerunRestoresSeedStoresAndLeavesOtherStoresUntouched(t *testing.
 			t.Errorf("店 %s = (%s, %s)，want fixture (%s, ACTIVE)", s.StoreID, name, status, s.Name)
 		}
 	}
-	if n := count(t, d, `SELECT count(*) FROM seller.stores WHERE store_id = $1 AND (prize IS NOT NULL OR locality <> '67000180')`, ids[0]) + count(t, d, `SELECT count(*) FROM seller.stores WHERE store_id = $1 AND (prize IS NOT NULL OR locality <> '10016010')`, ids[1]); n != 0 {
+	if n := count(t, d, `SELECT count(*) FROM seller.stores WHERE store_id = $1 AND (prize IS NOT NULL OR locality <> '67000180')`, storeIDs[0]) + count(t, d, `SELECT count(*) FROM seller.stores WHERE store_id = $1 AND (prize IS NOT NULL OR locality <> '10016010')`, storeIDs[1]); n != 0 {
 		t.Errorf("種子店家的欄位沒有回到 fixture（%d 家）", n)
 	}
-	if n := count(t, d, `SELECT count(*) FROM moderation.measures WHERE store_id = ANY($1)`, ids) + count(t, d, `SELECT count(*) FROM seller.stores WHERE store_id = ANY($1) AND suspension_id IS NOT NULL`, ids); n != 0 {
+	if n := count(t, d, `SELECT count(*) FROM moderation.measures WHERE store_id = ANY($1)`, storeIDs) + count(t, d, `SELECT count(*) FROM seller.stores WHERE store_id = ANY($1) AND suspension_id IS NOT NULL`, storeIDs); n != 0 {
 		t.Errorf("種子店家的停權沒有清掉（%d 列）", n)
 	}
 	if now := rowJSON(t, d, `SELECT to_jsonb(s)::text FROM seller.stores s WHERE store_id = $1`, userStore); now != userBefore {
@@ -489,7 +489,7 @@ func TestDevSeedRefusesASeedStoreOwnedByAnotherAccount(t *testing.T) {
 	d := devSeedEnv(t)
 	seedOK(t)
 	newAccount(t, d, idfixture.Account(60010))
-	var storeID uuid.UUID
+	var storeID ids.StoreID
 	mustExec(t, d, `ALTER TABLE seller.stores DISABLE TRIGGER stores_account_immutable`)
 	if err := d.Pool().QueryRow(ctx, `UPDATE seller.stores SET account_id = '00000000-0000-7000-800a-00000000ea6a' WHERE store_id = (SELECT store_id FROM seller.stores ORDER BY store_id LIMIT 1) RETURNING store_id`).Scan(&storeID); err != nil {
 		t.Fatal(err)
@@ -537,7 +537,7 @@ func mustExec(t *testing.T, d *db.DB, query string, args ...any) {
 	}
 }
 
-func insertRiskSuspension(t *testing.T, d *db.DB, storeID uuid.UUID, revoked bool) {
+func insertRiskSuspension(t *testing.T, d *db.DB, storeID ids.StoreID, revoked bool) {
 	t.Helper()
 	reviewBy := time.Now().Add(7 * 24 * time.Hour)
 	created, err := moderationAt(t, d, time.Now).CreateMeasure(context.Background(), moderation.CreateMeasureInput{Action: "test",
@@ -556,7 +556,7 @@ func insertRiskSuspension(t *testing.T, d *db.DB, storeID uuid.UUID, revoked boo
 	}
 }
 
-func insertExpiredRiskSuspension(t *testing.T, d *db.DB, storeID uuid.UUID) {
+func insertExpiredRiskSuspension(t *testing.T, d *db.DB, storeID ids.StoreID) {
 	t.Helper()
 	startedAt := time.Now().UTC().Add(-48 * time.Hour)
 	endsAt := startedAt.Add(24 * time.Hour)
@@ -568,7 +568,7 @@ func insertExpiredRiskSuspension(t *testing.T, d *db.DB, storeID uuid.UUID) {
 	}
 }
 
-func insertTermination(t *testing.T, d *db.DB, storeID uuid.UUID) {
+func insertTermination(t *testing.T, d *db.DB, storeID ids.StoreID) {
 	t.Helper()
 	if _, err := moderationAt(t, d, time.Now).CreateMeasure(context.Background(), moderation.CreateMeasureInput{Action: "test",
 		AdminID: idfixture.Admin(1), StoreID: storeID, Kind: moderation.MeasureTermination, Statement: "s", Note: "n",
@@ -588,7 +588,7 @@ func stagedEvidence(t *testing.T, d *db.DB, accountID ids.AccountID) string {
 	return staged.Token
 }
 
-func insertViolationMeasure(t *testing.T, d *db.DB, storeID uuid.UUID, kind string, withAppeal bool) uuid.UUID {
+func insertViolationMeasure(t *testing.T, d *db.DB, storeID ids.StoreID, kind string, withAppeal bool) uuid.UUID {
 	t.Helper()
 	ctx := context.Background()
 	var endsAt *time.Time
@@ -624,32 +624,32 @@ func insertViolationMeasure(t *testing.T, d *db.DB, storeID uuid.UUID, kind stri
 
 func TestDevSeedRefusesLifecycleStateItWouldHaveToRevert(t *testing.T) {
 	ctx := context.Background()
-	ids := []uuid.UUID{devSeedStores()[0].StoreID, devSeedStores()[1].StoreID}
+	storeIDs := []ids.StoreID{devSeedStores()[0].StoreID, devSeedStores()[1].StoreID}
 	for _, tc := range []struct {
 		name  string
 		setup func(t *testing.T, d *db.DB)
 		want  []string
 	}{
 		{"風險停權措施", func(t *testing.T, d *db.DB) {
-			insertRiskSuspension(t, d, ids[0], false)
+			insertRiskSuspension(t, d, storeIDs[0], false)
 		}, []string{"種子帳號 " + devSeedSellerAccountA.String(), "生效中的停權措施（RISK）", "EndMeasure"}},
 		{"依據認定的停權措施", func(t *testing.T, d *db.DB) {
-			measureID := insertViolationMeasure(t, d, ids[1], "SUSPENSION", false)
+			measureID := insertViolationMeasure(t, d, storeIDs[1], "SUSPENSION", false)
 			if n := count(t, d, `SELECT count(*) FROM moderation.measures WHERE id = $1 AND status = 'ENFORCED' AND kind = 'SUSPENSION'`, measureID); n != 1 {
 				t.Fatalf("建立的停權措施 %s 不存在或未生效：%d 列", measureID, n)
 			}
 		}, []string{"種子帳號 " + devSeedSellerAccountB.String(), "生效中的停權措施（VIOLATION）", "RevokeMeasure"}},
 		{"生效中的終止合作", func(t *testing.T, d *db.DB) {
-			insertTermination(t, d, ids[0])
+			insertTermination(t, d, storeIDs[0])
 		}, []string{"種子帳號 " + devSeedSellerAccountA.String(), "生效中的終止合作措施", "RevokeMeasure"}},
 		{"進行中的停權期間", func(t *testing.T, d *db.DB) {
-			insertExpiredRiskSuspension(t, d, ids[0])
+			insertExpiredRiskSuspension(t, d, storeIDs[0])
 		}, []string{"種子帳號名下的店家 019a0000-0000-7000-8000-000000001009", "進行中的停權期間"}},
 		{"等待刪除", func(t *testing.T, d *db.DB) {
 			requestPendingDeletion(t, d, devSeedSellerAccountB)
 		}, []string{"種子帳號名下的店家 019a0000-0000-7000-8000-000000001004", "店家狀態 CLOSING", "重建本機資料庫"}},
 		{"已關閉", func(t *testing.T, d *db.DB) {
-			closeSeedStore(t, d, ids[0])
+			closeSeedStore(t, d, storeIDs[0])
 		}, []string{"種子帳號名下的店家 019a0000-0000-7000-8000-000000001009", "店家狀態 CLOSED"}},
 		{"進行中的刪帳申請", func(t *testing.T, d *db.DB) {
 			requestPendingDeletion(t, d, devSeedSellerAccountB)
@@ -720,7 +720,7 @@ func TestDevSeedRefusesSanctionOnAnotherStintOfASeedAccount(t *testing.T) {
 	}
 }
 
-func closeSeedStore(t *testing.T, d *db.DB, storeID uuid.UUID) {
+func closeSeedStore(t *testing.T, d *db.DB, storeID ids.StoreID) {
 	t.Helper()
 	module, err := sellerfixture.NewModule(d, time.Now)
 	if err != nil {
@@ -750,7 +750,7 @@ func TestDevSeedCheckAllowsAClosedStoreOfASeedAccount(t *testing.T) {
 	}
 }
 
-func storeRevalidations(t *testing.T, d *db.DB, storeID uuid.UUID) int {
+func storeRevalidations(t *testing.T, d *db.DB, storeID ids.StoreID) int {
 	t.Helper()
 	return count(t, d, `SELECT count(*) FROM river.river_job WHERE kind = 'revalidate' AND args->'tags' ? $1`, "seller:"+storeID.String())
 }

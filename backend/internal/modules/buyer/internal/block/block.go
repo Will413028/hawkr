@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/stint"
@@ -96,7 +95,7 @@ func (service *Service) RemoveBuyer(ctx context.Context, buyerID, targetBuyerID 
 	return changed && err == nil, err
 }
 
-func (service *Service) AddStore(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID) (bool, error) {
+func (service *Service) AddStore(ctx context.Context, buyerID ids.BuyerID, storeID ids.StoreID) (bool, error) {
 	if err := cmp.Or(model.Positive(buyerID), model.Positive(storeID)); err != nil {
 		return false, err
 	}
@@ -117,7 +116,7 @@ func (service *Service) AddStore(ctx context.Context, buyerID ids.BuyerID, store
 	return changed && err == nil, err
 }
 
-func (service *Service) RemoveStore(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID) (bool, error) {
+func (service *Service) RemoveStore(ctx context.Context, buyerID ids.BuyerID, storeID ids.StoreID) (bool, error) {
 	if err := cmp.Or(model.Positive(buyerID), model.Positive(storeID)); err != nil {
 		return false, err
 	}
@@ -191,7 +190,7 @@ func (service *Service) ListStores(ctx context.Context, input model.BlockedStore
 		BlockerBuyerID: input.BuyerID,
 		HasAfter:       input.After != nil,
 		AfterTime:      cursor.Time,
-		AfterID:        cursor.StoreID,
+		AfterID:        cursor.StoreID.UUID(),
 		PageLimit:      size + 1,
 	})
 	if err != nil {
@@ -210,7 +209,7 @@ func (service *Service) ListStores(ctx context.Context, input model.BlockedStore
 	return page, nil
 }
 
-func (service *Service) IsBlockingStore(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID) (bool, error) {
+func (service *Service) IsBlockingStore(ctx context.Context, buyerID ids.BuyerID, storeID ids.StoreID) (bool, error) {
 	if err := cmp.Or(model.Positive(buyerID), model.Positive(storeID)); err != nil {
 		return false, err
 	}

@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type Service struct{ db *db.DB }
@@ -72,7 +72,7 @@ SELECT t.order_id::text,
 FROM touching t
 ORDER BY 1`
 
-func (s *Service) Clear(ctx context.Context, storeIDs []uuid.UUID) error {
+func (s *Service) Clear(ctx context.Context, storeIDs []ids.StoreID) error {
 	conn := s.db.Conn(ctx)
 	for _, stmt := range clearSQL {
 		if _, err := conn.Exec(ctx, stmt, storeIDs); err != nil {
@@ -82,7 +82,7 @@ func (s *Service) Clear(ctx context.Context, storeIDs []uuid.UUID) error {
 	return nil
 }
 
-func (s *Service) MeasureIDs(ctx context.Context, storeIDs []uuid.UUID) ([]string, error) {
+func (s *Service) MeasureIDs(ctx context.Context, storeIDs []ids.StoreID) ([]string, error) {
 	return lines(ctx, s.db.Conn(ctx), measureIDsSQL, func(rows scanner) (string, error) {
 		var id string
 		err := rows.Scan(&id)
@@ -90,7 +90,7 @@ func (s *Service) MeasureIDs(ctx context.Context, storeIDs []uuid.UUID) ([]strin
 	}, storeIDs)
 }
 
-func (s *Service) MixedAuthorityOrders(ctx context.Context, ids []uuid.UUID) ([]string, error) {
+func (s *Service) MixedAuthorityOrders(ctx context.Context, ids []ids.StoreID) ([]string, error) {
 	conn := s.db.Conn(ctx)
 	mixed, err := lines(ctx, conn, mixedOrdersSQL, func(rows scanner) (string, error) {
 		var id string

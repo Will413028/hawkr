@@ -33,7 +33,7 @@ func (unusedBlocking) MessageParties(context.Context, uuid.UUID) (im.Conversatio
 func (unusedBlocking) AccountIDByBuyerID(context.Context, ids.BuyerID) (ids.AccountID, error) {
 	panic("unused")
 }
-func (unusedBlocking) Store(context.Context, uuid.UUID) (model.Store, error) { panic("unused") }
+func (unusedBlocking) Store(context.Context, ids.StoreID) (model.Store, error) { panic("unused") }
 
 func unusedSources() blocks.Sources {
 	return blocks.Sources{Authors: unusedBlocking{}, Reviews: unusedBlocking{}, Messages: unusedBlocking{}, Identities: blocks.Identities{Buyers: unusedBlocking{}, Stores: unusedBlocking{}}}
@@ -61,7 +61,7 @@ func mustAgreementURL(t testing.TB, ref string) string {
 
 type noProfileProducts struct{}
 
-func (noProfileProducts) ShippingProfileUsage(context.Context, uuid.UUID) (map[uuid.UUID]int64, error) {
+func (noProfileProducts) ShippingProfileUsage(context.Context, ids.StoreID) (map[uuid.UUID]int64, error) {
 	return map[uuid.UUID]int64{}, nil
 }
 

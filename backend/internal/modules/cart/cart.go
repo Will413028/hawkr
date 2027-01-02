@@ -5,7 +5,6 @@ import (
 	"embed"
 	"io/fs"
 	"time"
-	"uuid"
 
 	"github.com/riverqueue/river"
 
@@ -126,7 +125,7 @@ func (m *Module) RemoveItems(ctx context.Context, buyerID ids.BuyerID, skuIDs []
 	return m.line.Get(ctx, buyerID, nil)
 }
 
-func (m *Module) SetShippingSelection(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID, handle string, selected []ids.SkuID) (Cart, error) {
+func (m *Module) SetShippingSelection(ctx context.Context, buyerID ids.BuyerID, storeID ids.StoreID, handle string, selected []ids.SkuID) (Cart, error) {
 	if err := m.line.SetShippingSelection(ctx, buyerID, storeID, handle, selected); err != nil {
 		return Cart{}, err
 	}

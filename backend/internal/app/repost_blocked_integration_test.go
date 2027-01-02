@@ -5,13 +5,13 @@ package app
 import (
 	"context"
 	"testing"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
-func screenWhileStoreIsHeld(t *testing.T, d *db.DB, job *moderation.Repost, args moderation.RepostArgs, storeID uuid.UUID, meanwhile func()) {
+func screenWhileStoreIsHeld(t *testing.T, d *db.DB, job *moderation.Repost, args moderation.RepostArgs, storeID ids.StoreID, meanwhile func()) {
 	t.Helper()
 	ctx := context.Background()
 	holder, err := d.Pool().Begin(ctx)

@@ -5,7 +5,6 @@ import (
 	"reflect"
 	"testing"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -36,7 +35,7 @@ func TestPeriodicConfiguration(t *testing.T) {
 }
 
 func unitParties() retention.PartyAccounts {
-	none := func(context.Context, []uuid.UUID) (map[uuid.UUID]ids.AccountID, error) { return nil, nil }
+	none := func(context.Context, []ids.StoreID) (map[ids.StoreID]ids.AccountID, error) { return nil, nil }
 	buyers := func(context.Context, []ids.BuyerID) (map[ids.BuyerID]ids.AccountID, error) { return nil, nil }
 	return retention.PartyAccounts{Buyers: buyers, Stores: none}
 }

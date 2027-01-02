@@ -471,15 +471,15 @@ func (m *Module) CancelExpiredPayments(ctx context.Context) error {
 	return m.lifecycle.CancelExpiredPayments(ctx)
 }
 
-func (m *Module) CancelStorePendingOrders(ctx context.Context, storeID uuid.UUID, suspensionEventID uuid.UUID) error {
+func (m *Module) CancelStorePendingOrders(ctx context.Context, storeID ids.StoreID, suspensionEventID uuid.UUID) error {
 	return m.lifecycle.CancelStorePendingOrders(ctx, storeID, suspensionEventID)
 }
 
-func (m *Module) ListPaidStoreOrderIDs(ctx context.Context, storeID uuid.UUID, after uuid.UUID, limit int) ([]uuid.UUID, error) {
+func (m *Module) ListPaidStoreOrderIDs(ctx context.Context, storeID ids.StoreID, after uuid.UUID, limit int) ([]uuid.UUID, error) {
 	return m.fulfill.ListPaidStoreOrderIDs(ctx, storeID, after, limit)
 }
 
-func (m *Module) CancelTerminatedStoreOrder(ctx context.Context, storeID uuid.UUID, orderID uuid.UUID) error {
+func (m *Module) CancelTerminatedStoreOrder(ctx context.Context, storeID ids.StoreID, orderID uuid.UUID) error {
 	return m.fulfill.CancelTerminatedStoreOrder(ctx, storeID, orderID)
 }
 
@@ -523,11 +523,11 @@ func (m *Module) ApproveReturnRequest(ctx context.Context, in ApproveReturnReque
 	return m.afterSale.ApproveReturnRequest(ctx, in)
 }
 
-func (m *Module) RejectReturnRequest(ctx context.Context, storeID uuid.UUID, id uuid.UUID, reason string) error {
+func (m *Module) RejectReturnRequest(ctx context.Context, storeID ids.StoreID, id uuid.UUID, reason string) error {
 	return m.afterSale.RejectReturnRequest(ctx, storeID, id, reason)
 }
 
-func (m *Module) RefundReturnWithoutShipping(ctx context.Context, storeID uuid.UUID, id uuid.UUID) error {
+func (m *Module) RefundReturnWithoutShipping(ctx context.Context, storeID ids.StoreID, id uuid.UUID) error {
 	return m.afterSale.RefundReturnWithoutShipping(ctx, storeID, id)
 }
 
@@ -535,15 +535,15 @@ func (m *Module) ConfirmReturnReceipt(ctx context.Context, in ConfirmReturnRecei
 	return m.afterSale.ConfirmReturnReceipt(ctx, in)
 }
 
-func (m *Module) ExtendReturnConfirmation(ctx context.Context, storeID uuid.UUID, id uuid.UUID) error {
+func (m *Module) ExtendReturnConfirmation(ctx context.Context, storeID ids.StoreID, id uuid.UUID) error {
 	return m.afterSale.ExtendReturnConfirmation(ctx, storeID, id)
 }
 
-func (m *Module) ApproveNotReceivedReport(ctx context.Context, storeID uuid.UUID, id uuid.UUID) error {
+func (m *Module) ApproveNotReceivedReport(ctx context.Context, storeID ids.StoreID, id uuid.UUID) error {
 	return m.afterSale.ApproveNotReceivedReport(ctx, storeID, id)
 }
 
-func (m *Module) RejectNotReceivedReport(ctx context.Context, storeID uuid.UUID, id uuid.UUID, reason string) error {
+func (m *Module) RejectNotReceivedReport(ctx context.Context, storeID ids.StoreID, id uuid.UUID, reason string) error {
 	return m.afterSale.RejectNotReceivedReport(ctx, storeID, id, reason)
 }
 

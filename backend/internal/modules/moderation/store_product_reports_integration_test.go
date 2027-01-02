@@ -23,7 +23,7 @@ import (
 )
 
 type shop struct {
-	storeID uuid.UUID
+	storeID ids.StoreID
 	account ids.AccountID
 	product uuid.UUID
 }
@@ -37,7 +37,7 @@ func (f *fixture) shop(t *testing.T) shop {
 	return s
 }
 
-func (f *fixture) listedProduct(t *testing.T, storeID uuid.UUID, title string) uuid.UUID {
+func (f *fixture) listedProduct(t *testing.T, storeID ids.StoreID, title string) uuid.UUID {
 	t.Helper()
 	id := uuid.NewV7()
 	f.exec(t, `INSERT INTO catalog.products (id, store_id, category_id, title, status, first_published_at, min_price, max_price, currency, created_at, updated_at)
@@ -47,7 +47,7 @@ func (f *fixture) listedProduct(t *testing.T, storeID uuid.UUID, title string) u
 
 func productTarget(id uuid.UUID) Target { return Target{Kind: TargetProduct, ContentID: id} }
 
-func storeTarget(storeID uuid.UUID) Target { return Target{Kind: TargetStore, StoreID: storeID} }
+func storeTarget(storeID ids.StoreID) Target { return Target{Kind: TargetStore, StoreID: storeID} }
 
 func storeReport(reporter ids.BuyerID, target Target, category policy.Category) SubmitInput {
 	return SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: reporter, Target: target, Category: category, Description: "商品標示不實"}
@@ -138,7 +138,7 @@ func TestOwnAndNeverPublicTargetsCannotBeReported(t *testing.T) {
 		"店家身分檢舉商品": {SubmitInput{RequestID: new(uuid.New()), ReporterStoreID: otherStore, Target: productTarget(s.product), Category: policy.Fraud, Description: "x"}, apperr.KindInvalidInput},
 		"店家身分檢舉店家": {SubmitInput{RequestID: new(uuid.New()), ReporterStoreID: otherStore, Target: storeTarget(s.storeID), Category: policy.Fraud, Description: "x"}, apperr.KindInvalidInput},
 		"從沒公開過的店":  {storeReport(reporter, storeTarget(hidden.StoreID), policy.Fraud), apperr.KindNotFound},
-		"不存在的店":    {storeReport(reporter, storeTarget(uuid.NewV7()), policy.Fraud), apperr.KindNotFound},
+		"不存在的店":    {storeReport(reporter, storeTarget(ids.New[ids.StoreID](uuid.NewV7)), policy.Fraud), apperr.KindNotFound},
 		"沒上架過的商品":  {storeReport(reporter, productTarget(draft), policy.Fraud), apperr.KindNotFound},
 		"沒有說明":     {SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: reporter, Target: storeTarget(s.storeID), Category: policy.Fraud}, apperr.KindInvalidInput},
 		"不認得的類別":   {storeReport(reporter, storeTarget(s.storeID), policy.Category("NOT_A_CATEGORY")), apperr.KindInvalidInput},

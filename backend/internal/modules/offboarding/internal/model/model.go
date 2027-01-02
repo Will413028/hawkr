@@ -32,5 +32,5 @@ type StoreDeletionPending struct {
 	EventID    uuid.UUID
 	OccurredAt time.Time
 	AccountID  ids.AccountID
-	StoreID    uuid.UUID
+	StoreID    ids.StoreID
 }

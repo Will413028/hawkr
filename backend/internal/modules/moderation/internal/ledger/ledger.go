@@ -91,7 +91,7 @@ func measureOf(row store.InsertMeasureRow) store.ModerationMeasure {
 	return store.ModerationMeasure{
 		ID:                          row.ID,
 		AccountID:                   ids.From[ids.AccountID](row.AccountID),
-		StoreID:                     row.StoreID,
+		StoreID:                     ids.FromPtr[ids.StoreID](row.StoreID),
 		BuyerID:                     ids.FromPtr[ids.BuyerID](row.BuyerID),
 		Kind:                        row.Kind,
 		Basis:                       row.Basis,

@@ -59,7 +59,7 @@ func (s *Service) AdminList(ctx context.Context, in model.StoreListInput) (model
 		params.SuspendedAccounts = ids.UUIDs(accounts)
 	}
 	if in.After != nil {
-		params.AfterCreatedAt, params.AfterID = &in.After.CreatedAt, &in.After.StoreID
+		params.AfterCreatedAt, params.AfterID = &in.After.CreatedAt, ids.UUIDPtr(&in.After.StoreID)
 	}
 	q := store.New(s.d.DB.Conn(ctx))
 	rows, err := q.AdminStores(ctx, params)
@@ -74,7 +74,7 @@ func (s *Service) AdminList(ctx context.Context, in model.StoreListInput) (model
 	if len(rows) == 0 {
 		return page, nil
 	}
-	storeIDs, accountIDs := make([]uuid.UUID, len(rows)), make([]ids.AccountID, len(rows))
+	storeIDs, accountIDs := make([]ids.StoreID, len(rows)), make([]ids.AccountID, len(rows))
 	for i, row := range rows {
 		storeIDs[i], accountIDs[i] = row.StoreID, row.AccountID
 	}
@@ -82,11 +82,11 @@ func (s *Service) AdminList(ctx context.Context, in model.StoreListInput) (model
 	if err != nil {
 		return model.StorePage{}, err
 	}
-	applications, err := q.CurrentKYCStatuses(ctx, storeIDs)
+	applications, err := q.CurrentKYCStatuses(ctx, ids.UUIDs(storeIDs))
 	if err != nil {
 		return model.StorePage{}, err
 	}
-	kycStatuses := make(map[uuid.UUID]model.KYCStatus, len(applications))
+	kycStatuses := make(map[ids.StoreID]model.KYCStatus, len(applications))
 	for _, a := range applications {
 		kycStatuses[a.StoreID] = model.KYCStatus(a.Status)
 	}

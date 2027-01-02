@@ -7,11 +7,11 @@ import (
 	"errors"
 	"testing"
 	"time"
-	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func TestAnAccountWithoutAStoreThatIsTerminatedCannotOpenOne(t *testing.T) {
@@ -76,7 +76,7 @@ func TestReconcileContinuesPastAFailingAccount(t *testing.T) {
 	if _, err := f.module.ReconcileSuspensions(ctx); !errors.Is(err, boom) {
 		t.Fatalf("錯誤要回傳：%v", err)
 	}
-	marked := func(storeID uuid.UUID) int64 {
+	marked := func(storeID ids.StoreID) int64 {
 		return f.count(t, "SELECT count(*) FROM seller.stores WHERE store_id = $1 AND suspension_id IS NOT NULL", storeID)
 	}
 	if marked(first.StoreID) != 1 || marked(second.StoreID) != 0 {

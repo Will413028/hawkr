@@ -3,7 +3,6 @@ package buyerprocurement
 import (
 	"context"
 	"fmt"
-	"uuid"
 
 	"connectrpc.com/connect"
 
@@ -13,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -139,11 +139,11 @@ func (h *App) GetCandidateSearch(ctx context.Context, req *connect.Request[pb.Ge
 	if err != nil {
 		return nil, err
 	}
-	ids := make([]uuid.UUID, len(res.Candidates))
+	storeIDs := make([]ids.StoreID, len(res.Candidates))
 	for i, c := range res.Candidates {
-		ids[i] = c.StoreID
+		storeIDs[i] = c.StoreID
 	}
-	cards, err := h.storeCards(ctx, ids)
+	cards, err := h.storeCards(ctx, storeIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -154,11 +154,11 @@ func (h *App) GetCandidateSearch(ctx context.Context, req *connect.Request[pb.Ge
 	return connect.NewResponse(out), nil
 }
 
-func (h *App) storeCards(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]*commonpb.StoreCard, error) {
-	out := make(map[uuid.UUID]*commonpb.StoreCard, len(ids))
-	for start := 0; start < len(ids); start += seller.MaxBatchSize {
-		end := min(start+seller.MaxBatchSize, len(ids))
-		rows, err := h.cards.StoreCards(ctx, ids[start:end])
+func (h *App) storeCards(ctx context.Context, storeIDs []ids.StoreID) (map[ids.StoreID]*commonpb.StoreCard, error) {
+	out := make(map[ids.StoreID]*commonpb.StoreCard, len(storeIDs))
+	for start := 0; start < len(storeIDs); start += seller.MaxBatchSize {
+		end := min(start+seller.MaxBatchSize, len(storeIDs))
+		rows, err := h.cards.StoreCards(ctx, storeIDs[start:end])
 		if err != nil {
 			return nil, fmt.Errorf("buyerprocurement：讀店家卡片：%w", err)
 		}

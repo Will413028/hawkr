@@ -512,7 +512,7 @@ type errorString []byte
 
 func (e errorString) Error() string { return string(e) }
 
-func (w *world) delegated(t *testing.T, store uuid.UUID) (token, session string) {
+func (w *world) delegated(t *testing.T, store ids.StoreID) (token, session string) {
 	t.Helper()
 	ctx := context.Background()
 	token, err := w.dev.AdminToken("dev_" + nonce())

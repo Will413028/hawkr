@@ -18,11 +18,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1/sellerv1connect"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type delegatedStorefront struct {
 	f       *fixture
-	storeID uuid.UUID
+	storeID ids.StoreID
 	adminID uuid.UUID
 	session uuid.UUID
 	client  sellerv1connect.SellerAppServiceClient
@@ -31,7 +32,7 @@ type delegatedStorefront struct {
 func (f *fixture) delegateStorefront(t *testing.T, store *pb.Store, caps ...delegation.Capability) delegatedStorefront {
 	t.Helper()
 	ctx := t.Context()
-	storeID := uuid.MustParse(store.GetId())
+	storeID := ids.MustParse[ids.StoreID](store.GetId())
 	characterize.GrantAdminOwner(t, f.id, f.adminTok)
 	a, err := f.id.Authenticate(ctx, f.adminTok)
 	if err != nil {

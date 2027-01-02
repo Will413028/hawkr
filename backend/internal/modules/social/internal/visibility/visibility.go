@@ -2,7 +2,6 @@ package visibility
 
 import (
 	"time"
-	"uuid"
 
 	. "github.com/go-jet/jet/v2/postgres"
 
@@ -43,6 +42,8 @@ func and(parts ...BoolExpression) BoolExpression {
 }
 
 func buyerLiteral(id ids.BuyerID) StringExpression { return UUID(id) }
+
+func StoreLiteral(id ids.StoreID) StringExpression { return UUID(id) }
 
 func storeBlocked(blocker StringExpression, store StringExpression) BoolExpression {
 	return pubsql.BuyerBlockedStoresHasBlockerBuyerID(blocker, StringColumn("store_id").EQ(store))
@@ -94,9 +95,9 @@ func ReadablePosts(alias string, at time.Time, v Viewer) Posts {
 	return Posts{T: p, cond: and(PostPublished(p), postNotTakenDown(p), postNotHeld(p), StoreExposable(at, p.StoreID), storeNotBlocked(v, p.StoreID))}
 }
 
-func OwnerPosts(alias string, storeID uuid.UUID) Posts {
+func OwnerPosts(alias string, storeID ids.StoreID) Posts {
 	p := table.Posts.AS(alias)
-	return Posts{T: p, cond: p.StoreID.EQ(UUID(storeID)).AND(p.DeletedAt.IS_NULL())}
+	return Posts{T: p, cond: p.StoreID.EQ(StoreLiteral(storeID)).AND(p.DeletedAt.IS_NULL())}
 }
 
 func (s Posts) Where(extra ...BoolExpression) BoolExpression {

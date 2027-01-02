@@ -11,6 +11,7 @@ import (
 	"uuid"
 
 	modsharedpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
@@ -28,7 +29,7 @@ type seededContent struct {
 	buyerEntry, deletedEntry              uuid.UUID
 }
 
-func (f *adminFixture) seedContent(t *testing.T, storeID uuid.UUID) seededContent {
+func (f *adminFixture) seedContent(t *testing.T, storeID ids.StoreID) seededContent {
 	t.Helper()
 	c := seededContent{post: uuid.NewV7(), comment: uuid.NewV7(), entry: uuid.NewV7(), buyerComment: uuid.NewV7(), deletedPost: uuid.NewV7(),
 		deletedCmt: uuid.NewV7(), buyerEntry: uuid.NewV7(), deletedEntry: uuid.NewV7()}
@@ -53,7 +54,7 @@ func (f *adminFixture) seedContent(t *testing.T, storeID uuid.UUID) seededConten
 	return c
 }
 
-func (f *adminFixture) takedownRequest(storeID uuid.UUID, refs ...*modsharedpb.ContentRef) *modpb.CreateMeasureRequest {
+func (f *adminFixture) takedownRequest(storeID ids.StoreID, refs ...*modsharedpb.ContentRef) *modpb.CreateMeasureRequest {
 	return &modpb.CreateMeasureRequest{
 		RequestId: uuid.New().String(), Subject: &modpb.CreateMeasureRequest_StoreId{StoreId: sid(storeID)}, Statement: "內容違規", Note: "內部紀錄",
 		Measure: &modpb.CreateMeasureRequest_ContentTakedown{ContentTakedown: &modpb.ContentTakedownInput{

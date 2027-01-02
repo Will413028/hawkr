@@ -182,7 +182,7 @@ type InsertLogParams struct {
 	Action          string
 	OrderNo         *string
 	OperatorAdminID *uuid.UUID
-	OperatorStoreID *uuid.UUID
+	OperatorStoreID *ids.StoreID
 	Reason          *string
 	VoidedCount     *int32
 	Now             time.Time
@@ -241,7 +241,7 @@ type InsertVoucherOrderParams struct {
 	LockKey        string
 	VoucherID      uuid.UUID
 	OrderNo        string
-	StoreID        uuid.UUID
+	StoreID        ids.StoreID
 	DiscountAmount int64
 }
 
@@ -382,7 +382,7 @@ ORDER BY lock_key ASC, store_id ASC, order_no ASC
 type ListVoucherOrdersByLockKeysRow struct {
 	LockKey        string
 	OrderNo        string
-	StoreID        uuid.UUID
+	StoreID        ids.StoreID
 	DiscountAmount int64
 	Status         string
 }

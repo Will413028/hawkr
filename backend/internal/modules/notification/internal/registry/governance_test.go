@@ -39,7 +39,7 @@ func TestCaseClosedFanoutTellsMarkedReportersApartAndKeepsTheCaseResult(t *testi
 	caseID := exampleCaseID
 	refs := []ReporterRef{}
 	for i, mark := range []string{"", ReportOutcomeInsufficient, ReportOutcomeDuplicate, ReportOutcomeAbusive} {
-		refs = append(refs, ReporterRef{Principal: NewPrincipal(model.AudienceBuyer, idfixture.Store(int64(i+1))), ReportID: exampleReportID, Mark: mark})
+		refs = append(refs, ReporterRef{Principal: BuyerPrincipal(idfixture.Buyer(int64(i + 1))), ReportID: exampleReportID, Mark: mark})
 	}
 	r := fakeResolver{reporters: map[uuid.UUID]map[model.Audience][]ReporterRef{caseID: {model.AudienceBuyer: refs}}}
 	for decision, result := range map[string]string{ModerationOutcomeViolation: ReportOutcomeActionTaken, ModerationOutcomeNoViolation: ReportOutcomeNoViolation} {
@@ -80,7 +80,7 @@ func TestCaseClosedFanoutReadsOnlyItsSideAndPagesFromTheCursor(t *testing.T) {
 		},
 	}}}
 	params := mustJSON(t, ModerationCaseClosedParams{CaseID: caseID, Outcome: ModerationOutcomeViolation, OccurredAt: exampleAt})
-	collect := func(parent string, store bool) (ids []uuid.UUID, cursors []uuid.UUID) {
+	collect := func(parent string, store bool) (idList []uuid.UUID, cursors []uuid.UUID) {
 		e := entryOf(t, parent)
 		var after uuid.UUID
 		for {
@@ -90,26 +90,26 @@ func TestCaseClosedFanoutReadsOnlyItsSideAndPagesFromTheCursor(t *testing.T) {
 				t.Fatalf("%s：%v", parent, err)
 			}
 			for _, it := range page.Items {
-				ids = append(ids, it.ID)
+				idList = append(idList, it.ID)
 				var p ReportResolvedParams
 				if err := json.Unmarshal(it.Params, &p); err != nil {
 					t.Fatal(err)
 				}
-				if p.Outcome != ReportOutcomeActionTaken || (store && p.StoreID != it.ID) || (!store && p.BuyerID.UUID() != it.ID) {
+				if p.Outcome != ReportOutcomeActionTaken || (store && p.StoreID.UUID() != it.ID) || (!store && p.BuyerID.UUID() != it.ID) {
 					t.Fatalf("%s 的子參數 %+v", parent, p)
 				}
 			}
 			if page.Done {
-				return ids, cursors
+				return idList, cursors
 			}
 			after = page.Next
 		}
 	}
-	if ids, cursors := collect("moderation_case_closed_buyers", false); !slices.Equal(ids, []uuid.UUID{idfixture.Buyer(7).UUID(), idfixture.Buyer(8).UUID(), idfixture.Buyer(12).UUID()}) || !slices.Equal(cursors, []uuid.UUID{uuid.Nil(), idfixture.Buyer(8).UUID()}) {
-		t.Errorf("買家檢舉人 %v，游標 %v", ids, cursors)
+	if idList, cursors := collect("moderation_case_closed_buyers", false); !slices.Equal(idList, []uuid.UUID{idfixture.Buyer(7).UUID(), idfixture.Buyer(8).UUID(), idfixture.Buyer(12).UUID()}) || !slices.Equal(cursors, []uuid.UUID{uuid.Nil(), idfixture.Buyer(8).UUID()}) {
+		t.Errorf("買家檢舉人 %v，游標 %v", idList, cursors)
 	}
-	if ids, cursors := collect("moderation_case_closed_stores", true); !slices.Equal(ids, []uuid.UUID{idfixture.Store(21), idfixture.Store(22)}) || !slices.Equal(cursors, []uuid.UUID{uuid.Nil(), idfixture.Store(22)}) {
-		t.Errorf("店家檢舉人 %v，游標 %v", ids, cursors)
+	if idList, cursors := collect("moderation_case_closed_stores", true); !slices.Equal(idList, []uuid.UUID{idfixture.Store(21).UUID(), idfixture.Store(22).UUID()}) || !slices.Equal(cursors, []uuid.UUID{uuid.Nil(), idfixture.Store(22).UUID()}) {
+		t.Errorf("店家檢舉人 %v，游標 %v", idList, cursors)
 	}
 }
 
@@ -153,7 +153,7 @@ func TestModerationOutcomesMapToTheReportOutcomeCategories(t *testing.T) {
 }
 
 func TestStoreSideTypesResolveTheStoreOwner(t *testing.T) {
-	r := fakeResolver{stores: map[uuid.UUID]ids.AccountID{idfixture.Store(11): idfixture.Account(501)}}
+	r := fakeResolver{stores: map[ids.StoreID]ids.AccountID{idfixture.Store(11): idfixture.Account(501)}}
 	e := entryOf(t, "store_suspended")
 	x, ok, err := e.Expand(context.Background(), r, mustJSON(t, StoreSuspendedParams{StoreID: idfixture.Store(11), MeasureID: exampleMeasureID, OccurredAt: exampleAt}))
 	if err != nil || !ok || x.Recipient != (Recipient{AccountID: idfixture.Account(501), StoreID: idfixture.Store(11)}) {
@@ -162,13 +162,13 @@ func TestStoreSideTypesResolveTheStoreOwner(t *testing.T) {
 	if _, ok, err := e.Expand(context.Background(), r, mustJSON(t, StoreSuspendedParams{StoreID: idfixture.Store(12), MeasureID: exampleMeasureID, OccurredAt: exampleAt})); err != nil || ok {
 		t.Errorf("已關閉或不存在的店沒有收件人：ok=%v %v", ok, err)
 	}
-	if _, _, err := e.Expand(context.Background(), r, mustJSON(t, StoreSuspendedParams{StoreID: uuid.Nil(), MeasureID: exampleMeasureID, OccurredAt: exampleAt})); !errors.Is(err, ErrBadParams) {
+	if _, _, err := e.Expand(context.Background(), r, mustJSON(t, StoreSuspendedParams{StoreID: ids.StoreID{}, MeasureID: exampleMeasureID, OccurredAt: exampleAt})); !errors.Is(err, ErrBadParams) {
 		t.Errorf("店家號碼不合法要是永久錯誤：%v", err)
 	}
 }
 
 func TestReportNoticesSkipReportersWhoAreGone(t *testing.T) {
-	r := fakeResolver{buyers: map[ids.BuyerID]ids.AccountID{idfixture.Buyer(42): idfixture.Account(4)}, stores: map[uuid.UUID]ids.AccountID{idfixture.Store(11): idfixture.Account(1)}}
+	r := fakeResolver{buyers: map[ids.BuyerID]ids.AccountID{idfixture.Buyer(42): idfixture.Account(4)}, stores: map[ids.StoreID]ids.AccountID{idfixture.Store(11): idfixture.Account(1)}}
 	for name, gone := range map[string]ReportSubmissionParams{
 		"report_insufficient":       {ReportID: exampleReportID, BuyerID: idfixture.Buyer(43), OccurredAt: exampleAt},
 		"store_report_insufficient": {ReportID: exampleReportID, StoreID: idfixture.Store(12), OccurredAt: exampleAt},
@@ -180,7 +180,7 @@ func TestReportNoticesSkipReportersWhoAreGone(t *testing.T) {
 }
 
 func TestExpandRejectsValuesThatHaveNoText(t *testing.T) {
-	r := fakeResolver{buyers: map[ids.BuyerID]ids.AccountID{idfixture.Buyer(42): idfixture.Account(4)}, stores: map[uuid.UUID]ids.AccountID{idfixture.Store(11): idfixture.Account(1)}}
+	r := fakeResolver{buyers: map[ids.BuyerID]ids.AccountID{idfixture.Buyer(42): idfixture.Account(4)}, stores: map[ids.StoreID]ids.AccountID{idfixture.Store(11): idfixture.Account(1)}}
 	for name, c := range map[string]struct {
 		typ    string
 		params any
@@ -259,7 +259,7 @@ func TestAResumedStoreThatIsStillSuspendedIsNotToldItCanTakeOrders(t *testing.T)
 	e := entryOf(t, "store_resumed")
 	raw := []byte(`{"store_id":"00000000-0000-7000-800c-00000000000b","event_id":"0190a000-0000-7000-8000-000000000007","occurred_at":"2026-11-23T04:30:00Z"}`)
 	for suspended, want := range map[bool]bool{true: false, false: true} {
-		r := fakeResolver{stores: map[uuid.UUID]ids.AccountID{idfixture.Store(11): idfixture.Account(5)}, suspended: map[uuid.UUID]bool{idfixture.Store(11): suspended}}
+		r := fakeResolver{stores: map[ids.StoreID]ids.AccountID{idfixture.Store(11): idfixture.Account(5)}, suspended: map[ids.StoreID]bool{idfixture.Store(11): suspended}}
 		_, ok, err := e.Expand(context.Background(), r, raw)
 		if err != nil || ok != want {
 			t.Errorf("停權=%v：寄送=%v（%v），預期 %v", suspended, ok, err, want)

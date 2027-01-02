@@ -752,7 +752,7 @@ func (s *Service) insertMeasure(ctx context.Context, q *store.Queries, in sancti
 	return sanction.CreateMeasureResult{Measure: measure}, err
 }
 
-func lockStoreTargetCase(ctx context.Context, q *store.Queries, storeID uuid.UUID) (*uuid.UUID, error) {
+func lockStoreTargetCase(ctx context.Context, q *store.Queries, storeID ids.StoreID) (*uuid.UUID, error) {
 	id, err := q.LockOpenStoreTargetCase(ctx, &storeID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
@@ -1039,7 +1039,7 @@ func (s *Service) writeFindings(ctx context.Context, q *store.Queries, locked se
 	return err
 }
 
-func checkNamingOrders(ctx context.Context, q *store.Queries, idList []uuid.UUID, accountID ids.AccountID, storeID uuid.UUID, field func(int) string) error {
+func checkNamingOrders(ctx context.Context, q *store.Queries, idList []uuid.UUID, accountID ids.AccountID, storeID ids.StoreID, field func(int) string) error {
 	named, err := q.OrdersNamingMeasureTarget(ctx, store.OrdersNamingMeasureTargetParams{OrderIds: idList, AccountID: accountID, StoreID: &storeID})
 	if err != nil {
 		return err

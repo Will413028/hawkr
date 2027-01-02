@@ -9,6 +9,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type Deps struct {
@@ -16,15 +17,15 @@ type Deps struct {
 	Identity *identity.Module
 	Session  Sessions
 
-	StoreState func(ctx context.Context, storeID uuid.UUID) (model.StoreState, error)
+	StoreState func(ctx context.Context, storeID ids.StoreID) (model.StoreState, error)
 
-	CancelSchedulesOfStore func(ctx context.Context, storeID uuid.UUID) error
+	CancelSchedulesOfStore func(ctx context.Context, storeID ids.StoreID) error
 	NewID                  func() uuid.UUID
 	Now                    func() time.Time
 }
 
 type Sessions interface {
-	ActiveSessionsOfStore(ctx context.Context, storeID uuid.UUID, now time.Time) (int64, error)
+	ActiveSessionsOfStore(ctx context.Context, storeID ids.StoreID, now time.Time) (int64, error)
 	RevokeActiveOfStore(ctx context.Context, in model.RevokeStoreSessionsInput) ([]uuid.UUID, error)
 }
 

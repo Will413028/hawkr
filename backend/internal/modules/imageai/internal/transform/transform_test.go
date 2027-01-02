@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 	"unicode"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/imageai/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/llm"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
@@ -49,7 +49,7 @@ type fakeQuota struct {
 	used      int32
 }
 
-func (q *fakeQuota) Consume(context.Context, uuid.UUID) (model.Usage, error) {
+func (q *fakeQuota) Consume(context.Context, ids.StoreID) (model.Usage, error) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	q.consumes++
@@ -62,7 +62,7 @@ func (q *fakeQuota) Consume(context.Context, uuid.UUID) (model.Usage, error) {
 	return u, nil
 }
 
-func (q *fakeQuota) Refund(_ context.Context, _ uuid.UUID, p time.Time) error {
+func (q *fakeQuota) Refund(_ context.Context, _ ids.StoreID, p time.Time) error {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	q.refunds = append(q.refunds, p)
@@ -74,7 +74,7 @@ type fakeGuard struct {
 	order *[]string
 }
 
-func (g fakeGuard) LockNotRetired(context.Context, uuid.UUID) error {
+func (g fakeGuard) LockNotRetired(context.Context, ids.StoreID) error {
 	*g.order = append(*g.order, "guard")
 	return g.err
 }

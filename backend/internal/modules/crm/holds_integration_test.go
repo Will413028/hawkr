@@ -42,7 +42,7 @@ func (f *fixture) accountOfBuyer(buyerID ids.BuyerID) ids.AccountID {
 	return id
 }
 
-func (f *fixture) rowsAt(storeID uuid.UUID, buyerID ids.BuyerID) int64 {
+func (f *fixture) rowsAt(storeID ids.StoreID, buyerID ids.BuyerID) int64 {
 	return f.scalar(`SELECT (SELECT count(*) FROM crm.customers WHERE store_id = $1 AND buyer_id = $2)
 	  + (SELECT count(*) FROM crm.customer_tags WHERE store_id = $1 AND buyer_id = $2)`, storeID, buyerID)
 }
@@ -83,7 +83,7 @@ func TestStoreErasureKeepsRowsAndTagsOfHeldBuyers(t *testing.T) {
 	f.seedBuyerEverywhere(buyer2)
 	release := f.holdSubject(preservation.Account(f.accountOfBuyer(buyer2)))
 	erase := func() {
-		if err := f.m.ErasePartyData(ctx, "STORE", f.storeA); err != nil {
+		if err := f.m.ErasePartyData(ctx, "STORE", f.storeA.UUID()); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -262,7 +262,7 @@ func repostSourceEnforced(root, entry store.ModerationMeasure) bool {
 	return root.Status == string(sanction.MeasureStatusEnforced) && root.Kind == string(sanction.MeasureContentTakedown) && entry.Status == string(sanction.MeasureStatusEnforced)
 }
 
-func (s *Service) LockRepostParties(ctx context.Context, storeID uuid.UUID, candidate contentmatch.Candidate) (bool, error) {
+func (s *Service) LockRepostParties(ctx context.Context, storeID ids.StoreID, candidate contentmatch.Candidate) (bool, error) {
 	if _, ok := db.TxFrom(ctx); !ok {
 		return false, errors.New("seller: LockRepostParties requires the caller's transaction")
 	}
@@ -352,7 +352,7 @@ func (s *Service) getMatchReview(ctx context.Context, q *store.Queries, reviewID
 	if err != nil {
 		return sanction.MatchReview{}, err
 	}
-	stores, err := s.d.Stores.StoreStandings(ctx, []uuid.UUID{row.StoreID})
+	stores, err := s.d.Stores.StoreStandings(ctx, []ids.StoreID{row.StoreID})
 	if err != nil {
 		return sanction.MatchReview{}, err
 	}

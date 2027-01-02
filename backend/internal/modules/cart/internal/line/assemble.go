@@ -3,7 +3,6 @@ package line
 import (
 	"context"
 	"errors"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/cart/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/cart/internal/text"
@@ -37,8 +36,8 @@ func (s *Service) assemble(ctx context.Context, buyerID ids.BuyerID, lines []mod
 		return model.Cart{}, err
 	}
 	out := model.Cart{ShippingDestination: dest}
-	index := map[uuid.UUID]int{}
-	quoteLines := map[uuid.UUID][]shipping.ShippingQuoteLine{}
+	index := map[ids.StoreID]int{}
+	quoteLines := map[ids.StoreID][]shipping.ShippingQuoteLine{}
 	for _, l := range lines {
 		v := model.LineView{Line: l}
 		snap, ok := snaps[l.SkuID]
@@ -111,12 +110,12 @@ func (s *Service) destination(ctx context.Context, buyerID ids.BuyerID) (*model.
 	return &model.ShippingDestination{RegionCode: addr.Postal.RegionCode, AdministrativeArea: addr.Postal.AdministrativeArea, Locality: addr.Postal.Locality}, nil
 }
 
-func (s *Service) shippingSelections(ctx context.Context, buyerID ids.BuyerID) (map[uuid.UUID]string, error) {
+func (s *Service) shippingSelections(ctx context.Context, buyerID ids.BuyerID) (map[ids.StoreID]string, error) {
 	rows, err := s.q(ctx).ListShippingSelections(ctx, buyerID)
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[uuid.UUID]string, len(rows))
+	out := make(map[ids.StoreID]string, len(rows))
 	for _, r := range rows {
 		if r.OptionID == nil {
 			out[r.StoreID] = shipping.CombinedOptionHandle
@@ -127,7 +126,7 @@ func (s *Service) shippingSelections(ctx context.Context, buyerID ids.BuyerID) (
 	return out, nil
 }
 
-func (s *Service) preview(ctx context.Context, storeID uuid.UUID, lines []shipping.ShippingQuoteLine, dest *model.ShippingDestination, stored map[uuid.UUID]string) (model.ShippingFeePreview, error) {
+func (s *Service) preview(ctx context.Context, storeID ids.StoreID, lines []shipping.ShippingQuoteLine, dest *model.ShippingDestination, stored map[ids.StoreID]string) (model.ShippingFeePreview, error) {
 	if dest == nil {
 		return model.ShippingFeePreview{State: model.ShippingFeeAddressRequired}, nil
 	}

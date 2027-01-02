@@ -75,7 +75,7 @@ FOR UPDATE OF t
 
 type LockTargetAccountsByBuyerRow struct {
 	CampaignID uuid.UUID
-	StoreID    *uuid.UUID
+	StoreID    *ids.StoreID
 }
 
 func (q *Queries) LockTargetAccountsByBuyer(ctx context.Context, buyerID ids.BuyerID) ([]LockTargetAccountsByBuyerRow, error) {

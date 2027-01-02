@@ -13,12 +13,13 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type noticeWorld struct {
 	*fixture
 	t       *testing.T
-	storeID uuid.UUID
+	storeID ids.StoreID
 
 	noticeMu sync.Mutex
 	notices  []social.PostVisible

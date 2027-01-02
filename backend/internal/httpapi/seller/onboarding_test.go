@@ -9,7 +9,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"uuid"
 
 	"connectrpc.com/connect"
 
@@ -33,7 +32,7 @@ type onboardingModule struct {
 	shippingFeeErr        error
 }
 
-func (m *onboardingModule) Store(context.Context, uuid.UUID) (model.Store, error) {
+func (m *onboardingModule) Store(context.Context, ids.StoreID) (model.Store, error) {
 	return currentStore(), nil
 }
 
@@ -41,7 +40,7 @@ func (m *onboardingModule) MyKYC(context.Context, ids.AccountID) (model.KYCAppli
 	return m.kyc, m.kycErr
 }
 
-func (m *onboardingModule) ShippingFeeConfigured(context.Context, uuid.UUID) (bool, error) {
+func (m *onboardingModule) ShippingFeeConfigured(context.Context, ids.StoreID) (bool, error) {
 	return m.shippingFeeConfigured, m.shippingFeeErr
 }
 
@@ -55,15 +54,15 @@ type onboardingAdminModule struct {
 	shippingFeeErr        error
 }
 
-func (m *onboardingAdminModule) Store(context.Context, uuid.UUID) (model.Store, error) {
+func (m *onboardingAdminModule) Store(context.Context, ids.StoreID) (model.Store, error) {
 	return m.store, nil
 }
 
-func (m *onboardingAdminModule) StoreKYC(context.Context, uuid.UUID) (model.KYCApplication, bool, error) {
+func (m *onboardingAdminModule) StoreKYC(context.Context, ids.StoreID) (model.KYCApplication, bool, error) {
 	return m.kyc, m.found, m.kycErr
 }
 
-func (m *onboardingAdminModule) ShippingFeeConfigured(context.Context, uuid.UUID) (bool, error) {
+func (m *onboardingAdminModule) ShippingFeeConfigured(context.Context, ids.StoreID) (bool, error) {
 	return m.shippingFeeConfigured, m.shippingFeeErr
 }
 
@@ -176,7 +175,7 @@ func TestRefreshMyPaymentAccountSyncsTheCallersStore(t *testing.T) {
 	if _, err := h.RefreshMyPaymentAccount(declared(accountContext(idfixture.Account(7)), "RefreshMyPaymentAccount"), connect.NewRequest(&pb.RefreshMyPaymentAccountRequest{StoreId: idfixture.Store(11).String()})); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(pay.syncedFor, []uuid.UUID{idfixture.Store(11)}) {
+	if !slices.Equal(pay.syncedFor, []ids.StoreID{idfixture.Store(11)}) {
 		t.Fatalf("同步的店家=%v，要 [11]", pay.syncedFor)
 	}
 

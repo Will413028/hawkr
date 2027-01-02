@@ -299,7 +299,7 @@ func TestSellerQuotaIsEnforcedAtomically(t *testing.T) {
 	}
 	_, err = create()
 	wantReason(t, err, coupon.ReasonQuotaExceeded)
-	if err := f.m.SetSellerQuota(context.Background(), uuid.Nil(), 1); err == nil {
+	if err := f.m.SetSellerQuota(context.Background(), ids.StoreID{}, 1); err == nil {
 		t.Fatal("店家 0 要被擋下")
 	}
 }
@@ -382,7 +382,7 @@ func TestEndCampaignAuditRecordsTheActorAndVoidedCount(t *testing.T) {
 	if err := f.db.Pool().QueryRow(context.Background(), "SELECT operator_store_id FROM coupon.coupon_redemption_logs WHERE campaign_id = $1 AND action = 'END_CAMPAIGN'", c.ID).Scan(&got); err != nil {
 		t.Fatal(err)
 	}
-	if got != storeA {
+	if got != storeA.UUID() {
 		t.Fatalf("operator_store_id = %s，要 %s", got, storeA)
 	}
 	if got := f.scalar("SELECT voided_count FROM coupon.coupon_redemption_logs WHERE campaign_id = $1 AND action = 'END_CAMPAIGN'", c.ID); got != 2 {

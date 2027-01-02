@@ -183,7 +183,7 @@ func (h *App) hiddenContents(ctx context.Context, items []moderation.Enforcement
 		}
 	}
 	out := map[contentkind.ContentRef]*pb.HiddenEnforcementContent{}
-	add := func(kind contentkind.Kind, contentID uuid.UUID, body string, postID *uuid.UUID, storeID *uuid.UUID) {
+	add := func(kind contentkind.Kind, contentID uuid.UUID, body string, postID *uuid.UUID, storeID *ids.StoreID) {
 		content := &pb.HiddenEnforcementContent{Kind: rpc.EnumToProto[commonpb.SubjectKind](moderation.TargetKind(kind)), ContentId: contentID.String(), Body: body}
 		if postID != nil {
 			id := postID.String()

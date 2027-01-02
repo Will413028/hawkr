@@ -53,7 +53,7 @@ type fakeReads struct {
 	err      error
 	calls    []string
 	listIn   crm.CustomerListInput
-	gotStore uuid.UUID
+	gotStore ids.StoreID
 	gotBuyer ids.BuyerID
 }
 
@@ -63,13 +63,13 @@ func (f *fakeReads) ListCustomers(_ context.Context, in crm.CustomerListInput) (
 	return f.page, f.err
 }
 
-func (f *fakeReads) GetCustomer(_ context.Context, storeID uuid.UUID, buyerID ids.BuyerID) (crm.Customer, error) {
+func (f *fakeReads) GetCustomer(_ context.Context, storeID ids.StoreID, buyerID ids.BuyerID) (crm.Customer, error) {
 	f.calls = append(f.calls, "GetCustomer")
 	f.gotStore, f.gotBuyer = storeID, buyerID
 	return f.customer, f.err
 }
 
-func (f *fakeReads) ListTags(_ context.Context, storeID uuid.UUID) ([]crm.Tag, error) {
+func (f *fakeReads) ListTags(_ context.Context, storeID ids.StoreID) ([]crm.Tag, error) {
 	f.calls = append(f.calls, "ListTags")
 	f.gotStore = storeID
 	return f.tags, f.err
@@ -78,7 +78,7 @@ func (f *fakeReads) ListTags(_ context.Context, storeID uuid.UUID) ([]crm.Tag, e
 type fakeWrites struct {
 	err      error
 	calls    []string
-	storeID  uuid.UUID
+	storeID  ids.StoreID
 	buyerID  ids.BuyerID
 	typ      crm.CustomerType
 	tagID    uuid.UUID
@@ -89,37 +89,37 @@ type fakeWrites struct {
 	renamed  crm.Tag
 }
 
-func (f *fakeWrites) SetCustomerType(_ context.Context, storeID uuid.UUID, buyerID ids.BuyerID, t crm.CustomerType) (crm.Customer, error) {
+func (f *fakeWrites) SetCustomerType(_ context.Context, storeID ids.StoreID, buyerID ids.BuyerID, t crm.CustomerType) (crm.Customer, error) {
 	f.calls = append(f.calls, "SetCustomerType")
 	f.storeID, f.buyerID, f.typ = storeID, buyerID, t
 	return f.customer, f.err
 }
 
-func (f *fakeWrites) CreateTag(_ context.Context, storeID uuid.UUID, name string) (crm.Tag, error) {
+func (f *fakeWrites) CreateTag(_ context.Context, storeID ids.StoreID, name string) (crm.Tag, error) {
 	f.calls = append(f.calls, "CreateTag")
 	f.storeID, f.name = storeID, name
 	return f.created, f.err
 }
 
-func (f *fakeWrites) RenameTag(_ context.Context, storeID uuid.UUID, id uuid.UUID, name string) (crm.Tag, error) {
+func (f *fakeWrites) RenameTag(_ context.Context, storeID ids.StoreID, id uuid.UUID, name string) (crm.Tag, error) {
 	f.calls = append(f.calls, "RenameTag")
 	f.storeID, f.tagID, f.name = storeID, id, name
 	return f.renamed, f.err
 }
 
-func (f *fakeWrites) DeleteTag(_ context.Context, storeID uuid.UUID, id uuid.UUID) error {
+func (f *fakeWrites) DeleteTag(_ context.Context, storeID ids.StoreID, id uuid.UUID) error {
 	f.calls = append(f.calls, "DeleteTag")
 	f.storeID, f.tagID = storeID, id
 	return f.err
 }
 
-func (f *fakeWrites) AddCustomerTags(_ context.Context, storeID uuid.UUID, buyerID ids.BuyerID, names []string) (crm.Customer, error) {
+func (f *fakeWrites) AddCustomerTags(_ context.Context, storeID ids.StoreID, buyerID ids.BuyerID, names []string) (crm.Customer, error) {
 	f.calls = append(f.calls, "AddCustomerTags")
 	f.storeID, f.buyerID, f.names = storeID, buyerID, slices.Clone(names)
 	return f.customer, f.err
 }
 
-func (f *fakeWrites) RemoveCustomerTag(_ context.Context, storeID uuid.UUID, buyerID ids.BuyerID, id uuid.UUID) (crm.Customer, error) {
+func (f *fakeWrites) RemoveCustomerTag(_ context.Context, storeID ids.StoreID, buyerID ids.BuyerID, id uuid.UUID) (crm.Customer, error) {
 	f.calls = append(f.calls, "RemoveCustomerTag")
 	f.storeID, f.buyerID, f.tagID = storeID, buyerID, id
 	return f.customer, f.err

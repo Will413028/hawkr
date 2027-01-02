@@ -21,7 +21,7 @@ type BuyerAccounts interface {
 }
 
 type StoreReader interface {
-	Store(ctx context.Context, storeID uuid.UUID) (seller.Store, error)
+	Store(ctx context.Context, storeID ids.StoreID) (seller.Store, error)
 }
 
 type Identities struct {
@@ -29,7 +29,7 @@ type Identities struct {
 	Stores StoreReader
 }
 
-func (i Identities) RejectSamePerson(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID) error {
+func (i Identities) RejectSamePerson(ctx context.Context, buyerID ids.BuyerID, storeID ids.StoreID) error {
 	store, err := i.Stores.Store(ctx, storeID)
 	if err != nil {
 		return err
@@ -149,7 +149,7 @@ func (s Sources) reviewAuthor(ctx context.Context, c social.Caller, rawID string
 	if r.Reply == nil {
 		return social.ContentAuthor{}, nil
 	}
-	return social.ContentAuthor{Found: true, Author: social.Actor{Kind: social.ActorStore, ID: r.StoreID}, StoreID: r.StoreID}, nil
+	return social.ContentAuthor{Found: true, Author: social.StoreActor(r.StoreID), StoreID: r.StoreID}, nil
 }
 
 func (s Sources) messageAuthor(ctx context.Context, c social.Caller, rawID string) (social.ContentAuthor, error) {
@@ -173,7 +173,7 @@ func (s Sources) messageAuthor(ctx context.Context, c social.Caller, rawID strin
 	if parties.BuyerID != c.BuyerID {
 		return social.ContentAuthor{}, nil
 	}
-	return social.ContentAuthor{Found: true, Author: social.Actor{Kind: social.ActorStore, ID: parties.StoreID}, StoreID: parties.StoreID}, nil
+	return social.ContentAuthor{Found: true, Author: social.StoreActor(parties.StoreID), StoreID: parties.StoreID}, nil
 }
 
 type BuyerView struct {

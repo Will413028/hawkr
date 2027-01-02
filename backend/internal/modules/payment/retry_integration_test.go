@@ -7,11 +7,11 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/charge"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/paymenttest"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
@@ -243,7 +243,7 @@ func TestAnExternalAccountNotStoredOnRerunIsNotConfigured(t *testing.T) {
 	}
 }
 
-func (f *fixture) purgePending(t *testing.T, storeID uuid.UUID) {
+func (f *fixture) purgePending(t *testing.T, storeID ids.StoreID) {
 	t.Helper()
 	ctx := context.Background()
 	_, err := f.db.Conn(ctx).Exec(ctx, "UPDATE payment.accounts SET purge_pending_at = $2 WHERE store_id = $1", storeID, f.now)

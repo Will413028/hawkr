@@ -30,8 +30,8 @@ type AdminModule interface {
 	AdminEndCampaign(ctx context.Context, actor adminaudit.Actor, in coupon.EndCampaignInput) (coupon.EndCampaignResult, error)
 	AdminIssue(ctx context.Context, actor adminaudit.Actor, in coupon.IssueInput) (coupon.IssueResult, error)
 	AdminVoidVoucher(ctx context.Context, actor adminaudit.Actor, in coupon.VoidVoucherInput) error
-	AdminSetSellerQuota(ctx context.Context, actor adminaudit.Actor, storeID uuid.UUID, maxCount int32) error
-	AdminGetSellerQuota(ctx context.Context, storeID uuid.UUID) (int32, error)
+	AdminSetSellerQuota(ctx context.Context, actor adminaudit.Actor, storeID ids.StoreID, maxCount int32) error
+	AdminGetSellerQuota(ctx context.Context, storeID ids.StoreID) (int32, error)
 	AdminListCampaigns(ctx context.Context, in coupon.AdminListInput) (coupon.AdminCampaignPage, error)
 	AdminGetCampaign(ctx context.Context, id uuid.UUID) (coupon.CampaignDetail, error)
 	ListVouchers(ctx context.Context, in coupon.VoucherListInput) (coupon.VoucherPage, error)
@@ -51,7 +51,7 @@ func NewAdmin(m AdminModule, stores storeCardSource, images rpc.Images, log *slo
 	return &Admin{m: m, stores: stores, images: images, log: log, reasonOf: coupon.ReasonOf}
 }
 
-func (h *Admin) storeCards(ctx context.Context, ids []uuid.UUID) map[uuid.UUID]*commonpb.StoreCard {
+func (h *Admin) storeCards(ctx context.Context, ids []ids.StoreID) map[ids.StoreID]*commonpb.StoreCard {
 	return loadStoreCards(ctx, h.log, h.stores, h.images, ids)
 }
 
@@ -255,7 +255,7 @@ func (h *Admin) SetSellerQuota(ctx context.Context, req *connect.Request[adminpb
 	if err != nil {
 		return nil, err
 	}
-	storeID, err := rpc.ParseID("store_id", req.Msg.GetStoreId())
+	storeID, err := rpc.ParseEntityID[ids.StoreID]("store_id", req.Msg.GetStoreId())
 	if err != nil {
 		return nil, err
 	}
@@ -269,7 +269,7 @@ func (h *Admin) SetSellerQuota(ctx context.Context, req *connect.Request[adminpb
 }
 
 func (h *Admin) GetSellerQuota(ctx context.Context, req *connect.Request[adminpb.GetSellerQuotaRequest]) (*connect.Response[adminpb.GetSellerQuotaResponse], error) {
-	storeID, err := rpc.ParseID("store_id", req.Msg.GetStoreId())
+	storeID, err := rpc.ParseEntityID[ids.StoreID]("store_id", req.Msg.GetStoreId())
 	if err != nil {
 		return nil, err
 	}
@@ -301,7 +301,7 @@ func (h *Admin) ListCampaigns(ctx context.Context, req *connect.Request[adminpb.
 		case *adminpb.IssuerFilter_Platform:
 			in.PlatformOnly, issuerKey = true, "platform"
 		case *adminpb.IssuerFilter_StoreId:
-			if in.StoreID, err = rpc.ParseID("issuer.store_id", i.StoreId); err != nil {
+			if in.StoreID, err = rpc.ParseEntityID[ids.StoreID]("issuer.store_id", i.StoreId); err != nil {
 				return nil, err
 			}
 			issuerKey = "store:" + in.StoreID.String()
@@ -399,7 +399,7 @@ func (h *Admin) ListBuyerVouchers(ctx context.Context, req *connect.Request[admi
 	return connect.NewResponse(&adminpb.ListBuyerVouchersResponse{Vouchers: out, NextPageToken: nextToken(scope, page.Next)}), nil
 }
 
-func toAdminCampaign(c coupon.Campaign, expired bool, cards map[uuid.UUID]*commonpb.StoreCard) (*adminpb.AdminCampaign, error) {
+func toAdminCampaign(c coupon.Campaign, expired bool, cards map[ids.StoreID]*commonpb.StoreCard) (*adminpb.AdminCampaign, error) {
 	var card *commonpb.StoreCard
 	if c.StoreID != nil {
 		card = cards[*c.StoreID]
@@ -418,7 +418,7 @@ func toAdminCampaign(c coupon.Campaign, expired bool, cards map[uuid.UUID]*commo
 	return out, nil
 }
 
-func toAdminVoucher(v coupon.VoucherView, cards map[uuid.UUID]*commonpb.StoreCard) (*adminpb.AdminVoucher, error) {
+func toAdminVoucher(v coupon.VoucherView, cards map[ids.StoreID]*commonpb.StoreCard) (*adminpb.AdminVoucher, error) {
 	campaign, err := toCampaign(v.Campaign, cards)
 	if err != nil {
 		return nil, err

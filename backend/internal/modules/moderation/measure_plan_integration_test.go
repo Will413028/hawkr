@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/measure"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -220,9 +221,9 @@ func TestEffectiveMeasuresPerAccountAllAccountsAndStateOfAgreeOnADataset(t *test
 		{"同帳號：已結束", 14, susp, vio, false, past, []*time.Time{at(-time.Hour)}, false},
 		{"同帳號：已撤銷的開放式 RISK", 14, susp, risk, true, past, []*time.Time{nil}, false},
 	}
-	ids := make([]string, len(cases))
+	measureIDs := make([]string, len(cases))
 	for i := range cases {
-		ids[i] = fmt.Sprintf("00000000-0000-4000-8000-%012d", i+1)
+		measureIDs[i] = fmt.Sprintf("00000000-0000-4000-8000-%012d", i+1)
 	}
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
 		c := f.db.Conn(ctx)
@@ -233,7 +234,7 @@ func TestEffectiveMeasuresPerAccountAllAccountsAndStateOfAgreeOnADataset(t *test
 			}
 		}
 		for i, m := range cases {
-			var storeID uuid.UUID
+			var storeID ids.StoreID
 			if err := c.QueryRow(ctx, `SELECT store_id FROM seller.stores WHERE account_id = $1`, idfixture.Account(int64(100000+m.account))).Scan(&storeID); err != nil {
 				return err
 			}
@@ -241,7 +242,7 @@ func TestEffectiveMeasuresPerAccountAllAccountsAndStateOfAgreeOnADataset(t *test
 			if m.basis == risk {
 				ground, reviewBy = "FRAUD", m.createdAt.Add(24*time.Hour)
 			} else {
-				finding = ids[i]
+				finding = measureIDs[i]
 			}
 			if m.revoked {
 				revokedReason, revokedBy, revokedAt = "OTHER", idfixture.Admin(1), now.Add(-time.Hour)
@@ -252,29 +253,29 @@ func TestEffectiveMeasuresPerAccountAllAccountsAndStateOfAgreeOnADataset(t *test
 			}
 			if m.basis == vio {
 				if err := exec(`INSERT INTO moderation.violations (id, store_id, account_id, category, severity, status, origin_measure_id, created_by_admin_id, created_at, updated_at)
-					VALUES ($1, $2, $3, 'FRAUD', 'LOW', 'ENFORCED', $1, '00000000-0000-7000-8000-000000000001', $4, $4)`, ids[i], storeID, idfixture.Account(int64(100000+m.account)), m.createdAt); err != nil {
+					VALUES ($1, $2, $3, 'FRAUD', 'LOW', 'ENFORCED', $1, '00000000-0000-7000-8000-000000000001', $4, $4)`, measureIDs[i], storeID, idfixture.Account(int64(100000+m.account)), m.createdAt); err != nil {
 					return err
 				}
 			}
 			if err := exec(`INSERT INTO moderation.measures (id, account_id, store_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, ends_at, status, version,
 					current_revision, created_by_admin_id, created_at, updated_at, starts_at, revoked_reason, revoked_by_admin_id, revoked_at)
 				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'x', $15, $9, 1, $10, '00000000-0000-7000-8000-000000000001', $11, $11, $16, $12, $13, $14)`,
-				ids[i], idfixture.Account(int64(100000+m.account)), storeID, string(m.kind), string(m.basis), ground, finding, reviewBy, status, len(m.revisions), m.createdAt,
+				measureIDs[i], idfixture.Account(int64(100000+m.account)), storeID, string(m.kind), string(m.basis), ground, finding, reviewBy, status, len(m.revisions), m.createdAt,
 				revokedReason, revokedBy, revokedAt, m.revisions[len(m.revisions)-1], m.createdAt); err != nil {
 				return err
 			}
 			if m.basis == vio {
-				if err := exec(`INSERT INTO moderation.measure_findings (measure_id, violation_id) VALUES ($1, $1)`, ids[i]); err != nil {
+				if err := exec(`INSERT INTO moderation.measure_findings (measure_id, violation_id) VALUES ($1, $1)`, measureIDs[i]); err != nil {
 					return err
 				}
 			}
 			for r, ends := range m.revisions {
 				if err := exec(`INSERT INTO moderation.measure_revisions (measure_id, revision, statement, ends_at, admin_id, created_at) VALUES ($1, $2, 'x', $3, '00000000-0000-7000-8000-000000000001', $4)`,
-					ids[i], r+1, ends, m.createdAt); err != nil {
+					measureIDs[i], r+1, ends, m.createdAt); err != nil {
 					return err
 				}
 			}
-			if err := f.writeRestriction(ctx, uuid.MustParse(ids[i])); err != nil {
+			if err := f.writeRestriction(ctx, uuid.MustParse(measureIDs[i])); err != nil {
 				return err
 			}
 		}
@@ -290,7 +291,7 @@ func TestEffectiveMeasuresPerAccountAllAccountsAndStateOfAgreeOnADataset(t *test
 			restricted[id.String()] = true
 		}
 	}
-	stored, err := q.MeasuresByIDs(ctx, uuidsOf(t, ids))
+	stored, err := q.MeasuresByIDs(ctx, uuidsOf(t, measureIDs))
 	must(t, err)
 	stateOf, want := map[string]bool{}, map[string]bool{}
 	for _, row := range stored {
@@ -303,7 +304,7 @@ func TestEffectiveMeasuresPerAccountAllAccountsAndStateOfAgreeOnADataset(t *test
 	}
 	for i, m := range cases {
 		if m.want {
-			want[ids[i]] = true
+			want[measureIDs[i]] = true
 		}
 	}
 	keys := func(set map[string]bool) []string {
@@ -323,7 +324,7 @@ func TestEffectiveMeasuresPerAccountAllAccountsAndStateOfAgreeOnADataset(t *test
 	f.assertCurrentValuesMatchHistory(t)
 	for name, got := range map[string]map[string]bool{"seller EffectiveSanctions": restricted, "處分 ActiveMeasureIDs": active, "StateOf": stateOf} {
 		if !slices.Equal(keys(got), keys(want)) {
-			t.Errorf("%s 的生效中集合與預期不同\n實際 %v\n預期 %v", name, labelled(cases, ids, got), labelled(cases, ids, want))
+			t.Errorf("%s 的生效中集合與預期不同\n實際 %v\n預期 %v", name, labelled(cases, measureIDs, got), labelled(cases, measureIDs, want))
 		}
 	}
 }

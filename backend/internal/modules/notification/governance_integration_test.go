@@ -53,7 +53,7 @@ func (f *fakeReporters) CaseReporters(_ context.Context, _ uuid.UUID, side moder
 	for _, r := range f.items {
 		id := r.BuyerID.UUID()
 		if side == moderation.ReporterSideStore {
-			id = r.StoreID
+			id = r.StoreID.UUID()
 		}
 		if id.Compare(after) > 0 {
 			ids = append(ids, id)
@@ -168,7 +168,7 @@ func (f *fixture) channels(t *testing.T, account ids.AccountID) []string {
 	return out
 }
 
-func (f *fixture) storeOwner(t *testing.T) (account ids.AccountID, storeID uuid.UUID) {
+func (f *fixture) storeOwner(t *testing.T) (account ids.AccountID, storeID ids.StoreID) {
 	t.Helper()
 	account, _ = f.newBuyer(t)
 	return account, f.openStore(t, account)
@@ -235,7 +235,7 @@ func TestStoreSideEventsCreateOneInboxRowForTheStoreOwner(t *testing.T) {
 		}
 	}
 	var audience string
-	var rowStore *uuid.UUID
+	var rowStore *ids.StoreID
 	if err := f.db.Pool().QueryRow(context.Background(), `SELECT audience, store_id FROM notification.inbox_items WHERE account_id = $1 LIMIT 1`, owner).Scan(&audience, &rowStore); err != nil || audience != "STORE" || rowStore == nil || *rowStore != storeID {
 		t.Fatalf("收件匣列的受眾與店 = %s %v（%v）", audience, rowStore, err)
 	}
@@ -480,16 +480,16 @@ func TestInsufficientReportersAreToldAtOnceAndAgainAfterASupplement(t *testing.T
 	buyerAccount, buyerID := f.newBuyer(t)
 	storeAccount, storeID := f.storeOwner(t)
 	report, storeReport := uuid.NewV7(), uuid.NewV7()
-	marked := func(id uuid.UUID, seq int32, buyer ids.BuyerID, store uuid.UUID) moderation.ReportMarkedInsufficient {
+	marked := func(id uuid.UUID, seq int32, buyer ids.BuyerID, store ids.StoreID) moderation.ReportMarkedInsufficient {
 		return moderation.ReportMarkedInsufficient{EventID: uuid.NewV7(), OccurredAt: governanceAt, ReportID: id, SubmissionSeq: seq, ReporterBuyerID: buyer, ReporterStoreID: store}
 	}
 
-	emit(t, f, marked(report, 0, buyerID, uuid.Nil()))
-	emit(t, f, marked(report, 0, buyerID, uuid.Nil()))
+	emit(t, f, marked(report, 0, buyerID, ids.StoreID{}))
+	emit(t, f, marked(report, 0, buyerID, ids.StoreID{}))
 	if got := f.inboxTypes(t, buyerAccount); !slices.Equal(got, []string{"report_insufficient"}) {
 		t.Fatalf("同一次送出只通知一次：%v", got)
 	}
-	emit(t, f, marked(report, 1, buyerID, uuid.Nil()))
+	emit(t, f, marked(report, 1, buyerID, ids.StoreID{}))
 	if got := f.inboxTypes(t, buyerAccount); !slices.Equal(got, []string{"report_insufficient", "report_insufficient"}) {
 		t.Fatalf("補充後再次標記要再通知：%v", got)
 	}
@@ -514,7 +514,7 @@ func TestCaseClosedFansOutToBuyerAndStoreReportersAcrossPages(t *testing.T) {
 	}
 	for range 2 {
 		a, s := f.storeOwner(t)
-		stores = append(stores, account{a, s})
+		stores = append(stores, account{a, s.UUID()})
 	}
 	order := []struct {
 		isStore bool
@@ -524,7 +524,7 @@ func TestCaseClosedFansOutToBuyerAndStoreReportersAcrossPages(t *testing.T) {
 	for _, o := range order {
 		r := moderation.Reporter{ReportID: uuid.NewV7(), Mark: o.mark}
 		if o.isStore {
-			r.StoreID = stores[o.idx].id
+			r.StoreID = ids.From[ids.StoreID](stores[o.idx].id)
 		} else {
 			r.BuyerID = ids.From[ids.BuyerID](buyers[o.idx].id)
 		}

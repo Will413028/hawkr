@@ -68,7 +68,7 @@ func setupResolution(t *testing.T) *fixture {
 	return &fixture{db: d, identity: id, buyer: buyers, sellerMod: sl, bus: bus, jobs: rec, module: m, logs: logs, resolver: resolver}
 }
 
-func (f *fixture) openStore(t *testing.T, account ids.AccountID) uuid.UUID {
+func (f *fixture) openStore(t *testing.T, account ids.AccountID) ids.StoreID {
 	t.Helper()
 	s, err := f.sellerMod.Apply(context.Background(), seller.ApplyInput{AcceptedAgreements: seller.CurrentApplyAcceptances(), AccountID: account, StoreName: "測試小店"})
 	if err != nil {
@@ -79,7 +79,7 @@ func (f *fixture) openStore(t *testing.T, account ids.AccountID) uuid.UUID {
 
 type storeCommentParams struct {
 	EventID      string      `json:"event_id"`
-	StoreID      uuid.UUID   `json:"store_id"`
+	StoreID      ids.StoreID `json:"store_id"`
 	ActorBuyerID ids.BuyerID `json:"actor_buyer_id"`
 }
 
@@ -92,13 +92,13 @@ type buyerReplyParams struct {
 
 type postParams struct {
 	EventID string        `json:"event_id"`
-	StoreID uuid.UUID     `json:"store_id"`
+	StoreID ids.StoreID   `json:"store_id"`
 	At      time.Time     `json:"at"`
 	Skip    []ids.BuyerID `json:"skip"`
 }
 
 type followerItemParams struct {
-	StoreID uuid.UUID   `json:"store_id"`
+	StoreID ids.StoreID `json:"store_id"`
 	BuyerID ids.BuyerID `json:"buyer_id"`
 }
 
@@ -130,7 +130,7 @@ var (
 			return registry.BuyerRecipient(ctx, r, p.RecipientBuyerID, registry.NewPrincipal(p.ActorSide, p.ActorID))
 		},
 		Text:    plainText[buyerReplyParams],
-		Example: buyerReplyParams{EventID: "e", RecipientBuyerID: idfixture.Buyer(1), ActorSide: model.AudienceStore, ActorID: idfixture.Store(2)},
+		Example: buyerReplyParams{EventID: "e", RecipientBuyerID: idfixture.Buyer(1), ActorSide: model.AudienceStore, ActorID: idfixture.Store(2).UUID()},
 	})
 
 	testFollowPost = registry.Define(registry.Definition[postParams]{
@@ -247,7 +247,7 @@ func TestStoreEventResolvesToTheOwnerAccountAndStore(t *testing.T) {
 	f.accept(t, "test_store_comment", storeCommentParams{EventID: "c1", StoreID: storeID, ActorBuyerID: actorBuyer})
 	f.run(t)
 	var audience string
-	var rowStore *uuid.UUID
+	var rowStore *ids.StoreID
 	if err := f.db.Pool().QueryRow(ctx, `SELECT audience, store_id FROM notification.inbox_items WHERE account_id = $1`, owner).Scan(&audience, &rowStore); err != nil {
 		t.Fatalf("店主沒有收件匣列：%v", err)
 	}
@@ -255,7 +255,7 @@ func TestStoreEventResolvesToTheOwnerAccountAndStore(t *testing.T) {
 		t.Fatalf("收件匣列的受眾與店 = %s %v，預期 STORE 與店 %s", audience, rowStore, storeID)
 	}
 
-	f.accept(t, "test_store_comment", storeCommentParams{EventID: "gone", StoreID: idfixture.Offset(storeID, 1000), ActorBuyerID: actorBuyer})
+	f.accept(t, "test_store_comment", storeCommentParams{EventID: "gone", StoreID: idfixture.OffsetStore(storeID, 1000), ActorBuyerID: actorBuyer})
 	f.run(t)
 	if n := f.count(t, `SELECT count(*) FROM notification.inbox_items`); n != 1 {
 		t.Fatalf("查不到店家的意圖寫了列，共 %d 列", n)
@@ -297,11 +297,11 @@ func TestNewResolverReadsStoresAndStoreBlocksFromTheRealSeller(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got, err := f.resolver.StoreAccounts(ctx, []uuid.UUID{open, closed, idfixture.Offset(closed, int64(1000)), open})
+	got, err := f.resolver.StoreAccounts(ctx, []ids.StoreID{open, closed, idfixture.OffsetStore(closed, int64(1000)), open})
 	if err != nil || len(got) != 1 || got[open] != openOwner {
 		t.Fatalf("StoreAccounts = %v（%v），預期只有店 %s → 帳號 %s", got, err, open, openOwner)
 	}
-	if _, err := f.resolver.StoreAccounts(ctx, []uuid.UUID{uuid.Nil()}); err == nil {
+	if _, err := f.resolver.StoreAccounts(ctx, []ids.StoreID{ids.StoreID{}}); err == nil {
 		t.Error("店號 0 要回錯誤")
 	}
 
@@ -333,7 +333,7 @@ func TestBlockedPairsAreSkippedInBothDirections(t *testing.T) {
 		f.accept(t, "test_buyer_reply", buyerReplyParams{EventID: id, RecipientBuyerID: recipient, ActorSide: side, ActorID: actor})
 		f.run(t)
 	}
-	comment := func(id string, store uuid.UUID, actorBuyer ids.BuyerID) {
+	comment := func(id string, store ids.StoreID, actorBuyer ids.BuyerID) {
 		f.accept(t, "test_store_comment", storeCommentParams{EventID: id, StoreID: store, ActorBuyerID: actorBuyer})
 		f.run(t)
 	}
@@ -361,13 +361,13 @@ func TestBlockedPairsAreSkippedInBothDirections(t *testing.T) {
 	comment("sb-store-blocks-buyer", s8, b1)
 	want("收件店封鎖 actor 買家", owner8, 0)
 
-	reply("bs-control", b2, model.AudienceStore, s9)
+	reply("bs-control", b2, model.AudienceStore, s9.UUID())
 	want("買家收件、actor 店沒有封鎖", a2, 1)
 	ok(t)(f.buyer.BlockStore(ctx, b2, s7))
-	reply("bs-recipient-blocks-store", b2, model.AudienceStore, s7)
+	reply("bs-recipient-blocks-store", b2, model.AudienceStore, s7.UUID())
 	want("收件買家封鎖 actor 店", a2, 1)
 	ok(t)(f.sellerMod.BlockBuyer(ctx, s8, b2))
-	reply("bs-store-blocks-recipient", b2, model.AudienceStore, s8)
+	reply("bs-store-blocks-recipient", b2, model.AudienceStore, s8.UUID())
 	want("actor 店封鎖收件買家", a2, 1)
 }
 
@@ -400,7 +400,7 @@ func TestRetryAfterABlockDoesNotScrubAnAlreadyDeliveredIntent(t *testing.T) {
 
 func TestProcessCancelsAnIntentWithAnInvalidBuyerID(t *testing.T) {
 	f := setupResolution(t)
-	f.accept(t, "test_buyer_reply", buyerReplyParams{EventID: "bad-id", RecipientBuyerID: ids.BuyerID{}, ActorSide: model.AudienceStore, ActorID: idfixture.Store(1)})
+	f.accept(t, "test_buyer_reply", buyerReplyParams{EventID: "bad-id", RecipientBuyerID: ids.BuyerID{}, ActorSide: model.AudienceStore, ActorID: idfixture.Store(1).UUID()})
 	jobs := f.jobs.take()
 	if len(jobs) != 1 {
 		t.Fatalf("排了 %d 個 job", len(jobs))
@@ -568,7 +568,7 @@ func TestAnIntentForAHeldDepartedRecipientKeepsItsParamsUntilReleased(t *testing
 	registry := preservation.New(preservation.Deps{DB: f.db, Now: time.Now})
 	holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}
 	if err := f.db.InTx(ctx, func(ctx context.Context) error {
-		return registry.PlaceSubject(ctx, preservation.Subject{Kind: preservation.SubjectStore, ID: storeID}, holder, preservation.Indefinite())
+		return registry.PlaceSubject(ctx, preservation.Subject{Kind: preservation.SubjectStore, ID: storeID.UUID()}, holder, preservation.Indefinite())
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -581,7 +581,7 @@ func TestAnIntentForAHeldDepartedRecipientKeepsItsParamsUntilReleased(t *testing
 	if n := f.count(t, kept+` AND kept_account_id = $1 AND kept_store_id = $2`, owner, storeID); n != 1 {
 		t.Fatalf("保留中的意圖參數要留著並記下收件人：%d", n)
 	}
-	sweeper := purge.New(purge.Deps{Logger: slog.New(slog.DiscardHandler), Preservation: preservation.New(preservation.Deps{DB: f.db, Now: time.Now}), DB: f.db, Accounts: f.identity, Jobs: f.jobs, Now: time.Now, StoreAccounts: partyfixture.Each(noBuyerAccount, func(context.Context, uuid.UUID) (ids.AccountID, error) { return owner, nil }).Stores})
+	sweeper := purge.New(purge.Deps{Logger: slog.New(slog.DiscardHandler), Preservation: preservation.New(preservation.Deps{DB: f.db, Now: time.Now}), DB: f.db, Accounts: f.identity, Jobs: f.jobs, Now: time.Now, StoreAccounts: partyfixture.Each(noBuyerAccount, func(context.Context, ids.StoreID) (ids.AccountID, error) { return owner, nil }).Stores})
 	if err := sweeper.Recipient(ctx, purge.RecipientArgs{AccountID: owner}); err != nil {
 		t.Fatal(err)
 	}

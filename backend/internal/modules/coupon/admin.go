@@ -7,6 +7,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/qualify"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func (m *Module) AdminCreateCampaign(ctx context.Context, actor adminaudit.Actor, in CreateCampaignInput) (Campaign, error) {
@@ -29,8 +30,8 @@ func (m *Module) AdminVoidVoucher(ctx context.Context, actor adminaudit.Actor, i
 	return m.admin.VoidVoucher(ctx, actor, in)
 }
 
-func (m *Module) AdminSetSellerQuota(ctx context.Context, actor adminaudit.Actor, storeID uuid.UUID, maxCount int32) error {
-	if storeID == uuid.Nil() {
+func (m *Module) AdminSetSellerQuota(ctx context.Context, actor adminaudit.Actor, storeID ids.StoreID, maxCount int32) error {
+	if storeID.IsZero() {
 		return model.Invalid(ctx, "StoreID", model.InvalidStoreInvalid)
 	}
 	if _, err := qualify.RequireStoreExists(ctx, m.storeFacts, storeID); err != nil {
@@ -39,7 +40,7 @@ func (m *Module) AdminSetSellerQuota(ctx context.Context, actor adminaudit.Actor
 	return m.admin.SetSellerQuota(ctx, actor, storeID, maxCount)
 }
 
-func (m *Module) AdminGetSellerQuota(ctx context.Context, storeID uuid.UUID) (int32, error) {
+func (m *Module) AdminGetSellerQuota(ctx context.Context, storeID ids.StoreID) (int32, error) {
 	return m.read.GetSellerQuota(ctx, storeID)
 }
 

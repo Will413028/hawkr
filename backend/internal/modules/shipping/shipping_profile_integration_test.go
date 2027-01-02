@@ -17,12 +17,13 @@ import (
 	. "github.com/Will413028/hawkr/backend/internal/modules/shipping"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 )
 
 var taipei = postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000010"}
 
-func (f *fixture) standardOption(t *testing.T, storeID uuid.UUID) uuid.UUID {
+func (f *fixture) standardOption(t *testing.T, storeID ids.StoreID) uuid.UUID {
 	t.Helper()
 	options, err := f.module.ShippingOptions(context.Background(), storeID)
 	must(t, err)
@@ -32,7 +33,7 @@ func (f *fixture) standardOption(t *testing.T, storeID uuid.UUID) uuid.UUID {
 	return options[0].ID
 }
 
-func (f *fixture) profileInput(t *testing.T, storeID uuid.UUID, name string, isDefault bool, zones ...Zone) ShippingProfileInput {
+func (f *fixture) profileInput(t *testing.T, storeID ids.StoreID, name string, isDefault bool, zones ...Zone) ShippingProfileInput {
 	t.Helper()
 	option := f.standardOption(t, storeID)
 	zones = slices.Clone(zones)
@@ -214,7 +215,7 @@ func TestShippingProfileWritesRequireStorefrontWriteAndStayInTheirStore(t *testi
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	in := func(id uuid.UUID) ShippingProfileInput {
+	in := func(id ids.StoreID) ShippingProfileInput {
 		return f.profileInput(t, id, "一般", true, twZone("台灣", 60))
 	}
 	_, unapproved := f.open(t)
@@ -233,7 +234,7 @@ func TestShippingProfileWritesRequireStorefrontWriteAndStayInTheirStore(t *testi
 		t.Fatalf("等待刪除：%v", err)
 	}
 	missing := in(suspended.StoreID)
-	missing.StoreID = uuid.NewV7()
+	missing.StoreID = ids.New[ids.StoreID](uuid.NewV7)
 	if _, err := f.module.CreateShippingProfile(ctx, missing); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("店家不存在：%v", err)
 	}
@@ -329,7 +330,7 @@ func TestAProductWriteThatChecksAProfileDoesNotBlockItsDeletionAndTheStaleRefere
 	}
 }
 
-func (f *fixture) newOption(t *testing.T, storeID uuid.UUID, name string) ShippingOption {
+func (f *fixture) newOption(t *testing.T, storeID ids.StoreID, name string) ShippingOption {
 	t.Helper()
 	o, err := f.module.CreateShippingOption(context.Background(), ShippingOptionInput{StoreID: storeID, Name: name})
 	must(t, err)

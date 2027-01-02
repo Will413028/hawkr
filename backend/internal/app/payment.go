@@ -6,7 +6,6 @@ import (
 	"io"
 	"log/slog"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/assembly"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
@@ -14,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/config"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/stripe"
@@ -150,7 +150,7 @@ func subscribeSellerPayout(bus *events.Bus, module *seller.Module) {
 	events.Subscribe(bus, module.OnPayoutAccountChanged)
 }
 
-func seedPaymentAccounts(ctx context.Context, c *sellerCommand, fake *payment.Provider, storeIDs []uuid.UUID, out io.Writer) error {
+func seedPaymentAccounts(ctx context.Context, c *sellerCommand, fake *payment.Provider, storeIDs []ids.StoreID, out io.Writer) error {
 	jc := jobs.NewDiscard()
 	m := payment.New(payment.Deps{Preservation: assembly.NewPreservation(c.DB, time.Now), DB: c.DB, Audit: adminaudit.New(c.DB, time.Now), Events: c.Bus, Jobs: jc, Inbox: inbox.New(inbox.Deps{DB: c.DB, Jobs: jc, Now: time.Now, Logger: c.Logger}), Provider: fake, Identity: c.Identity, Now: time.Now, Logger: c.Logger})
 	for _, id := range storeIDs {

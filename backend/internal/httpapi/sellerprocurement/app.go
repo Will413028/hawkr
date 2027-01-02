@@ -14,15 +14,16 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/procurementwire"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/requestid"
 )
 
 type Module interface {
-	ListSellerPublications(ctx context.Context, storeID uuid.UUID, pageSize int32, pageToken string) (procurement.SellerPublicationPage, error)
-	GetSellerPublication(ctx context.Context, storeID uuid.UUID, publicationID uuid.UUID) (procurement.SellerPublicationDetail, error)
+	ListSellerPublications(ctx context.Context, storeID ids.StoreID, pageSize int32, pageToken string) (procurement.SellerPublicationPage, error)
+	GetSellerPublication(ctx context.Context, storeID ids.StoreID, publicationID uuid.UUID) (procurement.SellerPublicationDetail, error)
 	SubmitSellerResponse(ctx context.Context, in procurement.SubmitSellerResponseInput) (procurement.SellerResponseVersion, error)
-	WithdrawSellerResponse(ctx context.Context, storeID uuid.UUID, publicationID, sellerResponseID uuid.UUID, expectedVersion, reasonCode string) (procurement.SellerResponseClosure, error)
-	DeclineRfqPublication(ctx context.Context, storeID uuid.UUID, publicationID uuid.UUID, reasonCode string) (procurement.SellerResponseClosure, error)
+	WithdrawSellerResponse(ctx context.Context, storeID ids.StoreID, publicationID, sellerResponseID uuid.UUID, expectedVersion, reasonCode string) (procurement.SellerResponseClosure, error)
+	DeclineRfqPublication(ctx context.Context, storeID ids.StoreID, publicationID uuid.UUID, reasonCode string) (procurement.SellerResponseClosure, error)
 }
 
 type App struct {
@@ -56,10 +57,10 @@ func newApp(table map[string]rpc.SellerAccess, m Module, caller rpc.Caller, log 
 	return &App{m: m, caller: caller, log: log}, nil
 }
 
-func (h *App) storeID(ctx context.Context) (uuid.UUID, error) {
+func (h *App) storeID(ctx context.Context) (ids.StoreID, error) {
 	st, err := h.caller.Store(ctx)
 	if err != nil {
-		return uuid.Nil(), err
+		return ids.StoreID{}, err
 	}
 	return st.StoreID, nil
 }

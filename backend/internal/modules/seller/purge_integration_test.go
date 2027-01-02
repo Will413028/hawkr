@@ -74,19 +74,19 @@ func nonNull(row map[string]any, kept []string) []string {
 	return out
 }
 
-func (f *fixture) applicationID(t *testing.T, storeID uuid.UUID) string {
+func (f *fixture) applicationID(t *testing.T, storeID ids.StoreID) string {
 	t.Helper()
 	var id string
 	must(t, f.db.Conn(context.Background()).QueryRow(context.Background(), "SELECT application_id::text FROM seller.kyc_applications WHERE store_id=$1", storeID).Scan(&id))
 	return id
 }
 
-func (f *fixture) purged(t *testing.T, storeID uuid.UUID) bool {
+func (f *fixture) purged(t *testing.T, storeID ids.StoreID) bool {
 	t.Helper()
 	return sellerfixture.Purged(t, f.db, storeID)
 }
 
-func (f *fixture) retired(t *testing.T, storeID uuid.UUID) bool {
+func (f *fixture) retired(t *testing.T, storeID ids.StoreID) bool {
 	t.Helper()
 	return sellerfixture.Retired(t, f.db, storeID)
 }
@@ -197,7 +197,7 @@ func TestPurgeOnlyTouchesStintsClosedForMoreThanTheStoreRetention(t *testing.T) 
 	if n != 1 || !f.purged(t, oldStore.StoreID) {
 		t.Fatalf("n=%d", n)
 	}
-	for name, id := range map[string]uuid.UUID{"營業中": openStore.StoreID, "關閉 11 天": midStore.StoreID, "關閉 1 天": recentStore.StoreID} {
+	for name, id := range map[string]ids.StoreID{"營業中": openStore.StoreID, "關閉 11 天": midStore.StoreID, "關閉 1 天": recentStore.StoreID} {
 		if f.purged(t, id) {
 			t.Errorf("%s的店被清了", name)
 		}
@@ -323,7 +323,7 @@ func TestPurgeAsksPaymentToForgetThePurgedStoreOnly(t *testing.T) {
 	}
 	f.wantQueuedWithTheWrite(t, "payment.account_purge")
 	forgotten := f.queuedStoreIDs(t, "payment.account_purge")
-	if !slices.Equal(forgotten, []uuid.UUID{goneStore.StoreID}) {
+	if !slices.Equal(forgotten, []ids.StoreID{goneStore.StoreID}) {
 		t.Fatalf("排入刪除的店家=%v", forgotten)
 	}
 	for _, id := range forgotten {

@@ -73,7 +73,7 @@ func TestEraseUniquenessKeysIncludeTheKind(t *testing.T) {
 	if !opts.UniqueOpts.ByArgs {
 		t.Fatal("唯一性要看參數")
 	}
-	if (ErasePartyArgs{PartyKind: "BUYER", PartyID: idfixture.Store(7)}) == (ErasePartyArgs{PartyKind: "STORE", PartyID: idfixture.Store(7)}) {
+	if (ErasePartyArgs{PartyKind: "BUYER", PartyID: idfixture.Store(7).UUID()}) == (ErasePartyArgs{PartyKind: "STORE", PartyID: idfixture.Store(7).UUID()}) {
 		t.Fatal("不同身分的參數相等")
 	}
 }

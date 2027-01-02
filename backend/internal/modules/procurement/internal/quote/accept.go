@@ -137,14 +137,14 @@ func (s Service) acceptOnce(ctx context.Context, in AcceptInput, hash []byte) (m
 	return out, nil
 }
 
-func judgeParties(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID, buyer func(context.Context, ids.BuyerID) error, open func(context.Context, []uuid.UUID) error) error {
+func judgeParties(ctx context.Context, buyerID ids.BuyerID, storeID ids.StoreID, buyer func(context.Context, ids.BuyerID) error, open func(context.Context, []ids.StoreID) error) error {
 	if err := buyer(ctx, buyerID); err != nil {
 		if unavailable(err) {
 			return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the buyer cannot place orders").WithReason(apperr.ReasonRfqBuyerInactive)
 		}
 		return err
 	}
-	if err := open(ctx, []uuid.UUID{storeID}); err != nil {
+	if err := open(ctx, []ids.StoreID{storeID}); err != nil {
 		if unavailable(err) {
 			return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the store is not open").WithReason(apperr.ReasonRfqStoreNotOpen)
 		}

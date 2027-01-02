@@ -11,6 +11,7 @@ import (
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -139,7 +140,7 @@ func TestGetSnapshotMapsEveryFieldAndRejectsUnspecified(t *testing.T) {
 
 func TestGetCandidateSearchAssemblesStoreCardsAndFacts(t *testing.T) {
 	now := time.Date(2026, 11, 23, 0, 0, 0, 0, time.UTC)
-	cand := func(store uuid.UUID, selected bool) procurement.Candidate {
+	cand := func(store ids.StoreID, selected bool) procurement.Candidate {
 		return procurement.Candidate{
 			ID: uuid.NewV7(), StoreID: store, Selected: selected, FactsAsOf: now,
 			MatchedFacts:      []procurement.MatchedFact{{SlotKey: "ITEM", Label: "品項"}},

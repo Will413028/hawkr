@@ -23,6 +23,10 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "BuyerID"
+          - column: "buyer.pub_blocked_store.store_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "StoreID"
           - column: "buyer.pub_closed_buyer.buyer_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -44,11 +48,19 @@ sql:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "BuyerID"
               pointer: true
+          - column: "procurement.buyer_quote_acceptances.store_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "StoreID"
           - column: "procurement.candidate_sets.buyer_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "BuyerID"
               pointer: true
+          - column: "procurement.candidates.store_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "StoreID"
           - column: "procurement.conversations.buyer_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -62,16 +74,28 @@ sql:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "BuyerID"
               pointer: true
+          - column: "procurement.rfq_publication_approval_recipients.store_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "StoreID"
           - column: "procurement.rfq_publication_approvals.buyer_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "BuyerID"
               pointer: true
+          - column: "procurement.rfq_publication_invites.store_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "StoreID"
           - column: "procurement.rfq_publications.buyer_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "BuyerID"
               pointer: true
+          - column: "procurement.seller_responses.store_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "StoreID"
           - column: "procurement.turns.buyer_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"

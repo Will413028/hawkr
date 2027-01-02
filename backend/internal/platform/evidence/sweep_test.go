@@ -46,7 +46,7 @@ func (r registry) ReleaseSnapshots(_ context.Context, owner string, ids []uuid.U
 	return nil
 }
 
-func (r registry) HeldPartiesForClearing(_ context.Context, _ []uuid.UUID, accounts []ids.AccountID) (map[uuid.UUID]bool, map[ids.AccountID]bool, error) {
+func (r registry) HeldPartiesForClearing(_ context.Context, _ []ids.StoreID, accounts []ids.AccountID) (map[ids.StoreID]bool, map[ids.AccountID]bool, error) {
 	held := map[ids.AccountID]bool{}
 	for _, id := range accounts {
 		held[id] = slices.Contains(r.accounts, id)

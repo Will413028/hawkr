@@ -218,7 +218,7 @@ FROM seller.kyc_applications
 WHERE store_id = $1 AND status <> 'CANCELLED'
 `
 
-func (q *Queries) CurrentKYCApplication(ctx context.Context, storeID uuid.UUID) (SellerKycApplication, error) {
+func (q *Queries) CurrentKYCApplication(ctx context.Context, storeID ids.StoreID) (SellerKycApplication, error) {
 	row := q.db.QueryRow(ctx, currentKYCApplication, storeID)
 	var i SellerKycApplication
 	err := row.Scan(
@@ -256,7 +256,7 @@ WHERE store_id = ANY($1::uuid[]) AND status <> 'CANCELLED'
 `
 
 type CurrentKYCStatusesRow struct {
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 	Status  string
 }
 
@@ -321,7 +321,7 @@ type InsertAccountIdentityHashParams struct {
 	KeyID     string
 	Hash      []byte
 	CreatedAt time.Time
-	StoreID   uuid.UUID
+	StoreID   ids.StoreID
 }
 
 func (q *Queries) InsertAccountIdentityHash(ctx context.Context, arg InsertAccountIdentityHashParams) error {
@@ -357,7 +357,7 @@ RETURNING application_id, store_id, status, version, seller_type, product_type, 
 
 type InsertKYCApplicationParams struct {
 	ApplicationID             uuid.UUID
-	StoreID                   uuid.UUID
+	StoreID                   ids.StoreID
 	SellerType                string
 	ProductType               *string
 	WebsiteUrl                *string
@@ -986,7 +986,7 @@ WHERE a.source_store_id = $1 AND a.field = 'TAX_ID'
 `
 
 type PruneAccountIdentityHashesParams struct {
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 	Keep    [][]byte
 }
 
@@ -1110,7 +1110,7 @@ FROM seller.kyc_applications
 WHERE store_id = $1 AND tax_id IS NOT NULL
 `
 
-func (q *Queries) StoreKYCTaxIDs(ctx context.Context, storeID uuid.UUID) ([]string, error) {
+func (q *Queries) StoreKYCTaxIDs(ctx context.Context, storeID ids.StoreID) ([]string, error) {
 	rows, err := q.db.Query(ctx, storeKYCTaxIDs, storeID)
 	if err != nil {
 		return nil, err

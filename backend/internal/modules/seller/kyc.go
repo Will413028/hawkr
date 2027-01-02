@@ -161,7 +161,7 @@ func (m *Module) AdminKYCApplications(ctx context.Context, in KYCListInput) (KYC
 	return m.kyc.AdminList(ctx, in)
 }
 
-func (m *Module) StoreKYC(ctx context.Context, storeID uuid.UUID) (application KYCApplication, ok bool, err error) {
+func (m *Module) StoreKYC(ctx context.Context, storeID ids.StoreID) (application KYCApplication, ok bool, err error) {
 	return m.kyc.ForStore(ctx, storeID)
 }
 

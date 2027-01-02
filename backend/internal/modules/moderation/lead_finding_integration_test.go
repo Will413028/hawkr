@@ -11,6 +11,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
@@ -24,13 +25,13 @@ func (f *fixture) leadOf(t *testing.T, measureID uuid.UUID) uuid.UUID {
 	return lead
 }
 
-func (f *fixture) newFindingAt(t *testing.T, storeID uuid.UUID, severity Severity) uuid.UUID {
+func (f *fixture) newFindingAt(t *testing.T, storeID ids.StoreID, severity Severity) uuid.UUID {
 	t.Helper()
 	f.now = f.now.Add(time.Hour)
 	return f.violate(t, storeID, severity, MeasureWarning, nil).Findings[0].ID
 }
 
-func (f *fixture) citeOnly(storeID uuid.UUID, cited []uuid.UUID, mutate func(*CreateMeasureInput)) (CreateMeasureResult, error) {
+func (f *fixture) citeOnly(storeID ids.StoreID, cited []uuid.UUID, mutate func(*CreateMeasureInput)) (CreateMeasureResult, error) {
 	in := CreateMeasureInput{Action: "test",
 		AdminID: idfixture.Admin(7), StoreID: storeID, Kind: MeasureWarning, Statement: "y", Note: "x",
 		Violation: &ViolationBasis{CitedFindingIDs: cited},

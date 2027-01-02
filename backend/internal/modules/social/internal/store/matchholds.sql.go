@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -31,7 +32,7 @@ DELETE FROM social.match_holds WHERE post_id IN (
 RETURNING post_id
 `
 
-func (q *Queries) DeleteStoreMatchHolds(ctx context.Context, storeID uuid.UUID) ([]uuid.UUID, error) {
+func (q *Queries) DeleteStoreMatchHolds(ctx context.Context, storeID ids.StoreID) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, deleteStoreMatchHolds, storeID)
 	if err != nil {
 		return nil, err

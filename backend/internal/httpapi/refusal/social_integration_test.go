@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 const socialApp = "social.v1.SocialAppService"
@@ -133,7 +134,7 @@ func (w *world) unpublishedPost(t *testing.T, seller actor) post {
 	return p
 }
 
-func (w *world) postsOf(storeID uuid.UUID) func(t *testing.T) string {
+func (w *world) postsOf(storeID ids.StoreID) func(t *testing.T) string {
 	mine := "(SELECT id FROM social.posts WHERE store_id = $1)"
 	return w.snapshot(
 		from("social.posts WHERE store_id = $1", storeID),
@@ -396,7 +397,7 @@ type forumStage struct {
 	shown, gone  comment
 }
 
-func (w *world) forumEntry(t *testing.T, author actor, storeID uuid.UUID) comment {
+func (w *world) forumEntry(t *testing.T, author actor, storeID ids.StoreID) comment {
 	t.Helper()
 	body := "討論" + nonce()
 	res, err := w.social().CreateForumEntry(context.Background(), as(author, &pb.CreateForumEntryRequest{StoreId: storeID.String(), Body: body, RequestId: newUUID()}))

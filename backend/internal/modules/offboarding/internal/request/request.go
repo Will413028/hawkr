@@ -37,14 +37,14 @@ type Buyer interface {
 
 type Seller interface {
 	CurrentStore(context.Context, ids.AccountID) (seller.Store, error)
-	LockForDeletion(context.Context, uuid.UUID) error
-	BeginDeletion(context.Context, uuid.UUID) error
-	CloseForDeletion(context.Context, uuid.UUID) error
-	ListClosingStores(context.Context, uuid.UUID, int) ([]seller.StoreAccount, error)
-	Store(context.Context, uuid.UUID) (seller.Store, error)
-	StoreIsClosing(context.Context, uuid.UUID) (bool, error)
-	CancelsUnshippedOrders(context.Context, uuid.UUID) (bool, error)
-	CloseIfClosing(context.Context, uuid.UUID) (bool, error)
+	LockForDeletion(context.Context, ids.StoreID) error
+	BeginDeletion(context.Context, ids.StoreID) error
+	CloseForDeletion(context.Context, ids.StoreID) error
+	ListClosingStores(context.Context, ids.StoreID, int) ([]seller.StoreAccount, error)
+	Store(context.Context, ids.StoreID) (seller.Store, error)
+	StoreIsClosing(context.Context, ids.StoreID) (bool, error)
+	CancelsUnshippedOrders(context.Context, ids.StoreID) (bool, error)
+	CloseIfClosing(context.Context, ids.StoreID) (bool, error)
 }
 type Identity interface {
 	Account(context.Context, ids.AccountID) (identity.Account, error)
@@ -54,8 +54,8 @@ type Identity interface {
 }
 
 type Ordering interface {
-	ListPaidStoreOrderIDs(ctx context.Context, storeID uuid.UUID, after uuid.UUID, limit int) ([]uuid.UUID, error)
-	CancelTerminatedStoreOrder(ctx context.Context, storeID uuid.UUID, orderID uuid.UUID) error
+	ListPaidStoreOrderIDs(ctx context.Context, storeID ids.StoreID, after uuid.UUID, limit int) ([]uuid.UUID, error)
+	CancelTerminatedStoreOrder(ctx context.Context, storeID ids.StoreID, orderID uuid.UUID) error
 }
 
 type Deps struct {
@@ -63,7 +63,7 @@ type Deps struct {
 	Identity           Identity
 	Buyer              Buyer
 	Seller             Seller
-	HasUnsettledOrders func(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID) (bool, error)
+	HasUnsettledOrders func(ctx context.Context, buyerID ids.BuyerID, storeID ids.StoreID) (bool, error)
 	Ordering           Ordering
 	Events             *events.Bus
 	Jobs               jobs.Enqueuer
@@ -161,7 +161,7 @@ func (s *Service) withStore(ctx context.Context, accountID ids.AccountID, snap *
 }
 
 func (s *Service) openOrders(ctx context.Context, snap snapshot) (bool, error) {
-	var storeID uuid.UUID
+	var storeID ids.StoreID
 	if snap.store != nil {
 		storeID = snap.store.StoreID
 	}

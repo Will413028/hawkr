@@ -9,6 +9,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
@@ -212,16 +213,16 @@ func TestGoldenAnnouncementRendering(t *testing.T) {
 
 type announcementSource struct {
 	texts map[uuid.UUID]AnnouncementText
-	codes map[uuid.UUID]int64
+	codes map[ids.StoreID]int64
 	calls int
-	asked []uuid.UUID
+	asked []ids.StoreID
 }
 
-func (s *announcementSource) StoreCodes(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]int64, error) {
+func (s *announcementSource) StoreCodes(_ context.Context, storeIDs []ids.StoreID) (map[ids.StoreID]int64, error) {
 	s.calls++
-	s.asked = append(s.asked, ids...)
-	out := map[uuid.UUID]int64{}
-	for _, id := range ids {
+	s.asked = append(s.asked, storeIDs...)
+	out := map[ids.StoreID]int64{}
+	for _, id := range storeIDs {
 		if c, ok := s.codes[id]; ok {
 			out[id] = c
 		}
@@ -229,10 +230,10 @@ func (s *announcementSource) StoreCodes(_ context.Context, ids []uuid.UUID) (map
 	return out, nil
 }
 
-func (s *announcementSource) Announcements(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]AnnouncementText, error) {
+func (s *announcementSource) Announcements(_ context.Context, idList []uuid.UUID) (map[uuid.UUID]AnnouncementText, error) {
 	s.calls++
 	out := map[uuid.UUID]AnnouncementText{}
-	for _, id := range ids {
+	for _, id := range idList {
 		if t, ok := s.texts[id]; ok {
 			out[id] = t
 		}

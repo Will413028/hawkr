@@ -91,7 +91,7 @@ type Excerpt struct {
 	SnapshotID uuid.UUID
 	Kind       contentkind.Kind
 	ContentID  uuid.UUID
-	StoreID    uuid.UUID
+	StoreID    ids.StoreID
 	Excerpt    string
 	ImageCount int32
 	AuthoredAt time.Time
@@ -101,7 +101,7 @@ type Snapshot struct {
 	ID         uuid.UUID
 	Kind       contentkind.Kind
 	ContentID  uuid.UUID
-	StoreID    uuid.UUID
+	StoreID    ids.StoreID
 	AuthorKind string
 	AuthorID   uuid.UUID
 	CapturedAt time.Time
@@ -234,7 +234,7 @@ func (s *Service) freezeReported(ctx context.Context, in FreezeInput, reported m
 		}
 		contextHashes[i] = entry
 	}
-	authorID, authorKind := reported.StoreID, string(model.PartyStore)
+	authorID, authorKind := reported.StoreID.UUID(), string(model.PartyStore)
 	if reported.Message.SenderKind == model.PartyBuyer {
 		authorID, authorKind = reported.BuyerID.UUID(), string(model.PartyBuyer)
 	}
@@ -242,7 +242,7 @@ func (s *Service) freezeReported(ctx context.Context, in FreezeInput, reported m
 		Content    Content       `json:"content"`
 		ImageIDs   []uuid.UUID   `json:"image_ids"`
 		Context    []contextHash `json:"context"`
-		StoreID    uuid.UUID     `json:"store_id"`
+		StoreID    ids.StoreID   `json:"store_id"`
 		AuthorKind string        `json:"author_kind"`
 		AuthorID   uuid.UUID     `json:"author_id"`
 	}{Content: content, ImageIDs: func() []uuid.UUID {
@@ -372,14 +372,14 @@ func (s *Service) freezeOne(ctx context.Context, in FreezeInput, ref Ref) (Snaps
 	if m.ImageAssetID != nil {
 		originalIDs = append(originalIDs, *m.ImageAssetID)
 	}
-	authorID := m.StoreID
+	authorID := m.StoreID.UUID()
 	if m.SenderKind == "BUYER" {
 		authorID = m.BuyerID.UUID()
 	}
 	hashBytes, err := json.Marshal(struct {
 		Content    Content     `json:"content"`
 		ImageIDs   []uuid.UUID `json:"image_ids"`
-		StoreID    uuid.UUID   `json:"store_id"`
+		StoreID    ids.StoreID `json:"store_id"`
 		AuthorKind string      `json:"author_kind"`
 		AuthorID   uuid.UUID   `json:"author_id"`
 	}{Content: content, ImageIDs: originalIDs, StoreID: m.StoreID, AuthorKind: m.SenderKind, AuthorID: authorID})
@@ -448,11 +448,11 @@ func (s *Service) HoldEvidenceSnapshot(ctx context.Context, id uuid.UUID, holder
 	return s.holds.Place(ctx, id, preservation.Holder{Kind: preservation.HolderKind(holderKind), ID: holderID})
 }
 
-func (s *Service) Excerpts(ctx context.Context, ids []uuid.UUID, excerptRunes int32) ([]Excerpt, error) {
-	if len(ids) == 0 {
+func (s *Service) Excerpts(ctx context.Context, idList []uuid.UUID, excerptRunes int32) ([]Excerpt, error) {
+	if len(idList) == 0 {
 		return nil, nil
 	}
-	rows, err := s.q(ctx).ListEvidenceExcerptsByIDs(ctx, store.ListEvidenceExcerptsByIDsParams{Ids: ids, ExcerptRunes: excerptRunes})
+	rows, err := s.q(ctx).ListEvidenceExcerptsByIDs(ctx, store.ListEvidenceExcerptsByIDsParams{Ids: idList, ExcerptRunes: excerptRunes})
 	if err != nil {
 		return nil, err
 	}
@@ -465,16 +465,16 @@ func (s *Service) Excerpts(ctx context.Context, ids []uuid.UUID, excerptRunes in
 				return nil, fmt.Errorf("im：解析證據 authored_at：%w", err)
 			}
 		}
-		out = append(out, Excerpt{SnapshotID: row.ID, Kind: contentkind.Kind(row.ContentKind), ContentID: row.ContentID, StoreID: row.StoreID, Excerpt: row.Excerpt, ImageCount: row.ImageCount, AuthoredAt: authoredAt})
+		out = append(out, Excerpt{SnapshotID: row.ID, Kind: contentkind.Kind(row.ContentKind), ContentID: row.ContentID, StoreID: ids.From[ids.StoreID](row.StoreID), Excerpt: row.Excerpt, ImageCount: row.ImageCount, AuthoredAt: authoredAt})
 	}
 	return out, nil
 }
 
-func (s *Service) Snapshots(ctx context.Context, ids []uuid.UUID) ([]Snapshot, error) {
-	if len(ids) == 0 {
+func (s *Service) Snapshots(ctx context.Context, idList []uuid.UUID) ([]Snapshot, error) {
+	if len(idList) == 0 {
 		return nil, nil
 	}
-	rows, err := s.q(ctx).ListEvidenceSnapshotsByIDs(ctx, ids)
+	rows, err := s.q(ctx).ListEvidenceSnapshotsByIDs(ctx, idList)
 	if err != nil {
 		return nil, err
 	}
@@ -489,8 +489,8 @@ func (s *Service) Snapshots(ctx context.Context, ids []uuid.UUID) ([]Snapshot, e
 	return out, nil
 }
 
-func (s *Service) SnapshotsByIDs(ctx context.Context, ids []uuid.UUID) ([]Snapshot, error) {
-	return s.Snapshots(ctx, ids)
+func (s *Service) SnapshotsByIDs(ctx context.Context, idList []uuid.UUID) ([]Snapshot, error) {
+	return s.Snapshots(ctx, idList)
 }
 
 func (s *Service) Cleanup(ctx context.Context) (int64, error) {
@@ -520,13 +520,13 @@ func (s Snapshot) SecureImageIDs() []uuid.UUID { return s.Content.secureImageIDs
 func (c Content) secureImageIDs() []uuid.UUID {
 	messages := append([]Context{{Seq: c.Seq, Images: c.Images}}, c.Context...)
 	slices.SortStableFunc(messages, func(a, b Context) int { return cmp.Compare(a.Seq, b.Seq) })
-	var ids []uuid.UUID
+	var idList []uuid.UUID
 	for _, message := range messages {
 		for _, image := range message.Images {
-			ids = append(ids, image.SecureAssetID)
+			idList = append(idList, image.SecureAssetID)
 		}
 	}
-	return pevidence.ImageIDs(ids...)
+	return pevidence.ImageIDs(idList...)
 }
 
 func secureImageIDs(raw []byte) ([]uuid.UUID, error) {

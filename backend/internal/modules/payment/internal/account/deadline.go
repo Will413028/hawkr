@@ -4,13 +4,13 @@ import (
 	"context"
 	"fmt"
 	"time"
-	"uuid"
 
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
@@ -52,7 +52,7 @@ func (s *Service) ScanDeadlines(ctx context.Context) (int, error) {
 	now := s.d.Now().UTC()
 	until := now.Add(deadlineWindow)
 	published := 0
-	var after uuid.UUID
+	var after ids.StoreID
 	for {
 		var rows []store.PaymentAccountDeadlinesRow
 		err := s.d.DB.InTx(ctx, func(ctx context.Context) error {

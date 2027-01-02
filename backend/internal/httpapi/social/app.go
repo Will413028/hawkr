@@ -273,7 +273,7 @@ func (h *App) DeleteComment(ctx context.Context, req *connect.Request[pb.DeleteC
 
 func (h *App) CreateForumEntry(ctx context.Context, req *connect.Request[pb.CreateForumEntryRequest]) (*connect.Response[pb.CreateForumEntryResponse], error) {
 	msg := req.Msg
-	storeID, err := rpc.ParseID("store_id", msg.GetStoreId())
+	storeID, err := rpc.ParseEntityID[ids.StoreID]("store_id", msg.GetStoreId())
 	if err != nil {
 		return nil, err
 	}

@@ -164,7 +164,7 @@ func (h *Hub) resync() {
 	for _, s := range subs {
 		s.mark(func() {
 			s.inboxDirty = true
-			if s.storeID != uuid.Nil() {
+			if !s.storeID.IsZero() {
 				if !containsChange(s.changes, SellerOrder) {
 					s.changes = append(s.changes, SellerOrder)
 				}

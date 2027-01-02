@@ -25,7 +25,7 @@ type Target struct {
 	capturedAt time.Time
 }
 
-func (t Target) StoreID() uuid.UUID { return t.product.StoreID }
+func (t Target) StoreID() ids.StoreID { return t.product.StoreID }
 
 func (s *Service) LockReportTarget(ctx context.Context, in ReportInput) (Target, error) {
 	tx, ok := db.TxFrom(ctx)

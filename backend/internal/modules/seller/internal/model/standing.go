@@ -8,7 +8,7 @@ import (
 )
 
 type StoreStanding struct {
-	StoreID             uuid.UUID
+	StoreID             ids.StoreID
 	AccountID           ids.AccountID
 	StoreCode           int64
 	Name                string
@@ -33,7 +33,7 @@ type Restriction struct {
 }
 
 type TerminationClosedStore struct {
-	StoreID       uuid.UUID
+	StoreID       ids.StoreID
 	RestrictionID uuid.UUID
 	StartsAt      time.Time
 }

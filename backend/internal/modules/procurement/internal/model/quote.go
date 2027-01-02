@@ -4,6 +4,8 @@ import (
 	"time"
 
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 const (
@@ -44,7 +46,7 @@ type BuyerSellerResponse struct {
 	Status      string
 	PayloadHash string
 	SubmittedAt time.Time
-	StoreID     uuid.UUID
+	StoreID     ids.StoreID
 	Quote       SellerQuote
 	Unit        string
 
@@ -59,7 +61,7 @@ type SellerResponsePage struct {
 }
 
 type QuoteCheckout struct {
-	StoreID          uuid.UUID
+	StoreID          ids.StoreID
 	Item, Spec       string
 	ReferenceImages  []ReferenceImage
 	Quantity         int32

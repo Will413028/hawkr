@@ -32,11 +32,11 @@ type Catalog interface {
 }
 
 type Stores interface {
-	StoreIDsByAccount(ctx context.Context, accountID ids.AccountID) ([]uuid.UUID, error)
+	StoreIDsByAccount(ctx context.Context, accountID ids.AccountID) ([]ids.StoreID, error)
 }
 
 type Shipping interface {
-	QuoteStoreShippingFee(ctx context.Context, storeID uuid.UUID, lines []shipping.ShippingQuoteLine, dest postaladdr.Address) (shipping.ShippingQuote, error)
+	QuoteStoreShippingFee(ctx context.Context, storeID ids.StoreID, lines []shipping.ShippingQuoteLine, dest postaladdr.Address) (shipping.ShippingQuote, error)
 }
 
 type Buyers interface {
@@ -191,7 +191,7 @@ func parseHandle(ctx context.Context, handle string) (*uuid.UUID, error) {
 	return &id, nil
 }
 
-func (s *Service) SetShippingSelection(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID, handle string, selected []ids.SkuID) error {
+func (s *Service) SetShippingSelection(ctx context.Context, buyerID ids.BuyerID, storeID ids.StoreID, handle string, selected []ids.SkuID) error {
 	optionID, err := parseHandle(ctx, handle)
 	if err != nil {
 		return err
@@ -334,7 +334,7 @@ func skuNotFound(ctx context.Context) error {
 	return apperr.ForUser(apperr.KindNotFound, text.CartSkuNotFound(uitext.LocaleFrom(ctx)))
 }
 
-func (s *Service) checkNotOwnStore(ctx context.Context, accountID ids.AccountID, storeID uuid.UUID) error {
+func (s *Service) checkNotOwnStore(ctx context.Context, accountID ids.AccountID, storeID ids.StoreID) error {
 	own, err := s.d.Stores.StoreIDsByAccount(ctx, accountID)
 	if err != nil {
 		return err

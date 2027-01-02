@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 )
 
@@ -31,23 +32,23 @@ func New(d Deps) *Service { return &Service{d: d} }
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
 
-func (s *Service) SetRating(ctx context.Context, productID uuid.UUID, average float64, count int32) (uuid.UUID, bool, error) {
+func (s *Service) SetRating(ctx context.Context, productID uuid.UUID, average float64, count int32) (ids.StoreID, bool, error) {
 	switch {
 	case productID == uuid.Nil():
-		return uuid.Nil(), false, model.Invalid("ProductID", model.ReasonRequired)
+		return ids.StoreID{}, false, model.Invalid("ProductID", model.ReasonRequired)
 	case math.IsNaN(average) || average < 0 || average > 5:
-		return uuid.Nil(), false, model.Invalid("Average", model.ReasonOutOfRange)
+		return ids.StoreID{}, false, model.Invalid("Average", model.ReasonOutOfRange)
 	case count < 0:
-		return uuid.Nil(), false, model.Invalid("Count", model.ReasonOutOfRange)
+		return ids.StoreID{}, false, model.Invalid("Count", model.ReasonOutOfRange)
 	case count == 0 && average != 0:
-		return uuid.Nil(), false, model.Invalid("Average", model.ReasonInvalid)
+		return ids.StoreID{}, false, model.Invalid("Average", model.ReasonInvalid)
 	}
 	r, err := s.q(ctx).SetProductRating(ctx, store.SetProductRatingParams{ID: productID, RatingAverage: average, ReviewCount: count, Now: s.d.Now()})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return uuid.Nil(), false, model.ErrProductNotFound
+		return ids.StoreID{}, false, model.ErrProductNotFound
 	}
 	if err != nil {
-		return uuid.Nil(), false, err
+		return ids.StoreID{}, false, err
 	}
 	return r.StoreID, r.Changed, nil
 }

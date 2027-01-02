@@ -4,16 +4,16 @@ import (
 	"context"
 	"fmt"
 	"strings"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-func (s *Service) OrderEarnings(ctx context.Context, storeID uuid.UUID, orderNo string) (model.OrderEarnings, error) {
+func (s *Service) OrderEarnings(ctx context.Context, storeID ids.StoreID, orderNo string) (model.OrderEarnings, error) {
 	orderNo = strings.TrimSpace(orderNo)
 	if orderNo == "" {
 		return model.OrderEarnings{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "the order number is required").On("OrderNo")
@@ -30,8 +30,8 @@ func (s *Service) OrderEarnings(ctx context.Context, storeID uuid.UUID, orderNo 
 	return out, nil
 }
 
-func (s *Service) orderEarnings(ctx context.Context, storeID uuid.UUID, orderNo string) (model.OrderEarnings, error) {
-	found, err := store.New(s.d.DB.Conn(ctx)).SellerHasOrderPayment(ctx, store.SellerHasOrderPaymentParams{StoreID: storeID, OrderNo: orderNo})
+func (s *Service) orderEarnings(ctx context.Context, storeID ids.StoreID, orderNo string) (model.OrderEarnings, error) {
+	found, err := store.New(s.d.DB.Conn(ctx)).SellerHasOrderPayment(ctx, store.SellerHasOrderPaymentParams{StoreID: storeID.UUID(), OrderNo: orderNo})
 	if err != nil {
 		return model.OrderEarnings{}, fmt.Errorf("charge：讀訂單應收：%w", err)
 	}
@@ -46,9 +46,9 @@ func (s *Service) orderEarnings(ctx context.Context, storeID uuid.UUID, orderNo 
 	return out, err
 }
 
-func (s *Service) withOutstanding(ctx context.Context, storeID uuid.UUID, orderNo string) (model.OrderEarnings, error) {
+func (s *Service) withOutstanding(ctx context.Context, storeID ids.StoreID, orderNo string) (model.OrderEarnings, error) {
 	q := store.New(s.d.DB.Conn(ctx))
-	row, err := q.SellerOrderSettlement(ctx, store.SellerOrderSettlementParams{StoreID: storeID, OrderNo: orderNo})
+	row, err := q.SellerOrderSettlement(ctx, store.SellerOrderSettlementParams{StoreID: storeID.UUID(), OrderNo: orderNo})
 	if err != nil {
 		return model.OrderEarnings{}, fmt.Errorf("charge：讀訂單應收的撥款狀態：%w", err)
 	}

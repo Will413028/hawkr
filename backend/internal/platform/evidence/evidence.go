@@ -22,7 +22,7 @@ type Row struct {
 	ID      uuid.UUID
 	Content []byte
 	Buyers  []ids.BuyerID
-	Stores  []uuid.UUID
+	Stores  []ids.StoreID
 }
 
 func ImageIDs(ids ...uuid.UUID) []uuid.UUID {
@@ -119,7 +119,7 @@ func (r Retention[O]) sweep(ctx context.Context, claim Claim, run func(context.C
 
 func BuyersOf(row Row) []ids.BuyerID { return row.Buyers }
 
-func StoresOf(row Row) []uuid.UUID { return row.Stores }
+func StoresOf(row Row) []ids.StoreID { return row.Stores }
 
 func Parties[I comparable](in ...I) []I {
 	var zero I

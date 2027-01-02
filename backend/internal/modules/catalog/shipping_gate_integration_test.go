@@ -9,6 +9,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func TestActivationRequiresStoreShippingFee(t *testing.T) {
@@ -63,7 +64,7 @@ func isShippingFeeNotConfigured(err error) bool {
 	return errors.As(err, &ae) && ae.Kind() == apperr.KindFailedPrecondition && ae.Reason == apperr.ReasonShippingFeeNotConfigured
 }
 
-func (f *productFixture) setNoFee(storeID uuid.UUID, missing bool) {
+func (f *productFixture) setNoFee(storeID ids.StoreID, missing bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.noFee[storeID] = missing

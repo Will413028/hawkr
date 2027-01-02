@@ -4,18 +4,18 @@ import (
 	"context"
 	"errors"
 	"time"
-	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
 type Identities interface {
-	RecordBankFingerprints(ctx context.Context, q *store.Queries, storeID uuid.UUID, provider string, fingerprints []string, now time.Time) error
+	RecordBankFingerprints(ctx context.Context, q *store.Queries, storeID ids.StoreID, provider string, fingerprints []string, now time.Time) error
 }
 
 type Deps struct {
@@ -34,7 +34,7 @@ func New(d Deps) *Service {
 }
 
 type Change struct {
-	StoreID         uuid.UUID
+	StoreID         ids.StoreID
 	Provider        string
 	TransfersActive bool
 	Fingerprints    []string

@@ -410,7 +410,7 @@ SELECT id, publication_id, request_id, store_id, latest_version, withdrawn_versi
 
 type GetSellerResponseParams struct {
 	PublicationID uuid.UUID
-	StoreID       uuid.UUID
+	StoreID       ids.StoreID
 }
 
 func (q *Queries) GetSellerResponse(ctx context.Context, arg GetSellerResponseParams) (ProcurementSellerResponse, error) {
@@ -455,7 +455,7 @@ type InsertAcceptanceParams struct {
 	SellerResponseVersion     int32
 	SellerResponsePayloadHash string
 	SellerFacingHash          string
-	StoreID                   uuid.UUID
+	StoreID                   ids.StoreID
 	Currency                  string
 	GoodsAmount               int64
 	ShippingAmount            int64
@@ -554,7 +554,7 @@ VALUES ($1, $2, $3)
 type InsertApprovalRecipientParams struct {
 	ApprovalID uuid.UUID
 	Position   int32
-	StoreID    uuid.UUID
+	StoreID    ids.StoreID
 }
 
 func (q *Queries) InsertApprovalRecipient(ctx context.Context, arg InsertApprovalRecipientParams) error {
@@ -571,7 +571,7 @@ type InsertInviteParams struct {
 	ID            uuid.UUID
 	PublicationID uuid.UUID
 	Position      int32
-	StoreID       uuid.UUID
+	StoreID       ids.StoreID
 	Now           time.Time
 }
 
@@ -632,7 +632,7 @@ type InsertSellerResponseParams struct {
 	ID            uuid.UUID
 	PublicationID uuid.UUID
 	RequestID     uuid.UUID
-	StoreID       uuid.UUID
+	StoreID       ids.StoreID
 	Now           time.Time
 }
 

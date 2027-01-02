@@ -6,19 +6,19 @@ import (
 	"context"
 	"testing"
 	"time"
-	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-func (f *chargeFixture) closeStore(t *testing.T, storeID uuid.UUID) {
+func (f *chargeFixture) closeStore(t *testing.T, storeID ids.StoreID) {
 	t.Helper()
 	must(t, f.db.InTx(context.Background(), func(ctx context.Context) error { return f.module.StoreClosed(ctx, storeID, f.now) }))
 }
 
-func (f *chargeFixture) reopenStore(t *testing.T, storeID uuid.UUID) {
+func (f *chargeFixture) reopenStore(t *testing.T, storeID ids.StoreID) {
 	t.Helper()
 	must(t, f.db.InTx(context.Background(), func(ctx context.Context) error { return f.module.StoreReopened(ctx, storeID) }))
 }

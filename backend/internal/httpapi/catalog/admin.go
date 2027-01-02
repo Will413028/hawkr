@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"slices"
-	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -14,6 +13,7 @@ import (
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -45,7 +45,7 @@ func (h *Admin) ListProducts(ctx context.Context, req *connect.Request[adminpb.L
 	}
 	f := catalog.AdminFilter{Query: query}
 	if raw := msg.GetStoreId(); raw != "" {
-		id, err := rpc.ParseID("store_id", raw)
+		id, err := rpc.ParseEntityID[ids.StoreID]("store_id", raw)
 		if err != nil {
 			return nil, err
 		}
@@ -85,9 +85,9 @@ func (h *Admin) GetProductStats(ctx context.Context, req *connect.Request[adminp
 	if _, err := rpc.RequireAdmin(ctx); err != nil {
 		return nil, err
 	}
-	var storeID *uuid.UUID
+	var storeID *ids.StoreID
 	if raw := req.Msg.GetStoreId(); raw != "" {
-		id, err := rpc.ParseID("store_id", raw)
+		id, err := rpc.ParseEntityID[ids.StoreID]("store_id", raw)
 		if err != nil {
 			return nil, err
 		}

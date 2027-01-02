@@ -5,7 +5,6 @@ package seller_test
 import (
 	"context"
 	"testing"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -15,12 +14,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
-func (f *fixture) paymentSeesClosed(t *testing.T, storeID uuid.UUID) bool {
+func (f *fixture) paymentSeesClosed(t *testing.T, storeID ids.StoreID) bool {
 	t.Helper()
 	return sellerfixture.PaymentSeesClosed(t, f.db, storeID)
 }
 
-func (f *fixture) paymentClosedAtMatches(t *testing.T, storeID uuid.UUID) bool {
+func (f *fixture) paymentClosedAtMatches(t *testing.T, storeID ids.StoreID) bool {
 	t.Helper()
 	return f.count(t, "SELECT count(*) FROM payment.closed_stores c JOIN seller.stores s ON s.store_id = c.store_id AND s.current_closed_at = c.closed_at WHERE c.store_id = $1", storeID) == 1
 }
@@ -30,7 +29,7 @@ func (f *fixture) failPaymentStoreState(t *testing.T, operation string) {
 	sellerfixture.FailPaymentStoreState(t, f.db, operation)
 }
 
-func (f *fixture) ownerClose(ctx context.Context, accountID ids.AccountID, storeID uuid.UUID) error {
+func (f *fixture) ownerClose(ctx context.Context, accountID ids.AccountID, storeID ids.StoreID) error {
 	if _, err := f.module.CloseCurrent(ctx, accountID); err != nil {
 		return err
 	}
@@ -40,7 +39,7 @@ func (f *fixture) ownerClose(ctx context.Context, accountID ids.AccountID, store
 	})
 }
 
-func (f *fixture) closeForDeletion(ctx context.Context, accountID ids.AccountID, storeID uuid.UUID) error {
+func (f *fixture) closeForDeletion(ctx context.Context, accountID ids.AccountID, storeID ids.StoreID) error {
 	return f.db.InTx(ctx, func(ctx context.Context) error {
 		if _, err := f.identity.LockAccount(ctx, accountID); err != nil {
 			return err
@@ -54,17 +53,17 @@ func (f *fixture) closeForDeletion(ctx context.Context, accountID ids.AccountID,
 
 func TestEveryCloseRecordsTheClosureInPayment(t *testing.T) {
 	t.Parallel()
-	for name, closeStore := range map[string]func(t *testing.T, f *fixture) uuid.UUID{
-		"owner": func(t *testing.T, f *fixture) uuid.UUID {
+	for name, closeStore := range map[string]func(t *testing.T, f *fixture) ids.StoreID{
+		"owner": func(t *testing.T, f *fixture) ids.StoreID {
 			accountID, s := f.open(t)
 			must(t, f.ownerClose(context.Background(), accountID, s.StoreID))
 			return s.StoreID
 		},
-		"termination": func(t *testing.T, f *fixture) uuid.UUID {
+		"termination": func(t *testing.T, f *fixture) ids.StoreID {
 			_, s, _ := f.terminated(t, GroundCeasedBusiness)
 			return s.StoreID
 		},
-		"account deletion": func(t *testing.T, f *fixture) uuid.UUID {
+		"account deletion": func(t *testing.T, f *fixture) ids.StoreID {
 			accountID, s := f.open(t)
 			must(t, f.closeForDeletion(context.Background(), accountID, s.StoreID))
 			return s.StoreID

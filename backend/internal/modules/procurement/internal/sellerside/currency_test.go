@@ -4,24 +4,24 @@ import (
 	"context"
 	"errors"
 	"testing"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
 	proctext "github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type currencyStores struct{ currency string }
 
-func (currencyStores) RequireNotRetired(context.Context, uuid.UUID) error { return nil }
-func (currencyStores) Store(context.Context, uuid.UUID) (seller.Store, error) {
+func (currencyStores) RequireNotRetired(context.Context, ids.StoreID) error { return nil }
+func (currencyStores) Store(context.Context, ids.StoreID) (seller.Store, error) {
 	return seller.Store{}, nil
 }
-func (c currencyStores) StoreCurrency(context.Context, uuid.UUID) (string, error) {
+func (c currencyStores) StoreCurrency(context.Context, ids.StoreID) (string, error) {
 	return c.currency, nil
 }
 

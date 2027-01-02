@@ -38,7 +38,7 @@ type reviewRow struct {
 	Position                                   *int16
 	AccountID                                  *ids.AccountID
 	MeasureID, RequestID, KYCID, MatchReviewID *uuid.UUID
-	StoreID                                    *uuid.UUID
+	StoreID                                    *ids.StoreID
 	StoreName                                  *string
 	Start, Due                                 *time.Time
 }
@@ -81,7 +81,7 @@ func (f *fixture) reviewOf(t *testing.T, fn string, at time.Time) []reviewRow {
 
 type span struct {
 	start, due time.Time
-	store      uuid.UUID
+	store      ids.StoreID
 }
 
 func (f *fixture) reviewSet(t *testing.T, fn string, at time.Time) map[string]reviewRow {
@@ -96,7 +96,7 @@ func (f *fixture) reviewSet(t *testing.T, fn string, at time.Time) map[string]re
 	return out
 }
 
-func (f *fixture) storeNameOf(t *testing.T, storeID uuid.UUID) string {
+func (f *fixture) storeNameOf(t *testing.T, storeID ids.StoreID) string {
 	t.Helper()
 	var name *string
 	ctx := context.Background()
@@ -126,13 +126,13 @@ func (f *fixture) wantReview(t *testing.T, kind, fn string, at time.Time, want m
 			t.Errorf("%s：%s 的期限 %v，預期 %v", fn, id, fmtTime(r.Due), w.due)
 		}
 		switch {
-		case w.store == uuid.Nil() && (r.StoreID != nil || r.StoreName != nil):
+		case w.store.IsZero() && (r.StoreID != nil || r.StoreName != nil):
 			t.Errorf("%s：%s 沒有單一店家，卻有 store_id=%v store_name=%v", fn, id, r.StoreID, r.StoreName)
-		case w.store != uuid.Nil() && (r.StoreID == nil || *r.StoreID != w.store):
+		case !w.store.IsZero() && (r.StoreID == nil || *r.StoreID != w.store):
 			t.Errorf("%s：%s 的店家 %v，預期 %s", fn, id, r.StoreID, w.store)
-		case w.store != uuid.Nil() && reviewSchema(fn) == "seller" && (r.StoreName == nil || *r.StoreName != f.storeNameOf(t, w.store)):
+		case !w.store.IsZero() && reviewSchema(fn) == "seller" && (r.StoreName == nil || *r.StoreName != f.storeNameOf(t, w.store)):
 			t.Errorf("%s：%s 的店名 %v，預期 %q", fn, id, r.StoreName, f.storeNameOf(t, w.store))
-		case w.store != uuid.Nil() && reviewSchema(fn) == "moderation" && r.StoreName != nil:
+		case !w.store.IsZero() && reviewSchema(fn) == "moderation" && r.StoreName != nil:
 			t.Errorf("%s：%s 只發布店家編號，卻有 store_name=%v", fn, id, *r.StoreName)
 		}
 	}
@@ -175,7 +175,7 @@ type reviewWorld struct {
 		order    uuid.UUID
 		position int
 		recheck  time.Time
-		store    uuid.UUID
+		store    ids.StoreID
 	}
 	risks            []riskMember
 	reviewSoon       riskMember
@@ -188,7 +188,7 @@ type reviewWorld struct {
 
 type riskMember struct {
 	id       uuid.UUID
-	store    uuid.UUID
+	store    ids.StoreID
 	reviewBy time.Time
 }
 
@@ -199,7 +199,7 @@ func newReviewWorld(t *testing.T, f *fixture) *reviewWorld {
 	for _, k := range reviewKinds {
 		w.want[k.kind] = map[string]span{}
 	}
-	add := func(kind, id string, store uuid.UUID, start, due time.Time) {
+	add := func(kind, id string, store ids.StoreID, start, due time.Time) {
 		w.want[kind][id] = span{start: start, due: due, store: store}
 	}
 	const (
@@ -223,7 +223,7 @@ func newReviewWorld(t *testing.T, f *fixture) *reviewWorld {
 	_, err := f.reply(t, repliedInquiry.Inquiry.ID, f.now.Add(-time.Hour))
 	must(t, err)
 	repliedDue := repliedOpened.Add(72*hour + 2*hour)
-	add("MODERATION_CASE", repliedCase.String(), uuid.Nil(), repliedDue.Add(-24*hour), repliedDue)
+	add("MODERATION_CASE", repliedCase.String(), ids.StoreID{}, repliedDue.Add(-24*hour), repliedDue)
 	f.tick(hour)
 	withdrawnOpened := f.now
 	withdrawnCase, withdrawnInquiry := inquireAbout()
@@ -231,14 +231,14 @@ func newReviewWorld(t *testing.T, f *fixture) *reviewWorld {
 	_, err = f.withdraw(t, withdrawnInquiry.Inquiry.ID)
 	must(t, err)
 	withdrawnDue := withdrawnOpened.Add(72*hour + 90*time.Minute)
-	add("MODERATION_CASE", withdrawnCase.String(), uuid.Nil(), withdrawnDue.Add(-24*hour), withdrawnDue)
+	add("MODERATION_CASE", withdrawnCase.String(), ids.StoreID{}, withdrawnDue.Add(-24*hour), withdrawnDue)
 
 	accountA, sA := f.open(t)
 	accountB, _ := f.open(t)
 	accountC, _ := f.open(t)
 	f.tick(hour)
 	open1 := f.createOrder(t, f.orderIn(AuthorityDataRequest, AuthorityTargetInput{AccountID: accountA}))
-	add("AUTHORITY_ORDER", open1.ID.String(), uuid.Nil(), f.now, f.now.Add(72*hour))
+	add("AUTHORITY_ORDER", open1.ID.String(), ids.StoreID{}, f.now, f.now.Add(72*hour))
 	f.tick(hour)
 	revoked := f.createOrder(t, f.orderIn(AuthorityDataRequest, AuthorityTargetInput{AccountID: accountB}))
 	_, err = f.module.RevokeAuthorityOrder(ctx, RevokeAuthorityOrderInput{ID: revoked.ID, AdminID: idfixture.Admin(9), Action: "/test/RevokeAuthorityOrder", ExpectedVersion: revoked.Version, Reason: "登記錯誤"})
@@ -738,7 +738,7 @@ func TestResourceDeadlinesExistWhileTheObligationDoes(t *testing.T) {
 	wantNoDeadline(t, "核准後的商家認證", mustStoreKYC(t, f, sK.StoreID).DecideDeadline)
 }
 
-func mustStoreKYC(t *testing.T, f *fixture, storeID uuid.UUID) seller.KYCApplication {
+func mustStoreKYC(t *testing.T, f *fixture, storeID ids.StoreID) seller.KYCApplication {
 	t.Helper()
 	a, ok, err := f.seller.StoreKYC(context.Background(), storeID)
 	must(t, err)

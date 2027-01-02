@@ -36,8 +36,8 @@ func (s *Service) Violations(ctx context.Context, in sanction.ViolationListInput
 		return sanction.ViolationPage{}, err
 	}
 	params := store.AdminViolationsParams{PageSize: size + 1}
-	if in.StoreID != uuid.Nil() {
-		params.StoreID = &in.StoreID
+	if !in.StoreID.IsZero() {
+		params.StoreID = ids.UUIDPtr(&in.StoreID)
 	}
 	if !in.AccountID.IsZero() {
 		params.AccountID = ids.UUIDPtr(&in.AccountID)

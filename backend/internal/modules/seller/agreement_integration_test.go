@@ -31,7 +31,7 @@ type acceptanceRow struct {
 	PurgedAt           *time.Time
 }
 
-func (f *fixture) acceptances(t *testing.T, storeID uuid.UUID) []acceptanceRow {
+func (f *fixture) acceptances(t *testing.T, storeID ids.StoreID) []acceptanceRow {
 	t.Helper()
 	ctx := context.Background()
 	rows, err := f.db.Conn(ctx).Query(ctx, `SELECT acceptance_id, kind, version, account_id, accepted_at, submission_review_id::text, host(client_ip), user_agent, pii_purged_at
@@ -48,7 +48,7 @@ func (f *fixture) acceptances(t *testing.T, storeID uuid.UUID) []acceptanceRow {
 	return out
 }
 
-func (f *fixture) submitReviewIDs(t *testing.T, storeID uuid.UUID) []string {
+func (f *fixture) submitReviewIDs(t *testing.T, storeID ids.StoreID) []string {
 	t.Helper()
 	ctx := context.Background()
 	rows, err := f.db.Conn(ctx).Query(ctx, `SELECT r.review_id::text FROM seller.kyc_reviews r JOIN seller.kyc_applications a USING (application_id)

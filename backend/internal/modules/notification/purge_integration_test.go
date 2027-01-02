@@ -31,7 +31,7 @@ type recipient struct {
 	name     string
 	account  ids.AccountID
 	audience string
-	storeID  uuid.UUID
+	storeID  ids.StoreID
 	intents  []string
 }
 
@@ -40,8 +40,8 @@ func (r recipient) inbox(t *testing.T, f *fixture) int {
 	return f.count(t, q, r.account, r.audience, r.storeIDOrNil())
 }
 
-func (r recipient) storeIDOrNil() *uuid.UUID {
-	if r.storeID == uuid.Nil() {
+func (r recipient) storeIDOrNil() *ids.StoreID {
+	if r.storeID.IsZero() {
 		return nil
 	}
 	return &r.storeID
@@ -91,7 +91,7 @@ func seedRecipients(t *testing.T, f *fixture) (a ids.AccountID, b ids.AccountID,
 	f.accept(t, "test_like", likeParams{AccountID: b, EventID: "b-like", PostID: "p", ActorID: actor})
 	f.accept(t, "test_push", pushParams{AccountID: b, EventID: "b-push"})
 	for _, r := range []recipient{rs["A/STORE11"], rs["A/STORE12"], rs["B/STORE21"]} {
-		suffix := fmt.Sprintf("s%d", idfixture.Number(r.storeID))
+		suffix := fmt.Sprintf("s%d", idfixture.Number(r.storeID.UUID()))
 		prefix := "a-"
 		if r.account == b {
 			prefix = "b-"
@@ -677,7 +677,7 @@ type sharedIntent struct {
 	other      ids.AccountID
 }
 
-func newSharedIntent(t *testing.T, ownerHasDelivery bool, otherStore *uuid.UUID) *sharedIntent {
+func newSharedIntent(t *testing.T, ownerHasDelivery bool, otherStore *ids.StoreID) *sharedIntent {
 	t.Helper()
 	f := setupIntake(t)
 	s := &sharedIntent{f: f, intent: uuid.NewV7(), inboxOwner: f.newAccount(t), other: f.newAccount(t)}
@@ -686,7 +686,7 @@ func newSharedIntent(t *testing.T, ownerHasDelivery bool, otherStore *uuid.UUID)
 	f.mustExec(t, `INSERT INTO notification.inbox_items (id, account_id, audience, type, params, actor_account_ids, occurred_at, created_at, updated_at)
 		VALUES ($1, $2, 'BUYER', 'test_push', '{"x":1}', '{00000000-0000-7000-800a-000000000005}', $3, $3, $3)`, item, s.inboxOwner, epoch)
 	f.mustExec(t, `INSERT INTO notification.inbox_item_intents (intent_id, inbox_item_id) VALUES ($1, $2)`, s.intent, item)
-	sent := func(account ids.AccountID, audience string, store *uuid.UUID) {
+	sent := func(account ids.AccountID, audience string, store *ids.StoreID) {
 		f.mustExec(t, `INSERT INTO notification.deliveries (id, intent_id, account_id, audience, store_id, channel, status, locale, sent_title, sent_body, sent_at, created_at, updated_at)
 			VALUES ($1, $2, $3, $4, $5, 'PUSH', 'SENT', 'zh-TW', 't', 'b', $6, $6, $6)`, uuid.NewV7(), s.intent, account, audience, store, epoch)
 	}
@@ -715,7 +715,7 @@ func TestSharedIntentParamsStayWhileAnyLinkedRecipientIsHeld(t *testing.T) {
 	cases := []struct {
 		name             string
 		ownerHasDelivery bool
-		store            *uuid.UUID
+		store            *ids.StoreID
 		subject          func(s *sharedIntent) preservation.Subject
 	}{
 		{"另一人的帳號被保留，本人只有收件匣連結", false, nil, func(s *sharedIntent) preservation.Subject { return preservation.Account(s.other) }},

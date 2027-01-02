@@ -84,10 +84,10 @@ func TestValidateCapsTheDescription(t *testing.T) {
 func TestValidateReporterErrorPointsAtTheOffendingField(t *testing.T) {
 	for name, tt := range map[string]struct {
 		buyer ids.BuyerID
-		store uuid.UUID
+		store ids.StoreID
 		want  []string
 	}{
-		"沒有檢舉人": {ids.BuyerID{}, uuid.Nil(), []string{"ReporterBuyerID", "ReporterStoreID"}},
+		"沒有檢舉人": {ids.BuyerID{}, ids.StoreID{}, []string{"ReporterBuyerID", "ReporterStoreID"}},
 		"兩者都有":  {idfixture.Buyer(1), idfixture.Store(3), []string{"ReporterBuyerID", "ReporterStoreID"}},
 	} {
 		in := input()

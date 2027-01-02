@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -25,7 +26,7 @@ WHERE p.store_id = $2
 
 type BumpProfilesUsingOptionParams struct {
 	Now      time.Time
-	StoreID  uuid.UUID
+	StoreID  ids.StoreID
 	OptionID uuid.UUID
 }
 
@@ -43,7 +44,7 @@ FROM shipping.shipping_profiles
 WHERE store_id = $1
 `
 
-func (q *Queries) CountShippingProfiles(ctx context.Context, storeID uuid.UUID) (int64, error) {
+func (q *Queries) CountShippingProfiles(ctx context.Context, storeID ids.StoreID) (int64, error) {
 	row := q.db.QueryRow(ctx, countShippingProfiles, storeID)
 	var count int64
 	err := row.Scan(&count)
@@ -54,7 +55,7 @@ const countStoreShippingOptions = `-- name: CountStoreShippingOptions :one
 SELECT count(*)::integer FROM shipping.store_shipping_options WHERE store_id = $1
 `
 
-func (q *Queries) CountStoreShippingOptions(ctx context.Context, storeID uuid.UUID) (int32, error) {
+func (q *Queries) CountStoreShippingOptions(ctx context.Context, storeID ids.StoreID) (int32, error) {
 	row := q.db.QueryRow(ctx, countStoreShippingOptions, storeID)
 	var column_1 int32
 	err := row.Scan(&column_1)
@@ -67,7 +68,7 @@ WHERE store_id = $1 AND profile_id = $2
 `
 
 type DeleteShippingProfileParams struct {
-	StoreID   uuid.UUID
+	StoreID   ids.StoreID
 	ProfileID uuid.UUID
 }
 
@@ -92,7 +93,7 @@ WHERE store_id = $1 AND option_id = $2
 `
 
 type DeleteStoreShippingOptionParams struct {
-	StoreID  uuid.UUID
+	StoreID  ids.StoreID
 	OptionID uuid.UUID
 }
 
@@ -111,7 +112,7 @@ WHERE store_id = $2 AND is_default AND profile_id <> $3
 
 type DemoteDefaultShippingProfileParams struct {
 	Now       time.Time
-	StoreID   uuid.UUID
+	StoreID   ids.StoreID
 	ProfileID uuid.UUID
 }
 
@@ -136,7 +137,7 @@ RETURNING profile_id, store_id, name, is_default, handling_days, version, create
 
 type InsertShippingProfileParams struct {
 	ProfileID    uuid.UUID
-	StoreID      uuid.UUID
+	StoreID      ids.StoreID
 	Name         string
 	IsDefault    bool
 	HandlingDays int32
@@ -145,7 +146,7 @@ type InsertShippingProfileParams struct {
 
 type InsertShippingProfileRow struct {
 	ProfileID    uuid.UUID
-	StoreID      uuid.UUID
+	StoreID      ids.StoreID
 	Name         string
 	IsDefault    bool
 	HandlingDays int32
@@ -268,14 +269,14 @@ RETURNING option_id, store_id, name, version, created_at, updated_at
 
 type InsertStoreShippingOptionParams struct {
 	OptionID uuid.UUID
-	StoreID  uuid.UUID
+	StoreID  ids.StoreID
 	Name     string
 	Now      time.Time
 }
 
 type InsertStoreShippingOptionRow struct {
 	OptionID  uuid.UUID
-	StoreID   uuid.UUID
+	StoreID   ids.StoreID
 	Name      string
 	Version   int64
 	CreatedAt time.Time
@@ -316,7 +317,7 @@ WHERE store_id = $1 AND option_id = ANY($2::uuid[])
 `
 
 type ShippingOptionIDsInStoreParams struct {
-	StoreID   uuid.UUID
+	StoreID   ids.StoreID
 	OptionIds []uuid.UUID
 }
 
@@ -348,7 +349,7 @@ SELECT EXISTS (
 )
 `
 
-func (q *Queries) ShippingProfileConfigured(ctx context.Context, storeID uuid.UUID) (bool, error) {
+func (q *Queries) ShippingProfileConfigured(ctx context.Context, storeID ids.StoreID) (bool, error) {
 	row := q.db.QueryRow(ctx, shippingProfileConfigured, storeID)
 	var exists bool
 	err := row.Scan(&exists)
@@ -364,7 +365,7 @@ SELECT EXISTS (
 `
 
 type ShippingProfileInStoreParams struct {
-	StoreID   uuid.UUID
+	StoreID   ids.StoreID
 	ProfileID uuid.UUID
 }
 
@@ -427,7 +428,7 @@ SELECT jsonb_build_object(
 `
 
 type ShippingSettingsParams struct {
-	StoreID      uuid.UUID
+	StoreID      ids.StoreID
 	EveryProfile bool
 	ProfileIds   []uuid.UUID
 }
@@ -446,13 +447,13 @@ WHERE store_id = $1 AND option_id = $2
 `
 
 type StoreShippingOptionParams struct {
-	StoreID  uuid.UUID
+	StoreID  ids.StoreID
 	OptionID uuid.UUID
 }
 
 type StoreShippingOptionRow struct {
 	OptionID  uuid.UUID
-	StoreID   uuid.UUID
+	StoreID   ids.StoreID
 	Name      string
 	Version   int64
 	CreatedAt time.Time
@@ -483,7 +484,7 @@ ORDER BY o.position
 
 type StoreShippingOptionsRow struct {
 	OptionID  uuid.UUID
-	StoreID   uuid.UUID
+	StoreID   ids.StoreID
 	Name      string
 	Version   int64
 	CreatedAt time.Time
@@ -491,7 +492,7 @@ type StoreShippingOptionsRow struct {
 	ZoneCount int32
 }
 
-func (q *Queries) StoreShippingOptions(ctx context.Context, storeID uuid.UUID) ([]StoreShippingOptionsRow, error) {
+func (q *Queries) StoreShippingOptions(ctx context.Context, storeID ids.StoreID) ([]StoreShippingOptionsRow, error) {
 	rows, err := q.db.Query(ctx, storeShippingOptions, storeID)
 	if err != nil {
 		return nil, err
@@ -535,14 +536,14 @@ type UpdateShippingProfileParams struct {
 	IsDefault       bool
 	HandlingDays    int32
 	Now             time.Time
-	StoreID         uuid.UUID
+	StoreID         ids.StoreID
 	ProfileID       uuid.UUID
 	ExpectedVersion int64
 }
 
 type UpdateShippingProfileRow struct {
 	ProfileID    uuid.UUID
-	StoreID      uuid.UUID
+	StoreID      ids.StoreID
 	Name         string
 	IsDefault    bool
 	HandlingDays int32
@@ -585,14 +586,14 @@ RETURNING option_id, store_id, name, version, created_at, updated_at
 type UpdateStoreShippingOptionParams struct {
 	Name            string
 	Now             time.Time
-	StoreID         uuid.UUID
+	StoreID         ids.StoreID
 	OptionID        uuid.UUID
 	ExpectedVersion int64
 }
 
 type UpdateStoreShippingOptionRow struct {
 	OptionID  uuid.UUID
-	StoreID   uuid.UUID
+	StoreID   ids.StoreID
 	Name      string
 	Version   int64
 	CreatedAt time.Time

@@ -9,8 +9,8 @@ import (
 )
 
 var (
-	devSeedStoreA         = uuid.MustParse("019a0000-0000-7000-8000-000000001009")
-	devSeedStoreB         = uuid.MustParse("019a0000-0000-7000-8000-000000001004")
+	devSeedStoreA         = ids.MustParse[ids.StoreID]("019a0000-0000-7000-8000-000000001009")
+	devSeedStoreB         = ids.MustParse[ids.StoreID]("019a0000-0000-7000-8000-000000001004")
 	devSeedSellerAccountA = ids.New[ids.AccountID](func() uuid.UUID { return uuid.MustParse("019a0000-0000-7000-8000-000000000009") })
 	devSeedSellerAccountB = ids.New[ids.AccountID](func() uuid.UUID { return uuid.MustParse("019a0000-0000-7000-8000-000000000004") })
 	devSeedBuyerAccountA  = ids.New[ids.AccountID](func() uuid.UUID { return uuid.MustParse("019a0000-0000-7000-8000-000000002001") })

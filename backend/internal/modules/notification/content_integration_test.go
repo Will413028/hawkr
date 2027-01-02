@@ -39,13 +39,13 @@ var contentBase = time.Date(2026, 11, 23, 4, 30, 0, 0, time.UTC)
 
 func contentClock() time.Time { return contentBase }
 
-func codeOfStore(storeID uuid.UUID) int64 { return idfixture.Number(storeID) + 9_000_000 }
+func codeOfStore(storeID ids.StoreID) int64 { return idfixture.Number(storeID.UUID()) + 9_000_000 }
 
-type fakeStoreCodes struct{ missing map[uuid.UUID]bool }
+type fakeStoreCodes struct{ missing map[ids.StoreID]bool }
 
-func (f fakeStoreCodes) StoreCodes(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]int64, error) {
-	out := map[uuid.UUID]int64{}
-	for _, id := range ids {
+func (f fakeStoreCodes) StoreCodes(_ context.Context, storeIDs []ids.StoreID) (map[ids.StoreID]int64, error) {
+	out := map[ids.StoreID]int64{}
+	for _, id := range storeIDs {
 		if !f.missing[id] {
 			out[id] = codeOfStore(id)
 		}
@@ -53,7 +53,7 @@ func (f fakeStoreCodes) StoreCodes(_ context.Context, ids []uuid.UUID) (map[uuid
 	return out, nil
 }
 
-func setupContent(t *testing.T, missing map[uuid.UUID]bool) *fixture {
+func setupContent(t *testing.T, missing map[ids.StoreID]bool) *fixture {
 	t.Helper()
 	t.Parallel()
 	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(
@@ -110,7 +110,7 @@ func (f *fixture) typeCount(t *testing.T, account ids.AccountID, typ string) int
 
 type contentWorld struct {
 	ownerAccount  ids.AccountID
-	storeID       uuid.UUID
+	storeID       ids.StoreID
 	buyerAAccount ids.AccountID
 	buyerA        ids.BuyerID
 	buyerB        ids.BuyerID
@@ -125,7 +125,7 @@ func newContentWorld(t *testing.T, f *fixture) contentWorld {
 }
 
 var (
-	storeSide = func(id uuid.UUID) social.Actor { return social.Actor{Kind: social.ActorStore, ID: id} }
+	storeSide = func(id ids.StoreID) social.Actor { return social.Actor{Kind: social.ActorStore, ID: id.UUID()} }
 	buyerSide = func(id uuid.UUID) social.Actor { return social.Actor{Kind: social.ActorBuyer, ID: id} }
 )
 
@@ -299,7 +299,7 @@ func TestContentDeepLinkUsesTheStoreCodeAndLocalePrefix(t *testing.T) {
 }
 
 func TestContentDeepLinkIsEmptyWhenTheStoreCodeDoesNotResolve(t *testing.T) {
-	missing := map[uuid.UUID]bool{}
+	missing := map[ids.StoreID]bool{}
 	f := setupContent(t, missing)
 	w := newContentWorld(t, f)
 	missing[w.storeID] = true
@@ -420,7 +420,7 @@ func TestNewStoreCodesReadsStoreCodesFromTheRealSeller(t *testing.T) {
 	if err := f.db.Pool().QueryRow(context.Background(), `SELECT store_code FROM seller.stores WHERE store_id = $1`, exposed).Scan(&code); err != nil {
 		t.Fatal(err)
 	}
-	got, err := newStoreCodes(f.sellerMod).StoreCodes(context.Background(), []uuid.UUID{exposed, hidden, exposed, idfixture.Store(987654321)})
+	got, err := newStoreCodes(f.sellerMod).StoreCodes(context.Background(), []ids.StoreID{exposed, hidden, exposed, idfixture.Store(987654321)})
 	if err != nil {
 		t.Fatal(err)
 	}

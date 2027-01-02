@@ -448,7 +448,7 @@ func caseListParams(f model.CaseFilter, after *model.CaseCursor) (store.ListCase
 		return p, "", err
 	}
 	p.Categories = categories
-	p.State, p.StoreID, p.BuyerID, p.AwaitingSeller = string(f.State), db.NullID(f.StoreID), db.NullID(f.BuyerID.UUID()), f.AwaitingSeller
+	p.State, p.StoreID, p.BuyerID, p.AwaitingSeller = string(f.State), ids.UUIDPtr(db.NullID(f.StoreID)), db.NullID(f.BuyerID.UUID()), f.AwaitingSeller
 	switch {
 	case after != nil:
 		p.AfterAt, p.AfterID = after.At, after.ID
@@ -633,7 +633,7 @@ func (r Reader) CaseReporters(ctx context.Context, caseID uuid.UUID, side model.
 		if side == model.ReporterSideBuyer {
 			out.Items[i].BuyerID = ids.From[ids.BuyerID](row.ReporterID)
 		} else {
-			out.Items[i].StoreID = row.ReporterID
+			out.Items[i].StoreID = ids.From[ids.StoreID](row.ReporterID)
 		}
 	}
 	if more {

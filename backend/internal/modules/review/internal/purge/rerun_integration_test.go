@@ -35,8 +35,8 @@ func (noJobs) Enqueue(context.Context, river.JobArgs, *river.InsertOpts) error {
 
 type ownStores struct{}
 
-func (ownStores) Store(_ context.Context, id uuid.UUID) (seller.Store, error) {
-	return seller.Store{StoreID: id, AccountID: idfixture.Account(idfixture.Number(idfixture.Offset(id, int64(1000))))}, nil
+func (ownStores) Store(_ context.Context, id ids.StoreID) (seller.Store, error) {
+	return seller.Store{StoreID: id, AccountID: idfixture.Account(idfixture.Number(idfixture.OffsetStore(id, int64(1000)).UUID()))}, nil
 }
 
 type ownBuyers struct{}
@@ -58,8 +58,8 @@ func TestPurgeBatchCountsNothingWhenTheRerunFindsTheReviewsDeleted(t *testing.T)
 		VALUES ($1, 'N1', $2, '00000000-0000-7000-800b-000000000007', '00000000-0000-7000-800c-000000000008', $3, 5, 'sku', 100, $4, 'TWD')`, uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), now); err != nil {
 		t.Fatal(err)
 	}
-	s := purge.New(purge.Deps{Logger: slog.New(slog.DiscardHandler), Preservation: preservation.New(preservation.Deps{DB: d, Now: func() time.Time { return now }}), DB: d, Jobs: noJobs{}, Media: mediatest.NewFake(), Stores: ownStores{}, Buyers: ownBuyers{}, Parties: partyfixture.Each(ownBuyers{}.AccountIDByBuyerID, func(_ context.Context, id uuid.UUID) (ids.AccountID, error) {
-		return idfixture.Account(idfixture.Number(idfixture.Offset(id, int64(1000)))), nil
+	s := purge.New(purge.Deps{Logger: slog.New(slog.DiscardHandler), Preservation: preservation.New(preservation.Deps{DB: d, Now: func() time.Time { return now }}), DB: d, Jobs: noJobs{}, Media: mediatest.NewFake(), Stores: ownStores{}, Buyers: ownBuyers{}, Parties: partyfixture.Each(ownBuyers{}.AccountIDByBuyerID, func(_ context.Context, id ids.StoreID) (ids.AccountID, error) {
+		return idfixture.Account(idfixture.Number(idfixture.OffsetStore(id, int64(1000)).UUID())), nil
 	}), NewID: uuid.NewV7, Now: func() time.Time { return now }})
 	testdb.BetweenAttempts(t, d, "review.reviews", "40001", func() {
 		if n, err := s.PurgeBatchForTest(ctx, idfixture.Buyer(7)); err != nil || n != 1 {

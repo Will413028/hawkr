@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/shipping/internal/zone"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -105,19 +106,19 @@ func (m *Module) OnStoreOpened(ctx context.Context, e seller.StoreOpened) error 
 	return m.shipProfile.CreateDefaultOption(ctx, e.StoreID)
 }
 
-func (m *Module) SeedDevStores(ctx context.Context, storeIDs []uuid.UUID) error {
+func (m *Module) SeedDevStores(ctx context.Context, storeIDs []ids.StoreID) error {
 	return devseed.Seed(ctx, m.d.DB, storeIDs, m.d.Now().UTC())
 }
 
-func (m *Module) ShippingProfiles(ctx context.Context, storeID uuid.UUID) ([]ShippingProfile, error) {
+func (m *Module) ShippingProfiles(ctx context.Context, storeID ids.StoreID) ([]ShippingProfile, error) {
 	return m.shipProfile.List(ctx, storeID)
 }
 
-func (m *Module) ShippingProfile(ctx context.Context, storeID uuid.UUID, profileID uuid.UUID) (ShippingProfile, error) {
+func (m *Module) ShippingProfile(ctx context.Context, storeID ids.StoreID, profileID uuid.UUID) (ShippingProfile, error) {
 	return m.shipProfile.Get(ctx, storeID, profileID)
 }
 
-func (m *Module) ShippingOptions(ctx context.Context, storeID uuid.UUID) ([]ShippingOption, error) {
+func (m *Module) ShippingOptions(ctx context.Context, storeID ids.StoreID) ([]ShippingOption, error) {
 	return m.shipProfile.Options(ctx, storeID)
 }
 
@@ -129,15 +130,15 @@ func (m *Module) UpdateShippingOption(ctx context.Context, in ShippingOptionInpu
 	return m.shipProfile.UpdateOption(ctx, in)
 }
 
-func (m *Module) DeleteShippingOption(ctx context.Context, storeID uuid.UUID, optionID uuid.UUID, expectedVersion int64) error {
+func (m *Module) DeleteShippingOption(ctx context.Context, storeID ids.StoreID, optionID uuid.UUID, expectedVersion int64) error {
 	return m.shipProfile.DeleteOption(ctx, storeID, optionID, expectedVersion)
 }
 
-func (m *Module) ShippingFeeConfigured(ctx context.Context, storeID uuid.UUID) (bool, error) {
+func (m *Module) ShippingFeeConfigured(ctx context.Context, storeID ids.StoreID) (bool, error) {
 	return m.shipProfile.Configured(ctx, storeID)
 }
 
-func (m *Module) ShippingProfileInStore(ctx context.Context, storeID uuid.UUID, profileID uuid.UUID) (bool, error) {
+func (m *Module) ShippingProfileInStore(ctx context.Context, storeID ids.StoreID, profileID uuid.UUID) (bool, error) {
 	return m.shipProfile.InStore(ctx, storeID, profileID)
 }
 
@@ -149,10 +150,10 @@ func (m *Module) UpdateShippingProfile(ctx context.Context, in ShippingProfileIn
 	return m.shipProfile.Update(ctx, in)
 }
 
-func (m *Module) DeleteShippingProfile(ctx context.Context, storeID uuid.UUID, profileID uuid.UUID, expectedVersion int64) error {
+func (m *Module) DeleteShippingProfile(ctx context.Context, storeID ids.StoreID, profileID uuid.UUID, expectedVersion int64) error {
 	return m.shipProfile.Delete(ctx, storeID, profileID, expectedVersion)
 }
 
-func (m *Module) QuoteStoreShippingFee(ctx context.Context, storeID uuid.UUID, lines []ShippingQuoteLine, dest postaladdr.Address) (ShippingQuote, error) {
+func (m *Module) QuoteStoreShippingFee(ctx context.Context, storeID ids.StoreID, lines []ShippingQuoteLine, dest postaladdr.Address) (ShippingQuote, error) {
 	return m.shipProfile.Quote(ctx, storeID, lines, dest)
 }

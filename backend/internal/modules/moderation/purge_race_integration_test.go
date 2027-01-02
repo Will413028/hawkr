@@ -9,13 +9,13 @@ import (
 	"sync"
 	"testing"
 	"time"
-	"uuid"
 
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
@@ -161,7 +161,7 @@ func TestLinkedSourceAppealBlocksThePurgeOfTheLinkedAccount(t *testing.T) {
 	f.seller = purger
 	h := f.startHeldPurge(t, linked)
 	t.Cleanup(func() { resume.Do(func() { close(proceed) }) })
-	lockable := func(storeID uuid.UUID) int64 {
+	lockable := func(storeID ids.StoreID) int64 {
 		return f.countRows(t, "SELECT count(*) FROM (SELECT 1 FROM seller.stores WHERE store_id = $1 FOR UPDATE SKIP LOCKED) s", storeID)
 	}
 	if a, b := lockable(sA.StoreID), lockable(sB.StoreID); a != 1 || b != 0 {

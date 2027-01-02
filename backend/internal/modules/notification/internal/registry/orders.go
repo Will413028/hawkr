@@ -51,7 +51,7 @@ type OrderShippedParams struct {
 
 type OrderParams struct {
 	BuyerID    ids.BuyerID `json:"buyer_id,omitzero"`
-	StoreID    uuid.UUID   `json:"store_id,omitzero"`
+	StoreID    ids.StoreID `json:"store_id,omitzero"`
 	OrderID    uuid.UUID   `json:"order_id"`
 	OrderNo    string      `json:"order_no"`
 	OccurredAt time.Time   `json:"occurred_at"`
@@ -67,27 +67,27 @@ type OrderSellerCancelledParams struct {
 }
 
 type OrderDelegateCancelledParams struct {
-	StoreID      uuid.UUID `json:"store_id"`
-	OrderID      uuid.UUID `json:"order_id"`
-	OrderNo      string    `json:"order_no"`
-	Reason       string    `json:"reason"`
-	Currency     string    `json:"currency"`
-	RefundAmount int64     `json:"refund_amount"`
-	OccurredAt   time.Time `json:"occurred_at"`
+	StoreID      ids.StoreID `json:"store_id"`
+	OrderID      uuid.UUID   `json:"order_id"`
+	OrderNo      string      `json:"order_no"`
+	Reason       string      `json:"reason"`
+	Currency     string      `json:"currency"`
+	RefundAmount int64       `json:"refund_amount"`
+	OccurredAt   time.Time   `json:"occurred_at"`
 }
 
 type OrderHandlingDueSoonParams struct {
-	StoreID       uuid.UUID `json:"store_id"`
-	OrderID       uuid.UUID `json:"order_id"`
-	OrderNo       string    `json:"order_no"`
-	HandlingDueAt time.Time `json:"handling_due_at"`
-	OccurredAt    time.Time `json:"occurred_at"`
+	StoreID       ids.StoreID `json:"store_id"`
+	OrderID       uuid.UUID   `json:"order_id"`
+	OrderNo       string      `json:"order_no"`
+	HandlingDueAt time.Time   `json:"handling_due_at"`
+	OccurredAt    time.Time   `json:"occurred_at"`
 }
 
 type TransferSucceededParams struct {
-	StoreID    uuid.UUID `json:"store_id"`
-	TransferID uuid.UUID `json:"transfer_id"`
-	OccurredAt time.Time `json:"occurred_at"`
+	StoreID    ids.StoreID `json:"store_id"`
+	TransferID uuid.UUID   `json:"transfer_id"`
+	OccurredAt time.Time   `json:"occurred_at"`
 }
 
 const (

@@ -305,14 +305,14 @@ type ports struct {
 	ContentMatch            contentMatcher
 	MeasureLinkedAccountIDs func(context.Context, db.DBTX, ids.AccountID) ([]ids.AccountID, error)
 	Events                  *events.Bus
-	ShippingFeeConfigured   func(context.Context, uuid.UUID) (bool, error)
-	ShippingProfileInStore  func(context.Context, uuid.UUID, uuid.UUID) (bool, error)
-	StoreAccount            func(context.Context, uuid.UUID) (ids.AccountID, error)
-	StoreAccounts           func(context.Context, []uuid.UUID) (map[uuid.UUID]ids.AccountID, error)
-	RequireStoreNotRetired  func(context.Context, uuid.UUID) error
-	StoreCurrency           func(context.Context, uuid.UUID) (string, error)
+	ShippingFeeConfigured   func(context.Context, ids.StoreID) (bool, error)
+	ShippingProfileInStore  func(context.Context, ids.StoreID, uuid.UUID) (bool, error)
+	StoreAccount            func(context.Context, ids.StoreID) (ids.AccountID, error)
+	StoreAccounts           func(context.Context, []ids.StoreID) (map[ids.StoreID]ids.AccountID, error)
+	RequireStoreNotRetired  func(context.Context, ids.StoreID) error
+	StoreCurrency           func(context.Context, ids.StoreID) (string, error)
 	Jobs                    jobs.Enqueuer
-	StoreIDsByAccount       func(context.Context, ids.AccountID) ([]uuid.UUID, error)
+	StoreIDsByAccount       func(context.Context, ids.AccountID) ([]ids.StoreID, error)
 
 	BuyerAccounts  func(context.Context, []ids.BuyerID) (map[ids.BuyerID]ids.AccountID, error)
 	BuyerNotClosed func(context.Context, ids.BuyerID) error
@@ -448,7 +448,7 @@ func (m *Module) RecordProductView(ctx context.Context, productID uuid.UUID, v P
 	return m.views.Record(ctx, productID, v)
 }
 
-func (m *Module) ProductViewsBetween(ctx context.Context, storeID uuid.UUID, start, end time.Time) (int64, error) {
+func (m *Module) ProductViewsBetween(ctx context.Context, storeID ids.StoreID, start, end time.Time) (int64, error) {
 	return m.views.Between(ctx, storeID, start, end)
 }
 
@@ -477,7 +477,7 @@ func (m *Module) SweepDeletedSKUs(ctx context.Context) (int, error) {
 	return m.restock.SweepDeletedSKUs(ctx)
 }
 
-func (m *Module) PurgeRetiredStore(ctx context.Context, storeID uuid.UUID) (int, error) {
+func (m *Module) PurgeRetiredStore(ctx context.Context, storeID ids.StoreID) (int, error) {
 	return m.product.PurgeRetiredStore(ctx, storeID)
 }
 
@@ -497,7 +497,7 @@ func (m *Module) CurrentImages(ctx context.Context, productID uuid.UUID) (conten
 	return m.product.CurrentImages(ctx, productID)
 }
 
-func (m *Module) SnapshotPrints(ctx context.Context, ref contentkind.EvidenceSnapshotRef, contentID uuid.UUID, storeID uuid.UUID) ([]contentaction.ImagePrint, error) {
+func (m *Module) SnapshotPrints(ctx context.Context, ref contentkind.EvidenceSnapshotRef, contentID uuid.UUID, storeID ids.StoreID) ([]contentaction.ImagePrint, error) {
 	return m.evidence.SnapshotPrints(ctx, ref, contentID, storeID)
 }
 
@@ -632,7 +632,7 @@ func (m *Module) RunEvidenceCleanup(ctx context.Context) (int64, error) {
 	return m.evidence.Cleanup(ctx)
 }
 
-func (m *Module) SetRating(ctx context.Context, productID uuid.UUID, average float64, count int32) (storeID uuid.UUID, changed bool, err error) {
+func (m *Module) SetRating(ctx context.Context, productID uuid.UUID, average float64, count int32) (storeID ids.StoreID, changed bool, err error) {
 	return m.counter.SetRating(ctx, productID, average, count)
 }
 
@@ -648,11 +648,11 @@ func (m *Module) RestoreStock(ctx context.Context, key, deductKey string, items 
 	return m.stock.Restore(ctx, key, deductKey, items)
 }
 
-func (m *Module) AdjustStock(ctx context.Context, storeID uuid.UUID, skuID ids.SkuID, delta int32, actor *delegatedactor.Actor) error {
+func (m *Module) AdjustStock(ctx context.Context, storeID ids.StoreID, skuID ids.SkuID, delta int32, actor *delegatedactor.Actor) error {
 	return m.stock.Adjust(ctx, storeID, skuID, delta, actor)
 }
 
-func (m *Module) SetStock(ctx context.Context, storeID uuid.UUID, skuID ids.SkuID, quantity, expected int32, actor *delegatedactor.Actor) error {
+func (m *Module) SetStock(ctx context.Context, storeID ids.StoreID, skuID ids.SkuID, quantity, expected int32, actor *delegatedactor.Actor) error {
 	return m.stock.SetQuantity(ctx, storeID, skuID, quantity, expected, actor)
 }
 
@@ -660,11 +660,11 @@ func (m *Module) ProductCards(ctx context.Context, at time.Time, ids []uuid.UUID
 	return m.product.Cards(ctx, at, ids, includeInactive)
 }
 
-func (m *Module) VerifyLinkable(ctx context.Context, productID uuid.UUID, storeID uuid.UUID) error {
+func (m *Module) VerifyLinkable(ctx context.Context, productID uuid.UUID, storeID ids.StoreID) error {
 	return m.product.VerifyLinkable(ctx, productID, storeID)
 }
 
-func (m *Module) ShippingProfileUsage(ctx context.Context, storeID uuid.UUID) (map[uuid.UUID]int64, error) {
+func (m *Module) ShippingProfileUsage(ctx context.Context, storeID ids.StoreID) (map[uuid.UUID]int64, error) {
 	return m.product.ProfileUsage(ctx, storeID)
 }
 
@@ -672,11 +672,11 @@ func (m *Module) OnShippingProfileDeleted(ctx context.Context, e shipping.Shippi
 	return m.product.ReleaseProfile(ctx, e.StoreID, e.ProfileID)
 }
 
-func (m *Module) ProductStoreIDs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
-	return m.product.StoreIDs(ctx, ids)
+func (m *Module) StoreIDsByProducts(ctx context.Context, productIDs []uuid.UUID) (map[uuid.UUID]ids.StoreID, error) {
+	return m.product.StoreIDsByProducts(ctx, productIDs)
 }
 
-func (m *Module) StoresWithPublicProducts(ctx context.Context, at time.Time) ([]uuid.UUID, error) {
+func (m *Module) StoresWithPublicProducts(ctx context.Context, at time.Time) ([]ids.StoreID, error) {
 	return m.product.StoresWithPublicProducts(ctx, at)
 }
 
@@ -736,31 +736,31 @@ func (m *Module) IsLeafCategory(ctx context.Context, id uuid.UUID) (bool, error)
 	return m.taxonomy.RequireLeaf(ctx, id)
 }
 
-func (m *Module) CreateProduct(ctx context.Context, storeID uuid.UUID, uploader media.Uploader, in ProductInput, actor *delegatedactor.Actor) (Product, error) {
+func (m *Module) CreateProduct(ctx context.Context, storeID ids.StoreID, uploader media.Uploader, in ProductInput, actor *delegatedactor.Actor) (Product, error) {
 	return m.product.Create(ctx, storeID, uploader, in, actor)
 }
 
-func (m *Module) UpdateProduct(ctx context.Context, storeID uuid.UUID, uploader media.Uploader, productID uuid.UUID, version int64, in ProductInput, actor *delegatedactor.Actor) (Product, error) {
+func (m *Module) UpdateProduct(ctx context.Context, storeID ids.StoreID, uploader media.Uploader, productID uuid.UUID, version int64, in ProductInput, actor *delegatedactor.Actor) (Product, error) {
 	return m.product.Update(ctx, storeID, uploader, productID, version, in, actor)
 }
 
-func (m *Module) SetProductStatus(ctx context.Context, storeID uuid.UUID, productID uuid.UUID, version int64, to ProductStatus, actor *delegatedactor.Actor) (Product, error) {
+func (m *Module) SetProductStatus(ctx context.Context, storeID ids.StoreID, productID uuid.UUID, version int64, to ProductStatus, actor *delegatedactor.Actor) (Product, error) {
 	return m.product.SetStatus(ctx, storeID, productID, version, to, actor)
 }
 
-func (m *Module) UnpublishProducts(ctx context.Context, storeID uuid.UUID, items []VersionedProduct, actor *delegatedactor.Actor) ([]UnpublishedItem, error) {
+func (m *Module) UnpublishProducts(ctx context.Context, storeID ids.StoreID, items []VersionedProduct, actor *delegatedactor.Actor) ([]UnpublishedItem, error) {
 	return m.product.UnpublishMany(ctx, storeID, items, actor)
 }
 
-func (m *Module) DeleteProduct(ctx context.Context, storeID uuid.UUID, productID uuid.UUID, version int64, actor *delegatedactor.Actor) error {
+func (m *Module) DeleteProduct(ctx context.Context, storeID ids.StoreID, productID uuid.UUID, version int64, actor *delegatedactor.Actor) error {
 	return m.product.Delete(ctx, storeID, productID, version, actor)
 }
 
-func (m *Module) Product(ctx context.Context, storeID uuid.UUID, productID uuid.UUID) (Product, error) {
+func (m *Module) Product(ctx context.Context, storeID ids.StoreID, productID uuid.UUID) (Product, error) {
 	return m.product.Get(ctx, storeID, productID)
 }
 
-func (m *Module) OwnSku(ctx context.Context, storeID uuid.UUID, skuID ids.SkuID) (SkuState, error) {
+func (m *Module) OwnSku(ctx context.Context, storeID ids.StoreID, skuID ids.SkuID) (SkuState, error) {
 	return m.product.OwnSku(ctx, storeID, skuID)
 }
 
@@ -772,11 +772,11 @@ func (m *Module) AdminProduct(ctx context.Context, productID uuid.UUID) (Product
 	return m.product.GetAdmin(ctx, productID)
 }
 
-func (m *Module) ListSellerProducts(ctx context.Context, storeID uuid.UUID, f SellerFilter, after *ListCursor, size int32) (ProductPage, error) {
+func (m *Module) ListSellerProducts(ctx context.Context, storeID ids.StoreID, f SellerFilter, after *ListCursor, size int32) (ProductPage, error) {
 	return m.product.ListSeller(ctx, storeID, f, after, size)
 }
 
-func (m *Module) CountSellerProducts(ctx context.Context, storeID uuid.UUID, f SellerFilter) (int32, error) {
+func (m *Module) CountSellerProducts(ctx context.Context, storeID ids.StoreID, f SellerFilter) (int32, error) {
 	return m.product.CountSeller(ctx, storeID, f)
 }
 
@@ -784,7 +784,7 @@ func (m *Module) ListAdminProducts(ctx context.Context, f AdminFilter, after *Li
 	return m.product.ListAdmin(ctx, f, after, size)
 }
 
-func (m *Module) AdminProductStats(ctx context.Context, storeID *uuid.UUID) (AdminProductStats, error) {
+func (m *Module) AdminProductStats(ctx context.Context, storeID *ids.StoreID) (AdminProductStats, error) {
 	return m.product.AdminStats(ctx, storeID)
 }
 
@@ -792,7 +792,7 @@ func (m *Module) ListPublicProducts(ctx context.Context, at time.Time, f PublicF
 	return m.product.ListPublic(ctx, at, f, sort, after, size)
 }
 
-func (m *Module) ListPublicProductsOfStores(ctx context.Context, at time.Time, storeIDs []uuid.UUID, after *ListCursor, size int32) (ProductPage, error) {
+func (m *Module) ListPublicProductsOfStores(ctx context.Context, at time.Time, storeIDs []ids.StoreID, after *ListCursor, size int32) (ProductPage, error) {
 	if len(storeIDs) == 0 {
 		return ProductPage{Items: []ProductSummary{}}, nil
 	}

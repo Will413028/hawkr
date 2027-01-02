@@ -20,6 +20,7 @@ import (
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 	discoverymod "github.com/Will413028/hawkr/backend/internal/modules/discovery"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
@@ -33,8 +34,8 @@ func homeHTTPFixture(t *testing.T) (*httpapitest.CatalogWorld, *discoverymod.Mod
 	d := discoveryHTTPTestDB.NewDB(t, httpapitest.Migrations()...)
 	w := httpapitest.NewCatalogWorld(t, d)
 	cards := &fakeCards{}
-	followers := fakeFollowers{counts: map[uuid.UUID]int64{}}
-	ratings := &fakeRatings{stats: map[uuid.UUID]httpseller.RatingStats{}}
+	followers := fakeFollowers{counts: map[ids.StoreID]int64{}}
+	ratings := &fakeRatings{stats: map[ids.StoreID]httpseller.RatingStats{}}
 	log := slog.New(slog.DiscardHandler)
 	stats, err := httpseller.NewStatsSource(followers, ratings, log)
 	if err != nil {
@@ -74,8 +75,8 @@ func TestListHomeBlocksCollectionProductsMatchCatalogCollectionFirstPage(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	followers := fakeFollowers{counts: map[uuid.UUID]int64{}}
-	ratings := &fakeRatings{stats: map[uuid.UUID]httpseller.RatingStats{}}
+	followers := fakeFollowers{counts: map[ids.StoreID]int64{}}
+	ratings := &fakeRatings{stats: map[ids.StoreID]httpseller.RatingStats{}}
 	stats, err := httpseller.NewStatsSource(followers, ratings, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
@@ -133,8 +134,8 @@ func TestListHomeBlocksPreservePositionAndOmitMissingOrEmptyCollections(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	followers := fakeFollowers{counts: map[uuid.UUID]int64{}}
-	ratings := &fakeRatings{stats: map[uuid.UUID]httpseller.RatingStats{}}
+	followers := fakeFollowers{counts: map[ids.StoreID]int64{}}
+	ratings := &fakeRatings{stats: map[ids.StoreID]httpseller.RatingStats{}}
 	stats, err := httpseller.NewStatsSource(followers, ratings, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)

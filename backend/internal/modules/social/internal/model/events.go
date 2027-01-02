@@ -12,7 +12,7 @@ type PostPublished struct {
 	EventID     uuid.UUID
 	OccurredAt  time.Time
 	PostID      uuid.UUID
-	StoreID     uuid.UUID
+	StoreID     ids.StoreID
 	Preview     string
 	Version     int64
 	Origin      PostOrigin
@@ -26,7 +26,7 @@ type PostVisible struct {
 	EventID    uuid.UUID
 	OccurredAt time.Time
 	PostID     uuid.UUID
-	StoreID    uuid.UUID
+	StoreID    ids.StoreID
 }
 
 type PostScheduleCanceled struct {
@@ -42,7 +42,7 @@ type CommentCreated struct {
 	OccurredAt time.Time
 	CommentID  uuid.UUID
 	PostID     uuid.UUID
-	StoreID    uuid.UUID
+	StoreID    ids.StoreID
 	Actor      Actor
 	Preview    string
 }
@@ -52,7 +52,7 @@ type CommentReplied struct {
 	OccurredAt   time.Time
 	CommentID    uuid.UUID
 	PostID       uuid.UUID
-	StoreID      uuid.UUID
+	StoreID      ids.StoreID
 	ParentID     uuid.UUID
 	ReplyToID    uuid.UUID
 	Actor        Actor
@@ -64,7 +64,7 @@ type PostLiked struct {
 	EventID    uuid.UUID
 	OccurredAt time.Time
 	PostID     uuid.UUID
-	StoreID    uuid.UUID
+	StoreID    ids.StoreID
 	BuyerID    ids.BuyerID
 }
 
@@ -73,7 +73,7 @@ type CommentLiked struct {
 	OccurredAt time.Time
 	CommentID  uuid.UUID
 	PostID     uuid.UUID
-	StoreID    uuid.UUID
+	StoreID    ids.StoreID
 	Actor      Actor
 	Author     Actor
 }
@@ -82,7 +82,7 @@ type PostWritten struct {
 	EventID    uuid.UUID
 	OccurredAt time.Time
 	PostID     uuid.UUID
-	StoreID    uuid.UUID
+	StoreID    ids.StoreID
 	Preview    string
 	Version    int64
 	Actor      *delegatedactor.Actor

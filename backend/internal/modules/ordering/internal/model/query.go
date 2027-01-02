@@ -38,7 +38,7 @@ type SellerOrderFilter struct {
 type SearchOrderFilter struct {
 	OrderNo  string
 	BuyerID  ids.BuyerID
-	StoreID  uuid.UUID
+	StoreID  ids.StoreID
 	Statuses []Status
 }
 
@@ -69,7 +69,7 @@ type Order struct {
 	ID                 uuid.UUID
 	OrderNo            string
 	BuyerID            ids.BuyerID
-	StoreID            uuid.UUID
+	StoreID            ids.StoreID
 	Source             SourceKind
 	Status             Status
 	Currency           string

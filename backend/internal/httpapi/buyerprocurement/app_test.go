@@ -185,14 +185,14 @@ func (f *fakeModule) GetRuntimeSnapshot(_ context.Context, buyer ids.BuyerID, co
 
 type cardStub struct{}
 
-func (cardStub) StoreCards(_ context.Context, ids []uuid.UUID) ([]seller.StoreCard, error) {
+func (cardStub) StoreCards(_ context.Context, ids []ids.StoreID) ([]seller.StoreCard, error) {
 	var out []seller.StoreCard
 	for _, id := range ids {
 		if id == idfixture.Store(404) {
 			continue
 		}
 		name := fmt.Sprintf("店%s", id)
-		out = append(out, seller.StoreCard{StoreID: id, StoreCode: idfixture.Number(id) + 1000, Name: &name, Status: seller.CardOpen})
+		out = append(out, seller.StoreCard{StoreID: id, StoreCode: idfixture.Number(id.UUID()) + 1000, Name: &name, Status: seller.CardOpen})
 	}
 	return out, nil
 }

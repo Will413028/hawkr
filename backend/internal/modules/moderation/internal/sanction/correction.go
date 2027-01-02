@@ -5,6 +5,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type CorrectionReason string
@@ -43,7 +44,7 @@ type SameImageSubject struct {
 type SameImageSample struct {
 	SampleID        uuid.UUID
 	SourceMeasureID uuid.UUID
-	StoreID         uuid.UUID
+	StoreID         ids.StoreID
 	StoreName       string
 	Snapshot        contentkind.EvidenceSnapshotRef
 	OriginalAssetID uuid.UUID

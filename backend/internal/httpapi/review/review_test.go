@@ -83,12 +83,12 @@ func (f *fakeReads) ListProductReviews(_ context.Context, productID uuid.UUID, v
 	return f.rec("ListProductReviews", uuid.Nil(), viewer, flt, after, size)
 }
 
-func (f *fakeReads) ListStoreReviews(_ context.Context, storeID uuid.UUID, viewer ids.BuyerID, flt review.Filter, after *review.Cursor, size int32) (review.Page, error) {
-	return f.rec("ListStoreReviews", storeID, viewer, flt, after, size)
+func (f *fakeReads) ListStoreReviews(_ context.Context, storeID ids.StoreID, viewer ids.BuyerID, flt review.Filter, after *review.Cursor, size int32) (review.Page, error) {
+	return f.rec("ListStoreReviews", storeID.UUID(), viewer, flt, after, size)
 }
 
-func (f *fakeReads) ListOwnStoreReviews(_ context.Context, storeID uuid.UUID, flt review.Filter, after *review.Cursor, size int32) (review.Page, error) {
-	return f.rec("ListOwnStoreReviews", storeID, ids.BuyerID{}, flt, after, size)
+func (f *fakeReads) ListOwnStoreReviews(_ context.Context, storeID ids.StoreID, flt review.Filter, after *review.Cursor, size int32) (review.Page, error) {
+	return f.rec("ListOwnStoreReviews", storeID.UUID(), ids.BuyerID{}, flt, after, size)
 }
 
 func (f *fakeReads) ListMyReviews(_ context.Context, buyerID ids.BuyerID, orderItemID *uuid.UUID, after *review.Cursor, size int32) (review.Page, error) {
@@ -111,9 +111,9 @@ func (f *fakeReads) ReviewStore(_ context.Context, id uuid.UUID) (review.ReviewS
 	return review.ReviewStore{StoreID: f.one.StoreID, Public: !f.hidden}, nil
 }
 
-func (f *fakeReads) StoreStats(_ context.Context, storeID uuid.UUID) (review.StoreStats, error) {
+func (f *fakeReads) StoreStats(_ context.Context, storeID ids.StoreID) (review.StoreStats, error) {
 	f.calls = append(f.calls, "StoreStats")
-	f.id = storeID
+	f.id = storeID.UUID()
 	return f.stats, f.err
 }
 
@@ -186,10 +186,10 @@ var orderItem501 = uuid.UUID{15: 0x51}
 
 type fakeStores struct {
 	own  *seller.Store
-	byID map[uuid.UUID]seller.Store
+	byID map[ids.StoreID]seller.Store
 }
 
-func (f fakeStores) Store(_ context.Context, id uuid.UUID) (seller.Store, error) {
+func (f fakeStores) Store(_ context.Context, id ids.StoreID) (seller.Store, error) {
 	if st, ok := f.byID[id]; ok {
 		return st, nil
 	}
@@ -420,7 +420,7 @@ func TestListStoreReviewsPassesTheViewerBuyerSoTheModuleAppliesBlocks(t *testing
 	if _, err := e.public.ListStoreReviews(accessCtx("ListStoreReviews", signedIn()), connect.NewRequest(&pb.ListStoreReviewsRequest{StoreId: idfixture.Store(11).String()})); err != nil {
 		t.Fatal(err)
 	}
-	if e.reads.calls[0] != "ListStoreReviews" || e.reads.id != idfixture.Store(11) || e.reads.viewer != callerBuyer {
+	if e.reads.calls[0] != "ListStoreReviews" || e.reads.id != idfixture.Store(11).UUID() || e.reads.viewer != callerBuyer {
 		t.Fatalf("店家公開評價要帶觀看者的買家 ID：%v id=%s viewer=%s", e.reads.calls, e.reads.id, e.reads.viewer)
 	}
 	if _, err := e.public.ListStoreReviews(accessCtx("ListStoreReviews", context.Background()), connect.NewRequest(&pb.ListStoreReviewsRequest{StoreId: idfixture.Store(11).String()})); err != nil || !e.reads.viewer.IsZero() {
@@ -503,7 +503,7 @@ func TestGetStoreReviewStatsReturnsAllFiveStarBucketsAndDoesNotReadTheViewer(t *
 		t.Fatal(err)
 	}
 	m := resp.Msg
-	if m.GetCount() != 9 || m.GetAverage() != 4.33 || len(m.GetDistribution()) != 5 || e.reads.id != idfixture.Store(11) {
+	if m.GetCount() != 9 || m.GetAverage() != 4.33 || len(m.GetDistribution()) != 5 || e.reads.id != idfixture.Store(11).UUID() {
 		t.Fatalf("統計：%v id=%s", m, e.reads.id)
 	}
 	for i, b := range m.GetDistribution() {
@@ -621,7 +621,7 @@ func TestReplyReviewActsAsTheCallersCurrentStoreAndReturnsTheStoreView(t *testin
 func TestReplyReviewByAnAccountWithoutAStoreIsPermissionDeniedBecauseTheReviewIsPublic(t *testing.T) {
 	e := newEnv(t, nil)
 	e.reads.one = sampleReview(1)
-	e.app.stores = fakeStores{byID: map[uuid.UUID]seller.Store{callerStoreID: {StoreID: callerStoreID, AccountID: idfixture.Account(99)}}}
+	e.app.stores = fakeStores{byID: map[ids.StoreID]seller.Store{callerStoreID: {StoreID: callerStoreID, AccountID: idfixture.Account(99)}}}
 	_, err := e.app.ReplyReview(accessCtx("ReplyReview", signedIn()), connect.NewRequest(&pb.ReplyReviewRequest{ReviewId: (uuid.UUID{1}).String(), Content: "x"}))
 	if codeOf(err) != connect.CodePermissionDenied || len(e.writes.calls) != 0 {
 		t.Fatalf("沒有店的帳號回覆別人的評價：%v calls=%v", err, e.writes.calls)
@@ -631,7 +631,7 @@ func TestReplyReviewByAnAccountWithoutAStoreIsPermissionDeniedBecauseTheReviewIs
 func TestReplyReviewOfAnotherStoresReviewIsPermissionDeniedBeforeTheModule(t *testing.T) {
 	e := newEnv(t, &seller.Store{StoreID: idfixture.Store(12), AccountID: callerAccount})
 	e.reads.one = sampleReview(1)
-	e.app.stores = fakeStores{own: e.app.stores.(fakeStores).own, byID: map[uuid.UUID]seller.Store{callerStoreID: {StoreID: callerStoreID, AccountID: idfixture.Account(99)}}}
+	e.app.stores = fakeStores{own: e.app.stores.(fakeStores).own, byID: map[ids.StoreID]seller.Store{callerStoreID: {StoreID: callerStoreID, AccountID: idfixture.Account(99)}}}
 	_, err := e.app.ReplyReview(accessCtx("ReplyReview", signedIn()), connect.NewRequest(&pb.ReplyReviewRequest{ReviewId: (uuid.UUID{1}).String(), Content: "x"}))
 	if codeOf(err) != connect.CodePermissionDenied || len(e.writes.calls) != 0 {
 		t.Fatalf("評價不屬於呼叫者的店：%v calls=%v", err, e.writes.calls)
@@ -652,7 +652,7 @@ func TestReplyReviewReadsTheReviewStoreWithoutThePublicPredicateSoTheStoreIsDeri
 	r := sampleReview(1)
 	r.StoreID = idfixture.Store(55)
 	e.reads.one, e.writes.review = r, r
-	e.app.stores = fakeStores{byID: map[uuid.UUID]seller.Store{idfixture.Store(55): {StoreID: idfixture.Store(55), AccountID: callerAccount}}}
+	e.app.stores = fakeStores{byID: map[ids.StoreID]seller.Store{idfixture.Store(55): {StoreID: idfixture.Store(55), AccountID: callerAccount}}}
 	if _, err := e.app.ReplyReview(accessCtx("ReplyReview", signedIn()), connect.NewRequest(&pb.ReplyReviewRequest{ReviewId: (uuid.UUID{1}).String(), Content: "x"})); err != nil {
 		t.Fatal(err)
 	}
@@ -676,7 +676,7 @@ func TestReplyReviewOfAHiddenReviewByANonOwnerIsNotFoundAndNeverReachesTheModule
 	e := newEnv(t, &seller.Store{StoreID: idfixture.Store(12), AccountID: callerAccount})
 	e.reads.one = sampleReview(1)
 	e.reads.hidden = true
-	e.app.stores = fakeStores{own: e.app.stores.(fakeStores).own, byID: map[uuid.UUID]seller.Store{callerStoreID: {StoreID: callerStoreID, AccountID: idfixture.Account(99)}}}
+	e.app.stores = fakeStores{own: e.app.stores.(fakeStores).own, byID: map[ids.StoreID]seller.Store{callerStoreID: {StoreID: callerStoreID, AccountID: idfixture.Account(99)}}}
 	_, err := e.app.ReplyReview(accessCtx("ReplyReview", signedIn()), connect.NewRequest(&pb.ReplyReviewRequest{ReviewId: (uuid.UUID{1}).String(), Content: "x"}))
 	if codeOf(err) != connect.CodeNotFound || len(e.writes.calls) != 0 {
 		t.Fatalf("非店主回覆不公開的評價不洩漏存在性：%v calls=%v", err, e.writes.calls)
@@ -869,7 +869,7 @@ func TestListOwnStoreReviewsDerivesTheStoreFromTheCallerAndDoesNotApplyAViewer(t
 	if err != nil {
 		t.Fatal(err)
 	}
-	if e.reads.calls[0] != "ListOwnStoreReviews" || e.reads.id != callerStoreID || e.reads.filter != (review.Filter{Rating: 2, WithImages: true}) || e.reads.size != 3 {
+	if e.reads.calls[0] != "ListOwnStoreReviews" || e.reads.id != callerStoreID.UUID() || e.reads.filter != (review.Filter{Rating: 2, WithImages: true}) || e.reads.size != 3 {
 		t.Errorf("店家取自呼叫者此刻的店：%v id=%s filter=%+v", e.reads.calls, e.reads.id, e.reads.filter)
 	}
 	if resp.Msg.GetReviews()[0].GetOrderNo() != "ORD-1" {

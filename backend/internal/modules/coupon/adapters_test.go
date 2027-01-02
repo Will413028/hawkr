@@ -4,9 +4,9 @@ import (
 	"context"
 	"errors"
 	"testing"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -16,7 +16,7 @@ type fakeStoreReader struct {
 	reads int
 }
 
-func (f *fakeStoreReader) StoreFacts(context.Context, uuid.UUID) (seller.StoreFacts, error) {
+func (f *fakeStoreReader) StoreFacts(context.Context, ids.StoreID) (seller.StoreFacts, error) {
 	f.reads++
 	return f.facts, f.err
 }

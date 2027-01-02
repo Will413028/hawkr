@@ -5,13 +5,13 @@ import (
 	"log/slog"
 	"sync"
 	"time"
-	"uuid"
 
 	"connectrpc.com/connect"
 
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 )
 
@@ -37,16 +37,16 @@ type OrderStatusCounts struct {
 }
 
 type DashboardOrders interface {
-	SalesStats(ctx context.Context, storeID uuid.UUID, windows []SalesWindow) ([]SalesStats, error)
-	StatusCounts(ctx context.Context, storeID uuid.UUID) (OrderStatusCounts, error)
+	SalesStats(ctx context.Context, storeID ids.StoreID, windows []SalesWindow) ([]SalesStats, error)
+	StatusCounts(ctx context.Context, storeID ids.StoreID) (OrderStatusCounts, error)
 }
 
 type ProductViews interface {
-	ProductViewsBetween(ctx context.Context, storeID uuid.UUID, start, end time.Time) (int64, error)
+	ProductViewsBetween(ctx context.Context, storeID ids.StoreID, start, end time.Time) (int64, error)
 }
 
 type FollowerStats interface {
-	SubscriberStats(ctx context.Context, storeID uuid.UUID, windows []buyer.TimeWindow) (buyer.SubscriberStats, error)
+	SubscriberStats(ctx context.Context, storeID ids.StoreID, windows []buyer.TimeWindow) (buyer.SubscriberStats, error)
 }
 
 type Dashboard struct {
@@ -123,7 +123,7 @@ func periodCount(current, previous int64) *pb.PeriodCount {
 	return &pb.PeriodCount{Current: *c, Previous: *p}
 }
 
-func (h *App) dashboardSales(ctx context.Context, storeID uuid.UUID, cur, prev dashboardPeriod) *pb.DashboardSales {
+func (h *App) dashboardSales(ctx context.Context, storeID ids.StoreID, cur, prev dashboardPeriod) *pb.DashboardSales {
 	stats, err := h.dash.Orders.SalesStats(ctx, storeID, []SalesWindow{cur.window(), prev.window()})
 	if err != nil {
 		h.dash.Log.WarnContext(ctx, "seller.dashboard_sales_unavailable", "store_id", storeID, "error", err)
@@ -142,7 +142,7 @@ func (h *App) dashboardSales(ctx context.Context, storeID uuid.UUID, cur, prev d
 	return &pb.DashboardSales{Revenue: &pb.PeriodAmount{Current: c.Revenue, Previous: p.Revenue}, Orders: orders, Customers: customers}
 }
 
-func (h *App) dashboardFollowers(ctx context.Context, storeID uuid.UUID, cur, prev dashboardPeriod) *pb.DashboardFollowers {
+func (h *App) dashboardFollowers(ctx context.Context, storeID ids.StoreID, cur, prev dashboardPeriod) *pb.DashboardFollowers {
 	stats, err := h.dash.Followers.SubscriberStats(ctx, storeID, []buyer.TimeWindow{{Start: cur.start, End: cur.end}, {Start: prev.start, End: prev.end}})
 	if err != nil {
 		h.dash.Log.WarnContext(ctx, "seller.dashboard_followers_unavailable", "store_id", storeID, "error", err)
@@ -160,7 +160,7 @@ func (h *App) dashboardFollowers(ctx context.Context, storeID uuid.UUID, cur, pr
 	return &pb.DashboardFollowers{Total: *total, NewFollowers: fresh}
 }
 
-func (h *App) dashboardViews(ctx context.Context, storeID uuid.UUID, cur, prev dashboardPeriod) *pb.PeriodCount {
+func (h *App) dashboardViews(ctx context.Context, storeID ids.StoreID, cur, prev dashboardPeriod) *pb.PeriodCount {
 	current, err := h.dash.Views.ProductViewsBetween(ctx, storeID, cur.start, cur.end)
 	if err != nil {
 		h.dash.Log.WarnContext(ctx, "seller.dashboard_views_unavailable", "store_id", storeID, "error", err)
@@ -178,7 +178,7 @@ func (h *App) dashboardViews(ctx context.Context, storeID uuid.UUID, cur, prev d
 	return views
 }
 
-func (h *App) dashboardOrderStatus(ctx context.Context, storeID uuid.UUID) *pb.OrderStatusCounts {
+func (h *App) dashboardOrderStatus(ctx context.Context, storeID ids.StoreID) *pb.OrderStatusCounts {
 	counts, err := h.dash.Orders.StatusCounts(ctx, storeID)
 	if err != nil {
 		h.dash.Log.WarnContext(ctx, "seller.dashboard_orders_unavailable", "store_id", storeID, "error", err)

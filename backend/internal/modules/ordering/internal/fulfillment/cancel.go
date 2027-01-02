@@ -31,7 +31,7 @@ type CancelResult struct {
 }
 
 type SellerCancelInput struct {
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 	OrderNo string
 	Remark  string
 	Actor   *delegatedactor.Actor
@@ -46,14 +46,14 @@ type paidCancel struct {
 	actor     *delegatedactor.Actor
 }
 
-func (s *Service) ListPaidStoreOrderIDs(ctx context.Context, storeID uuid.UUID, after uuid.UUID, limit int) ([]uuid.UUID, error) {
-	if storeID == uuid.Nil() || limit < 1 || limit > sweepBatchSize {
+func (s *Service) ListPaidStoreOrderIDs(ctx context.Context, storeID ids.StoreID, after uuid.UUID, limit int) ([]uuid.UUID, error) {
+	if storeID.IsZero() || limit < 1 || limit > sweepBatchSize {
 		return nil, apperr.DeveloperOnly(apperr.KindInvalidInput, "invalid store id or batch size")
 	}
 	return s.q(ctx).ListPaidStoreOrderIDs(ctx, store.ListPaidStoreOrderIDsParams{StoreID: storeID, AfterID: after, BatchSize: int32(limit)})
 }
 
-func (s *Service) CancelTerminatedStoreOrder(ctx context.Context, storeID uuid.UUID, orderID uuid.UUID) error {
+func (s *Service) CancelTerminatedStoreOrder(ctx context.Context, storeID ids.StoreID, orderID uuid.UUID) error {
 	if _, ok := db.TxFrom(ctx); !ok {
 		return errors.New("ordering：CancelTerminatedStoreOrder 必須在 transaction 內呼叫")
 	}
@@ -97,7 +97,7 @@ func (s *Service) CancelOrder(ctx context.Context, buyerID ids.BuyerID, orderNo 
 
 func (s *Service) CancelSellerOrder(ctx context.Context, in SellerCancelInput) (CancelResult, error) {
 	orderNo := trimtext.Trim(in.OrderNo)
-	if in.StoreID == uuid.Nil() || orderNo == "" {
+	if in.StoreID.IsZero() || orderNo == "" {
 		return CancelResult{}, orderNotFound(ctx)
 	}
 	remark := trimtext.Trim(in.Remark)

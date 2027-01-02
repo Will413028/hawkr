@@ -15,10 +15,11 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/refimage"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 )
 
-func (s Service) List(ctx context.Context, storeID uuid.UUID, pageSize int32, pageToken string) (model.SellerPublicationPage, error) {
+func (s Service) List(ctx context.Context, storeID ids.StoreID, pageSize int32, pageToken string) (model.SellerPublicationPage, error) {
 	if err := s.check(); err != nil {
 		return model.SellerPublicationPage{}, err
 	}
@@ -121,7 +122,7 @@ func (s Service) List(ctx context.Context, storeID uuid.UUID, pageSize int32, pa
 	return out, err
 }
 
-func (s Service) Get(ctx context.Context, storeID uuid.UUID, publicationID uuid.UUID) (model.SellerPublicationDetail, error) {
+func (s Service) Get(ctx context.Context, storeID ids.StoreID, publicationID uuid.UUID) (model.SellerPublicationDetail, error) {
 	if err := s.check(); err != nil {
 		return model.SellerPublicationDetail{}, err
 	}

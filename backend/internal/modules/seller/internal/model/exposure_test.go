@@ -6,6 +6,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -60,13 +61,13 @@ func TestBatchIDs(t *testing.T) {
 	if err := BatchIDs[uuid.UUID](nil); err != nil {
 		t.Fatalf("empty: %v", err)
 	}
-	if err := BatchIDs([]uuid.UUID{idfixture.Store(1), uuid.Nil()}); err == nil {
+	if err := BatchIDs([]uuid.UUID{idfixture.Store(1).UUID(), uuid.Nil()}); err == nil {
 		t.Fatal("non-positive id accepted")
 	}
 	if err := BatchIDs(make([]uuid.UUID, MaxBatchSize+1)); err == nil {
 		t.Fatal("oversized batch accepted")
 	}
-	ids := make([]uuid.UUID, MaxBatchSize)
+	ids := make([]ids.StoreID, MaxBatchSize)
 	for i := range ids {
 		ids[i] = idfixture.Store(int64(i + 1))
 	}

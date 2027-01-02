@@ -21,21 +21,22 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 )
 
 type AdminModule interface {
-	Account(ctx context.Context, storeID uuid.UUID) (payment.Account, error)
-	RefreshAccount(ctx context.Context, storeID uuid.UUID) (payment.Account, error)
-	RetryAccountCreate(ctx context.Context, actor payment.AdminActor, storeID uuid.UUID, acknowledgeNoProviderAccount bool) (payment.Account, error)
-	RetryAccountPurge(ctx context.Context, actor payment.AdminActor, storeID uuid.UUID) (payment.Account, error)
-	DeleteAccountMapping(ctx context.Context, actor payment.AdminActor, storeID uuid.UUID) error
+	Account(ctx context.Context, storeID ids.StoreID) (payment.Account, error)
+	RefreshAccount(ctx context.Context, storeID ids.StoreID) (payment.Account, error)
+	RetryAccountCreate(ctx context.Context, actor payment.AdminActor, storeID ids.StoreID, acknowledgeNoProviderAccount bool) (payment.Account, error)
+	RetryAccountPurge(ctx context.Context, actor payment.AdminActor, storeID ids.StoreID) (payment.Account, error)
+	DeleteAccountMapping(ctx context.Context, actor payment.AdminActor, storeID ids.StoreID) error
 	ListPayments(ctx context.Context, f payment.PaymentFilter, after *payment.RecordCursor, size int32) (payment.PaymentRecordPage, error)
 	ListPaymentMovements(ctx context.Context, f payment.MovementFilter, after *payment.RecordCursor, size int32) (payment.MovementRecordPage, error)
 	ListBlockedSettlements(ctx context.Context, f payment.BlockedSettlementFilter, after *payment.BlockedCursor, size int32) (payment.BlockedSettlementPage, error)
 	RetryOrderSettlement(ctx context.Context, actor payment.AdminActor, paymentOrderID uuid.UUID, note string) error
 	RecordExternalPayout(ctx context.Context, actor payment.AdminActor, paymentOrderID uuid.UUID, in payment.ExternalPayout) error
-	OrdersWaitingForAccount(ctx context.Context, storeID uuid.UUID) (int64, error)
+	OrdersWaitingForAccount(ctx context.Context, storeID ids.StoreID) (int64, error)
 	ListPaymentRefunds(ctx context.Context, f payment.RefundFilter, after *payment.RecordCursor, size int32) (payment.RefundRecordPage, error)
 	ResolveAnomaly(ctx context.Context, actor payment.AdminActor, kind payment.AnomalyKind, id uuid.UUID, outcome payment.AnomalyOutcome, reason payment.AnomalyResolutionReason, note, evidence string) error
 	RetryRefund(ctx context.Context, actor payment.AdminActor, refundID uuid.UUID, confirmedAtProvider bool, note string) error
@@ -97,7 +98,7 @@ func toAdminAccount(a payment.Account) *adminpb.PaymentAccount {
 }
 
 func (h *Admin) GetPaymentAccount(ctx context.Context, req *connect.Request[adminpb.GetPaymentAccountRequest]) (*connect.Response[adminpb.GetPaymentAccountResponse], error) {
-	storeID, err := rpc.ParseID("store_id", req.Msg.GetStoreId())
+	storeID, err := rpc.ParseEntityID[ids.StoreID]("store_id", req.Msg.GetStoreId())
 	if err != nil {
 		return nil, err
 	}
@@ -113,7 +114,7 @@ func (h *Admin) GetPaymentAccount(ctx context.Context, req *connect.Request[admi
 }
 
 func (h *Admin) RefreshPaymentAccount(ctx context.Context, req *connect.Request[adminpb.RefreshPaymentAccountRequest]) (*connect.Response[adminpb.RefreshPaymentAccountResponse], error) {
-	storeID, err := rpc.ParseID("store_id", req.Msg.GetStoreId())
+	storeID, err := rpc.ParseEntityID[ids.StoreID]("store_id", req.Msg.GetStoreId())
 	if err != nil {
 		return nil, err
 	}
@@ -129,7 +130,7 @@ func (h *Admin) RefreshPaymentAccount(ctx context.Context, req *connect.Request[
 }
 
 func (h *Admin) RetryPaymentAccountCreate(ctx context.Context, req *connect.Request[adminpb.RetryPaymentAccountCreateRequest]) (*connect.Response[adminpb.RetryPaymentAccountCreateResponse], error) {
-	storeID, err := rpc.ParseID("store_id", req.Msg.GetStoreId())
+	storeID, err := rpc.ParseEntityID[ids.StoreID]("store_id", req.Msg.GetStoreId())
 	if err != nil {
 		return nil, err
 	}
@@ -149,7 +150,7 @@ func (h *Admin) RetryPaymentAccountCreate(ctx context.Context, req *connect.Requ
 }
 
 func (h *Admin) RetryPaymentAccountPurge(ctx context.Context, req *connect.Request[adminpb.RetryPaymentAccountPurgeRequest]) (*connect.Response[adminpb.RetryPaymentAccountPurgeResponse], error) {
-	storeID, err := rpc.ParseID("store_id", req.Msg.GetStoreId())
+	storeID, err := rpc.ParseEntityID[ids.StoreID]("store_id", req.Msg.GetStoreId())
 	if err != nil {
 		return nil, err
 	}
@@ -169,7 +170,7 @@ func (h *Admin) RetryPaymentAccountPurge(ctx context.Context, req *connect.Reque
 }
 
 func (h *Admin) DeletePaymentAccountMapping(ctx context.Context, req *connect.Request[adminpb.DeletePaymentAccountMappingRequest]) (*connect.Response[adminpb.DeletePaymentAccountMappingResponse], error) {
-	storeID, err := rpc.ParseID("store_id", req.Msg.GetStoreId())
+	storeID, err := rpc.ParseEntityID[ids.StoreID]("store_id", req.Msg.GetStoreId())
 	if err != nil {
 		return nil, err
 	}

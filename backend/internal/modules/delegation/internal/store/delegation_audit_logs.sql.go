@@ -230,7 +230,7 @@ type InsertFailedAuditLogParams struct {
 	SessionID             uuid.UUID
 	ActorAdminID          uuid.UUID
 	ActorDisplayName      string
-	TargetStoreID         uuid.UUID
+	TargetStoreID         ids.StoreID
 	TargetSellerAccountID ids.AccountID
 	TargetStoreName       string
 	Capability            string
@@ -297,7 +297,7 @@ type InsertOperationAuditLogParams struct {
 	SessionID             uuid.UUID
 	ActorAdminID          uuid.UUID
 	ActorDisplayName      string
-	TargetStoreID         uuid.UUID
+	TargetStoreID         ids.StoreID
 	TargetSellerAccountID ids.AccountID
 	TargetStoreName       string
 	Capability            string
@@ -366,7 +366,7 @@ type InsertScheduledPublishAuditLogParams struct {
 	SessionID             uuid.UUID
 	ActorAdminID          uuid.UUID
 	ActorDisplayName      string
-	TargetStoreID         uuid.UUID
+	TargetStoreID         ids.StoreID
 	TargetSellerAccountID ids.AccountID
 	TargetStoreName       string
 	ResourceID            string
@@ -547,7 +547,7 @@ type ListExpiredAuditLogsParams struct {
 type ListExpiredAuditLogsRow struct {
 	ID                    uuid.UUID
 	CreatedAt             time.Time
-	TargetStoreID         uuid.UUID
+	TargetStoreID         ids.StoreID
 	TargetSellerAccountID ids.AccountID
 }
 
@@ -593,7 +593,7 @@ LIMIT $5
 
 type ListStoreSessionActionsParams struct {
 	SessionID      uuid.UUID
-	TargetStoreID  uuid.UUID
+	TargetStoreID  ids.StoreID
 	AfterCreatedAt *time.Time
 	AfterID        *uuid.UUID
 	RowLimit       int32

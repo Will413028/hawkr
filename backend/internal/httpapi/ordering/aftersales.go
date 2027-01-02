@@ -31,18 +31,18 @@ type AfterSales interface {
 	WithdrawAfterSale(ctx context.Context, buyerID ids.BuyerID, id uuid.UUID) error
 	ShipReturn(ctx context.Context, in modordering.ShipReturnInput) error
 	ApproveReturnRequest(ctx context.Context, in modordering.ApproveReturnRequestInput) error
-	RejectReturnRequest(ctx context.Context, storeID uuid.UUID, id uuid.UUID, reason string) error
-	RefundReturnWithoutShipping(ctx context.Context, storeID uuid.UUID, id uuid.UUID) error
+	RejectReturnRequest(ctx context.Context, storeID ids.StoreID, id uuid.UUID, reason string) error
+	RefundReturnWithoutShipping(ctx context.Context, storeID ids.StoreID, id uuid.UUID) error
 	ConfirmReturnReceipt(ctx context.Context, in modordering.ConfirmReturnReceiptInput) error
-	ExtendReturnConfirmation(ctx context.Context, storeID uuid.UUID, id uuid.UUID) error
-	ApproveNotReceivedReport(ctx context.Context, storeID uuid.UUID, id uuid.UUID) error
-	RejectNotReceivedReport(ctx context.Context, storeID uuid.UUID, id uuid.UUID, reason string) error
+	ExtendReturnConfirmation(ctx context.Context, storeID ids.StoreID, id uuid.UUID) error
+	ApproveNotReceivedReport(ctx context.Context, storeID ids.StoreID, id uuid.UUID) error
+	RejectNotReceivedReport(ctx context.Context, storeID ids.StoreID, id uuid.UUID, reason string) error
 	RefundSellerOrder(ctx context.Context, in modordering.RefundSellerOrderInput) (modordering.SellerRefund, error)
 	OrderAfterSales(ctx context.Context, orderIDs []uuid.UUID) (map[uuid.UUID]modordering.AfterSales, error)
 	BuyerAfterSales(ctx context.Context, buyerID ids.BuyerID, openOnly bool, after *modordering.OrderCursor, size int32) (modordering.AfterSalePage, error)
-	StoreAfterSales(ctx context.Context, storeID uuid.UUID, openOnly bool, after *modordering.OrderCursor, size int32) (modordering.AfterSalePage, error)
+	StoreAfterSales(ctx context.Context, storeID ids.StoreID, openOnly bool, after *modordering.OrderCursor, size int32) (modordering.AfterSalePage, error)
 	BuyerAfterSale(ctx context.Context, buyerID ids.BuyerID, id uuid.UUID) (modordering.AfterSaleView, error)
-	StoreAfterSale(ctx context.Context, storeID uuid.UUID, id uuid.UUID) (modordering.AfterSaleView, error)
+	StoreAfterSale(ctx context.Context, storeID ids.StoreID, id uuid.UUID) (modordering.AfterSaleView, error)
 }
 
 const afterSaleEvidencePath = "/api/files/app/after_sale_evidence/"
@@ -252,7 +252,7 @@ func (h *App) buyerAfterSale(ctx context.Context, buyerID ids.BuyerID, id uuid.U
 	return h.afterSaleMessage(ctx, v)
 }
 
-func (h *App) storeAfterSale(ctx context.Context, storeID uuid.UUID, id uuid.UUID) (*pb.AfterSale, error) {
+func (h *App) storeAfterSale(ctx context.Context, storeID ids.StoreID, id uuid.UUID) (*pb.AfterSale, error) {
 	v, err := h.m.StoreAfterSale(ctx, storeID, id)
 	if err != nil {
 		return nil, err

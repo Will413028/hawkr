@@ -40,7 +40,7 @@ type fakeReports struct {
 	gotBuyer ids.BuyerID
 	gotSize  int32
 	gotAfter *moderation.ReportCursor
-	gotStore uuid.UUID
+	gotStore ids.StoreID
 	open     bool
 	mine     moderation.MyReport
 	mineErr  error
@@ -74,7 +74,7 @@ func (f *fakeLimiter) Allow(limits ...rpc.Limit) (bool, time.Duration) {
 	return !f.deny, time.Minute
 }
 
-func (f *fakeReports) MyStoreReports(_ context.Context, storeID uuid.UUID, after *moderation.ReportCursor, size int32) (moderation.ReportPage, error) {
+func (f *fakeReports) MyStoreReports(_ context.Context, storeID ids.StoreID, after *moderation.ReportCursor, size int32) (moderation.ReportPage, error) {
 	f.gotStore, f.gotSize, f.gotAfter = storeID, size, after
 	return f.page, f.err
 }

@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -70,7 +71,7 @@ type EnsureSellerResponseParams struct {
 	ID            uuid.UUID
 	Now           time.Time
 	PublicationID uuid.UUID
-	StoreID       uuid.UUID
+	StoreID       ids.StoreID
 }
 
 func (q *Queries) EnsureSellerResponse(ctx context.Context, arg EnsureSellerResponseParams) error {
@@ -95,7 +96,7 @@ WHERE i.publication_id = $1 AND i.store_id = $2
 
 type GetSellerPublicationViewParams struct {
 	PublicationID uuid.UUID
-	StoreID       uuid.UUID
+	StoreID       ids.StoreID
 }
 
 type GetSellerPublicationViewRow struct {
@@ -399,7 +400,7 @@ LIMIT $4
 `
 
 type ListSellerPublicationViewsParams struct {
-	StoreID          uuid.UUID
+	StoreID          ids.StoreID
 	AfterID          *uuid.UUID
 	AfterPublishedAt *time.Time
 	PageSize         int32
@@ -499,7 +500,7 @@ WHERE r.store_id = $1 AND r.publication_id = ANY($2::uuid[])
 `
 
 type ListSellerResponseStatesParams struct {
-	StoreID        uuid.UUID
+	StoreID        ids.StoreID
 	PublicationIds []uuid.UUID
 }
 
@@ -543,7 +544,7 @@ WHERE store_id = $1 AND publication_id = ANY($2::uuid[]) AND state = 'ACTIVE'
 `
 
 type ListStoreAcceptancesParams struct {
-	StoreID        uuid.UUID
+	StoreID        ids.StoreID
 	PublicationIds []uuid.UUID
 }
 
@@ -590,7 +591,7 @@ SELECT id, publication_id, request_id, store_id, latest_version, withdrawn_versi
 
 type LockSellerResponseForStoreParams struct {
 	PublicationID uuid.UUID
-	StoreID       uuid.UUID
+	StoreID       ids.StoreID
 }
 
 func (q *Queries) LockSellerResponseForStore(ctx context.Context, arg LockSellerResponseForStoreParams) (ProcurementSellerResponse, error) {

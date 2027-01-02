@@ -18,7 +18,7 @@ const MaxBatchIDs = 200
 type SkuSnapshot struct {
 	SkuID        ids.SkuID
 	ProductID    uuid.UUID
-	StoreID      uuid.UUID
+	StoreID      ids.StoreID
 	ProductTitle string
 
 	ShippingProfileID *uuid.UUID

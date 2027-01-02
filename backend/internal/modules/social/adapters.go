@@ -44,8 +44,8 @@ type ports struct {
 	ContentMatch            contentMatcher
 	MeasureLinkedAccountIDs measureLinkedAccountIDs
 	Jobs                    jobs.Enqueuer
-	StoreAccount            func(context.Context, uuid.UUID) (ids.AccountID, error)
-	StoreIDsByAccount       func(context.Context, ids.AccountID) ([]uuid.UUID, error)
+	StoreAccount            func(context.Context, ids.StoreID) (ids.AccountID, error)
+	StoreIDsByAccount       func(context.Context, ids.AccountID) ([]ids.StoreID, error)
 	Buyers                  actor.Buyers
 	Stores                  readcache.Stores
 	Parties                 retention.PartyAccounts
@@ -68,7 +68,7 @@ func portsOf(d Deps) ports {
 		Media:   d.Media, Fingerprints: d.Media, ContentMatch: d.ContentMatch, StoreIDsByAccount: d.Sellers.StoreIDsByAccount,
 		Jobs: d.Jobs, Buyers: d.Buyers, Products: catalogProducts{d.Catalog}, Stores: d.Sellers, StoreBlocks: d.Sellers,
 		MeasureLinkedAccountIDs: d.Sellers.MeasureLinkedAccountIDs,
-		StoreAccount: func(ctx context.Context, storeID uuid.UUID) (ids.AccountID, error) {
+		StoreAccount: func(ctx context.Context, storeID ids.StoreID) (ids.AccountID, error) {
 			st, err := d.Sellers.Store(ctx, storeID)
 			return st.AccountID, err
 		},
@@ -76,12 +76,12 @@ func portsOf(d Deps) ports {
 }
 
 type productLinks interface {
-	VerifyLinkable(ctx context.Context, productID uuid.UUID, storeID uuid.UUID) error
+	VerifyLinkable(ctx context.Context, productID uuid.UUID, storeID ids.StoreID) error
 }
 
 type catalogProducts struct{ catalog productLinks }
 
-func (a catalogProducts) VerifyProduct(ctx context.Context, productID uuid.UUID, storeID uuid.UUID) error {
+func (a catalogProducts) VerifyProduct(ctx context.Context, productID uuid.UUID, storeID ids.StoreID) error {
 	err := a.catalog.VerifyLinkable(ctx, productID, storeID)
 	switch {
 	case errors.Is(err, catalog.ErrLinkProductUnavailable):

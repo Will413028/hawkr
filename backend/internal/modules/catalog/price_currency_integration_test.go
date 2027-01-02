@@ -6,6 +6,8 @@ import (
 	"slices"
 	"testing"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func (f *productFixture) flipToUSD(id uuid.UUID) {
@@ -31,7 +33,7 @@ func TestPriceFilterComparesOnlyProductsInTheFilterCurrency(t *testing.T) {
 		"TWD": {"TWD", twd.ID, usd.ID},
 		"USD": {"USD", usd.ID, twd.ID},
 	} {
-		filter := PublicFilter{StoreIDs: []uuid.UUID{s}, PriceMin: &lo, PriceCurrency: fl.currency}
+		filter := PublicFilter{StoreIDs: []ids.StoreID{s}, PriceMin: &lo, PriceCurrency: fl.currency}
 		page, err := f.m.ListPublicProducts(f.ct, f.clock(), filter, SortLatest, nil, 50)
 		if err != nil {
 			t.Fatal(err)
@@ -44,7 +46,7 @@ func TestPriceFilterComparesOnlyProductsInTheFilterCurrency(t *testing.T) {
 			t.Errorf("%s count = %+v, %v, want 1", name, n, err)
 		}
 	}
-	all, err := f.m.ListPublicProducts(f.ct, f.clock(), PublicFilter{StoreIDs: []uuid.UUID{s}}, SortLatest, nil, 50)
+	all, err := f.m.ListPublicProducts(f.ct, f.clock(), PublicFilter{StoreIDs: []ids.StoreID{s}}, SortLatest, nil, 50)
 	if err != nil || len(all.Items) != 2 {
 		t.Fatalf("without a price filter both currencies are listed: %d %v", len(all.Items), err)
 	}
@@ -58,7 +60,7 @@ func TestRuleCollectionComparesPricesInTheCollectionsOwnCurrency(t *testing.T) {
 	usd := f.priced(s, acct, "usd", price(100))
 	f.flipToUSD(usd.ID)
 	lo := int64(50)
-	c, err := f.m.AdminCreateCollection(f.ct, collectionActor, CollectionInput{Kind: CollectionRule, Name: "priced", Sort: SortLatest, Filter: PublicFilter{StoreIDs: []uuid.UUID{s}, PriceMin: &lo, PriceCurrency: "TWD"}})
+	c, err := f.m.AdminCreateCollection(f.ct, collectionActor, CollectionInput{Kind: CollectionRule, Name: "priced", Sort: SortLatest, Filter: PublicFilter{StoreIDs: []ids.StoreID{s}, PriceMin: &lo, PriceCurrency: "TWD"}})
 	if err != nil {
 		t.Fatal(err)
 	}

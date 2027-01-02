@@ -56,7 +56,7 @@ type Caller struct {
 	Store   *seller.Store
 }
 
-func (c Caller) OwnsStore(storeID uuid.UUID) bool {
+func (c Caller) OwnsStore(storeID ids.StoreID) bool {
 	return c.Store != nil && c.Store.StoreID == storeID
 }
 
@@ -65,7 +65,8 @@ func (c Caller) IsAuthor(a Actor) bool {
 	case ActorBuyer:
 		return !c.BuyerID.IsZero() && c.BuyerID.UUID() == a.ID
 	case ActorStore:
-		return c.Store != nil && c.Store.StoreID == a.ID
+		storeID, ok := a.Store()
+		return ok && c.Store != nil && c.Store.StoreID == storeID
 	}
 	return false
 }
@@ -76,7 +77,7 @@ type PostStats struct {
 
 type Post struct {
 	ID       uuid.UUID
-	StoreID  uuid.UUID
+	StoreID  ids.StoreID
 	Body     string
 	ImageKey string
 
@@ -191,7 +192,7 @@ type Comment struct {
 	LikedByMe   bool
 	HiddenState *HiddenInfo
 
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 
 	PostReadable bool
 }
@@ -211,7 +212,7 @@ type CommentPage struct {
 	Comments []Comment
 	Next     *CommentCursor
 
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 }
 
 type CommentInput struct {
@@ -223,7 +224,7 @@ type CommentInput struct {
 }
 
 type ForumInput struct {
-	StoreID   uuid.UUID
+	StoreID   ids.StoreID
 	Body      string
 	ParentID  *uuid.UUID
 	ReplyToID *uuid.UUID
@@ -251,7 +252,7 @@ func TruncateRunes(s string, n int) string {
 
 type ForumEntry struct {
 	ID         uuid.UUID
-	StoreID    uuid.UUID
+	StoreID    ids.StoreID
 	ParentID   *uuid.UUID
 	ReplyToID  *uuid.UUID
 	State      CommentState
@@ -288,21 +289,21 @@ type Target struct {
 type ContentPreview struct {
 	Target  Target
 	PostID  *uuid.UUID
-	StoreID *uuid.UUID
+	StoreID *ids.StoreID
 	Body    string
 }
 
 type ContentOwner struct {
 	Exists   bool
 	Author   Actor
-	StoreID  uuid.UUID
+	StoreID  ids.StoreID
 	Readable bool
 }
 
 type EvidenceContent struct {
 	Exists     bool
 	Author     Actor
-	StoreID    uuid.UUID
+	StoreID    ids.StoreID
 	Readable   bool
 	Body       string
 	MediaRefs  []string
@@ -314,7 +315,7 @@ type EvidenceContent struct {
 type ContentAuthor struct {
 	Found   bool
 	Author  Actor
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 }
 
 type ForumThreadView struct {
@@ -323,7 +324,7 @@ type ForumThreadView struct {
 }
 
 type ForumThread struct {
-	StoreID  uuid.UUID
+	StoreID  ids.StoreID
 	ThreadID uuid.UUID
 }
 

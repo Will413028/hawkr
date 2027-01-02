@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"time"
-	"uuid"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -15,6 +14,7 @@ import (
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -34,16 +34,16 @@ func NewPresenter(stores StoreSource, stats *httpseller.StatsSource, images rpc.
 	return &Presenter{stores: stores, stats: stats, images: images}, nil
 }
 
-func (p *Presenter) storeCards(ctx context.Context, storeIDs []uuid.UUID) (map[uuid.UUID]*commonpb.StoreCard, error) {
+func (p *Presenter) storeCards(ctx context.Context, storeIDs []ids.StoreID) (map[ids.StoreID]*commonpb.StoreCard, error) {
 	if len(storeIDs) == 0 {
-		return map[uuid.UUID]*commonpb.StoreCard{}, nil
+		return map[ids.StoreID]*commonpb.StoreCard{}, nil
 	}
 	cards, err := p.stores.StoreCards(ctx, storeIDs)
 	if err != nil {
 		return nil, apperr.WithCause(apperr.ForUser(apperr.KindUnavailable, httptext.CommonStoreUnavailable(uitext.LocaleFrom(ctx))), err)
 	}
-	out := make(map[uuid.UUID]*commonpb.StoreCard, len(cards))
-	ids := make([]uuid.UUID, len(cards))
+	out := make(map[ids.StoreID]*commonpb.StoreCard, len(cards))
+	ids := make([]ids.StoreID, len(cards))
 	rated := make([]*commonpb.StoreCard, len(cards))
 	for i, c := range cards {
 		if rated[i], err = httpseller.ToStoreCard(p.images, c); err != nil {
@@ -55,9 +55,9 @@ func (p *Presenter) storeCards(ctx context.Context, storeIDs []uuid.UUID) (map[u
 	return out, nil
 }
 
-func distinctStores[T any](items []T, storeOf func(T) uuid.UUID) []uuid.UUID {
-	seen := map[uuid.UUID]bool{}
-	var out []uuid.UUID
+func distinctStores[T any](items []T, storeOf func(T) ids.StoreID) []ids.StoreID {
+	seen := map[ids.StoreID]bool{}
+	var out []ids.StoreID
 	for _, it := range items {
 		if id := storeOf(it); !seen[id] {
 			seen[id] = true
@@ -68,7 +68,7 @@ func distinctStores[T any](items []T, storeOf func(T) uuid.UUID) []uuid.UUID {
 }
 
 func (p *Presenter) Summaries(ctx context.Context, items []catalog.ProductSummary) ([]*pb.ProductSummary, error) {
-	cards, err := p.storeCards(ctx, distinctStores(items, func(s catalog.ProductSummary) uuid.UUID { return s.StoreID }))
+	cards, err := p.storeCards(ctx, distinctStores(items, func(s catalog.ProductSummary) ids.StoreID { return s.StoreID }))
 	if err != nil {
 		return nil, err
 	}
@@ -96,7 +96,7 @@ func (p *Presenter) Summaries(ctx context.Context, items []catalog.ProductSummar
 }
 
 func (p *Presenter) Product(ctx context.Context, pr catalog.Product) (*pb.Product, error) {
-	cards, err := p.storeCards(ctx, []uuid.UUID{pr.StoreID})
+	cards, err := p.storeCards(ctx, []ids.StoreID{pr.StoreID})
 	if err != nil {
 		return nil, err
 	}

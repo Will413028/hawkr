@@ -13,6 +13,8 @@ import (
 	"uuid"
 
 	"github.com/riverqueue/river"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 const (
@@ -28,7 +30,7 @@ func ProductTag(productID uuid.UUID) string {
 	return "product:" + productID.String()
 }
 
-func StoreTags(storeID uuid.UUID, storeCode int64) []string {
+func StoreTags(storeID ids.StoreID, storeCode int64) []string {
 	return []string{"seller:" + storeID.String(), "seller:" + strconv.FormatInt(storeCode, 10)}
 }
 

@@ -114,10 +114,10 @@ func (d testDirectory) Buyers(ctx context.Context, after ids.BuyerID, limit int)
 	return out, nil
 }
 
-func (d testDirectory) Stores(_ context.Context, after uuid.UUID, limit int) ([]announce.Recipient, error) {
+func (d testDirectory) Stores(_ context.Context, after ids.StoreID, limit int) ([]announce.Recipient, error) {
 	var out []announce.Recipient
 	for _, s := range d.stores {
-		if s.Cursor.Compare(after) > 0 && len(out) < limit {
+		if s.Cursor.Compare(after.UUID()) > 0 && len(out) < limit {
 			out = append(out, s)
 		}
 	}
@@ -154,7 +154,7 @@ func setupAnnounce(t *testing.T, chunk int) *announceFixture {
 	owners := sellerfixture.NewProviders(t, d, time.Now, log)
 	buyers := buyer.New(buyer.Deps{NewID: uuid.NewV7, Preservation: preservation.New(preservation.Deps{DB: d, Now: time.Now}), DB: d, Events: bus, Now: time.Now, Logger: log, Media: owners.Media, Jobs: owners.Jobs})
 	events.Subscribe[identity.AccountCreated](bus, buyers.OnAccountCreated)
-	stores := &fakeStores{retired: map[uuid.UUID]bool{}}
+	stores := &fakeStores{retired: map[ids.StoreID]bool{}}
 	q := &jobQueue{}
 	dir := &testDirectory{buyers: buyers}
 	svc := announce.New(announce.Deps{
@@ -334,7 +334,7 @@ func TestBothAudiencesAreDispatchedInTurn(t *testing.T) {
 	f := setupAnnounce(t, 1)
 	acct := f.newAccount(t)
 	seller := f.newAccount(t)
-	f.dir.stores = []announce.Recipient{{AccountID: seller, StoreID: idfixture.Store(41), Cursor: idfixture.Store(41)}, {AccountID: acct, StoreID: idfixture.Store(42), Cursor: idfixture.Store(42)}}
+	f.dir.stores = []announce.Recipient{{AccountID: seller, StoreID: idfixture.Store(41), Cursor: idfixture.Store(41).UUID()}, {AccountID: acct, StoreID: idfixture.Store(42), Cursor: idfixture.Store(42).UUID()}}
 
 	a := f.create(t, announce.CreateInput{Audiences: []string{"STORE", "BUYER"}})
 	if len(a.Audiences) != 2 || a.Audiences[0] != "BUYER" || a.Audiences[1] != "STORE" {
@@ -618,7 +618,7 @@ func TestAnnouncementFanOutSignalsTheRecipientsStream(t *testing.T) {
 		t.Fatal("LISTEN 連線沒有建立")
 	}
 	acct := f.newAccount(t)
-	sub, err := hub.Subscribe(t.Context(), stream.Key{AccountID: acct, Audience: model.AudienceBuyer}, uuid.Nil())
+	sub, err := hub.Subscribe(t.Context(), stream.Key{AccountID: acct, Audience: model.AudienceBuyer}, ids.StoreID{})
 	if err != nil {
 		t.Fatal(err)
 	}

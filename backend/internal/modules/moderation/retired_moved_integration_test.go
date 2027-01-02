@@ -10,6 +10,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
@@ -20,7 +21,7 @@ func TestRetiringTwoStoresLocksAllMeasureEvidenceRefsBeforePublishing(t *testing
 	ctx := context.Background()
 	retiredEvents := record[seller.StoreRetired](f)
 	type evidenceHold struct {
-		storeID   uuid.UUID
+		storeID   ids.StoreID
 		measureID uuid.UUID
 		snapshot  uuid.UUID
 	}

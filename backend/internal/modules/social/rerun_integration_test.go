@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/schedule"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/stats"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
@@ -63,11 +64,11 @@ func TestApplyTakedownsFiltersTheCallersContentsAgainOnEveryRun(t *testing.T) {
 
 func TestCancelScheduledReturnsOnlyWhatTheCommittedRunCanceled(t *testing.T) {
 	t.Parallel()
-	for name, cancel := range map[string]func(f *fixture, storeID uuid.UUID) ([]uuid.UUID, error){
-		"by_scheduler": func(f *fixture, _ uuid.UUID) ([]uuid.UUID, error) {
+	for name, cancel := range map[string]func(f *fixture, storeID ids.StoreID) ([]uuid.UUID, error){
+		"by_scheduler": func(f *fixture, _ ids.StoreID) ([]uuid.UUID, error) {
 			return f.module.CancelScheduledBy(context.Background(), social.ScheduleByDelegation, []string{"sess"}, social.CancelAuthorityLost)
 		},
-		"delegated_of_store": func(f *fixture, storeID uuid.UUID) ([]uuid.UUID, error) {
+		"delegated_of_store": func(f *fixture, storeID ids.StoreID) ([]uuid.UUID, error) {
 			return f.module.CancelDelegatedSchedulesOfStore(context.Background(), storeID, social.CancelAuthorityLost)
 		},
 	} {

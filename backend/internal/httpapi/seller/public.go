@@ -15,13 +15,14 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	modcatalog "github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 )
 
 type PublicModule interface {
 	PublicStoreByCode(ctx context.Context, storeCode int64) (model.PublicStore, error)
 	ListPublicStores(ctx context.Context, in model.ListPublicStoresInput) (model.PublicStorePage, error)
-	StoreCards(ctx context.Context, storeIDs []uuid.UUID) ([]model.StoreCard, error)
+	StoreCards(ctx context.Context, storeIDs []ids.StoreID) ([]model.StoreCard, error)
 }
 
 type ViewRecorder interface {
@@ -29,7 +30,7 @@ type ViewRecorder interface {
 }
 
 type FollowerCounts interface {
-	SubscriberCounts(ctx context.Context, storeIDs []uuid.UUID) (map[uuid.UUID]int64, error)
+	SubscriberCounts(ctx context.Context, storeIDs []ids.StoreID) (map[ids.StoreID]int64, error)
 }
 
 type RatingStats struct {
@@ -38,7 +39,7 @@ type RatingStats struct {
 }
 
 type Ratings interface {
-	StoreRatingStats(ctx context.Context, storeIDs []uuid.UUID) (map[uuid.UUID]RatingStats, error)
+	StoreRatingStats(ctx context.Context, storeIDs []ids.StoreID) (map[ids.StoreID]RatingStats, error)
 }
 
 const maxBatchStores = model.MaxBatchSize
@@ -153,20 +154,20 @@ func (h *Public) BatchGetStores(ctx context.Context, req *connect.Request[pb.Bat
 	if len(raw) > maxBatchStores {
 		return nil, rpc.DeveloperFieldError("ids", "ids accepts at most "+strconv.Itoa(maxBatchStores))
 	}
-	ids := make([]uuid.UUID, len(raw))
+	matched := make([]ids.StoreID, len(raw))
 	for i, s := range raw {
-		id, err := rpc.ParseID("ids", s)
+		id, err := rpc.ParseEntityID[ids.StoreID]("ids", s)
 		if err != nil {
 			return nil, err
 		}
-		ids[i] = id
+		matched[i] = id
 	}
-	cards, err := h.m.StoreCards(ctx, ids)
+	cards, err := h.m.StoreCards(ctx, matched)
 	if err != nil {
 		return nil, err
 	}
 	out := &pb.BatchGetStoresResponse{Stores: make([]*commonpb.StoreCard, len(cards))}
-	storeIDs := make([]uuid.UUID, len(cards))
+	storeIDs := make([]ids.StoreID, len(cards))
 	for i, c := range cards {
 		if out.Stores[i], err = ToStoreCard(h.images, c); err != nil {
 			return nil, err

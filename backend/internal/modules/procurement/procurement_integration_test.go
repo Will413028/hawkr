@@ -43,8 +43,8 @@ func newDB(t *testing.T) *db.DB {
 func testParties() retention.PartyAccounts {
 	return partyfixture.Each(func(_ context.Context, id ids.BuyerID) (ids.AccountID, error) {
 		return idfixture.Account(idfixture.Number(idfixture.Offset(id.UUID(), int64(1000)))), nil
-	}, func(_ context.Context, id uuid.UUID) (ids.AccountID, error) {
-		return idfixture.Account(idfixture.Number(idfixture.Offset(id, int64(2000)))), nil
+	}, func(_ context.Context, id ids.StoreID) (ids.AccountID, error) {
+		return idfixture.Account(idfixture.Number(idfixture.OffsetStore(id, int64(2000)).UUID())), nil
 	})
 }
 
@@ -581,7 +581,7 @@ func TestSellerResponseRequiresAnInviteForTheStore(t *testing.T) {
 	d := newDB(t)
 	q := store.New(d.Pool())
 	c := seed(ctx, t, q, idfixture.Buyer(62), true)
-	err := q.InsertSellerResponse(ctx, store.InsertSellerResponseParams{ID: id(), PublicationID: c.publication, RequestID: c.request, StoreID: idfixture.Offset(storeID, 1), Now: epoch})
+	err := q.InsertSellerResponse(ctx, store.InsertSellerResponseParams{ID: id(), PublicationID: c.publication, RequestID: c.request, StoreID: idfixture.OffsetStore(storeID, 1), Now: epoch})
 	var pgErr *pgconn.PgError
 	if !errors.As(err, &pgErr) || pgErr.Code != "23503" || pgErr.ConstraintName != "seller_responses_invite_fk" {
 		t.Fatalf("沒被邀請的店寫回價列要被外鍵擋下，得到 %v", err)

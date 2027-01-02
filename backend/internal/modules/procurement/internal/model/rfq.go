@@ -61,7 +61,7 @@ type Publication struct {
 
 type RfqInvite struct {
 	InviteID uuid.UUID
-	StoreID  uuid.UUID
+	StoreID  ids.StoreID
 }
 
 type RfqPublished struct {

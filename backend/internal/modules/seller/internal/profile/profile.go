@@ -85,7 +85,7 @@ func (s *Service) AccountStores(ctx context.Context, accountID ids.AccountID) ([
 	return out, nil
 }
 
-func (s *Service) Store(ctx context.Context, storeID uuid.UUID) (model.Store, error) {
+func (s *Service) Store(ctx context.Context, storeID ids.StoreID) (model.Store, error) {
 	if err := model.Positive(storeID); err != nil {
 		return model.Store{}, err
 	}
@@ -97,7 +97,7 @@ func (s *Service) Store(ctx context.Context, storeID uuid.UUID) (model.Store, er
 	return stint.Load(ctx, q, row, s.d.Now().UTC())
 }
 
-func (s *Service) StoreCurrency(ctx context.Context, storeID uuid.UUID) (string, error) {
+func (s *Service) StoreCurrency(ctx context.Context, storeID ids.StoreID) (string, error) {
 	if err := model.Positive(storeID); err != nil {
 		return "", err
 	}
@@ -108,7 +108,7 @@ func (s *Service) StoreCurrency(ctx context.Context, storeID uuid.UUID) (string,
 	return row.Currency, nil
 }
 
-func (s *Service) StoresByIDs(ctx context.Context, storeIDs []uuid.UUID) ([]model.Store, error) {
+func (s *Service) StoresByIDs(ctx context.Context, storeIDs []ids.StoreID) ([]model.Store, error) {
 	if err := model.BatchIDs(storeIDs); err != nil {
 		return nil, err
 	}
@@ -116,7 +116,7 @@ func (s *Service) StoresByIDs(ctx context.Context, storeIDs []uuid.UUID) ([]mode
 		return []model.Store{}, nil
 	}
 	q := store.New(s.d.DB.Conn(ctx))
-	rows, err := q.StoresByIDs(ctx, storeIDs)
+	rows, err := q.StoresByIDs(ctx, ids.UUIDs(storeIDs))
 	if err != nil {
 		return nil, err
 	}
@@ -131,7 +131,7 @@ func (s *Service) StoresByIDs(ctx context.Context, storeIDs []uuid.UUID) ([]mode
 	return out, nil
 }
 
-func (s *Service) LockOpen(ctx context.Context, storeIDs []uuid.UUID) error {
+func (s *Service) LockOpen(ctx context.Context, storeIDs []ids.StoreID) error {
 	if err := model.Positive(storeIDs...); err != nil {
 		return err
 	}
@@ -139,7 +139,7 @@ func (s *Service) LockOpen(ctx context.Context, storeIDs []uuid.UUID) error {
 		return errors.New("seller：LockOpen 必須在 transaction 內呼叫")
 	}
 	q := store.New(s.d.DB.Conn(ctx))
-	ids, rows, err := listedStores(ctx, q, storeIDs)
+	matched, rows, err := listedStores(ctx, q, storeIDs)
 	if err != nil {
 		return err
 	}
@@ -153,44 +153,44 @@ func (s *Service) LockOpen(ctx context.Context, storeIDs []uuid.UUID) error {
 			return model.Error(ctx, err)
 		}
 	}
-	return s.judgeOpen(ctx, ids)
+	return s.judgeOpen(ctx, matched)
 }
 
-func (s *Service) RequireOpen(ctx context.Context, storeIDs []uuid.UUID) error {
+func (s *Service) RequireOpen(ctx context.Context, storeIDs []ids.StoreID) error {
 	if err := model.Positive(storeIDs...); err != nil {
 		return err
 	}
-	ids, _, err := listedStores(ctx, store.New(s.d.DB.Conn(ctx)), storeIDs)
+	matched, _, err := listedStores(ctx, store.New(s.d.DB.Conn(ctx)), storeIDs)
 	if err != nil {
 		return err
 	}
-	return s.judgeOpen(ctx, ids)
+	return s.judgeOpen(ctx, matched)
 }
 
-func listedStores(ctx context.Context, q *store.Queries, storeIDs []uuid.UUID) ([]uuid.UUID, []store.SellerStore, error) {
-	ids := slices.Compact(slices.SortedFunc(slices.Values(storeIDs), uuid.UUID.Compare))
-	rows, err := q.StoresByIDs(ctx, ids)
+func listedStores(ctx context.Context, q *store.Queries, storeIDs []ids.StoreID) ([]ids.StoreID, []store.SellerStore, error) {
+	matched := slices.Compact(slices.SortedFunc(slices.Values(storeIDs), ids.StoreID.Compare))
+	rows, err := q.StoresByIDs(ctx, ids.UUIDs(matched))
 	if err != nil {
 		return nil, nil, err
 	}
-	if len(rows) != len(ids) {
+	if len(rows) != len(matched) {
 		return nil, nil, apperr.ForUser(apperr.KindNotFound, text.StoreNotFound(uitext.LocaleFrom(ctx)))
 	}
-	return ids, rows, nil
+	return matched, rows, nil
 }
 
-func (s *Service) judgeOpen(ctx context.Context, ids []uuid.UUID) error {
-	open, err := s.exposed(ctx, ids)
+func (s *Service) judgeOpen(ctx context.Context, matched []ids.StoreID) error {
+	open, err := s.exposed(ctx, matched)
 	if err != nil {
 		return err
 	}
-	if len(open) != len(ids) {
+	if len(open) != len(matched) {
 		return apperr.ForUser(apperr.KindFailedPrecondition, text.StoreNotOpen(uitext.LocaleFrom(ctx)))
 	}
 	return nil
 }
 
-func (s *Service) ExposableStores(ctx context.Context, storeIDs []uuid.UUID) ([]model.ExposableStore, error) {
+func (s *Service) ExposableStores(ctx context.Context, storeIDs []ids.StoreID) ([]model.ExposableStore, error) {
 	exposed, err := s.exposed(ctx, storeIDs)
 	if err != nil {
 		return nil, err
@@ -202,7 +202,7 @@ func (s *Service) ExposableStores(ctx context.Context, storeIDs []uuid.UUID) ([]
 	return out, nil
 }
 
-func (s *Service) PublicStores(ctx context.Context, storeIDs []uuid.UUID) ([]model.Store, error) {
+func (s *Service) PublicStores(ctx context.Context, storeIDs []ids.StoreID) ([]model.Store, error) {
 	exposed, err := s.exposed(ctx, storeIDs)
 	if err != nil {
 		return nil, err
@@ -244,7 +244,7 @@ func (s *Service) ListPublicStores(ctx context.Context, in model.ListPublicStore
 		if !in.After.Valid() {
 			return model.PublicStorePage{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "page_token is invalid")
 		}
-		query.AfterCreatedAt, query.AfterStoreID = &in.After.CreatedAt, &in.After.StoreID
+		query.AfterCreatedAt, query.AfterStoreID = &in.After.CreatedAt, ids.UUIDPtr(&in.After.StoreID)
 	}
 	q := store.New(s.d.DB.Conn(ctx))
 	candidates, err := q.ExposedStoresAfter(ctx, query)
@@ -278,7 +278,7 @@ type exposedStore struct {
 	publishedAt time.Time
 }
 
-func (s *Service) exposed(ctx context.Context, storeIDs []uuid.UUID) ([]exposedStore, error) {
+func (s *Service) exposed(ctx context.Context, storeIDs []ids.StoreID) ([]exposedStore, error) {
 	if err := model.BatchIDs(storeIDs); err != nil {
 		return nil, err
 	}
@@ -286,15 +286,15 @@ func (s *Service) exposed(ctx context.Context, storeIDs []uuid.UUID) ([]exposedS
 		return []exposedStore{}, nil
 	}
 	q := store.New(s.d.DB.Conn(ctx))
-	rows, err := q.StoresByIDs(ctx, storeIDs)
+	rows, err := q.StoresByIDs(ctx, ids.UUIDs(storeIDs))
 	if err != nil {
 		return nil, err
 	}
 	return s.exposedRows(ctx, q, inInputOrder(storeIDs, rows))
 }
 
-func inInputOrder(storeIDs []uuid.UUID, rows []store.SellerStore) []store.SellerStore {
-	byID := make(map[uuid.UUID]store.SellerStore, len(rows))
+func inInputOrder(storeIDs []ids.StoreID, rows []store.SellerStore) []store.SellerStore {
+	byID := make(map[ids.StoreID]store.SellerStore, len(rows))
 	for _, row := range rows {
 		byID[row.StoreID] = row
 	}
@@ -352,7 +352,7 @@ func storeCard(row store.SellerStore, exposable bool) model.StoreCard {
 	return card
 }
 
-func (s *Service) classifiedStores(ctx context.Context, storeIDs []uuid.UUID) ([]classified, error) {
+func (s *Service) classifiedStores(ctx context.Context, storeIDs []ids.StoreID) ([]classified, error) {
 	if err := model.BatchIDs(storeIDs); err != nil {
 		return nil, err
 	}
@@ -360,7 +360,7 @@ func (s *Service) classifiedStores(ctx context.Context, storeIDs []uuid.UUID) ([
 		return []classified{}, nil
 	}
 	q := store.New(s.d.DB.Conn(ctx))
-	rows, err := q.StoresByIDs(ctx, storeIDs)
+	rows, err := q.StoresByIDs(ctx, ids.UUIDs(storeIDs))
 	if err != nil {
 		return nil, err
 	}
@@ -381,7 +381,7 @@ func (s *Service) exposedRows(ctx context.Context, q *store.Queries, rows []stor
 	return out, nil
 }
 
-func (s *Service) StoreCards(ctx context.Context, storeIDs []uuid.UUID) ([]model.StoreCard, error) {
+func (s *Service) StoreCards(ctx context.Context, storeIDs []ids.StoreID) ([]model.StoreCard, error) {
 	if err := model.BatchIDs(storeIDs); err != nil {
 		return nil, err
 	}
@@ -389,7 +389,7 @@ func (s *Service) StoreCards(ctx context.Context, storeIDs []uuid.UUID) ([]model
 		return []model.StoreCard{}, nil
 	}
 	q := store.New(s.d.DB.Conn(ctx))
-	rows, err := q.StoresByIDs(ctx, storeIDs)
+	rows, err := q.StoresByIDs(ctx, ids.UUIDs(storeIDs))
 	if err != nil {
 		return nil, err
 	}
@@ -609,14 +609,14 @@ func merge(p model.Profile, in model.UpdateProfileInput) model.Profile {
 type image struct {
 	field   string
 	assetOf func(store.SellerStore) *uuid.UUID
-	write   func(ctx context.Context, q *store.Queries, storeID uuid.UUID, version int64, asset media.ConfirmedAsset, now time.Time) (store.SellerStore, error)
+	write   func(ctx context.Context, q *store.Queries, storeID ids.StoreID, version int64, asset media.ConfirmedAsset, now time.Time) (store.SellerStore, error)
 }
 
 var (
-	logo = image{field: model.StoreFieldLogo, assetOf: func(r store.SellerStore) *uuid.UUID { return r.LogoAssetID }, write: func(ctx context.Context, q *store.Queries, storeID uuid.UUID, version int64, asset media.ConfirmedAsset, now time.Time) (store.SellerStore, error) {
+	logo = image{field: model.StoreFieldLogo, assetOf: func(r store.SellerStore) *uuid.UUID { return r.LogoAssetID }, write: func(ctx context.Context, q *store.Queries, storeID ids.StoreID, version int64, asset media.ConfirmedAsset, now time.Time) (store.SellerStore, error) {
 		return q.UpdateLogo(ctx, store.UpdateLogoParams{StoreID: storeID, ExpectedVersion: version, LogoKey: &asset.ObjectKey, LogoAssetID: &asset.ID, Now: now})
 	}}
-	cover = image{field: model.StoreFieldCover, assetOf: func(r store.SellerStore) *uuid.UUID { return r.CoverAssetID }, write: func(ctx context.Context, q *store.Queries, storeID uuid.UUID, version int64, asset media.ConfirmedAsset, now time.Time) (store.SellerStore, error) {
+	cover = image{field: model.StoreFieldCover, assetOf: func(r store.SellerStore) *uuid.UUID { return r.CoverAssetID }, write: func(ctx context.Context, q *store.Queries, storeID ids.StoreID, version int64, asset media.ConfirmedAsset, now time.Time) (store.SellerStore, error) {
 		return q.UpdateCover(ctx, store.UpdateCoverParams{StoreID: storeID, ExpectedVersion: version, CoverKey: &asset.ObjectKey, CoverAssetID: &asset.ID, Now: now})
 	}}
 )
@@ -628,7 +628,7 @@ func (s *Service) changed(ctx context.Context, row store.SellerStore) error {
 	return stint.Invalidate(ctx, s.d.Jobs, row)
 }
 
-func (s *Service) CompleteOnboarding(ctx context.Context, storeID uuid.UUID, expectedVersion int64) (model.Store, error) {
+func (s *Service) CompleteOnboarding(ctx context.Context, storeID ids.StoreID, expectedVersion int64) (model.Store, error) {
 	if err := model.Positive(storeID); err != nil {
 		return model.Store{}, err
 	}
@@ -683,8 +683,8 @@ func (s *Service) CompleteOnboarding(ctx context.Context, storeID uuid.UUID, exp
 	return updated, err
 }
 
-func (s *Service) StoreFacts(ctx context.Context, storeID uuid.UUID) (model.StoreFacts, error) {
-	all, err := s.classifiedStores(ctx, []uuid.UUID{storeID})
+func (s *Service) StoreFacts(ctx context.Context, storeID ids.StoreID) (model.StoreFacts, error) {
+	all, err := s.classifiedStores(ctx, []ids.StoreID{storeID})
 	if err != nil {
 		return model.StoreFacts{}, err
 	}
@@ -701,27 +701,27 @@ func (s *Service) StoreFacts(ctx context.Context, storeID uuid.UUID) (model.Stor
 	return facts, nil
 }
 
-func (s *Service) StoreIDsByAccount(ctx context.Context, accountID ids.AccountID) ([]uuid.UUID, error) {
+func (s *Service) StoreIDsByAccount(ctx context.Context, accountID ids.AccountID) ([]ids.StoreID, error) {
 	if err := model.NonNil(accountID); err != nil {
 		return nil, err
 	}
-	ids, err := store.New(s.d.DB.Conn(ctx)).StoreIDsByAccount(ctx, accountID)
+	matched, err := store.New(s.d.DB.Conn(ctx)).StoreIDsByAccount(ctx, accountID)
 	if err != nil {
 		return nil, err
 	}
-	if ids == nil {
-		ids = []uuid.UUID{}
+	if matched == nil {
+		matched = []ids.StoreID{}
 	}
-	return ids, nil
+	return matched, nil
 }
 
-func AccountLookup(database *db.DB) func(context.Context, []uuid.UUID) (map[uuid.UUID]ids.AccountID, error) {
-	return func(ctx context.Context, storeIDs []uuid.UUID) (map[uuid.UUID]ids.AccountID, error) {
-		rows, err := store.New(database.Conn(ctx)).AccountIDsByStoreIDs(ctx, storeIDs)
+func AccountLookup(database *db.DB) func(context.Context, []ids.StoreID) (map[ids.StoreID]ids.AccountID, error) {
+	return func(ctx context.Context, storeIDs []ids.StoreID) (map[ids.StoreID]ids.AccountID, error) {
+		rows, err := store.New(database.Conn(ctx)).AccountIDsByStoreIDs(ctx, ids.UUIDs(storeIDs))
 		if err != nil {
 			return nil, err
 		}
-		out := make(map[uuid.UUID]ids.AccountID, len(rows))
+		out := make(map[ids.StoreID]ids.AccountID, len(rows))
 		for _, row := range rows {
 			out[row.StoreID] = row.AccountID
 		}

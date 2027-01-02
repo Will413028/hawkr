@@ -11,6 +11,11 @@ sql:
         emit_empty_slices: true
         emit_pointers_for_null_types: true
         overrides:
+          - column: "media.staged_uploads.delegated_store_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "StoreID"
+              pointer: true
           - column: "media.staged_uploads.uploader_account_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"

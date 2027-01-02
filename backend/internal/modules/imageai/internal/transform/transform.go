@@ -9,11 +9,11 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/imageai/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/imageai/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/llm"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
@@ -32,12 +32,12 @@ type Slots interface {
 }
 
 type Quota interface {
-	Consume(ctx context.Context, storeID uuid.UUID) (model.Usage, error)
-	Refund(ctx context.Context, storeID uuid.UUID, periodStart time.Time) error
+	Consume(ctx context.Context, storeID ids.StoreID) (model.Usage, error)
+	Refund(ctx context.Context, storeID ids.StoreID, periodStart time.Time) error
 }
 
 type Guard interface {
-	LockNotRetired(ctx context.Context, storeID uuid.UUID) error
+	LockNotRetired(ctx context.Context, storeID ids.StoreID) error
 }
 
 type Tx func(ctx context.Context, fn func(ctx context.Context) error) error
@@ -113,7 +113,7 @@ func validate(l uitext.Locale, in model.TransformInput) (mime, prompt string, er
 	return sniffed, prompt, nil
 }
 
-func (s *Service) charge(ctx context.Context, l uitext.Locale, storeID uuid.UUID) (model.Usage, error) {
+func (s *Service) charge(ctx context.Context, l uitext.Locale, storeID ids.StoreID) (model.Usage, error) {
 	var usage model.Usage
 	err := s.d.Tx(ctx, func(ctx context.Context) error {
 		if err := s.d.Guard.LockNotRetired(ctx, storeID); err != nil {

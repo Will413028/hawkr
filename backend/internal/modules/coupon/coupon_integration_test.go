@@ -49,18 +49,18 @@ var (
 
 type fakeStores struct {
 	mu        sync.Mutex
-	suspended map[uuid.UUID]bool
+	suspended map[ids.StoreID]bool
 	calls     atomic.Int64
 }
 
-func (f *fakeStores) suspendedFor(_ context.Context, id uuid.UUID) bool {
+func (f *fakeStores) suspendedFor(_ context.Context, id ids.StoreID) bool {
 	f.calls.Add(1)
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.suspended[id]
 }
 
-func (f *fakeStores) set(id uuid.UUID, v bool) {
+func (f *fakeStores) set(id ids.StoreID, v bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.suspended[id] = v
@@ -102,14 +102,14 @@ func (f *fakeBuyers) Existing(_ context.Context, buyerIDs []ids.BuyerID) ([]ids.
 
 type fakeDirectory struct {
 	mu              sync.Mutex
-	missing         map[uuid.UUID]bool
-	closed          map[uuid.UUID]bool
-	firstExposed    map[uuid.UUID]bool
-	pendingDeletion map[uuid.UUID]bool
-	currency        map[uuid.UUID]string
+	missing         map[ids.StoreID]bool
+	closed          map[ids.StoreID]bool
+	firstExposed    map[ids.StoreID]bool
+	pendingDeletion map[ids.StoreID]bool
+	currency        map[ids.StoreID]string
 }
 
-func (f *fakeDirectory) facts(id uuid.UUID) coupon.StoreFact {
+func (f *fakeDirectory) facts(id ids.StoreID) coupon.StoreFact {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	currency := "TWD"
@@ -121,13 +121,13 @@ func (f *fakeDirectory) facts(id uuid.UUID) coupon.StoreFact {
 	}
 }
 
-func (f *fakeDirectory) setCurrency(id uuid.UUID, currency string) {
+func (f *fakeDirectory) setCurrency(id ids.StoreID, currency string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.currency[id] = currency
 }
 
-func (f *fakeDirectory) setPendingDeletion(id uuid.UUID, pending bool) {
+func (f *fakeDirectory) setPendingDeletion(id ids.StoreID, pending bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.pendingDeletion[id] = pending
@@ -138,7 +138,7 @@ type fakeCouponStoreFacts struct {
 	dir    *fakeDirectory
 }
 
-func (f fakeCouponStoreFacts) StoreFacts(ctx context.Context, id uuid.UUID) (coupon.StoreFact, error) {
+func (f fakeCouponStoreFacts) StoreFacts(ctx context.Context, id ids.StoreID) (coupon.StoreFact, error) {
 	fact := f.dir.facts(id)
 	fact.Suspended = f.stores.suspendedFor(ctx, id)
 	return fact, nil
@@ -163,19 +163,19 @@ type fixture struct {
 
 func (f *fixture) now() time.Time { return time.Unix(0, f.clock.Load()).UTC() }
 
-func (f *fixture) member(buyerID ids.BuyerID, storeID uuid.UUID) {
+func (f *fixture) member(buyerID ids.BuyerID, storeID ids.StoreID) {
 	f.spent.mu.Lock()
 	defer f.spent.mu.Unlock()
-	f.spent.members[[2]uuid.UUID{buyerID.UUID(), storeID}] = true
+	f.spent.members[[2]uuid.UUID{buyerID.UUID(), storeID.UUID()}] = true
 }
 
 func (f *fixture) facts(buyerID ids.BuyerID) coupon.MemberStores {
 	f.spent.mu.Lock()
 	defer f.spent.mu.Unlock()
-	var stores []uuid.UUID
+	var stores []ids.StoreID
 	for key, spent := range f.spent.members {
 		if spent && key[0] == buyerID.UUID() {
-			stores = append(stores, key[1])
+			stores = append(stores, ids.From[ids.StoreID](key[1]))
 		}
 	}
 	return coupon.NewMemberStores(buyerID, stores)
@@ -194,8 +194,8 @@ func (f *fixture) advance(d time.Duration) { f.clock.Add(int64(d)) }
 
 func setup(t *testing.T) *fixture {
 	t.Helper()
-	f := &fixture{t: t, stores: &fakeStores{suspended: map[uuid.UUID]bool{}},
-		buyers: &fakeBuyers{missing: map[ids.BuyerID]bool{}}, dir: &fakeDirectory{missing: map[uuid.UUID]bool{}, closed: map[uuid.UUID]bool{}, firstExposed: map[uuid.UUID]bool{}, pendingDeletion: map[uuid.UUID]bool{}, currency: map[uuid.UUID]string{}}}
+	f := &fixture{t: t, stores: &fakeStores{suspended: map[ids.StoreID]bool{}},
+		buyers: &fakeBuyers{missing: map[ids.BuyerID]bool{}}, dir: &fakeDirectory{missing: map[ids.StoreID]bool{}, closed: map[ids.StoreID]bool{}, firstExposed: map[ids.StoreID]bool{}, pendingDeletion: map[ids.StoreID]bool{}, currency: map[ids.StoreID]string{}}}
 	f.spent = &fakeSpending{members: map[[2]uuid.UUID]bool{}}
 	f.jobs = &recorder{}
 	f.clock.Store(base.UnixNano())

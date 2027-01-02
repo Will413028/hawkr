@@ -12,6 +12,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/fulfillment"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
@@ -60,7 +61,7 @@ func (f *lifecycleFixture) captureGroupEvents() *groupCapture {
 	return c
 }
 
-func (f *lifecycleFixture) twoStoreCheckout(t *testing.T, key string) (res ConfirmCheckoutResult, storeA, storeB uuid.UUID) {
+func (f *lifecycleFixture) twoStoreCheckout(t *testing.T, key string) (res ConfirmCheckoutResult, storeA, storeB ids.StoreID) {
 	t.Helper()
 	storeA, skuA, optA := f.createStoreAndProduct(t, key+"-a", "店A-"+key, "品A-"+key, 200, 20)
 	storeB, skuB, optB := f.createStoreAndProduct(t, key+"-b", "店B-"+key, "品B-"+key, 400, 20)
@@ -411,7 +412,7 @@ func TestStep5bSuspensionCancellationCarriesTheSuspensionIdentityAndEveryGroupOr
 	}
 }
 
-func (f *lifecycleFixture) zeroYuanWithPendingSibling(t *testing.T, key string) (res ConfirmCheckoutResult, zeroStore, pendingStore uuid.UUID) {
+func (f *lifecycleFixture) zeroYuanWithPendingSibling(t *testing.T, key string) (res ConfirmCheckoutResult, zeroStore, pendingStore ids.StoreID) {
 	t.Helper()
 	ctx := context.Background()
 	owner := f.newBuyer(t, key+"-buyer")

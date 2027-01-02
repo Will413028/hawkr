@@ -210,7 +210,7 @@ func validateTargets(in []sanction.AuthorityTargetInput) ([]sanction.AuthorityTa
 	out := make([]sanction.AuthorityTargetInput, len(in))
 	type key struct {
 		account ids.AccountID
-		store   uuid.UUID
+		store   ids.StoreID
 		whole   bool
 	}
 	seen := make(map[key]bool, len(in))
@@ -222,7 +222,7 @@ func validateTargets(in []sanction.AuthorityTargetInput) ([]sanction.AuthorityTa
 		}
 		k := key{account: t.AccountID}
 		if t.StoreID != nil {
-			if *t.StoreID == uuid.Nil() {
+			if t.StoreID.IsZero() {
 				return nil, invalidOn(targetField(i, "StoreID"), text.AuthorityOrderTargetStoreMismatch())
 			}
 			k.store = *t.StoreID

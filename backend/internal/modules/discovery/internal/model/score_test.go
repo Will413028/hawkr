@@ -4,8 +4,8 @@ import (
 	"math"
 	"testing"
 	"time"
-	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -192,7 +192,7 @@ func TestComputeKeepsInputOrderAndEchoesInputs(t *testing.T) {
 func TestComputeRejectsBadUpstreamData(t *testing.T) {
 	ok := Input{StoreID: idfixture.Store(1), PublishedAt: now}
 	for name, in := range map[string]Input{
-		"store id":           {StoreID: uuid.Nil(), PublishedAt: now},
+		"store id":           {StoreID: ids.StoreID{}, PublishedAt: now},
 		"negative buyers":    {StoreID: idfixture.Store(1), DistinctBuyers: -1},
 		"buyers > orders":    {StoreID: idfixture.Store(1), DistinctBuyers: 3, QualifyingOrders: 2},
 		"negative cancelled": {StoreID: idfixture.Store(1), SellerCancelledOrders: -1},

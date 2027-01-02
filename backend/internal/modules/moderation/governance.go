@@ -385,7 +385,7 @@ func (m *Module) CreateMeasure(ctx context.Context, in CreateMeasureInput) (Crea
 	if in.CaseID == nil {
 		return m.measure.Create(ctx, in)
 	}
-	if err := m.requireCaseSubject(ctx, *in.CaseID, social.ActorStore, in.StoreID); err != nil {
+	if err := m.requireCaseSubject(ctx, *in.CaseID, social.ActorStore, in.StoreID.UUID()); err != nil {
 		return CreateMeasureResult{}, err
 	}
 	return m.measure.CreateForCase(ctx, in, m.handle.LockCaseForMeasure(*in.CaseID))
@@ -451,7 +451,7 @@ func (m *Module) RevokeMeasure(ctx context.Context, in RevokeMeasureInput) (Meas
 	return m.measure.Revoke(ctx, in)
 }
 
-func (m *Module) LockRepostParties(ctx context.Context, storeID uuid.UUID, candidate contentmatch.Candidate) (bool, error) {
+func (m *Module) LockRepostParties(ctx context.Context, storeID ids.StoreID, candidate contentmatch.Candidate) (bool, error) {
 	return m.measure.LockRepostParties(ctx, storeID, candidate)
 }
 
@@ -510,7 +510,7 @@ func (m *Module) AccountMeasures(ctx context.Context, in AccountMeasureListInput
 	return m.measure.AccountMeasures(ctx, in)
 }
 
-func (m *Module) StoreWithActiveMeasures(ctx context.Context, storeID uuid.UUID) (StoreMeasures, error) {
+func (m *Module) StoreWithActiveMeasures(ctx context.Context, storeID ids.StoreID) (StoreMeasures, error) {
 	return m.measure.StoreWithActive(ctx, storeID)
 }
 

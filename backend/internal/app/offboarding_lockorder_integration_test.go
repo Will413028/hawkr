@@ -52,7 +52,7 @@ func newOffboardingFixture(t *testing.T) *offboardingFixture {
 	return &offboardingFixture{offboardingWiring: w, db: d, bus: bus}
 }
 
-func (f *offboardingFixture) openOrder(t *testing.T, buyerID ids.BuyerID, storeID uuid.UUID) {
+func (f *offboardingFixture) openOrder(t *testing.T, buyerID ids.BuyerID, storeID ids.StoreID) {
 	t.Helper()
 	if _, err := orderfixture.Insert(context.Background(), f.db, orderfixture.Order{BuyerID: buyerID, StoreID: storeID, Payable: 100, Status: "PAID", CompletedAt: time.Now()}); err != nil {
 		t.Fatal(err)
@@ -281,7 +281,7 @@ func TestStoreRetiredLocksSellerBeforeCrmRows(t *testing.T) {
 	}
 }
 
-func (f *offboardingFixture) requestHeldOnStoreRow(t *testing.T, accountID ids.AccountID, buyerID ids.BuyerID, storeID uuid.UUID, upper string, touched func() bool) {
+func (f *offboardingFixture) requestHeldOnStoreRow(t *testing.T, accountID ids.AccountID, buyerID ids.BuyerID, storeID ids.StoreID, upper string, touched func() bool) {
 	t.Helper()
 	ctx := context.Background()
 	held, release, holdDone := make(chan struct{}), make(chan struct{}), make(chan error, 1)

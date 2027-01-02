@@ -22,7 +22,7 @@ VALUES ($1, $2, $3, $4, $5, $6, $7,
 
 type InsertAgreementAcceptanceParams struct {
 	AcceptanceID       uuid.UUID
-	StoreID            uuid.UUID
+	StoreID            ids.StoreID
 	Kind               string
 	Version            string
 	AccountID          ids.AccountID

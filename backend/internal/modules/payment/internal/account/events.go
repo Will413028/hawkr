@@ -4,31 +4,31 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
 )
 
-func (s *Service) pollable(ctx context.Context, after uuid.UUID) ([]uuid.UUID, error) {
+func (s *Service) pollable(ctx context.Context, after ids.StoreID) ([]ids.StoreID, error) {
 	return store.New(s.d.DB.Conn(ctx)).PollablePaymentAccountStoreIDs(ctx, store.PollablePaymentAccountStoreIDsParams{AfterStoreID: after, Batch: sweepBatch})
 }
 
-func (s *Service) purgePending(ctx context.Context, after uuid.UUID) ([]uuid.UUID, error) {
+func (s *Service) purgePending(ctx context.Context, after ids.StoreID) ([]ids.StoreID, error) {
 	return store.New(s.d.DB.Conn(ctx)).PurgePendingPaymentAccountStoreIDs(ctx, store.PurgePendingPaymentAccountStoreIDsParams{AfterStoreID: after, Batch: sweepBatch})
 }
 
-func (s *Service) unresolved(ctx context.Context, after uuid.UUID) ([]uuid.UUID, error) {
+func (s *Service) unresolved(ctx context.Context, after ids.StoreID) ([]ids.StoreID, error) {
 	now := s.d.Now().UTC()
 	return store.New(s.d.DB.Conn(ctx)).UnresolvedPaymentAccountStoreIDs(ctx, store.UnresolvedPaymentAccountStoreIDsParams{
 		CalledBefore: now.Add(-createIdle), ExpiredBefore: now.Add(-UnresolvedDeadline), AfterStoreID: after, Batch: sweepBatch,
 	})
 }
 
-func (s *Service) stale(ctx context.Context, after uuid.UUID) ([]uuid.UUID, error) {
+func (s *Service) stale(ctx context.Context, after ids.StoreID) ([]ids.StoreID, error) {
 	return store.New(s.d.DB.Conn(ctx)).StalePaymentAccountCreateStoreIDs(ctx, store.StalePaymentAccountCreateStoreIDsParams{
 		IdleBefore: s.d.Now().UTC().Add(-createIdle), AfterStoreID: after, Batch: sweepBatch,
 	})
@@ -69,7 +69,7 @@ func (s *Service) handleEvent(ctx context.Context, e inbox.Event) error {
 	return enqueueSync(ctx, s.d.Jobs, acct.StoreID)
 }
 
-func (s *Service) staleEventStores(ctx context.Context, provider, after string) (ids []uuid.UUID, next string, err error) {
+func (s *Service) staleEventStores(ctx context.Context, provider, after string) (ids []ids.StoreID, next string, err error) {
 	routes, err := s.d.Inbox.StaleRoutes(ctx, provider, s.d.Now().UTC().Add(-eventGrace), after, sweepBatch)
 	if err != nil || len(routes) == 0 {
 		return nil, "", err

@@ -15,12 +15,13 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type authorityIn struct {
 	AdminID            uuid.UUID
-	StoreID            uuid.UUID
+	StoreID            ids.StoreID
 	Now                time.Time
 	Permission         bool
 	MissingAdminDenies bool
@@ -76,7 +77,7 @@ func (m *Module) checkAuthority(ctx context.Context, q *store.Queries, in author
 	}
 	s.Store, s.StoreFound = st, true
 
-	auth, err := q.GetDelegationAuthorizationOfStore(ctx, in.StoreID)
+	auth, err := q.GetDelegationAuthorizationOfStore(ctx, in.StoreID.UUID())
 	s.HasAuth = err == nil
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return s, fmt.Errorf("delegation：讀取代行授權：%w", err)
@@ -109,7 +110,7 @@ func (m *Module) checkAuthority(ctx context.Context, q *store.Queries, in author
 	return s, nil
 }
 
-func (m *Module) SessionAuthority(ctx context.Context, sessionID uuid.UUID, storeID uuid.UUID) (ok bool, reason string, err error) {
+func (m *Module) SessionAuthority(ctx context.Context, sessionID uuid.UUID, storeID ids.StoreID) (ok bool, reason string, err error) {
 	q := m.q(ctx)
 	row, err := q.GetDelegationSession(ctx, sessionID)
 	if errors.Is(err, pgx.ErrNoRows) {

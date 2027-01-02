@@ -85,14 +85,14 @@ func TestNewDirectoryListsBuyersAndStoresWithTheirOwnCursors(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		wantStores = append(wantStores, announce.Recipient{AccountID: a, StoreID: s.StoreID, Cursor: s.StoreID})
+		wantStores = append(wantStores, announce.Recipient{AccountID: a, StoreID: s.StoreID, Cursor: s.StoreID.UUID()})
 	}
 	slices.SortFunc(wantStores, func(x, y announce.Recipient) int { return x.Cursor.Compare(y.Cursor) })
-	stores, err := dir.Stores(ctx, uuid.Nil(), 5)
+	stores, err := dir.Stores(ctx, ids.StoreID{}, 5)
 	if err != nil || !slices.Equal(stores, wantStores) {
 		t.Fatalf("店家 = %+v（%v），預期 %+v", stores, err, wantStores)
 	}
-	if after, err := dir.Stores(ctx, wantStores[0].Cursor, 5); err != nil || !slices.Equal(after, wantStores[1:]) {
+	if after, err := dir.Stores(ctx, ids.From[ids.StoreID](wantStores[0].Cursor), 5); err != nil || !slices.Equal(after, wantStores[1:]) {
 		t.Fatalf("第一間之後的店家 = %+v（%v），預期 %+v", after, err, wantStores[1:])
 	}
 }

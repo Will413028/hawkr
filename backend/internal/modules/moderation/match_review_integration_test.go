@@ -12,6 +12,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
@@ -26,7 +27,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
-func (f *fixture) contentMatchRoot(t *testing.T, storeID uuid.UUID, ref contentkind.ContentRef, category policy.Category, severity Severity) Measure {
+func (f *fixture) contentMatchRoot(t *testing.T, storeID ids.StoreID, ref contentkind.ContentRef, category policy.Category, severity Severity) Measure {
 	t.Helper()
 	in := f.takedownFrom(storeID, []contentkind.ContentRef{ref})
 	in.Violation.Finding.Category = category

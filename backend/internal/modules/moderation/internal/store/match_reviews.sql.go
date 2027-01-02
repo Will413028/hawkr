@@ -204,7 +204,7 @@ type ConfirmedMatchReviewsToReopenByEventsParams struct {
 type ConfirmedMatchReviewsToReopenByEventsRow struct {
 	ID               uuid.UUID
 	AccountID        ids.AccountID
-	StoreID          uuid.UUID
+	StoreID          ids.StoreID
 	MeasureID        *uuid.UUID
 	SourceMeasureID  uuid.UUID
 	MeasureAccountID ids.AccountID
@@ -255,7 +255,7 @@ RETURNING id, match_event_id, store_id, account_id, source_measure_id, content_k
 type InsertMatchReviewParams struct {
 	ID                 uuid.UUID
 	MatchEventID       uuid.UUID
-	StoreID            uuid.UUID
+	StoreID            ids.StoreID
 	AccountID          ids.AccountID
 	SourceMeasureID    uuid.UUID
 	ContentKind        string

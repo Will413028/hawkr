@@ -41,7 +41,7 @@ ON CONFLICT (blocker_buyer_id, store_id) DO NOTHING
 
 type AddBlockedStoreParams struct {
 	BlockerBuyerID ids.BuyerID
-	StoreID        uuid.UUID
+	StoreID        ids.StoreID
 	CreatedAt      time.Time
 }
 
@@ -117,7 +117,7 @@ WHERE blocker_buyer_id = $1 AND store_id = $2)
 
 type IsBlockingStoreParams struct {
 	BlockerBuyerID ids.BuyerID
-	StoreID        uuid.UUID
+	StoreID        ids.StoreID
 }
 
 func (q *Queries) IsBlockingStore(ctx context.Context, arg IsBlockingStoreParams) (bool, error) {
@@ -194,7 +194,7 @@ type ListBlockedStoresParams struct {
 }
 
 type ListBlockedStoresRow struct {
-	StoreID   uuid.UUID
+	StoreID   ids.StoreID
 	CreatedAt time.Time
 }
 
@@ -319,7 +319,7 @@ WHERE blocker_buyer_id = $1 AND store_id = $2
 
 type RemoveBlockedStoreParams struct {
 	BlockerBuyerID ids.BuyerID
-	StoreID        uuid.UUID
+	StoreID        ids.StoreID
 }
 
 func (q *Queries) RemoveBlockedStore(ctx context.Context, arg RemoveBlockedStoreParams) (int64, error) {

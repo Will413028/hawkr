@@ -186,9 +186,9 @@ func (s *Service) quietWait(p plan) (time.Duration, error) {
 	return end.Sub(now), nil
 }
 
-func recipientStoreID(d store.DeliveryByIDRow) uuid.UUID {
+func recipientStoreID(d store.DeliveryByIDRow) ids.StoreID {
 	if d.StoreID == nil {
-		return uuid.Nil()
+		return ids.StoreID{}
 	}
 	return *d.StoreID
 }
@@ -329,7 +329,7 @@ func (s *Service) markFailed(ctx context.Context, q *store.Queries, id uuid.UUID
 func (s *Service) settle(ctx context.Context, p plan, sent bool, failReason string) error {
 	d := p.delivery
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
-		var storeID uuid.UUID
+		var storeID ids.StoreID
 		if d.StoreID != nil {
 			storeID = *d.StoreID
 		}

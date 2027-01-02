@@ -257,8 +257,8 @@ type openStores struct{ sellers sellerStores }
 
 var _ candidate.OpenStores = openStores{}
 
-func (o openStores) OpenStoreIDs(ctx context.Context, storeIDs []uuid.UUID) (map[uuid.UUID]struct{}, error) {
-	out := make(map[uuid.UUID]struct{}, len(storeIDs))
+func (o openStores) OpenStoreIDs(ctx context.Context, storeIDs []ids.StoreID) (map[ids.StoreID]struct{}, error) {
+	out := make(map[ids.StoreID]struct{}, len(storeIDs))
 	for start := 0; start < len(storeIDs); start += seller.MaxBatchSize {
 		end := min(start+seller.MaxBatchSize, len(storeIDs))
 		rows, err := o.sellers.ExposableStores(ctx, storeIDs[start:end])
@@ -276,8 +276,8 @@ type blockingStores struct{ sellers sellerStores }
 
 var _ candidate.BlockedStores = blockingStores{}
 
-func (b blockingStores) StoreIDsBlockingBuyer(ctx context.Context, buyerID ids.BuyerID, storeIDs []uuid.UUID) (map[uuid.UUID]struct{}, error) {
-	out := make(map[uuid.UUID]struct{})
+func (b blockingStores) StoreIDsBlockingBuyer(ctx context.Context, buyerID ids.BuyerID, storeIDs []ids.StoreID) (map[ids.StoreID]struct{}, error) {
+	out := make(map[ids.StoreID]struct{})
 	for start := 0; start < len(storeIDs); start += seller.MaxBatchSize {
 		end := min(start+seller.MaxBatchSize, len(storeIDs))
 		blocked, err := b.sellers.StoresBlockingBuyer(ctx, buyerID, storeIDs[start:end])
@@ -536,11 +536,11 @@ const (
 	MaxReasonCodeRunes               = model.MaxReasonCodeRunes
 )
 
-func (m *Module) ListSellerPublications(ctx context.Context, storeID uuid.UUID, pageSize int32, pageToken string) (SellerPublicationPage, error) {
+func (m *Module) ListSellerPublications(ctx context.Context, storeID ids.StoreID, pageSize int32, pageToken string) (SellerPublicationPage, error) {
 	return m.sellers.List(ctx, storeID, pageSize, pageToken)
 }
 
-func (m *Module) GetSellerPublication(ctx context.Context, storeID uuid.UUID, publicationID uuid.UUID) (SellerPublicationDetail, error) {
+func (m *Module) GetSellerPublication(ctx context.Context, storeID ids.StoreID, publicationID uuid.UUID) (SellerPublicationDetail, error) {
 	return m.sellers.Get(ctx, storeID, publicationID)
 }
 
@@ -548,10 +548,10 @@ func (m *Module) SubmitSellerResponse(ctx context.Context, in SubmitSellerRespon
 	return m.sellers.Submit(ctx, in)
 }
 
-func (m *Module) WithdrawSellerResponse(ctx context.Context, storeID uuid.UUID, publicationID, sellerResponseID uuid.UUID, expectedVersion, reasonCode string) (SellerResponseClosure, error) {
+func (m *Module) WithdrawSellerResponse(ctx context.Context, storeID ids.StoreID, publicationID, sellerResponseID uuid.UUID, expectedVersion, reasonCode string) (SellerResponseClosure, error) {
 	return m.sellers.Withdraw(ctx, storeID, publicationID, sellerResponseID, expectedVersion, reasonCode)
 }
 
-func (m *Module) DeclineRfqPublication(ctx context.Context, storeID uuid.UUID, publicationID uuid.UUID, reasonCode string) (SellerResponseClosure, error) {
+func (m *Module) DeclineRfqPublication(ctx context.Context, storeID ids.StoreID, publicationID uuid.UUID, reasonCode string) (SellerResponseClosure, error) {
 	return m.sellers.Decline(ctx, storeID, publicationID, reasonCode)
 }

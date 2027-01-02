@@ -27,9 +27,9 @@ func (f fakeBuyers) AccountIDByBuyerID(_ context.Context, id ids.BuyerID) (ids.A
 	return ids.AccountID{}, apperr.DeveloperOnly(apperr.KindNotFound, "no buyer")
 }
 
-type fakeStores map[uuid.UUID]ids.AccountID
+type fakeStores map[ids.StoreID]ids.AccountID
 
-func (f fakeStores) Store(_ context.Context, id uuid.UUID) (seller.Store, error) {
+func (f fakeStores) Store(_ context.Context, id ids.StoreID) (seller.Store, error) {
 	if a, ok := f[id]; ok {
 		return seller.Store{StoreID: id, AccountID: a}, nil
 	}
@@ -57,7 +57,7 @@ func TestRejectSamePersonRejectsAStoreBlockingTheOwnersBuyerIdentity(t *testing.
 func TestRejectSamePersonAllowsDifferentPeople(t *testing.T) {
 	for _, c := range []struct {
 		buyer ids.BuyerID
-		store uuid.UUID
+		store ids.StoreID
 	}{{idfixture.Buyer(1), idfixture.Store(20)}, {idfixture.Buyer(2), idfixture.Store(10)}} {
 		if err := testIdentities().RejectSamePerson(context.Background(), c.buyer, c.store); err != nil {
 			t.Fatalf("買家 %s 與店 %s 是不同的人：%v", c.buyer, c.store, err)
@@ -184,7 +184,7 @@ func TestResolveAuthorOfAReviewForABuyerIsTheReplyingStoreReadAsTheViewer(t *tes
 	f := &fakeReviews{r: review.Review{ID: id, BuyerID: idfixture.Buyer(3), StoreID: idfixture.Store(20), Reply: &review.Reply{Content: "謝謝"}}}
 	a := &fakeAuthors{}
 	got, err := (Sources{Authors: a, Reviews: f}).ResolveAuthor(context.Background(), social.Caller{BuyerID: idfixture.Buyer(5)}, Ref{ReviewID: id.String()})
-	if err != nil || got.Author != (social.Actor{Kind: social.ActorStore, ID: idfixture.Store(20)}) || got.StoreID != idfixture.Store(20) {
+	if err != nil || got.Author != (social.Actor{Kind: social.ActorStore, ID: idfixture.Store(20).UUID()}) || got.StoreID != idfixture.Store(20) {
 		t.Fatalf("買家以評價封鎖的是回覆它的店：%+v %v", got, err)
 	}
 	if f.gotID != id || f.gotViewer != idfixture.Buyer(5) || a.called != (social.Target{}) {
@@ -248,7 +248,7 @@ func TestResolveAuthorOfAMessageIsTheCounterpartOfTheCaller(t *testing.T) {
 	id := uuid.UUID{7}
 	f := &fakeMessages{p: im.ConversationParties{BuyerID: idfixture.Buyer(3), StoreID: idfixture.Store(20)}}
 	got, err := (Sources{Messages: f}).ResolveAuthor(context.Background(), social.Caller{BuyerID: idfixture.Buyer(3)}, Ref{MessageID: id.String()})
-	if err != nil || got.Author != (social.Actor{Kind: social.ActorStore, ID: idfixture.Store(20)}) || got.StoreID != idfixture.Store(20) {
+	if err != nil || got.Author != (social.Actor{Kind: social.ActorStore, ID: idfixture.Store(20).UUID()}) || got.StoreID != idfixture.Store(20) {
 		t.Fatalf("買家以訊息封鎖的是對話的店：%+v %v", got, err)
 	}
 	got, err = (Sources{Messages: f}).ResolveAuthor(context.Background(), social.Caller{Store: &seller.Store{StoreID: idfixture.Store(20)}}, Ref{MessageID: id.String()})
@@ -266,7 +266,7 @@ func TestResolveAuthorOfAMessageTheCallerIsNotPartyToIsNotFoundLikeAMissingOne(t
 	for name, c := range map[string]social.Caller{
 		"別的買家":            {BuyerID: idfixture.Buyer(4)},
 		"別家店":             {Store: &seller.Store{StoreID: idfixture.Store(21)}},
-		"買家 ID 等於對話的店 ID": {BuyerID: ids.From[ids.BuyerID](idfixture.Store(20))},
+		"買家 ID 等於對話的店 ID": {BuyerID: ids.From[ids.BuyerID](idfixture.Store(20).UUID())},
 	} {
 		_, err := (Sources{Messages: f}).ResolveAuthor(context.Background(), c, ref)
 		if apperr.KindOf(err) != apperr.KindNotFound {

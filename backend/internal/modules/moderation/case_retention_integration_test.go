@@ -302,15 +302,15 @@ func TestPurgeConcurrentWithAttachmentReadsDoesNotDeadlock(t *testing.T) {
 
 func TestStoreMeasuresTakeAnAppealFor184Days(t *testing.T) {
 	t.Parallel()
-	for name, issue := range map[string]func(t *testing.T, f *fixture, storeID uuid.UUID) Measure{
-		"警告": func(t *testing.T, f *fixture, storeID uuid.UUID) Measure {
+	for name, issue := range map[string]func(t *testing.T, f *fixture, storeID ids.StoreID) Measure{
+		"警告": func(t *testing.T, f *fixture, storeID ids.StoreID) Measure {
 			return f.violate(t, storeID, SeverityLow, MeasureWarning, nil)
 		},
-		"停權": func(t *testing.T, f *fixture, storeID uuid.UUID) Measure {
+		"停權": func(t *testing.T, f *fixture, storeID ids.StoreID) Measure {
 			ends := f.now.Add(2 * appealPeriod)
 			return f.violate(t, storeID, SeverityHigh, MeasureSuspension, &ends)
 		},
-		"下架": func(t *testing.T, f *fixture, storeID uuid.UUID) Measure {
+		"下架": func(t *testing.T, f *fixture, storeID ids.StoreID) Measure {
 			return f.takedown(t, storeID, []contentkind.ContentRef{{Kind: contentkind.Post, ID: uuid.NewV7()}})
 		},
 	} {
@@ -436,7 +436,7 @@ func (f *fixture) derivedTerminationCase(t *testing.T) lineage {
 	f.advance(time.Second)
 	r := f.send(t, storeReport(reporter, storeTarget(second.storeID), policy.Fraud))
 	f.dismiss(t, r.Case)
-	terminate := func(storeID uuid.UUID) uuid.UUID {
+	terminate := func(storeID ids.StoreID) uuid.UUID {
 		return mustV[CreateMeasureResult](t)(f.module.CreateMeasure(context.Background(), CreateMeasureInput{Action: "test",
 			AdminID: idfixture.Admin(7), StoreID: storeID, Kind: MeasureTermination, Statement: "終止合作", Note: "內部紀錄",
 			Termination: &TerminationBasis{Ground: seller.GroundFraud},

@@ -165,17 +165,17 @@ func (f *fixture) newBuyer(t *testing.T) (buyerID ids.BuyerID, accountID ids.Acc
 	return p.BuyerID, accountID
 }
 
-func (f *fixture) exposableStore(t *testing.T) (storeID uuid.UUID, accountID ids.AccountID) {
+func (f *fixture) exposableStore(t *testing.T) (storeID ids.StoreID, accountID ids.AccountID) {
 	t.Helper()
 	return f.exposableStoreWithNewAccount(t)
 }
 
-func (f *fixture) exposableStoreOnIdentityAccount(t *testing.T) (storeID uuid.UUID, accountID ids.AccountID) {
+func (f *fixture) exposableStoreOnIdentityAccount(t *testing.T) (storeID ids.StoreID, accountID ids.AccountID) {
 	t.Helper()
 	return f.exposableStoreWithNewAccount(t)
 }
 
-func (f *fixture) exposableStoreWithNewAccount(t *testing.T) (storeID uuid.UUID, accountID ids.AccountID) {
+func (f *fixture) exposableStoreWithNewAccount(t *testing.T) (storeID ids.StoreID, accountID ids.AccountID) {
 	t.Helper()
 	ctx := context.Background()
 	var err error
@@ -188,7 +188,7 @@ func (f *fixture) exposableStoreWithNewAccount(t *testing.T) (storeID uuid.UUID,
 	return storeID, accountID
 }
 
-func (f *fixture) post(t *testing.T, storeID uuid.UUID, body string) social.Post {
+func (f *fixture) post(t *testing.T, storeID ids.StoreID, body string) social.Post {
 	t.Helper()
 	st, err := f.sellerRd.Store(context.Background(), storeID)
 	if err != nil {

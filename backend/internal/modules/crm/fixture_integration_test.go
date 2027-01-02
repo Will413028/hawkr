@@ -80,9 +80,9 @@ type fixture struct {
 	onNow   *atomic.Pointer[func()]
 	tick    *atomic.Int64
 	onNewID *atomic.Pointer[func()]
-	storeA  uuid.UUID
-	storeB  uuid.UUID
-	storeC  uuid.UUID
+	storeA  ids.StoreID
+	storeB  ids.StoreID
+	storeC  ids.StoreID
 }
 
 type suspendable struct {
@@ -90,7 +90,7 @@ type suspendable struct {
 	suspended atomic.Bool
 }
 
-func (g *suspendable) Store(ctx context.Context, storeID uuid.UUID) (seller.Store, error) {
+func (g *suspendable) Store(ctx context.Context, storeID ids.StoreID) (seller.Store, error) {
 	st, err := g.Module.Store(ctx, storeID)
 	if err == nil && g.suspended.Load() {
 		st.Sanctions = nil
@@ -150,7 +150,7 @@ func setup(t *testing.T) *fixture {
 	id := sellerfixture.NewIdentity(d, bus, jobs.NewDiscard(), now, log)
 	sl := seller.New(seller.Deps{NewID: uuid.NewV7, Preservation: preservation.New(preservation.Deps{DB: d, Now: now}), Buyer: owner, KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Identity: id, Now: now, Logger: log, Payment: sellerfixture.NewPayment(d, bus, owners.Jobs, now, log), Media: owners.Media, Jobs: owners.Jobs, Registry: owners.Registry})
 	gate := &suspendable{Module: sl}
-	storeIDs := make([]uuid.UUID, 3)
+	storeIDs := make([]ids.StoreID, 3)
 	for i, name := range []string{"店 A", "店 B", "店 C"} {
 		accountID, err := sellerfixture.NewAccount(context.Background(), d, epoch)
 		if err != nil {
@@ -203,7 +203,7 @@ func (f *fixture) scalar(sql string, args ...any) int64 {
 
 func (f *fixture) count(table string) int64 { return f.scalar("SELECT count(*) FROM " + table) }
 
-func (f *fixture) order(storeID uuid.UUID, buyerID ids.BuyerID, amount int64, status string) uuid.UUID {
+func (f *fixture) order(storeID ids.StoreID, buyerID ids.BuyerID, amount int64, status string) uuid.UUID {
 	f.t.Helper()
 	at := epoch.Add(time.Duration(f.tick.Add(1)) * time.Second)
 	id, err := orderfixture.Insert(context.Background(), f.db, orderfixture.Order{StoreID: storeID, BuyerID: buyerID, Payable: amount, Status: status, CompletedAt: at})
@@ -213,7 +213,7 @@ func (f *fixture) order(storeID uuid.UUID, buyerID ids.BuyerID, amount int64, st
 	return id
 }
 
-func (f *fixture) mustOrder(storeID uuid.UUID, buyerID ids.BuyerID, amount int64) uuid.UUID {
+func (f *fixture) mustOrder(storeID ids.StoreID, buyerID ids.BuyerID, amount int64) uuid.UUID {
 	f.t.Helper()
 	return f.order(storeID, buyerID, amount, "COMPLETED")
 }

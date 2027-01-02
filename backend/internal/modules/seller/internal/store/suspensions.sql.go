@@ -186,7 +186,7 @@ WHERE store_id = $3
 type SetStoreSuspensionParams struct {
 	SuspensionID *uuid.UUID
 	Now          time.Time
-	StoreID      uuid.UUID
+	StoreID      ids.StoreID
 }
 
 func (q *Queries) SetStoreSuspension(ctx context.Context, arg SetStoreSuspensionParams) error {

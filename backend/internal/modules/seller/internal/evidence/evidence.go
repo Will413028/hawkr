@@ -35,7 +35,7 @@ func (e *ImageUnavailableError) Error() string { return e.Err.Error() }
 func (e *ImageUnavailableError) Unwrap() error { return e.Err }
 
 type FreezeInput struct {
-	StoreID    uuid.UUID
+	StoreID    ids.StoreID
 	AccountID  ids.AccountID
 	CapturedAt time.Time
 }
@@ -66,7 +66,7 @@ type Content struct {
 
 type Snapshot struct {
 	ID         uuid.UUID
-	StoreID    uuid.UUID
+	StoreID    ids.StoreID
 	CapturedAt time.Time
 	Content    Content
 }
@@ -81,7 +81,7 @@ type Service struct {
 	newID     func() uuid.UUID
 }
 
-func New(database *db.DB, pres *preservation.Module, media model.Media, exposures *exposure.Service, stores func(context.Context, []uuid.UUID) (map[uuid.UUID]ids.AccountID, error), now func() time.Time, newID func() uuid.UUID) *Service {
+func New(database *db.DB, pres *preservation.Module, media model.Media, exposures *exposure.Service, stores func(context.Context, []ids.StoreID) (map[ids.StoreID]ids.AccountID, error), now func() time.Time, newID func() uuid.UUID) *Service {
 	s := &Service{db: database, media: media, exposure: exposures, now: now, newID: newID}
 	s.holds = pevidence.Holds[preservation.Owner, preservation.Holder]{Registry: pres, Owner: preservation.OwnerSeller, Lock: func(ctx context.Context, id uuid.UUID) error {
 		_, err := s.q(ctx).LockEvidenceSnapshotByID(ctx, id)
@@ -100,7 +100,7 @@ func (s *Service) LockTarget(ctx context.Context, in FreezeInput) (Target, error
 	if !ok {
 		return Target{}, errors.New("seller: evidence freeze requires the caller's transaction")
 	}
-	if in.StoreID == uuid.Nil() || in.AccountID.IsZero() || in.CapturedAt.IsZero() {
+	if in.StoreID.IsZero() || in.AccountID.IsZero() || in.CapturedAt.IsZero() {
 		return Target{}, errors.New("seller: invalid evidence freeze input")
 	}
 	notFound := apperr.ForUser(apperr.KindNotFound, text.StoreNotFound(uitext.LocaleFrom(ctx)))
@@ -144,7 +144,7 @@ func (s *Service) FreezeReport(ctx context.Context, current Target, caseID uuid.
 	}
 	hash := sha256.Sum256(hashInput)
 	holder := preservation.Holder{Kind: preservation.HolderReportCase, ID: caseID}
-	key := store.LockEvidenceSnapshotByHashParams{CaptureID: caseID, StoreID: row.StoreID, ContentSha256: hash[:]}
+	key := store.LockEvidenceSnapshotByHashParams{CaptureID: caseID, StoreID: row.StoreID.UUID(), ContentSha256: hash[:]}
 	q := s.q(ctx)
 	existing, err := q.LockEvidenceSnapshotByHash(ctx, key)
 	if err == nil {
@@ -177,7 +177,7 @@ func (s *Service) FreezeReport(ctx context.Context, current Target, caseID uuid.
 	}
 	id := s.newID()
 	inserted, err := q.InsertEvidenceSnapshot(ctx, store.InsertEvidenceSnapshotParams{
-		ID: id, CaptureID: caseID, StoreID: row.StoreID, CapturedAt: current.capturedAt.UTC(),
+		ID: id, CaptureID: caseID, StoreID: row.StoreID.UUID(), CapturedAt: current.capturedAt.UTC(),
 		Content: encoded, ContentSha256: hash[:], CreatedAt: s.now().UTC(),
 	})
 	if err != nil {
@@ -222,7 +222,7 @@ func (s *Service) reuse(ctx context.Context, row store.LockEvidenceSnapshotByHas
 	return snapshot, s.holds.Place(ctx, row.ID, holder)
 }
 
-func decode(id uuid.UUID, storeID uuid.UUID, capturedAt time.Time, raw []byte) (Snapshot, error) {
+func decode(id uuid.UUID, storeID ids.StoreID, capturedAt time.Time, raw []byte) (Snapshot, error) {
 	var content Content
 	if err := json.Unmarshal(raw, &content); err != nil {
 		return Snapshot{}, fmt.Errorf("seller: decode evidence snapshot: %w", err)

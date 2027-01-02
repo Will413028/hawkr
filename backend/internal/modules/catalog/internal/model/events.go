@@ -13,7 +13,7 @@ type ProductWritten struct {
 	EventID    uuid.UUID
 	OccurredAt time.Time
 	ProductID  uuid.UUID
-	StoreID    uuid.UUID
+	StoreID    ids.StoreID
 	Title      string
 	Version    int64
 	Actor      *delegatedactor.Actor
@@ -56,7 +56,7 @@ type ProductStockSet struct {
 type ProductsUnpublished struct {
 	EventID    uuid.UUID
 	OccurredAt time.Time
-	StoreID    uuid.UUID
+	StoreID    ids.StoreID
 	Items      []UnpublishedItem
 	Actor      *delegatedactor.Actor
 }

@@ -18,10 +18,14 @@ func Account(n int64) ids.AccountID { return ids.From[ids.AccountID](numbered(ac
 
 func Admin(n int64) uuid.UUID { return numbered(adminKind, n) }
 
-func Store(n int64) uuid.UUID { return numbered(storeKind, n) }
+func Store(n int64) ids.StoreID { return ids.From[ids.StoreID](numbered(storeKind, n)) }
 
 func OffsetAccount(id ids.AccountID, delta int64) ids.AccountID {
 	return ids.From[ids.AccountID](Offset(id.UUID(), delta))
+}
+
+func OffsetStore(id ids.StoreID, delta int64) ids.StoreID {
+	return ids.From[ids.StoreID](Offset(id.UUID(), delta))
 }
 
 func Buyer(n int64) ids.BuyerID { return ids.From[ids.BuyerID](numbered(buyerKind, n)) }

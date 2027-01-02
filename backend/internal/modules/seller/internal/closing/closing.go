@@ -33,8 +33,8 @@ type Identity interface {
 }
 
 type Payment interface {
-	StoreClosed(context.Context, uuid.UUID, time.Time) error
-	StoreReopened(context.Context, uuid.UUID) error
+	StoreClosed(context.Context, ids.StoreID, time.Time) error
+	StoreReopened(context.Context, ids.StoreID) error
 }
 
 type Deps struct {
@@ -59,16 +59,16 @@ func New(d Deps) *Service {
 
 func (s *Service) now() time.Time { return s.d.Now().UTC().Truncate(time.Microsecond) }
 
-func (s *Service) Lock(ctx context.Context, storeID uuid.UUID) error {
+func (s *Service) Lock(ctx context.Context, storeID ids.StoreID) error {
 	_, err := stint.LockAccountOf(ctx, store.New(s.d.DB.Conn(ctx)), storeID)
 	return err
 }
 
-func (s *Service) RequireNotRetired(ctx context.Context, storeID uuid.UUID) error {
+func (s *Service) RequireNotRetired(ctx context.Context, storeID ids.StoreID) error {
 	return stint.RequireNotRetired(ctx, store.New(s.d.DB.Conn(ctx)), storeID)
 }
 
-func (s *Service) LockNotRetired(ctx context.Context, storeID uuid.UUID) error {
+func (s *Service) LockNotRetired(ctx context.Context, storeID ids.StoreID) error {
 	if err := model.Positive(storeID); err != nil {
 		return err
 	}
@@ -78,7 +78,7 @@ func (s *Service) LockNotRetired(ctx context.Context, storeID uuid.UUID) error {
 	return stint.RequireNotRetiredShared(ctx, store.New(s.d.DB.Conn(ctx)), storeID)
 }
 
-func (s *Service) ListLiveStoreAccounts(ctx context.Context, afterStoreID uuid.UUID, limit int) ([]model.StoreAccount, error) {
+func (s *Service) ListLiveStoreAccounts(ctx context.Context, afterStoreID ids.StoreID, limit int) ([]model.StoreAccount, error) {
 	if limit < 1 || limit > model.MaxLiveStoresPage {
 		return nil, apperr.DeveloperOnly(apperr.KindInvalidInput, "store page parameters are invalid")
 	}
@@ -93,7 +93,7 @@ func (s *Service) ListLiveStoreAccounts(ctx context.Context, afterStoreID uuid.U
 	return out, nil
 }
 
-func (s *Service) BeginDeletion(ctx context.Context, storeID uuid.UUID) error {
+func (s *Service) BeginDeletion(ctx context.Context, storeID ids.StoreID) error {
 	if err := model.Positive(storeID); err != nil {
 		return err
 	}
@@ -108,7 +108,7 @@ func (s *Service) BeginDeletion(ctx context.Context, storeID uuid.UUID) error {
 	})
 }
 
-func (s *Service) CloseForDeletion(ctx context.Context, storeID uuid.UUID) error {
+func (s *Service) CloseForDeletion(ctx context.Context, storeID ids.StoreID) error {
 	if err := model.Positive(storeID); err != nil {
 		return err
 	}
@@ -128,11 +128,11 @@ func (s *Service) CloseForDeletion(ctx context.Context, storeID uuid.UUID) error
 	})
 }
 
-func (s *Service) ListClosingStores(ctx context.Context, afterStoreID uuid.UUID, limit int) ([]model.StoreAccount, error) {
+func (s *Service) ListClosingStores(ctx context.Context, afterStoreID ids.StoreID, limit int) ([]model.StoreAccount, error) {
 	if limit < 1 || limit > model.MaxLiveStoresPage {
 		return nil, apperr.DeveloperOnly(apperr.KindInvalidInput, "store page parameters are invalid")
 	}
-	rows, err := store.New(s.d.DB.Conn(ctx)).ListClosingStoreAccounts(ctx, store.ListClosingStoreAccountsParams{AfterStoreID: afterStoreID, PageSize: int32(limit)}) //nolint:gosec // 上面已限制在 1 到 1000
+	rows, err := store.New(s.d.DB.Conn(ctx)).ListClosingStoreAccounts(ctx, store.ListClosingStoreAccountsParams{AfterStoreID: afterStoreID.UUID(), PageSize: int32(limit)}) //nolint:gosec // 上面已限制在 1 到 1000
 	if err != nil {
 		return nil, err
 	}
@@ -143,21 +143,21 @@ func (s *Service) ListClosingStores(ctx context.Context, afterStoreID uuid.UUID,
 	return out, nil
 }
 
-func (s *Service) StoreIsClosing(ctx context.Context, storeID uuid.UUID) (bool, error) {
+func (s *Service) StoreIsClosing(ctx context.Context, storeID ids.StoreID) (bool, error) {
 	if err := model.Positive(storeID); err != nil {
 		return false, err
 	}
-	return store.New(s.d.DB.Conn(ctx)).StoreIsClosing(ctx, storeID)
+	return store.New(s.d.DB.Conn(ctx)).StoreIsClosing(ctx, storeID.UUID())
 }
 
-func (s *Service) CancelsUnshippedOrders(ctx context.Context, storeID uuid.UUID) (bool, error) {
+func (s *Service) CancelsUnshippedOrders(ctx context.Context, storeID ids.StoreID) (bool, error) {
 	if err := model.Positive(storeID); err != nil {
 		return false, err
 	}
-	return store.New(s.d.DB.Conn(ctx)).ClosingCancelsUnshippedOrders(ctx, storeID)
+	return store.New(s.d.DB.Conn(ctx)).ClosingCancelsUnshippedOrders(ctx, storeID.UUID())
 }
 
-func (s *Service) CloseIfClosing(ctx context.Context, storeID uuid.UUID) (bool, error) {
+func (s *Service) CloseIfClosing(ctx context.Context, storeID ids.StoreID) (bool, error) {
 	if err := model.Positive(storeID); err != nil {
 		return false, err
 	}
@@ -237,7 +237,7 @@ func (s *Service) changeOwnStore(ctx context.Context, accountID ids.AccountID, c
 	return out, nil
 }
 
-func (s *Service) addReason(ctx context.Context, q *store.Queries, storeID uuid.UUID, reason model.ClosingReason) (bool, error) {
+func (s *Service) addReason(ctx context.Context, q *store.Queries, storeID ids.StoreID, reason model.ClosingReason) (bool, error) {
 	added, err := q.AddClosingReason(ctx, store.AddClosingReasonParams{StoreID: storeID, Kind: string(reason.Kind), SourceID: reason.SourceID, Now: s.now(), CancelUnshippedOrders: reason.CancelUnshippedOrders})
 	return added == 1, err
 }
@@ -341,7 +341,7 @@ func (s *Service) close(ctx context.Context, q *store.Queries, current store.Sel
 	if err := q.OpenStoreClosure(ctx, store.OpenStoreClosureParams{StoreID: current.StoreID, Now: now}); err != nil {
 		return err
 	}
-	archived, err := q.ArchiveClosingReasons(ctx, store.ArchiveClosingReasonsParams{StoreID: current.StoreID, Now: now})
+	archived, err := q.ArchiveClosingReasons(ctx, store.ArchiveClosingReasonsParams{StoreID: current.StoreID.UUID(), Now: now})
 	if err != nil {
 		return err
 	}
@@ -365,27 +365,27 @@ func (s *Service) close(ctx context.Context, q *store.Queries, current store.Sel
 	return stint.Invalidate(ctx, s.d.Jobs, current)
 }
 
-func (s *Service) LockReopenPlan(ctx context.Context, q *store.Queries, accountID ids.AccountID, revoking []uuid.UUID, now time.Time) (uuid.UUID, error) {
+func (s *Service) LockReopenPlan(ctx context.Context, q *store.Queries, accountID ids.AccountID, revoking []uuid.UUID, now time.Time) (ids.StoreID, error) {
 	target, err := q.LatestStoreOfAccount(ctx, accountID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return uuid.Nil(), nil
+		return ids.StoreID{}, nil
 	}
 	if err != nil {
-		return uuid.Nil(), err
+		return ids.StoreID{}, err
 	}
 	if target.Status != string(model.Closed) || target.RetiredAt != nil {
-		return uuid.Nil(), nil
+		return ids.StoreID{}, nil
 	}
-	closures, err := q.CurrentStoreClosures(ctx, []uuid.UUID{target.StoreID})
+	closures, err := q.CurrentStoreClosures(ctx, ids.UUIDs([]ids.StoreID{target.StoreID}))
 	if err != nil {
-		return uuid.Nil(), err
+		return ids.StoreID{}, err
 	}
 	if len(closures) != 1 {
-		return uuid.Nil(), fmt.Errorf("seller：已關閉的 stint %s 沒有目前的關店紀錄", target.StoreID)
+		return ids.StoreID{}, fmt.Errorf("seller：已關閉的 stint %s 沒有目前的關店紀錄", target.StoreID)
 	}
-	rows, err := q.CurrentStoreClosureReasons(ctx, []uuid.UUID{target.StoreID})
+	rows, err := q.CurrentStoreClosureReasons(ctx, ids.UUIDs([]ids.StoreID{target.StoreID}))
 	if err != nil {
-		return uuid.Nil(), err
+		return ids.StoreID{}, err
 	}
 	closure := stint.ToClosure(closures[0], rows)
 	revoked := slices.Clone(revoking)
@@ -395,43 +395,43 @@ func (s *Service) LockReopenPlan(ctx context.Context, q *store.Queries, accountI
 		}
 	}
 	if !closure.UndoneByRevoking(revoked) {
-		return uuid.Nil(), nil
+		return ids.StoreID{}, nil
 	}
 	sanctions, err := stint.Effective(ctx, q, accountID, now)
 	if err != nil {
-		return uuid.Nil(), err
+		return ids.StoreID{}, err
 	}
 	for _, m := range sanctions.Restrictions {
 		if m.Kind == model.RestrictionTerminated && !slices.Contains(revoking, m.SourceID) {
-			return uuid.Nil(), nil
+			return ids.StoreID{}, nil
 		}
 	}
 	due, err := q.RetireDueStores(ctx, store.RetireDueStoresParams{
-		StoreIds: []uuid.UUID{target.StoreID}, Now: now, Hours: model.StoreRetireAfterHours, BatchLimit: 1,
+		StoreIds: ids.UUIDs([]ids.StoreID{target.StoreID}), Now: now, Hours: model.StoreRetireAfterHours, BatchLimit: 1,
 	})
 	if err != nil {
-		return uuid.Nil(), err
+		return ids.StoreID{}, err
 	}
 	if len(due) > 0 {
 		held, err := s.pres.PeekHeldSubjects(ctx, []preservation.Subject{preservation.Store(target.StoreID)}, now, preservation.HolderMeasure, preservation.HolderAppeal)
 		if err != nil {
-			return uuid.Nil(), err
+			return ids.StoreID{}, err
 		}
 		if !held[preservation.Store(target.StoreID)] {
-			return uuid.Nil(), nil
+			return ids.StoreID{}, nil
 		}
 	}
 	account, err := s.d.Identity.Account(ctx, target.AccountID)
 	if err != nil {
-		return uuid.Nil(), err
+		return ids.StoreID{}, err
 	}
 	if account.Lifecycle != identity.LifecycleActive || account.Suspended {
-		return uuid.Nil(), nil
+		return ids.StoreID{}, nil
 	}
 	return target.StoreID, nil
 }
 
-func (s *Service) Reopen(ctx context.Context, q *store.Queries, storeID uuid.UUID, now time.Time) error {
+func (s *Service) Reopen(ctx context.Context, q *store.Queries, storeID ids.StoreID, now time.Time) error {
 	ended, err := q.EndStoreClosure(ctx, store.EndStoreClosureParams{StoreID: storeID, Now: &now})
 	if err != nil {
 		return err

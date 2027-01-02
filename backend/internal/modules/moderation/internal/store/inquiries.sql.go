@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -276,7 +277,7 @@ RETURNING id, case_id, store_id, kind, message, created_at, created_by_admin_id,
 type InsertCaseInquiryParams struct {
 	ID          uuid.UUID
 	CaseID      uuid.UUID
-	StoreID     uuid.UUID
+	StoreID     ids.StoreID
 	Kind        string
 	Message     string
 	Now         time.Time

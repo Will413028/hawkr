@@ -8,6 +8,7 @@ package store
 import (
 	"context"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -31,8 +32,8 @@ type ContentPreviewsByIDsRow struct {
 	Body        string
 }
 
-func (q *Queries) ContentPreviewsByIDs(ctx context.Context, ids []uuid.UUID) ([]ContentPreviewsByIDsRow, error) {
-	rows, err := q.db.Query(ctx, contentPreviewsByIDs, ids)
+func (q *Queries) ContentPreviewsByIDs(ctx context.Context, argIds []uuid.UUID) ([]ContentPreviewsByIDsRow, error) {
+	rows, err := q.db.Query(ctx, contentPreviewsByIDs, argIds)
 	if err != nil {
 		return nil, err
 	}
@@ -253,8 +254,8 @@ const lockCommentsByID = `-- name: LockCommentsByID :many
 SELECT id FROM social.comments WHERE id = ANY($1::uuid[]) ORDER BY id FOR NO KEY UPDATE
 `
 
-func (q *Queries) LockCommentsByID(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, lockCommentsByID, ids)
+func (q *Queries) LockCommentsByID(ctx context.Context, argIds []uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, lockCommentsByID, argIds)
 	if err != nil {
 		return nil, err
 	}
@@ -277,8 +278,8 @@ const lockForumEntriesByID = `-- name: LockForumEntriesByID :many
 SELECT id FROM social.forum_entries WHERE id = ANY($1::uuid[]) ORDER BY id FOR NO KEY UPDATE
 `
 
-func (q *Queries) LockForumEntriesByID(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, lockForumEntriesByID, ids)
+func (q *Queries) LockForumEntriesByID(ctx context.Context, argIds []uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, lockForumEntriesByID, argIds)
 	if err != nil {
 		return nil, err
 	}
@@ -301,15 +302,15 @@ const takedownForumStores = `-- name: TakedownForumStores :many
 SELECT DISTINCT store_id FROM social.forum_entries WHERE id = ANY($1::uuid[]) ORDER BY store_id
 `
 
-func (q *Queries) TakedownForumStores(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, takedownForumStores, ids)
+func (q *Queries) TakedownForumStores(ctx context.Context, argIds []uuid.UUID) ([]ids.StoreID, error) {
+	rows, err := q.db.Query(ctx, takedownForumStores, argIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.StoreID{}
 	for rows.Next() {
-		var store_id uuid.UUID
+		var store_id ids.StoreID
 		if err := rows.Scan(&store_id); err != nil {
 			return nil, err
 		}
@@ -366,7 +367,7 @@ type TakedownPostStoresParams struct {
 
 type TakedownPostStoresRow struct {
 	ID      uuid.UUID
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 }
 
 func (q *Queries) TakedownPostStores(ctx context.Context, arg TakedownPostStoresParams) ([]TakedownPostStoresRow, error) {

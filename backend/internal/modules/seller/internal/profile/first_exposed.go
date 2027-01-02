@@ -3,11 +3,11 @@ package profile
 import (
 	"context"
 	"time"
-	"uuid"
 
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
@@ -27,30 +27,30 @@ func (StampFirstExposedArgs) InsertOpts() river.InsertOpts {
 
 func (s *Service) StampFirstExposed(ctx context.Context) (int, error) {
 	stamped := 0
-	var after uuid.UUID
+	var after ids.StoreID
 	for {
-		var ids []uuid.UUID
+		var storeIDs []ids.StoreID
 		var n int64
 		err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 			n = 0
 			q := store.New(s.d.DB.Conn(ctx))
 			now := s.d.Now().UTC()
 			var err error
-			ids, err = q.FirstExposedCandidates(ctx, store.FirstExposedCandidatesParams{AfterStoreID: after, At: now, BatchSize: firstExposedBatch})
-			if err != nil || len(ids) == 0 {
+			storeIDs, err = q.FirstExposedCandidates(ctx, store.FirstExposedCandidatesParams{AfterStoreID: after.UUID(), At: now, BatchSize: firstExposedBatch})
+			if err != nil || len(storeIDs) == 0 {
 				return err
 			}
-			n, err = q.StampFirstExposed(ctx, store.StampFirstExposedParams{Now: &now, StoreIds: ids})
+			n, err = q.StampFirstExposed(ctx, store.StampFirstExposedParams{Now: &now, StoreIds: ids.UUIDs(storeIDs)})
 			return err
 		})
 		if err != nil {
 			return stamped, err
 		}
 		stamped += int(n)
-		if len(ids) < firstExposedBatch {
+		if len(storeIDs) < firstExposedBatch {
 			return stamped, nil
 		}
-		after = ids[len(ids)-1]
+		after = storeIDs[len(storeIDs)-1]
 	}
 }
 

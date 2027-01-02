@@ -7,7 +7,6 @@ import (
 	"slices"
 	"testing"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
@@ -28,7 +27,7 @@ func (f *fixture) exposable(t *testing.T) (ids.AccountID, Store) {
 	return accountID, s
 }
 
-func (f *fixture) exposed(t *testing.T, ids ...uuid.UUID) []uuid.UUID {
+func (f *fixture) exposed(t *testing.T, ids ...ids.StoreID) []ids.StoreID {
 	t.Helper()
 	return sellerfixture.Exposed(t, f.module, ids...)
 }
@@ -37,7 +36,7 @@ func TestExposableStoresReturnsAStoreMeetingEveryCondition(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	_, s := f.exposable(t)
-	got, err := f.module.ExposableStores(context.Background(), []uuid.UUID{s.StoreID})
+	got, err := f.module.ExposableStores(context.Background(), []ids.StoreID{s.StoreID})
 	must(t, err)
 	if len(got) != 1 || got[0].StoreID != s.StoreID || !got[0].PublishedAt.Equal(f.now) {
 		t.Fatalf("got=%+v, want PublishedAt %v", got, f.now)
@@ -52,9 +51,9 @@ func (f *fixture) logoed(t *testing.T, accountID ids.AccountID, s Store) {
 	must(t, err)
 }
 
-func (f *fixture) publishedAt(t *testing.T, storeID uuid.UUID) time.Time {
+func (f *fixture) publishedAt(t *testing.T, storeID ids.StoreID) time.Time {
 	t.Helper()
-	got, err := f.module.ExposableStores(context.Background(), []uuid.UUID{storeID})
+	got, err := f.module.ExposableStores(context.Background(), []ids.StoreID{storeID})
 	must(t, err)
 	if len(got) != 1 {
 		t.Fatalf("store %s not exposable: %+v", storeID, got)
@@ -116,30 +115,30 @@ func TestPublishedAtIsTheReadTimeUntilStampedThenTheStamp(t *testing.T) {
 func TestExposableStoresExcludesEachFailingCondition(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	cases := map[string]func(t *testing.T, f *fixture) uuid.UUID{
-		"pending deletion": func(t *testing.T, f *fixture) uuid.UUID {
+	cases := map[string]func(t *testing.T, f *fixture) ids.StoreID{
+		"pending deletion": func(t *testing.T, f *fixture) ids.StoreID {
 			_, s := f.exposable(t)
 			must(t, f.db.InTx(ctx, func(ctx context.Context) error { return f.module.BeginDeletion(ctx, s.StoreID) }))
 			return s.StoreID
 		},
-		"closed": func(t *testing.T, f *fixture) uuid.UUID {
+		"closed": func(t *testing.T, f *fixture) ids.StoreID {
 			accountID, s := f.exposable(t)
 			_, err := sellerfixture.Close(ctx, f.db, f.module, accountID)
 			must(t, err)
 			return s.StoreID
 		},
-		"admin suspension": func(t *testing.T, f *fixture) uuid.UUID {
+		"admin suspension": func(t *testing.T, f *fixture) ids.StoreID {
 			_, s := f.exposable(t)
 			f.suspend(t, s.StoreID)
 			return s.StoreID
 		},
-		"governance suspension": func(t *testing.T, f *fixture) uuid.UUID {
+		"governance suspension": func(t *testing.T, f *fixture) ids.StoreID {
 			_, s := f.exposable(t)
 			ends := f.now.Add(30 * 24 * time.Hour)
 			f.violate(t, s.StoreID, &ends)
 			return s.StoreID
 		},
-		"kyc not approved": func(t *testing.T, f *fixture) uuid.UUID {
+		"kyc not approved": func(t *testing.T, f *fixture) ids.StoreID {
 			accountID, s := f.open(t)
 			d := f.savedDraft(t, kycDraft(accountID))
 			_, err := f.module.SubmitKYC(ctx, SubmitKYCInput{AcceptedAgreements: CurrentKYCAcceptances(), AccountID: accountID, ExpectedVersion: d.Version})
@@ -150,13 +149,13 @@ func TestExposableStoresExcludesEachFailingCondition(t *testing.T) {
 			must(t, err)
 			return s.StoreID
 		},
-		"no kyc application": func(t *testing.T, f *fixture) uuid.UUID {
+		"no kyc application": func(t *testing.T, f *fixture) ids.StoreID {
 			accountID, s := f.open(t)
 			_, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, LogoToken: f.logoToken(t, accountID), UploaderID: accountID}, nil)
 			must(t, err)
 			return s.StoreID
 		},
-		"kyc approved but payment account not enabled": func(t *testing.T, f *fixture) uuid.UUID {
+		"kyc approved but payment account not enabled": func(t *testing.T, f *fixture) ids.StoreID {
 			accountID, s := f.approvedStore(t)
 			cur, err := f.module.Store(ctx, s.StoreID)
 			must(t, err)
@@ -164,12 +163,12 @@ func TestExposableStoresExcludesEachFailingCondition(t *testing.T) {
 			must(t, err)
 			return s.StoreID
 		},
-		"missing logo": func(t *testing.T, f *fixture) uuid.UUID {
+		"missing logo": func(t *testing.T, f *fixture) ids.StoreID {
 			_, s := f.approvedStore(t)
 			f.setPayment(t, s.StoreID, enabledSnapshot)
 			return s.StoreID
 		},
-		"missing town code": func(t *testing.T, f *fixture) uuid.UUID {
+		"missing town code": func(t *testing.T, f *fixture) ids.StoreID {
 			_, s := f.exposable(t)
 			_, err := f.db.Conn(ctx).Exec(ctx, "UPDATE seller.stores SET region_code = NULL, postal_code = NULL, administrative_area = NULL, locality = NULL, address_line1 = NULL, address_line2 = NULL WHERE store_id = $1", s.StoreID)
 			must(t, err)
@@ -185,7 +184,7 @@ func TestExposableStoresExcludesEachFailingCondition(t *testing.T) {
 			f := setup(t)
 			_, healthy := f.exposable(t)
 			failing := setupCase(t, f)
-			if got := f.exposed(t, healthy.StoreID, failing); !slices.Equal(got, []uuid.UUID{healthy.StoreID}) {
+			if got := f.exposed(t, healthy.StoreID, failing); !slices.Equal(got, []ids.StoreID{healthy.StoreID}) {
 				t.Fatalf("exposed=%v, want only the healthy store %s (failing store %s)", got, healthy.StoreID, failing)
 			}
 		})
@@ -203,7 +202,7 @@ func TestExposableAgainAfterTheSuspensionEndsOrIsLifted(t *testing.T) {
 		t.Fatalf("suspended store exposed: %v", got)
 	}
 	f.now = ends
-	if got := f.exposed(t, s.StoreID); !slices.Equal(got, []uuid.UUID{s.StoreID}) {
+	if got := f.exposed(t, s.StoreID); !slices.Equal(got, []ids.StoreID{s.StoreID}) {
 		t.Fatalf("expired suspension still hides the store: %v", got)
 	}
 	f.now = f.now.Add(time.Hour)
@@ -213,7 +212,7 @@ func TestExposableAgainAfterTheSuspensionEndsOrIsLifted(t *testing.T) {
 	}
 	_, err := f.lift(ctx, admin)
 	must(t, err)
-	if got := f.exposed(t, s.StoreID); !slices.Equal(got, []uuid.UUID{s.StoreID}) {
+	if got := f.exposed(t, s.StoreID); !slices.Equal(got, []ids.StoreID{s.StoreID}) {
 		t.Fatalf("lifted suspension still hides the store: %v", got)
 	}
 }
@@ -236,7 +235,7 @@ func TestExposableStoresIgnoresUnknownAndDuplicateIDsAndKeepsInputOrder(t *testi
 	_, a := f.exposable(t)
 	_, b := f.exposable(t)
 	got := f.exposed(t, b.StoreID, idfixture.Store(999999), a.StoreID, b.StoreID)
-	if !slices.Equal(got, []uuid.UUID{b.StoreID, a.StoreID}) {
+	if !slices.Equal(got, []ids.StoreID{b.StoreID, a.StoreID}) {
 		t.Fatalf("exposed=%v, want [%s %s]", got, b.StoreID, a.StoreID)
 	}
 	if got := f.exposed(t, idfixture.Store(999999)); len(got) != 0 {
@@ -251,15 +250,15 @@ func TestExposableStoresValidatesTheBatch(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	for name, ids := range map[string][]uuid.UUID{
-		"zero id":  {idfixture.Store(1), uuid.Nil()},
-		"too many": make([]uuid.UUID, MaxBatchSize+1),
+	for name, idList := range map[string][]ids.StoreID{
+		"zero id":  {idfixture.Store(1), ids.StoreID{}},
+		"too many": make([]ids.StoreID, MaxBatchSize+1),
 	} {
-		if _, err := f.module.ExposableStores(ctx, ids); apperr.KindOf(err) != apperr.KindInvalidInput {
+		if _, err := f.module.ExposableStores(ctx, idList); apperr.KindOf(err) != apperr.KindInvalidInput {
 			t.Fatalf("%s: err=%v", name, err)
 		}
 	}
-	full := make([]uuid.UUID, MaxBatchSize)
+	full := make([]ids.StoreID, MaxBatchSize)
 	for i := range full {
 		full[i] = idfixture.Store(int64(i + 1))
 	}
@@ -328,7 +327,7 @@ func TestPublicListingReportsAStoreThatIsWaitingForDeletion(t *testing.T) {
 	}
 }
 
-func (f *fixture) setLogoDirectly(t *testing.T, storeID uuid.UUID) {
+func (f *fixture) setLogoDirectly(t *testing.T, storeID ids.StoreID) {
 	t.Helper()
 	ctx := context.Background()
 	_, err := f.db.Conn(ctx).Exec(ctx, "UPDATE seller.stores SET logo_key = 'logo', logo_asset_id = gen_random_uuid() WHERE store_id = $1", storeID)
@@ -338,18 +337,18 @@ func (f *fixture) setLogoDirectly(t *testing.T, storeID uuid.UUID) {
 func TestFirstExposedAtIsWrittenInTheTransactionOfEachWriteThatMakesTheStoreExposable(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	cases := map[string]func(t *testing.T, f *fixture) uuid.UUID{
-		"logo is the last write": func(t *testing.T, f *fixture) uuid.UUID {
+	cases := map[string]func(t *testing.T, f *fixture) ids.StoreID{
+		"logo is the last write": func(t *testing.T, f *fixture) ids.StoreID {
 			_, s := f.exposable(t)
 			return s.StoreID
 		},
-		"payment account is the last write": func(t *testing.T, f *fixture) uuid.UUID {
+		"payment account is the last write": func(t *testing.T, f *fixture) ids.StoreID {
 			accountID, s := f.approvedStore(t)
 			f.logoed(t, accountID, s)
 			f.setPayment(t, s.StoreID, enabledSnapshot)
 			return s.StoreID
 		},
-		"kyc approval is the last write": func(t *testing.T, f *fixture) uuid.UUID {
+		"kyc approval is the last write": func(t *testing.T, f *fixture) ids.StoreID {
 			accountID, s, sub := f.submitted(t)
 			f.logoed(t, accountID, s)
 			_, err := f.db.Conn(ctx).Exec(ctx, "INSERT INTO seller.payout_capabilities (store_id, provider, transfers_active, updated_at) VALUES ($1, 'stripe', true, $2)", s.StoreID, f.now)
@@ -360,7 +359,7 @@ func TestFirstExposedAtIsWrittenInTheTransactionOfEachWriteThatMakesTheStoreExpo
 			must(t, approve(f, sub))
 			return s.StoreID
 		},
-		"admin suspension lifted is the last write": func(t *testing.T, f *fixture) uuid.UUID {
+		"admin suspension lifted is the last write": func(t *testing.T, f *fixture) ids.StoreID {
 			_, s := f.approvedStore(t)
 			f.setPayment(t, s.StoreID, enabledSnapshot)
 			admin := f.suspend(t, s.StoreID)

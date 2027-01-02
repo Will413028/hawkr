@@ -9,7 +9,7 @@ import (
 )
 
 type OpenStores interface {
-	OpenStoreIDs(ctx context.Context, storeIDs []uuid.UUID) (map[uuid.UUID]struct{}, error)
+	OpenStoreIDs(ctx context.Context, storeIDs []ids.StoreID) (map[ids.StoreID]struct{}, error)
 }
 
 const (
@@ -24,7 +24,7 @@ type Query struct {
 
 type Hit struct {
 	ProductID uuid.UUID
-	StoreID   uuid.UUID
+	StoreID   ids.StoreID
 }
 
 type Cursor string
@@ -39,11 +39,11 @@ type Searcher interface {
 }
 
 type BlockedStores interface {
-	StoreIDsBlockingBuyer(ctx context.Context, buyerID ids.BuyerID, storeIDs []uuid.UUID) (map[uuid.UUID]struct{}, error)
+	StoreIDsBlockingBuyer(ctx context.Context, buyerID ids.BuyerID, storeIDs []ids.StoreID) (map[ids.StoreID]struct{}, error)
 }
 
 func Search(ctx context.Context, s Searcher, open OpenStores, blocks BlockedStores, buyerID ids.BuyerID, q Query) ([]Hit, error) {
-	seen := make(map[uuid.UUID]struct{})
+	seen := make(map[ids.StoreID]struct{})
 	var out []Hit
 	var after Cursor
 	for page := 1; page <= MaxPages; page++ {
@@ -82,7 +82,7 @@ func dropBlocking(ctx context.Context, blocks BlockedStores, buyerID ids.BuyerID
 	if len(hits) == 0 {
 		return nil, nil
 	}
-	ids := make([]uuid.UUID, len(hits))
+	ids := make([]ids.StoreID, len(hits))
 	for i, h := range hits {
 		ids[i] = h.StoreID
 	}
@@ -103,9 +103,9 @@ func KeepOpen(ctx context.Context, open OpenStores, found []Hit) ([]Hit, error) 
 	if len(found) == 0 {
 		return nil, nil
 	}
-	seen := make(map[uuid.UUID]struct{}, len(found))
+	seen := make(map[ids.StoreID]struct{}, len(found))
 	unique := make([]Hit, 0, len(found))
-	ids := make([]uuid.UUID, 0, len(found))
+	ids := make([]ids.StoreID, 0, len(found))
 	for _, f := range found {
 		if _, dup := seen[f.StoreID]; dup {
 			continue

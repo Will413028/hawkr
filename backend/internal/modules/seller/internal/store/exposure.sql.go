@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -25,15 +26,15 @@ type ExposableStoreIDsParams struct {
 	At       time.Time
 }
 
-func (q *Queries) ExposableStoreIDs(ctx context.Context, arg ExposableStoreIDsParams) ([]uuid.UUID, error) {
+func (q *Queries) ExposableStoreIDs(ctx context.Context, arg ExposableStoreIDsParams) ([]ids.StoreID, error) {
 	rows, err := q.db.Query(ctx, exposableStoreIDs, arg.StoreIds, arg.At)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.StoreID{}
 	for rows.Next() {
-		var store_id uuid.UUID
+		var store_id ids.StoreID
 		if err := rows.Scan(&store_id); err != nil {
 			return nil, err
 		}
@@ -61,15 +62,15 @@ type FirstExposedCandidatesParams struct {
 	BatchSize    int32
 }
 
-func (q *Queries) FirstExposedCandidates(ctx context.Context, arg FirstExposedCandidatesParams) ([]uuid.UUID, error) {
+func (q *Queries) FirstExposedCandidates(ctx context.Context, arg FirstExposedCandidatesParams) ([]ids.StoreID, error) {
 	rows, err := q.db.Query(ctx, firstExposedCandidates, arg.AfterStoreID, arg.At, arg.BatchSize)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.StoreID{}
 	for rows.Next() {
-		var store_id uuid.UUID
+		var store_id ids.StoreID
 		if err := rows.Scan(&store_id); err != nil {
 			return nil, err
 		}
@@ -147,7 +148,7 @@ WHERE f.store_id = ANY($1::uuid[])
 `
 
 type StoreRequirementFlagsRow struct {
-	StoreID         uuid.UUID
+	StoreID         ids.StoreID
 	Active          bool
 	NotClosing      bool
 	KycApproved     bool

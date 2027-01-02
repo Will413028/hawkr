@@ -7,12 +7,13 @@ package store
 import (
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
 type ShippingShippingProfile struct {
 	ProfileID    uuid.UUID
-	StoreID      uuid.UUID
+	StoreID      ids.StoreID
 	Position     int32
 	Name         string
 	IsDefault    bool
@@ -51,7 +52,7 @@ type ShippingShippingZoneMember struct {
 
 type ShippingStoreShippingOption struct {
 	OptionID  uuid.UUID
-	StoreID   uuid.UUID
+	StoreID   ids.StoreID
 	Position  int32
 	Name      string
 	Version   int64

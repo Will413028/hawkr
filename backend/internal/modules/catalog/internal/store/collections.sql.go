@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -270,7 +271,7 @@ type ListPublicCollectionProductsParams struct {
 
 type ListPublicCollectionProductsRow struct {
 	ID                uuid.UUID
-	StoreID           uuid.UUID
+	StoreID           ids.StoreID
 	CategoryID        uuid.UUID
 	Title             string
 	Status            string

@@ -9,6 +9,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
@@ -16,7 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-func (f *fixture) raceOnStore(t *testing.T, storeID uuid.UUID, first, second func() error) (firstErr, secondErr error) {
+func (f *fixture) raceOnStore(t *testing.T, storeID ids.StoreID, first, second func() error) (firstErr, secondErr error) {
 	t.Helper()
 	ctx := context.Background()
 	holder, err := f.db.Pool().Begin(ctx)
@@ -179,7 +180,7 @@ func TestRepostAssessmentAndSourceRevokeConcurrently(t *testing.T) {
 	}
 }
 
-func (f *fixture) overlapOnStore(t *testing.T, storeID uuid.UUID, first, second func() error) (firstErr, secondErr error) {
+func (f *fixture) overlapOnStore(t *testing.T, storeID ids.StoreID, first, second func() error) (firstErr, secondErr error) {
 	t.Helper()
 	return f.overlapOn(t, "SELECT 1 FROM seller.stores WHERE store_id=$1 FOR UPDATE", storeID, first, second)
 }

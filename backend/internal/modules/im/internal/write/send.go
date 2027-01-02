@@ -57,7 +57,7 @@ func (s *Service) Send(ctx context.Context, in model.SendInput) (model.Message, 
 		q := s.q(ctx)
 		sender := in.Sender.Kind
 		if err := q.LockSendRequest(ctx, store.LockSendRequestParams{
-			BuyerID: t.buyerID.UUID(), StoreID: t.store.StoreID, SenderKind: string(sender), RequestID: in.RequestID,
+			BuyerID: t.buyerID.UUID(), StoreID: t.store.StoreID.UUID(), SenderKind: string(sender), RequestID: in.RequestID,
 		}); err != nil {
 			return err
 		}
@@ -169,7 +169,7 @@ func partyID(k model.PartyKind, t target) uuid.UUID {
 	if k == model.PartyBuyer {
 		return t.buyerID.UUID()
 	}
-	return t.store.StoreID
+	return t.store.StoreID.UUID()
 }
 
 func (s *Service) checkInput(l uitext.Locale, in *model.SendInput) (string, error) {
@@ -208,7 +208,7 @@ func unavailable(l uitext.Locale, cause error) error {
 
 func (s *Service) resolve(ctx context.Context, l uitext.Locale, in model.SendInput) (target, ids.AccountID, error) {
 	var buyerID ids.BuyerID
-	var storeID uuid.UUID
+	var storeID ids.StoreID
 	existing := in.ConversationID != (uuid.UUID{})
 	if existing {
 		c, err := s.q(ctx).GetConversation(ctx, in.ConversationID)
@@ -227,7 +227,7 @@ func (s *Service) resolve(ctx context.Context, l uitext.Locale, in model.SendInp
 			return target{}, ids.AccountID{}, apperr.ForUser(apperr.KindInvalidInput, text.ImCounterpartRequired(l)).On("CounterpartID")
 		}
 		if in.Sender.Kind == model.PartyBuyer {
-			buyerID, storeID = in.Sender.BuyerID, in.CounterpartID
+			buyerID, storeID = in.Sender.BuyerID, ids.From[ids.StoreID](in.CounterpartID)
 		} else {
 			buyerID, storeID = ids.From[ids.BuyerID](in.CounterpartID), in.Sender.Store.StoreID
 		}
@@ -310,7 +310,7 @@ func (s *Service) guard(ctx context.Context, l uitext.Locale, sender model.Party
 
 	if authErr := seller.Authorize(uitext.LocaleFrom(ctx), t.store, seller.CapChatSend); authErr != nil {
 		if apperr.KindOf(authErr) == apperr.KindNotFound {
-			inactive, queryErr := s.inactive(ctx, model.PartyStore, t.store.StoreID)
+			inactive, queryErr := s.inactive(ctx, model.PartyStore, t.store.StoreID.UUID())
 			if queryErr != nil {
 				return unavailable(l, queryErr)
 			}

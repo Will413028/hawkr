@@ -7,7 +7,6 @@ import (
 	"slices"
 	"testing"
 	"time"
-	"uuid"
 
 	"connectrpc.com/connect"
 
@@ -23,8 +22,8 @@ import (
 
 type noFollowers struct{}
 
-func (noFollowers) SubscriberCounts(context.Context, []uuid.UUID) (map[uuid.UUID]int64, error) {
-	return map[uuid.UUID]int64{}, nil
+func (noFollowers) SubscriberCounts(context.Context, []ids.StoreID) (map[ids.StoreID]int64, error) {
+	return map[ids.StoreID]int64{}, nil
 }
 
 func testStats(ratings httpseller.Ratings) *httpseller.StatsSource {
@@ -36,18 +35,18 @@ func testStats(ratings httpseller.Ratings) *httpseller.StatsSource {
 }
 
 type countedRatings struct {
-	stats map[uuid.UUID]httpseller.RatingStats
+	stats map[ids.StoreID]httpseller.RatingStats
 	err   error
-	calls [][]uuid.UUID
+	calls [][]ids.StoreID
 }
 
-func (f *countedRatings) StoreRatingStats(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]httpseller.RatingStats, error) {
-	f.calls = append(f.calls, slices.Clone(ids))
+func (f *countedRatings) StoreRatingStats(_ context.Context, storeIDs []ids.StoreID) (map[ids.StoreID]httpseller.RatingStats, error) {
+	f.calls = append(f.calls, slices.Clone(storeIDs))
 	if f.err != nil {
 		return nil, f.err
 	}
-	out := map[uuid.UUID]httpseller.RatingStats{}
-	for _, id := range ids {
+	out := map[ids.StoreID]httpseller.RatingStats{}
+	for _, id := range storeIDs {
 		if s, ok := f.stats[id]; ok {
 			out[id] = s
 		}
@@ -78,7 +77,7 @@ func followsFixture(t *testing.T, ratings *countedRatings) (*App, context.Contex
 }
 
 func TestFollowCardsCarryTownAndRatingsFromOneRead(t *testing.T) {
-	ratings := &countedRatings{stats: map[uuid.UUID]httpseller.RatingStats{idfixture.Store(1): {Count: 8, Average: 4.25}}}
+	ratings := &countedRatings{stats: map[ids.StoreID]httpseller.RatingStats{idfixture.Store(1): {Count: 8, Average: 4.25}}}
 	h, ctx := followsFixture(t, ratings)
 	resp, err := h.ListFollows(declared(ctx, "ListFollows"), connect.NewRequest(&pb.ListFollowsRequest{}))
 	if err != nil {

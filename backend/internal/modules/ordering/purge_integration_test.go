@@ -575,7 +575,7 @@ func (f *purgeFixture) hold(t *testing.T, subject preservation.Subject) (release
 	}
 }
 
-func (f *purgeFixture) storeAccount(t *testing.T, storeID uuid.UUID) ids.AccountID {
+func (f *purgeFixture) storeAccount(t *testing.T, storeID ids.StoreID) ids.AccountID {
 	t.Helper()
 	st, err := f.sellers.Store(context.Background(), storeID)
 	if err != nil {
@@ -600,7 +600,7 @@ func TestPurgeKeepsAnOrderWhileEitherPartyIsHeld(t *testing.T) {
 
 	for name, subject := range map[string]func(o fulfillmentOrder) preservation.Subject{
 		"store": func(o fulfillmentOrder) preservation.Subject {
-			return preservation.Subject{Kind: preservation.SubjectStore, ID: o.StoreID}
+			return preservation.Subject{Kind: preservation.SubjectStore, ID: o.StoreID.UUID()}
 		},
 		"store owner account": func(o fulfillmentOrder) preservation.Subject {
 			return preservation.Account(f.storeAccount(t, o.StoreID))

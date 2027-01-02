@@ -44,25 +44,25 @@ func withMatchStubs(d ports) ports {
 		d.ContentMatch = noMatches{}
 	}
 	if d.StoreIDsByAccount == nil {
-		d.StoreIDsByAccount = func(context.Context, ids.AccountID) ([]uuid.UUID, error) { return nil, nil }
+		d.StoreIDsByAccount = func(context.Context, ids.AccountID) ([]ids.StoreID, error) { return nil, nil }
 	}
 	if d.ShippingProfileInStore == nil {
-		d.ShippingProfileInStore = func(context.Context, uuid.UUID, uuid.UUID) (bool, error) { return true, nil }
+		d.ShippingProfileInStore = func(context.Context, ids.StoreID, uuid.UUID) (bool, error) { return true, nil }
 	}
 	if d.StoreCurrency == nil {
-		d.StoreCurrency = func(context.Context, uuid.UUID) (string, error) { return "TWD", nil }
+		d.StoreCurrency = func(context.Context, ids.StoreID) (string, error) { return "TWD", nil }
 	}
 	if d.RequireStoreNotRetired == nil {
-		d.RequireStoreNotRetired = func(context.Context, uuid.UUID) error { return nil }
+		d.RequireStoreNotRetired = func(context.Context, ids.StoreID) error { return nil }
 	}
 	if d.StoreAccount == nil {
-		d.StoreAccount = func(context.Context, uuid.UUID) (ids.AccountID, error) { return ids.AccountID{}, nil }
+		d.StoreAccount = func(context.Context, ids.StoreID) (ids.AccountID, error) { return ids.AccountID{}, nil }
 	}
 	return d
 }
 
 func unitParties() retention.PartyAccounts {
-	none := func(context.Context, []uuid.UUID) (map[uuid.UUID]ids.AccountID, error) { return nil, nil }
+	none := func(context.Context, []ids.StoreID) (map[ids.StoreID]ids.AccountID, error) { return nil, nil }
 	buyers := func(context.Context, []ids.BuyerID) (map[ids.BuyerID]ids.AccountID, error) { return nil, nil }
 	return retention.PartyAccounts{Buyers: buyers, Stores: none}
 }

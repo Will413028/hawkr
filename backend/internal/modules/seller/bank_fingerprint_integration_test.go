@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -34,7 +33,7 @@ func (f *fixture) approvedWithFingerprints(t *testing.T, fingerprints ...string)
 	return accountID, s
 }
 
-func (f *fixture) fingerprintRows(t *testing.T, storeID uuid.UUID) int64 {
+func (f *fixture) fingerprintRows(t *testing.T, storeID ids.StoreID) int64 {
 	t.Helper()
 	return sellerfixture.FingerprintRows(t, f.db, storeID)
 }

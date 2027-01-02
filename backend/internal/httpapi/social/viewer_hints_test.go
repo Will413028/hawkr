@@ -11,6 +11,7 @@ import (
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -90,7 +91,7 @@ func TestForumViewerHintsFollowForumReadability(t *testing.T) {
 	t.Run("被店家封鎖的買家", func(t *testing.T) {
 		r := &fakeReads{}
 		r.forumClosed = true
-		h := newPublic(t, r, fakeBuyers{id: idfixture.Buyer(7).UUID()}, &fakeStores{blocking: map[uuid.UUID]bool{idfixture.Store(5): true}})
+		h := newPublic(t, r, fakeBuyers{id: idfixture.Buyer(7).UUID()}, &fakeStores{blocking: map[ids.StoreID]bool{idfixture.Store(5): true}})
 		resp, err := h.ListForumEntries(accessCtx("ListForumEntries", asBuyer(t.Context())), connect.NewRequest(&pb.ListForumEntriesRequest{StoreId: idfixture.Store(5).String()}))
 		if err != nil || resp.Msg.GetViewerCanComment() {
 			t.Errorf("err=%v can=%v", err, resp.Msg.GetViewerCanComment())

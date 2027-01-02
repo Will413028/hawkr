@@ -9,7 +9,7 @@ import (
 	"context"
 	"time"
 
-	"uuid"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 const consumeUsage = `-- name: ConsumeUsage :one
@@ -25,7 +25,7 @@ RETURNING used, period_start
 `
 
 type ConsumeUsageParams struct {
-	StoreID     uuid.UUID
+	StoreID     ids.StoreID
 	PeriodStart time.Time
 	Now         time.Time
 	QuotaLimit  int32
@@ -53,7 +53,7 @@ SELECT used FROM imageai.usage WHERE store_id = $1 AND period_start = $2
 `
 
 type GetUsageParams struct {
-	StoreID     uuid.UUID
+	StoreID     ids.StoreID
 	PeriodStart time.Time
 }
 
@@ -71,7 +71,7 @@ WHERE store_id = $2 AND period_start = $3 AND used > 0
 
 type RefundUsageParams struct {
 	Now         time.Time
-	StoreID     uuid.UUID
+	StoreID     ids.StoreID
 	PeriodStart time.Time
 }
 

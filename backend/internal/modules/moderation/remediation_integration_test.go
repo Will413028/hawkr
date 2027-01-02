@@ -28,7 +28,7 @@ import (
 
 const oneDay = 24 * time.Hour
 
-func (f *fixture) riskMeasure(t *testing.T, storeID uuid.UUID, ends *time.Time) Measure {
+func (f *fixture) riskMeasure(t *testing.T, storeID ids.StoreID, ends *time.Time) Measure {
 	t.Helper()
 	review := f.now.Add(7 * oneDay)
 	r, err := f.module.CreateMeasure(context.Background(), CreateMeasureInput{Action: "test",

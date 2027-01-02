@@ -18,11 +18,12 @@ import (
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	modshipping "github.com/Will413028/hawkr/backend/internal/modules/shipping"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type idCall struct {
-	storeID uuid.UUID
+	storeID ids.StoreID
 	id      uuid.UUID
 	version int64
 }
@@ -41,7 +42,7 @@ type fakeShippingProfileModule struct {
 	optDel   idCall
 }
 
-func (f *fakeShippingProfileModule) ShippingOptions(context.Context, uuid.UUID) ([]modshipping.ShippingOption, error) {
+func (f *fakeShippingProfileModule) ShippingOptions(context.Context, ids.StoreID) ([]modshipping.ShippingOption, error) {
 	return f.options, nil
 }
 
@@ -55,16 +56,16 @@ func (f *fakeShippingProfileModule) UpdateShippingOption(_ context.Context, in m
 	return modshipping.ShippingOption{ID: in.OptionID, StoreID: in.StoreID, Name: in.Name, Version: in.ExpectedVersion + 1, ZoneCount: 2}, nil
 }
 
-func (f *fakeShippingProfileModule) DeleteShippingOption(_ context.Context, storeID uuid.UUID, id uuid.UUID, version int64) error {
+func (f *fakeShippingProfileModule) DeleteShippingOption(_ context.Context, storeID ids.StoreID, id uuid.UUID, version int64) error {
 	f.optDel = idCall{storeID, id, version}
 	return nil
 }
 
-func (f *fakeShippingProfileModule) ShippingProfiles(context.Context, uuid.UUID) ([]modshipping.ShippingProfile, error) {
+func (f *fakeShippingProfileModule) ShippingProfiles(context.Context, ids.StoreID) ([]modshipping.ShippingProfile, error) {
 	return f.profiles, nil
 }
 
-func (f *fakeShippingProfileModule) ShippingProfile(_ context.Context, _ uuid.UUID, id uuid.UUID) (modshipping.ShippingProfile, error) {
+func (f *fakeShippingProfileModule) ShippingProfile(_ context.Context, _ ids.StoreID, id uuid.UUID) (modshipping.ShippingProfile, error) {
 	for _, p := range f.profiles {
 		if p.ID == id {
 			return p, nil
@@ -73,7 +74,7 @@ func (f *fakeShippingProfileModule) ShippingProfile(_ context.Context, _ uuid.UU
 	return modshipping.ShippingProfile{}, apperr.DeveloperOnly(apperr.KindNotFound, "missing")
 }
 
-func (f *fakeShippingProfileModule) ShippingProfileUsage(context.Context, uuid.UUID) (map[uuid.UUID]int64, error) {
+func (f *fakeShippingProfileModule) ShippingProfileUsage(context.Context, ids.StoreID) (map[uuid.UUID]int64, error) {
 	return f.usage, nil
 }
 
@@ -89,7 +90,7 @@ func (f *fakeShippingProfileModule) UpdateShippingProfile(_ context.Context, in 
 	return modshipping.ShippingProfile{Profile: modshipping.Profile{ID: oid(9), StoreID: in.StoreID, Name: in.Name, IsDefault: in.IsDefault, HandlingDays: in.HandlingDays, Version: in.ExpectedVersion + 1, Zones: in.Zones}, CreatedAt: at, UpdatedAt: at}, nil
 }
 
-func (f *fakeShippingProfileModule) DeleteShippingProfile(_ context.Context, storeID uuid.UUID, id uuid.UUID, version int64) error {
+func (f *fakeShippingProfileModule) DeleteShippingProfile(_ context.Context, storeID ids.StoreID, id uuid.UUID, version int64) error {
 	f.deleted = idCall{storeID, id, version}
 	return nil
 }

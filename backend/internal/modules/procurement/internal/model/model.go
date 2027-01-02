@@ -4,6 +4,8 @@ import (
 	"time"
 
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type SlotKey string
@@ -20,7 +22,7 @@ type UnverifiableFact struct {
 
 type Candidate struct {
 	ID                uuid.UUID
-	StoreID           uuid.UUID
+	StoreID           ids.StoreID
 	Rank              int
 	MatchedFacts      []MatchedFact
 	UnverifiableFacts []UnverifiableFact

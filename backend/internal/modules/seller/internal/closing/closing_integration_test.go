@@ -46,9 +46,9 @@ func (q *queue) Enqueue(ctx context.Context, args river.JobArgs, _ *river.Insert
 	return nil
 }
 
-type payments struct{ closed []uuid.UUID }
+type payments struct{ closed []ids.StoreID }
 
-func (p *payments) StoreClosed(ctx context.Context, storeID uuid.UUID, _ time.Time) error {
+func (p *payments) StoreClosed(ctx context.Context, storeID ids.StoreID, _ time.Time) error {
 	if _, ok := db.TxFrom(ctx); !ok {
 		return errors.New("store closed outside transaction")
 	}
@@ -56,7 +56,7 @@ func (p *payments) StoreClosed(ctx context.Context, storeID uuid.UUID, _ time.Ti
 	return nil
 }
 
-func (p *payments) StoreReopened(context.Context, uuid.UUID) error {
+func (p *payments) StoreReopened(context.Context, ids.StoreID) error {
 	return errors.New("unexpected reopening")
 }
 
@@ -66,7 +66,7 @@ func TestCloseKeepsTheImagesAndTheirAssets(t *testing.T) {
 	d := pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "seller", Dir: os.DirFS("../../db/migrations")}, migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()}))
 	var accountID = idfixture.Account(900)
 	logoAsset, coverAsset := uuid.NewV7(), uuid.NewV7()
-	var storeID uuid.UUID
+	var storeID ids.StoreID
 	if err := d.Conn(ctx).QueryRow(ctx, `INSERT INTO seller.stores (store_id, store_code, account_id, store_name, currency, logo_key, logo_asset_id, cover_key, cover_asset_id, created_at, updated_at)
 		VALUES (uuidv7(), 2600000001, $1, '小店', 'TWD', 'logo', $2, 'cover', $3, now(), now()) RETURNING store_id`, accountID, logoAsset, coverAsset).Scan(&storeID); err != nil {
 		t.Fatal(err)

@@ -21,6 +21,7 @@ import (
 	modcatalog "github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/discovery"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
@@ -77,20 +78,20 @@ func (emptyCatalogProducts) CollectionFirstPage(context.Context, uuid.UUID, int3
 
 type cappedCards struct {
 	mu    sync.Mutex
-	calls [][]uuid.UUID
+	calls [][]ids.StoreID
 }
 
-func (f *cappedCards) StoreCards(_ context.Context, ids []uuid.UUID) ([]seller.StoreCard, error) {
+func (f *cappedCards) StoreCards(_ context.Context, storeIDs []ids.StoreID) ([]seller.StoreCard, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if len(ids) > 100 {
-		return nil, fmt.Errorf("too many store IDs: %d", len(ids))
+	if len(storeIDs) > 100 {
+		return nil, fmt.Errorf("too many store IDs: %d", len(storeIDs))
 	}
-	f.calls = append(f.calls, append([]uuid.UUID(nil), ids...))
+	f.calls = append(f.calls, append([]ids.StoreID(nil), storeIDs...))
 	name := "測試店"
-	out := make([]seller.StoreCard, len(ids))
-	for i, id := range ids {
-		out[i] = seller.StoreCard{StoreID: id, StoreCode: idfixture.Number(id), Name: &name, Status: seller.CardOpen}
+	out := make([]seller.StoreCard, len(storeIDs))
+	for i, id := range storeIDs {
+		out[i] = seller.StoreCard{StoreID: id, StoreCode: idfixture.Number(id.UUID()), Name: &name, Status: seller.CardOpen}
 	}
 	return out, nil
 }
@@ -105,36 +106,36 @@ type fakeCards struct {
 	calls int
 }
 
-func (f *fakeCards) StoreCards(context.Context, []uuid.UUID) ([]seller.StoreCard, error) {
+func (f *fakeCards) StoreCards(context.Context, []ids.StoreID) ([]seller.StoreCard, error) {
 	f.calls++
 	return f.cards, nil
 }
 
 type fakeFollowers struct {
-	counts map[uuid.UUID]int64
+	counts map[ids.StoreID]int64
 	err    error
 }
 
-func (f fakeFollowers) SubscriberCounts(context.Context, []uuid.UUID) (map[uuid.UUID]int64, error) {
+func (f fakeFollowers) SubscriberCounts(context.Context, []ids.StoreID) (map[ids.StoreID]int64, error) {
 	return f.counts, f.err
 }
 
 type fakeRatings struct {
 	mu    sync.Mutex
-	stats map[uuid.UUID]httpseller.RatingStats
+	stats map[ids.StoreID]httpseller.RatingStats
 	err   error
-	calls [][]uuid.UUID
+	calls [][]ids.StoreID
 }
 
-func (f *fakeRatings) StoreRatingStats(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]httpseller.RatingStats, error) {
+func (f *fakeRatings) StoreRatingStats(_ context.Context, storeIDs []ids.StoreID) (map[ids.StoreID]httpseller.RatingStats, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.calls = append(f.calls, ids)
+	f.calls = append(f.calls, storeIDs)
 	if f.err != nil {
 		return nil, f.err
 	}
-	out := map[uuid.UUID]httpseller.RatingStats{}
-	for _, id := range ids {
+	out := map[ids.StoreID]httpseller.RatingStats{}
+	for _, id := range storeIDs {
 		if s, ok := f.stats[id]; ok {
 			out[id] = s
 		}
@@ -156,7 +157,7 @@ func rankedFixture() (*fakeRanking, *fakeCards) {
 
 func newHandler(t *testing.T, r Ranking, c Cards, f FollowerCounts) *Public {
 	t.Helper()
-	return newHandlerWithRatings(t, r, c, f, &fakeRatings{stats: map[uuid.UUID]httpseller.RatingStats{idfixture.Store(5): {Count: 12, Average: 4.5}}})
+	return newHandlerWithRatings(t, r, c, f, &fakeRatings{stats: map[ids.StoreID]httpseller.RatingStats{idfixture.Store(5): {Count: 12, Average: 4.5}}})
 }
 
 func newHandlerWithRatings(t *testing.T, r Ranking, c Cards, f FollowerCounts, ratings httpseller.Ratings) *Public {
@@ -186,7 +187,7 @@ func suggest(h *Public, max int32) (*pb.SuggestRecommendedSellersResponse, error
 
 func TestMaxResultsDefaultsToTenAndIsBounded(t *testing.T) {
 	ranking, cards := rankedFixture()
-	h := newHandler(t, ranking, cards, fakeFollowers{counts: map[uuid.UUID]int64{}})
+	h := newHandler(t, ranking, cards, fakeFollowers{counts: map[ids.StoreID]int64{}})
 	for _, c := range []struct{ asked, want int32 }{{0, 10}, {1, 1}, {7, 7}, {50, 50}, {51, 50}, {1000, 50}} {
 		if _, err := suggest(h, c.asked); err != nil {
 			t.Fatal(err)
@@ -208,8 +209,8 @@ func TestMaxResultsDefaultsToTenAndIsBounded(t *testing.T) {
 
 func TestCardsCarryTownAndRatingsFromOneBatchRead(t *testing.T) {
 	ranking, cards := rankedFixture()
-	ratings := &fakeRatings{stats: map[uuid.UUID]httpseller.RatingStats{idfixture.Store(5): {Count: 12, Average: 4.5}}}
-	h := newHandlerWithRatings(t, ranking, cards, fakeFollowers{counts: map[uuid.UUID]int64{idfixture.Store(5): 40, idfixture.Store(3): 0}}, ratings)
+	ratings := &fakeRatings{stats: map[ids.StoreID]httpseller.RatingStats{idfixture.Store(5): {Count: 12, Average: 4.5}}}
+	h := newHandlerWithRatings(t, ranking, cards, fakeFollowers{counts: map[ids.StoreID]int64{idfixture.Store(5): 40, idfixture.Store(3): 0}}, ratings)
 	got, err := suggest(h, 0)
 	if err != nil {
 		t.Fatal(err)
@@ -295,7 +296,7 @@ func TestAFailedRatingReadLeavesTheCardsWithoutRatings(t *testing.T) {
 
 func TestAnOverflowingReviewCountIsUnset(t *testing.T) {
 	ranking, cards := rankedFixture()
-	ratings := &fakeRatings{stats: map[uuid.UUID]httpseller.RatingStats{idfixture.Store(5): {Count: 1 << 40, Average: 4.5}}}
+	ratings := &fakeRatings{stats: map[ids.StoreID]httpseller.RatingStats{idfixture.Store(5): {Count: 1 << 40, Average: 4.5}}}
 	h := newHandlerWithRatings(t, ranking, cards, fakeFollowers{}, ratings)
 	got, err := suggest(h, 0)
 	if err != nil || got.GetSellers()[0].GetStore().ReviewCount != nil {
@@ -435,8 +436,8 @@ func homeProductSummaries(start, count int) []modcatalog.ProductSummary {
 
 func homeHandler(t *testing.T, module *fakeCatalogModule, blocks []discovery.HomeBlock, cardSource ...*cappedCards) (*Public, *fakeHome, *cappedCards) {
 	t.Helper()
-	followers := fakeFollowers{counts: map[uuid.UUID]int64{}}
-	ratings := &fakeRatings{stats: map[uuid.UUID]httpseller.RatingStats{}}
+	followers := fakeFollowers{counts: map[ids.StoreID]int64{}}
+	ratings := &fakeRatings{stats: map[ids.StoreID]httpseller.RatingStats{}}
 	images, err := rpc.NewImages("https://media.example.test")
 	if err != nil {
 		t.Fatal(err)

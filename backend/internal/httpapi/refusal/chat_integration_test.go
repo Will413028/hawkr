@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/encoding/protojson"
@@ -16,6 +15,7 @@ import (
 
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/chat/v1"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 const chatApp = "chat.v1.ChatAppService"
@@ -52,7 +52,7 @@ func (w *world) talk(t *testing.T, buyer, seller actor) chatting {
 	return out
 }
 
-func (w *world) conversationsOf(storeIDs ...uuid.UUID) func(t *testing.T) string {
+func (w *world) conversationsOf(storeIDs ...ids.StoreID) func(t *testing.T) string {
 	var selections []selection
 	for _, storeID := range storeIDs {
 		selections = append(selections,

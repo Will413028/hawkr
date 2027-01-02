@@ -37,7 +37,7 @@ const inquiryAction = "/test/Inquiry"
 
 type storeSubjectCase struct {
 	Case
-	storeID uuid.UUID
+	storeID ids.StoreID
 	account ids.AccountID
 }
 
@@ -48,7 +48,7 @@ func (f *fixture) caseNow(t *testing.T, id uuid.UUID) Case {
 	return d.Case
 }
 
-func (f *fixture) storeSubject(t *testing.T) (storeID uuid.UUID, accountID ids.AccountID) {
+func (f *fixture) storeSubject(t *testing.T) (storeID ids.StoreID, accountID ids.AccountID) {
 	t.Helper()
 	storeID, accountID = f.exposableStore(t)
 	f.everExposed(t, storeID)
@@ -674,7 +674,7 @@ func TestCaseInquirySchemaConstraints(t *testing.T) {
 	must(t, err)
 
 	creator := idfixture.Admin(1).String()
-	insert := func(caseID uuid.UUID, storeID uuid.UUID, admin, due string, extraColumns, extraValues string) string {
+	insert := func(caseID uuid.UUID, storeID ids.StoreID, admin, due string, extraColumns, extraValues string) string {
 		return fmt.Sprintf("INSERT INTO moderation.case_inquiries (id, case_id, store_id, kind, message, created_at, created_by_admin_id, due_at%s) VALUES (uuidv7(), '%s', '%s', 'RECORDS', 'x', now(), '%s', %s%s)",
 			extraColumns, caseID, storeID, admin, due, extraValues)
 	}

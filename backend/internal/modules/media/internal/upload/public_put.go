@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type PublicPutResult struct {
@@ -88,7 +89,7 @@ func (s *Service) stagePublic(ctx context.Context, uploader model.Uploader, data
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
 		if err := q.InsertUpload(ctx, store.InsertUploadParams{
-			ID: uploadID, TokenHash: hashToken(token), UploaderAccountID: uploaderAccount(uploader), UploaderAdminID: uploaderAdmin(uploader), DelegatedStoreID: delegatedStore(uploader),
+			ID: uploadID, TokenHash: hashToken(token), UploaderAccountID: uploaderAccount(uploader), UploaderAdminID: uploaderAdmin(uploader), DelegatedStoreID: ids.UUIDPtr(delegatedStore(uploader)),
 			Visibility: string(model.VisibilityPublic), DeclaredSize: size, DeclaredContentType: contentType, DeclaredMd5: &declaredMD5,
 			TmpKey: &tmpKey, ExpiresAt: expiresAt, Now: now,
 		}); err != nil {

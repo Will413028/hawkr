@@ -229,7 +229,7 @@ WHERE buyer_id = $1
 `
 
 type ListShippingSelectionsRow struct {
-	StoreID  uuid.UUID
+	StoreID  ids.StoreID
 	OptionID *uuid.UUID
 }
 
@@ -357,7 +357,7 @@ ON CONFLICT (buyer_id, store_id) DO UPDATE SET option_id = EXCLUDED.option_id, u
 
 type UpsertShippingSelectionParams struct {
 	BuyerID  ids.BuyerID
-	StoreID  uuid.UUID
+	StoreID  ids.StoreID
 	OptionID *uuid.UUID
 	Now      time.Time
 }

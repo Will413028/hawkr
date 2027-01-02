@@ -63,8 +63,8 @@ func (v views) lineImages(ctx context.Context, orders []modordering.Order) (map[
 	return out, nil
 }
 
-func (v views) storeCards(ctx context.Context, orders []modordering.Order) (map[uuid.UUID]*commonpb.StoreCard, error) {
-	var ids []uuid.UUID
+func (v views) storeCards(ctx context.Context, orders []modordering.Order) (map[ids.StoreID]*commonpb.StoreCard, error) {
+	var ids []ids.StoreID
 	for _, o := range orders {
 		if !slices.Contains(ids, o.StoreID) {
 			ids = append(ids, o.StoreID)

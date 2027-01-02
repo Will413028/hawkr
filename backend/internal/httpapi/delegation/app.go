@@ -11,11 +11,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/delegation/v1/delegationv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type ActivityModule interface {
-	StoreDelegationSessions(ctx context.Context, storeID uuid.UUID, p moddelegation.DelegationPaging) (moddelegation.SellerSessionPage, error)
-	StoreDelegationActions(ctx context.Context, storeID uuid.UUID, sessionID uuid.UUID, p moddelegation.DelegationPaging) (moddelegation.SellerActionPage, error)
+	StoreDelegationSessions(ctx context.Context, storeID ids.StoreID, p moddelegation.DelegationPaging) (moddelegation.SellerSessionPage, error)
+	StoreDelegationActions(ctx context.Context, storeID ids.StoreID, sessionID uuid.UUID, p moddelegation.DelegationPaging) (moddelegation.SellerActionPage, error)
 }
 
 type App struct {
@@ -27,10 +28,10 @@ var _ delegationv1connect.DelegationAppServiceHandler = (*App)(nil)
 
 func NewApp(m ActivityModule, caller rpc.Caller) *App { return &App{m: m, caller: caller} }
 
-func (h *App) ownStore(ctx context.Context) (uuid.UUID, error) {
+func (h *App) ownStore(ctx context.Context) (ids.StoreID, error) {
 	st, err := h.caller.Store(ctx)
 	if err != nil {
-		return uuid.Nil(), err
+		return ids.StoreID{}, err
 	}
 	return st.StoreID, nil
 }

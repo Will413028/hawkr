@@ -30,7 +30,7 @@ type ClaimEvidenceSnapshotsOfAuthorParams struct {
 type ClaimEvidenceSnapshotsOfAuthorRow struct {
 	ID            uuid.UUID
 	Content       []byte
-	StoreID       uuid.UUID
+	StoreID       ids.StoreID
 	AuthorBuyerID uuid.UUID
 	ReviewBuyerID uuid.UUID
 }
@@ -78,7 +78,7 @@ type ClaimOldEvidenceSnapshotsParams struct {
 type ClaimOldEvidenceSnapshotsRow struct {
 	ID            uuid.UUID
 	Content       []byte
-	StoreID       uuid.UUID
+	StoreID       ids.StoreID
 	AuthorBuyerID uuid.UUID
 	ReviewBuyerID uuid.UUID
 }
@@ -134,7 +134,7 @@ type InsertEvidenceSnapshotParams struct {
 	CaptureID     uuid.UUID
 	ContentKind   string
 	ContentID     uuid.UUID
-	StoreID       uuid.UUID
+	StoreID       ids.StoreID
 	AuthorKind    string
 	AuthorID      uuid.UUID
 	CapturedAt    time.Time
@@ -228,7 +228,7 @@ type ListEvidenceSnapshotsByIDsRow struct {
 	CaptureID   uuid.UUID
 	ContentKind string
 	ContentID   uuid.UUID
-	StoreID     uuid.UUID
+	StoreID     ids.StoreID
 	AuthorKind  string
 	AuthorID    uuid.UUID
 	CapturedAt  time.Time
@@ -284,7 +284,7 @@ type LockEvidenceSnapshotByHashRow struct {
 	CaptureID   uuid.UUID
 	ContentKind string
 	ContentID   uuid.UUID
-	StoreID     uuid.UUID
+	StoreID     ids.StoreID
 	AuthorKind  string
 	AuthorID    uuid.UUID
 	CapturedAt  time.Time
@@ -347,7 +347,7 @@ SELECT id, buyer_id, store_id, product_id, reply_content, replied_at FROM review
 type ReplyForEvidenceRow struct {
 	ID           uuid.UUID
 	BuyerID      ids.BuyerID
-	StoreID      uuid.UUID
+	StoreID      ids.StoreID
 	ProductID    uuid.UUID
 	ReplyContent *string
 	RepliedAt    *time.Time
@@ -376,7 +376,7 @@ FROM review.reviews r LEFT JOIN review.review_images ri ON ri.review_id = r.id W
 type ReviewForEvidenceRow struct {
 	ID           uuid.UUID
 	BuyerID      ids.BuyerID
-	StoreID      uuid.UUID
+	StoreID      ids.StoreID
 	ProductID    uuid.UUID
 	Rating       int16
 	Content      *string

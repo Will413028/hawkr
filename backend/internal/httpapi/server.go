@@ -10,7 +10,6 @@ import (
 	"slices"
 	"strings"
 	"time"
-	"uuid"
 
 	"connectrpc.com/connect"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
@@ -116,6 +115,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
 )
 
@@ -842,12 +842,12 @@ func spanName(_ string, r *http.Request) string {
 
 type sellerStoreNames struct{ m *seller.Module }
 
-func (s sellerStoreNames) StoreNames(ctx context.Context, storeIDs []uuid.UUID) (map[uuid.UUID]string, error) {
+func (s sellerStoreNames) StoreNames(ctx context.Context, storeIDs []ids.StoreID) (map[ids.StoreID]string, error) {
 	cards, err := s.m.StoreCards(ctx, storeIDs)
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[uuid.UUID]string, len(cards))
+	out := make(map[ids.StoreID]string, len(cards))
 	for _, c := range cards {
 		if c.Name != nil {
 			out[c.StoreID] = *c.Name

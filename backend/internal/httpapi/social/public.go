@@ -29,7 +29,7 @@ const DefaultTrending = 10
 type Reads interface {
 	PublicPost(ctx context.Context, c social.Caller, id uuid.UUID) (social.Post, error)
 	ListFeed(ctx context.Context, c social.Caller, after *social.PostCursor, size int32) (social.PostPage, error)
-	ListStorePosts(ctx context.Context, c social.Caller, storeID uuid.UUID, after *social.PostCursor, size int32) (social.PostPage, error)
+	ListStorePosts(ctx context.Context, c social.Caller, storeID ids.StoreID, after *social.PostCursor, size int32) (social.PostPage, error)
 	ListComments(ctx context.Context, c social.Caller, postID uuid.UUID, after *social.CommentCursor, size int32) (social.CommentPage, error)
 	ListReplies(ctx context.Context, c social.Caller, postID, parentID uuid.UUID, after *social.CommentCursor, size int32) (social.CommentPage, error)
 	TopPosts(ctx context.Context, c social.Caller, n int32) ([]social.Post, error)
@@ -37,9 +37,9 @@ type Reads interface {
 	ListHashtagPosts(ctx context.Context, c social.Caller, tag string, after *social.PostCursor, size int32) (social.PostPage, error)
 	SuggestHashtags(ctx context.Context, q string, contains bool, limit int32) ([]social.HashtagCount, error)
 	TrendingHashtags(ctx context.Context, from, to time.Time, limit int32) ([]social.HashtagCount, error)
-	ListForumEntries(ctx context.Context, c social.Caller, storeID uuid.UUID, after *social.CommentCursor, size int32) (social.ForumPage, error)
-	ListForumReplies(ctx context.Context, c social.Caller, storeID uuid.UUID, parentID uuid.UUID, after *social.CommentCursor, size int32) (social.ForumPage, error)
-	GetForumThread(ctx context.Context, c social.Caller, storeID uuid.UUID, threadID uuid.UUID, size int32) (social.ForumThreadView, error)
+	ListForumEntries(ctx context.Context, c social.Caller, storeID ids.StoreID, after *social.CommentCursor, size int32) (social.ForumPage, error)
+	ListForumReplies(ctx context.Context, c social.Caller, storeID ids.StoreID, parentID uuid.UUID, after *social.CommentCursor, size int32) (social.ForumPage, error)
+	GetForumThread(ctx context.Context, c social.Caller, storeID ids.StoreID, threadID uuid.UUID, size int32) (social.ForumThreadView, error)
 }
 
 type Buyers interface {
@@ -47,13 +47,13 @@ type Buyers interface {
 }
 
 type Stores interface {
-	StoreCards(ctx context.Context, storeIDs []uuid.UUID) ([]seller.StoreCard, error)
-	StoresBlockingBuyer(ctx context.Context, buyerID ids.BuyerID, storeIDs []uuid.UUID) (map[uuid.UUID]bool, error)
+	StoreCards(ctx context.Context, storeIDs []ids.StoreID) ([]seller.StoreCard, error)
+	StoresBlockingBuyer(ctx context.Context, buyerID ids.BuyerID, storeIDs []ids.StoreID) (map[ids.StoreID]bool, error)
 }
 
 type ProductInfo struct {
 	ID       uuid.UUID
-	StoreID  uuid.UUID
+	StoreID  ids.StoreID
 	Name     string
 	ImageKey string
 	MinPrice int64
@@ -180,11 +180,11 @@ func (h *Public) RecordPostView(ctx context.Context, req *connect.Request[pb.Rec
 
 func (h *Public) ListPosts(ctx context.Context, req *connect.Request[pb.ListPostsRequest]) (*connect.Response[pb.ListPostsResponse], error) {
 	msg := req.Msg
-	var storeID uuid.UUID
+	var storeID ids.StoreID
 	scopeStore := ""
 	if msg.StoreId != nil {
 		var err error
-		if storeID, err = rpc.ParseID("store_id", msg.GetStoreId()); err != nil {
+		if storeID, err = rpc.ParseEntityID[ids.StoreID]("store_id", msg.GetStoreId()); err != nil {
 			return nil, err
 		}
 		scopeStore = storeID.String()
@@ -346,7 +346,7 @@ func toTagCounts(tags []social.HashtagCount) []*pb.TagCount {
 
 func (h *Public) ListForumEntries(ctx context.Context, req *connect.Request[pb.ListForumEntriesRequest]) (*connect.Response[pb.ListForumEntriesResponse], error) {
 	msg := req.Msg
-	storeID, err := rpc.ParseID("store_id", msg.GetStoreId())
+	storeID, err := rpc.ParseEntityID[ids.StoreID]("store_id", msg.GetStoreId())
 	if err != nil {
 		return nil, err
 	}
@@ -397,7 +397,7 @@ func (h *Public) ListForumEntries(ctx context.Context, req *connect.Request[pb.L
 
 func (h *Public) GetForumThread(ctx context.Context, req *connect.Request[pb.GetForumThreadRequest]) (*connect.Response[pb.GetForumThreadResponse], error) {
 	msg := req.Msg
-	storeID, err := rpc.ParseID("store_id", msg.GetStoreId())
+	storeID, err := rpc.ParseEntityID[ids.StoreID]("store_id", msg.GetStoreId())
 	if err != nil {
 		return nil, err
 	}
@@ -431,16 +431,16 @@ func (h *Public) GetForumThread(ctx context.Context, req *connect.Request[pb.Get
 }
 
 type forumViewer struct {
-	storeID    uuid.UUID
+	storeID    ids.StoreID
 	canComment bool
 	stores     postStores
 }
 
-func (h *presenter) forumPageState(ctx context.Context, c social.Caller, storeID uuid.UUID, entries []social.ForumEntry, readable bool) (forumViewer, error) {
+func (h *presenter) forumPageState(ctx context.Context, c social.Caller, storeID ids.StoreID, entries []social.ForumEntry, readable bool) (forumViewer, error) {
 	return h.loadForumState(ctx, c, storeID, entries, readable, false)
 }
 
-func (h *presenter) forumViewerState(ctx context.Context, c social.Caller, storeID uuid.UUID, entries []social.ForumEntry, readable bool) (forumViewer, *pb.Actor, error) {
+func (h *presenter) forumViewerState(ctx context.Context, c social.Caller, storeID ids.StoreID, entries []social.ForumEntry, readable bool) (forumViewer, *pb.Actor, error) {
 	viewer, err := h.loadForumState(ctx, c, storeID, entries, readable, true)
 	if err != nil {
 		return forumViewer{}, nil, err
@@ -452,17 +452,17 @@ func (h *presenter) forumViewerState(ctx context.Context, c social.Caller, store
 	return viewer, actor, nil
 }
 
-func (h *presenter) loadForumState(ctx context.Context, c social.Caller, storeID uuid.UUID, entries []social.ForumEntry, readable, withViewer bool) (forumViewer, error) {
+func (h *presenter) loadForumState(ctx context.Context, c social.Caller, storeID ids.StoreID, entries []social.ForumEntry, readable, withViewer bool) (forumViewer, error) {
 	var buyerIDs []ids.BuyerID
-	var storeIDs []uuid.UUID
+	var storeIDs []ids.StoreID
 	for _, e := range entries {
 		if e.State != social.CommentVisible {
 			continue
 		}
 		if buyerID, ok := e.Actor.Buyer(); ok {
 			buyerIDs = append(buyerIDs, buyerID)
-		} else if e.Actor.Kind == social.ActorStore {
-			storeIDs = append(storeIDs, e.Actor.ID)
+		} else if actorStore, ok := e.Actor.Store(); ok {
+			storeIDs = append(storeIDs, actorStore)
 		}
 	}
 	owns := c.OwnsStore(storeID)
@@ -528,12 +528,12 @@ func (h *presenter) loadShared(ctx context.Context, actors []social.Actor) (post
 		return postStores{}, nil
 	}
 	var buyerIDs []ids.BuyerID
-	var storeIDs []uuid.UUID
+	var storeIDs []ids.StoreID
 	for _, a := range actors {
 		if buyerID, ok := a.Buyer(); ok {
 			buyerIDs = append(buyerIDs, buyerID)
-		} else if a.Kind == social.ActorStore {
-			storeIDs = append(storeIDs, a.ID)
+		} else if actorStore, ok := a.Store(); ok {
+			storeIDs = append(storeIDs, actorStore)
 		}
 	}
 	cards, err := h.storeCards(ctx, storeIDs)
@@ -563,15 +563,15 @@ func (h *presenter) buyerDisplays(ctx context.Context, buyerIDs []ids.BuyerID) (
 }
 
 type postStores struct {
-	cards        map[uuid.UUID]seller.StoreCard
-	blocking     map[uuid.UUID]bool
+	cards        map[ids.StoreID]seller.StoreCard
+	blocking     map[ids.StoreID]bool
 	liked        map[uuid.UUID]bool
 	products     map[uuid.UUID]ProductInfo
 	buyerDisplay map[ids.BuyerID]buyer.Display
 }
 
-func (h *presenter) storeCards(ctx context.Context, storeIDs []uuid.UUID) (map[uuid.UUID]seller.StoreCard, error) {
-	out := map[uuid.UUID]seller.StoreCard{}
+func (h *presenter) storeCards(ctx context.Context, storeIDs []ids.StoreID) (map[ids.StoreID]seller.StoreCard, error) {
+	out := map[ids.StoreID]seller.StoreCard{}
 	ids := uniq(storeIDs)
 	if len(ids) == 0 {
 		return out, nil
@@ -586,15 +586,15 @@ func (h *presenter) storeCards(ctx context.Context, storeIDs []uuid.UUID) (map[u
 	return out, nil
 }
 
-func (h *presenter) blockingStores(ctx context.Context, c social.Caller, storeIDs []uuid.UUID) (map[uuid.UUID]bool, error) {
-	ids := uniq(storeIDs)
-	if c.BuyerID.IsZero() || len(ids) == 0 {
+func (h *presenter) blockingStores(ctx context.Context, c social.Caller, storeIDs []ids.StoreID) (map[ids.StoreID]bool, error) {
+	wanted := uniq(storeIDs)
+	if c.BuyerID.IsZero() || len(wanted) == 0 {
 		return nil, nil
 	}
-	return h.stores.StoresBlockingBuyer(ctx, c.BuyerID, ids)
+	return h.stores.StoresBlockingBuyer(ctx, c.BuyerID, wanted)
 }
 
-func canComment(c social.Caller, storeID uuid.UUID, blocking map[uuid.UUID]bool) bool {
+func canComment(c social.Caller, storeID ids.StoreID, blocking map[ids.StoreID]bool) bool {
 	if c.OwnsStore(storeID) {
 		return true
 	}
@@ -604,7 +604,7 @@ func canComment(c social.Caller, storeID uuid.UUID, blocking map[uuid.UUID]bool)
 type productLookup func(ctx context.Context, posts []social.Post) func() map[uuid.UUID]ProductInfo
 
 func (h *presenter) toPosts(ctx context.Context, c social.Caller, posts []social.Post, lookup productLookup) ([]*pb.Post, error) {
-	storeIDs := make([]uuid.UUID, len(posts))
+	storeIDs := make([]ids.StoreID, len(posts))
 	for i, p := range posts {
 		storeIDs[i] = p.StoreID
 	}
@@ -786,17 +786,17 @@ func (h *presenter) toPost(c social.Caller, p social.Post, stores postStores) (*
 	return out, nil
 }
 
-func (h *presenter) viewerActor(c social.Caller, storeID uuid.UUID, stores postStores) (*pb.Actor, error) {
+func (h *presenter) viewerActor(c social.Caller, storeID ids.StoreID, stores postStores) (*pb.Actor, error) {
 	switch {
 	case c.OwnsStore(storeID):
-		return h.toActor(social.Actor{Kind: social.ActorStore, ID: storeID}, stores)
+		return h.toActor(social.StoreActor(storeID), stores)
 	case !c.BuyerID.IsZero():
 		return h.toActor(social.BuyerActor(c.BuyerID), stores)
 	}
 	return nil, nil
 }
 
-func (h *presenter) toComments(ctx context.Context, c social.Caller, postStore uuid.UUID, comments []social.Comment) ([]*pb.Comment, error) {
+func (h *presenter) toComments(ctx context.Context, c social.Caller, postStore ids.StoreID, comments []social.Comment) ([]*pb.Comment, error) {
 	if len(comments) == 0 {
 		return []*pb.Comment{}, nil
 	}
@@ -851,8 +851,8 @@ func (h *presenter) toActor(a social.Actor, stores postStores) (*pb.Actor, error
 		if d, ok := stores.buyerDisplay[buyerID]; ok && !d.Deleted {
 			out.Name, avatar = d.DisplayName, d.Avatar
 		}
-	} else if a.Kind == social.ActorStore {
-		if card, ok := stores.cards[a.ID]; ok {
+	} else if storeID, isStore := a.Store(); isStore {
+		if card, ok := stores.cards[storeID]; ok {
 			out.Name, avatar = card.Name, card.LogoKey
 		}
 	}

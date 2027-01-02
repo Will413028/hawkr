@@ -119,7 +119,7 @@ func (s *Service) sampleView(ctx context.Context, q *store.Queries, sample conte
 		return out, measureReadError(ctx, err)
 	}
 	out.StoreID = *source.StoreID
-	stores, err := s.d.Stores.StoreStandings(ctx, []uuid.UUID{out.StoreID})
+	stores, err := s.d.Stores.StoreStandings(ctx, []ids.StoreID{out.StoreID})
 	if err != nil {
 		return out, err
 	}
@@ -285,7 +285,7 @@ func (s *Service) CorrectionStats(ctx context.Context, from, to time.Time) (sanc
 	}, nil
 }
 
-func (s *Service) ClearedSnapshotImages(ctx context.Context, snapshot contentkind.EvidenceSnapshotRef, content contentkind.ContentRef, storeID uuid.UUID) (map[uuid.UUID]time.Time, error) {
+func (s *Service) ClearedSnapshotImages(ctx context.Context, snapshot contentkind.EvidenceSnapshotRef, content contentkind.ContentRef, storeID ids.StoreID) (map[uuid.UUID]time.Time, error) {
 	prints, err := s.d.Content.SnapshotPrints(ctx, snapshot, content, storeID)
 	if apperr.KindOf(err) == apperr.KindNotFound {
 		return nil, nil
@@ -296,7 +296,7 @@ func (s *Service) ClearedSnapshotImages(ctx context.Context, snapshot contentkin
 	return s.PriorClearanceTimes(ctx, storeID, prints)
 }
 
-func (s *Service) PriorClearanceTimes(ctx context.Context, storeID uuid.UUID, prints []contentaction.ImagePrint) (map[uuid.UUID]time.Time, error) {
+func (s *Service) PriorClearanceTimes(ctx context.Context, storeID ids.StoreID, prints []contentaction.ImagePrint) (map[uuid.UUID]time.Time, error) {
 	if len(prints) == 0 {
 		return nil, nil
 	}

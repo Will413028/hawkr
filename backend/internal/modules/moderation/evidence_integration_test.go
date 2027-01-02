@@ -12,11 +12,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-func (f *fixture) takedownTargetInput(storeID uuid.UUID, kind contentkind.Kind, id uuid.UUID) CreateMeasureInput {
+func (f *fixture) takedownTargetInput(storeID ids.StoreID, kind contentkind.Kind, id uuid.UUID) CreateMeasureInput {
 	return CreateMeasureInput{Action: "test",
 		AdminID: idfixture.Admin(3), StoreID: storeID, Kind: MeasureContentTakedown, Statement: "下架", Note: "測試",
 		Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.Spam, Severity: Severity(SeverityValues()[0])}},

@@ -6,6 +6,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 const AuditHandler = "delegation.audit"
@@ -14,7 +15,7 @@ type Actor struct {
 	SessionID uuid.UUID
 	AdminID   uuid.UUID
 
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 
 	RequestID string
 

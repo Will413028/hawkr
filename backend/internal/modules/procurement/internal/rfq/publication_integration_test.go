@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/rfq"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -347,7 +348,7 @@ func TestExecuteDirectWritesOneQueuedInvitePerRecipientInOrderAndTheEventCarries
 	if len(invites) != 3 {
 		t.Fatalf("邀請 %d 列", len(invites))
 	}
-	for i, want := range []uuid.UUID{idfixture.Store(30), idfixture.Store(10), idfixture.Store(20)} {
+	for i, want := range []ids.StoreID{idfixture.Store(30), idfixture.Store(10), idfixture.Store(20)} {
 		if invites[i].StoreID != want || invites[i].Position != int32(i) {
 			t.Fatalf("邀請 %d = %+v", i, invites[i])
 		}

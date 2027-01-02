@@ -2,7 +2,6 @@ package seller
 
 import (
 	"context"
-	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -20,8 +19,8 @@ import (
 )
 
 type blockModule interface {
-	BlockBuyer(ctx context.Context, storeID uuid.UUID, buyerID ids.BuyerID) (bool, error)
-	UnblockBuyer(ctx context.Context, storeID uuid.UUID, buyerID ids.BuyerID) (bool, error)
+	BlockBuyer(ctx context.Context, storeID ids.StoreID, buyerID ids.BuyerID) (bool, error)
+	UnblockBuyer(ctx context.Context, storeID ids.StoreID, buyerID ids.BuyerID) (bool, error)
 	ListBlockedBuyers(context.Context, model.BlockedBuyerListInput) (model.BlockedBuyerPage, error)
 }
 

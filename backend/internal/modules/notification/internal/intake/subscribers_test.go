@@ -185,12 +185,12 @@ func TestPartyOfDoesNotGuessTheSide(t *testing.T) {
 		kind social.ActorKind
 		want registry.Party
 	}{
-		{social.ActorBuyer, registry.Party{Side: model.AudienceBuyer, ID: idfixture.Store(5)}},
-		{social.ActorStore, registry.Party{Side: model.AudienceStore, ID: idfixture.Store(5)}},
-		{social.ActorKind(""), registry.Party{ID: idfixture.Store(5)}},
-		{social.ActorKind("ADMIN"), registry.Party{ID: idfixture.Store(5)}},
+		{social.ActorBuyer, registry.Party{Side: model.AudienceBuyer, ID: idfixture.Store(5).UUID()}},
+		{social.ActorStore, registry.Party{Side: model.AudienceStore, ID: idfixture.Store(5).UUID()}},
+		{social.ActorKind(""), registry.Party{ID: idfixture.Store(5).UUID()}},
+		{social.ActorKind("ADMIN"), registry.Party{ID: idfixture.Store(5).UUID()}},
 	} {
-		if got := partyOf(c.kind, idfixture.Store(5)); got != c.want {
+		if got := partyOf(c.kind, idfixture.Store(5).UUID()); got != c.want {
 			t.Errorf("partyOf(%q) = %+v，預期 %+v", c.kind, got, c.want)
 		}
 	}

@@ -2,7 +2,6 @@ package notification
 
 import (
 	"context"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/announce"
@@ -47,14 +46,14 @@ func (d directory) Buyers(ctx context.Context, after ids.BuyerID, limit int) ([]
 	return out, nil
 }
 
-func (d directory) Stores(ctx context.Context, after uuid.UUID, limit int) ([]announce.Recipient, error) {
+func (d directory) Stores(ctx context.Context, after ids.StoreID, limit int) ([]announce.Recipient, error) {
 	rows, err := d.stores.ListLiveStoreAccounts(ctx, after, limit)
 	if err != nil {
 		return nil, err
 	}
 	out := make([]announce.Recipient, len(rows))
 	for i, r := range rows {
-		out[i] = announce.Recipient{AccountID: r.AccountID, StoreID: r.StoreID, Cursor: r.StoreID}
+		out[i] = announce.Recipient{AccountID: r.AccountID, StoreID: r.StoreID, Cursor: r.StoreID.UUID()}
 	}
 	return out, nil
 }

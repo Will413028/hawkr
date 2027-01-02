@@ -322,7 +322,7 @@ func (m *Module) HideBuyerMessages(ctx context.Context, buyerID ids.BuyerID) err
 }
 
 func (m *Module) OnStoreRetired(ctx context.Context, e seller.StoreRetired) error {
-	return m.purge.EnqueueErase(ctx, PartyStore, e.StoreID)
+	return m.purge.EnqueueErase(ctx, PartyStore, e.StoreID.UUID())
 }
 
 func (m *Module) ErasePartyMessages(ctx context.Context, kind PartyKind, id uuid.UUID) error {

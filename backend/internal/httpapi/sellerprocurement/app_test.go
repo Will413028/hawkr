@@ -42,17 +42,17 @@ type fakeModule struct {
 	withdraw  [3]string
 	declined  string
 	calls     []string
-	storeSeen uuid.UUID
+	storeSeen ids.StoreID
 	result    procurement.SellerResponseVersion
 	detail    *procurement.SellerPublicationDetail
 }
 
-func (f *fakeModule) ListSellerPublications(_ context.Context, storeID uuid.UUID, _ int32, _ string) (procurement.SellerPublicationPage, error) {
+func (f *fakeModule) ListSellerPublications(_ context.Context, storeID ids.StoreID, _ int32, _ string) (procurement.SellerPublicationPage, error) {
 	f.calls, f.storeSeen = append(f.calls, "List"), storeID
 	return procurement.SellerPublicationPage{}, nil
 }
 
-func (f *fakeModule) GetSellerPublication(_ context.Context, storeID uuid.UUID, _ uuid.UUID) (procurement.SellerPublicationDetail, error) {
+func (f *fakeModule) GetSellerPublication(_ context.Context, storeID ids.StoreID, _ uuid.UUID) (procurement.SellerPublicationDetail, error) {
 	f.calls, f.storeSeen = append(f.calls, "Get"), storeID
 	if f.detail != nil {
 		return *f.detail, nil
@@ -65,12 +65,12 @@ func (f *fakeModule) SubmitSellerResponse(_ context.Context, in procurement.Subm
 	return f.result, nil
 }
 
-func (f *fakeModule) WithdrawSellerResponse(_ context.Context, storeID uuid.UUID, _, _ uuid.UUID, expected, reason string) (procurement.SellerResponseClosure, error) {
+func (f *fakeModule) WithdrawSellerResponse(_ context.Context, storeID ids.StoreID, _, _ uuid.UUID, expected, reason string) (procurement.SellerResponseClosure, error) {
 	f.calls, f.storeSeen, f.withdraw = append(f.calls, "Withdraw"), storeID, [3]string{expected, reason}
 	return procurement.SellerResponseClosure{WithdrawnVersion: 2, LatestVersion: 2}, nil
 }
 
-func (f *fakeModule) DeclineRfqPublication(_ context.Context, storeID uuid.UUID, _ uuid.UUID, reason string) (procurement.SellerResponseClosure, error) {
+func (f *fakeModule) DeclineRfqPublication(_ context.Context, storeID ids.StoreID, _ uuid.UUID, reason string) (procurement.SellerResponseClosure, error) {
 	f.calls, f.storeSeen, f.declined = append(f.calls, "Decline"), storeID, reason
 	closed := at
 	return procurement.SellerResponseClosure{LatestVersion: 0, WriteClosedAt: &closed, WriteClosedReason: "DECLINED"}, nil

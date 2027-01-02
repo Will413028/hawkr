@@ -92,7 +92,7 @@ type DeleteInboxItemsParams struct {
 
 type DeleteInboxItemsRow struct {
 	Audience string
-	StoreID  *uuid.UUID
+	StoreID  *ids.StoreID
 }
 
 func (q *Queries) DeleteInboxItems(ctx context.Context, arg DeleteInboxItemsParams) ([]DeleteInboxItemsRow, error) {
@@ -271,7 +271,7 @@ type MarkInboxItemReadParams struct {
 type MarkInboxItemReadRow struct {
 	ID       uuid.UUID
 	Audience string
-	StoreID  *uuid.UUID
+	StoreID  *ids.StoreID
 }
 
 func (q *Queries) MarkInboxItemRead(ctx context.Context, arg MarkInboxItemReadParams) (MarkInboxItemReadRow, error) {

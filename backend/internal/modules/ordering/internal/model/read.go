@@ -15,7 +15,7 @@ var ErrAfterSaleNotFound = apperr.DeveloperOnly(apperr.KindNotFound, "after-sale
 type ReviewOrder struct {
 	OrderNo       string
 	BuyerID       ids.BuyerID
-	StoreID       uuid.UUID
+	StoreID       ids.StoreID
 	Status        Status
 	Currency      string
 	CompletedAt   time.Time
@@ -31,7 +31,7 @@ type ReviewOrderItem struct {
 }
 
 type MerchantSummary struct {
-	StoreID  uuid.UUID
+	StoreID  ids.StoreID
 	Spent    int64
 	Refunded int64
 }
@@ -57,7 +57,7 @@ type SellerOrderStatusCounts struct {
 }
 
 type StoreOrderStats struct {
-	StoreID               uuid.UUID
+	StoreID               ids.StoreID
 	DistinctBuyers        int64
 	QualifyingOrders      int64
 	SellerCancelledOrders int64

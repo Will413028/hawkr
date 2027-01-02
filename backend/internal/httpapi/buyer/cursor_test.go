@@ -17,7 +17,7 @@ func TestBuyerCursorCodec(t *testing.T) {
 	if err != nil || decodedAddress == nil || *decodedAddress != *address {
 		t.Fatalf("address=%+v err=%v", decodedAddress, err)
 	}
-	item := &model.Cursor{Time: at, ID: idfixture.Store(9)}
+	item := &model.Cursor{Time: at, ID: idfixture.Store(9).UUID()}
 	decodedItem, err := rpc.ValidCursor[model.Cursor]("items", encodeCursor("items", item))
 	if err != nil || decodedItem == nil || *decodedItem != *item {
 		t.Fatalf("item=%+v err=%v", decodedItem, err)
@@ -33,7 +33,7 @@ func TestBuyerCursorCodec(t *testing.T) {
 }
 
 func TestValidCursorRejectsContentThatCannotBeACursor(t *testing.T) {
-	for name, c := range map[string]model.Cursor{"zero id": {Time: time.Unix(1, 0).UTC()}, "zero time": {ID: idfixture.Store(3)}} {
+	for name, c := range map[string]model.Cursor{"zero id": {Time: time.Unix(1, 0).UTC()}, "zero time": {ID: idfixture.Store(3).UUID()}} {
 		if _, err := rpc.ValidCursor[model.Cursor]("items", rpc.TokenFor("items", c)); err == nil {
 			t.Fatalf("%s: accepted", name)
 		}

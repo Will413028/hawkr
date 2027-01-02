@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -16,7 +17,7 @@ const countDelegationAuthorizationAuditLogs = `-- name: CountDelegationAuthoriza
 SELECT count(*) FROM delegation.delegation_authorization_audit_logs WHERE target_store_id = $1
 `
 
-func (q *Queries) CountDelegationAuthorizationAuditLogs(ctx context.Context, targetStoreID uuid.UUID) (int64, error) {
+func (q *Queries) CountDelegationAuthorizationAuditLogs(ctx context.Context, targetStoreID ids.StoreID) (int64, error) {
 	row := q.db.QueryRow(ctx, countDelegationAuthorizationAuditLogs, targetStoreID)
 	var count int64
 	err := row.Scan(&count)
@@ -161,7 +162,7 @@ RETURNING id, authorization_id, target_store_id, action, actor_admin_id, actor_d
 type InsertDelegationAuthorizationAuditLogParams struct {
 	ID                   uuid.UUID
 	AuthorizationID      uuid.UUID
-	TargetStoreID        uuid.UUID
+	TargetStoreID        ids.StoreID
 	Action               string
 	ActorAdminID         uuid.UUID
 	ActorDisplayName     string
@@ -228,7 +229,7 @@ LIMIT $4
 `
 
 type ListDelegationAuthorizationAuditLogsParams struct {
-	TargetStoreID  uuid.UUID
+	TargetStoreID  ids.StoreID
 	AfterCreatedAt *time.Time
 	AfterID        *uuid.UUID
 	RowLimit       int32

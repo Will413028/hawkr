@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	model "github.com/Will413028/hawkr/backend/internal/modules/prospect"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type ProspectModule interface {
@@ -428,7 +429,7 @@ func (h *Prospects) ConvertProspect(ctx context.Context, req *connect.Request[ad
 	if err != nil {
 		return nil, err
 	}
-	storeID, err := rpc.ParseID("store_id", req.Msg.GetStoreId())
+	storeID, err := rpc.ParseEntityID[ids.StoreID]("store_id", req.Msg.GetStoreId())
 	if err != nil {
 		return nil, err
 	}
@@ -484,7 +485,7 @@ func (h *Prospects) ListProspectTaxIDMatches(ctx context.Context, req *connect.R
 	if err != nil {
 		return nil, err
 	}
-	if after != nil && (after.ProspectID == uuid.Nil() || after.StoreID == uuid.Nil() || after.CreatedAt.IsZero()) {
+	if after != nil && (after.ProspectID == uuid.Nil() || after.StoreID.IsZero() || after.CreatedAt.IsZero()) {
 		return nil, rpc.DeveloperError(connect.CodeInvalidArgument, "page_token is not valid")
 	}
 	page, err := h.m.ProspectTaxIDMatches(ctx, req.Msg.GetPageSize(), after)

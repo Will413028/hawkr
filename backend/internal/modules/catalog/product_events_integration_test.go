@@ -140,7 +140,7 @@ func TestDelegatedWritesCarryTheActorAndShareTheWriteTransaction(t *testing.T) {
 	}
 }
 
-func (f *productFixture) activeProducts(storeID uuid.UUID, acct ids.AccountID, n int) []Product {
+func (f *productFixture) activeProducts(storeID ids.StoreID, acct ids.AccountID, n int) []Product {
 	f.t.Helper()
 	var out []Product
 	for i := range n {

@@ -20,7 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
-func (f *fixture) replyTakedown(t *testing.T, storeID uuid.UUID, reviewID uuid.UUID) contentaction.Takedown {
+func (f *fixture) replyTakedown(t *testing.T, storeID ids.StoreID, reviewID uuid.UUID) contentaction.Takedown {
 	t.Helper()
 	return contentaction.Takedown{
 		MeasureID: uuid.NewV7(), StoreID: storeID, AccountID: f.store(t, storeID).AccountID, PrimaryCategory: policy.Spam, OccurredAt: f.clock(),
@@ -38,7 +38,7 @@ func (f *fixture) applyTakedown(takedown contentaction.Takedown) (map[contentkin
 	return frozen, err
 }
 
-func (f *fixture) takeDownReply(t *testing.T, storeID uuid.UUID, reviewID uuid.UUID) contentaction.Release {
+func (f *fixture) takeDownReply(t *testing.T, storeID ids.StoreID, reviewID uuid.UUID) contentaction.Release {
 	t.Helper()
 	takedown := f.replyTakedown(t, storeID, reviewID)
 	frozen, err := f.applyTakedown(takedown)

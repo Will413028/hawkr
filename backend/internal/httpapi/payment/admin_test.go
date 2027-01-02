@@ -26,6 +26,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/money"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
@@ -53,11 +54,11 @@ type paymentAdminModule struct {
 	duplicateOrderNo string
 	account          payment.Account
 	refreshedAccount payment.Account
-	refreshed        uuid.UUID
-	retried          uuid.UUID
+	refreshed        ids.StoreID
+	retried          ids.StoreID
 	retriedAck       bool
-	purgeRetried     uuid.UUID
-	mappingDeleted   uuid.UUID
+	purgeRetried     ids.StoreID
+	mappingDeleted   ids.StoreID
 	actors           []payment.AdminActor
 	err              error
 	disputes         payment.DisputeRecordPage
@@ -88,28 +89,28 @@ func (m *paymentAdminModule) SetDisputeAbsorbed(_ context.Context, actor payment
 	return m.err
 }
 
-func (m *paymentAdminModule) RetryAccountPurge(_ context.Context, actor payment.AdminActor, id uuid.UUID) (payment.Account, error) {
+func (m *paymentAdminModule) RetryAccountPurge(_ context.Context, actor payment.AdminActor, id ids.StoreID) (payment.Account, error) {
 	m.purgeRetried = id
 	m.actors = append(m.actors, actor)
 	return m.account, m.err
 }
 
-func (m *paymentAdminModule) DeleteAccountMapping(_ context.Context, actor payment.AdminActor, id uuid.UUID) error {
+func (m *paymentAdminModule) DeleteAccountMapping(_ context.Context, actor payment.AdminActor, id ids.StoreID) error {
 	m.mappingDeleted = id
 	m.actors = append(m.actors, actor)
 	return m.err
 }
 
-func (m *paymentAdminModule) Account(context.Context, uuid.UUID) (payment.Account, error) {
+func (m *paymentAdminModule) Account(context.Context, ids.StoreID) (payment.Account, error) {
 	return m.account, m.err
 }
 
-func (m *paymentAdminModule) RefreshAccount(_ context.Context, id uuid.UUID) (payment.Account, error) {
+func (m *paymentAdminModule) RefreshAccount(_ context.Context, id ids.StoreID) (payment.Account, error) {
 	m.refreshed = id
 	return m.refreshedAccount, m.err
 }
 
-func (m *paymentAdminModule) RetryAccountCreate(_ context.Context, actor payment.AdminActor, id uuid.UUID, ack bool) (payment.Account, error) {
+func (m *paymentAdminModule) RetryAccountCreate(_ context.Context, actor payment.AdminActor, id ids.StoreID, ack bool) (payment.Account, error) {
 	m.retried, m.retriedAck = id, ack
 	m.actors = append(m.actors, actor)
 	return m.account, m.err
@@ -258,7 +259,7 @@ func (m *paymentAdminModule) RecordExternalPayout(_ context.Context, actor payme
 	return m.err
 }
 
-func (m *paymentAdminModule) OrdersWaitingForAccount(context.Context, uuid.UUID) (int64, error) {
+func (m *paymentAdminModule) OrdersWaitingForAccount(context.Context, ids.StoreID) (int64, error) {
 	return m.waiting, m.err
 }
 

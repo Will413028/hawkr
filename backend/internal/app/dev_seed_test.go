@@ -80,12 +80,12 @@ func mustInt(t *testing.T, s string) int64 {
 func TestDevSeedAccountIDsMatchTheAccountSeed(t *testing.T) {
 	rows := seedTable(t, accountSeedSQL(t), "seed_accounts (id, email, seller_store_id)")
 	var got []ids.AccountID
-	roleStore := map[ids.AccountID]uuid.UUID{}
+	roleStore := map[ids.AccountID]ids.StoreID{}
 	for _, r := range rows {
 		id := mustAccount(t, r[0])
 		got = append(got, id)
 		if r[2] != "NULL" {
-			roleStore[id] = mustUUID(t, r[2])
+			roleStore[id] = ids.From[ids.StoreID](mustUUID(t, r[2]))
 		}
 	}
 	want := slices.Clone(devSeedAccountIDs)
@@ -94,7 +94,7 @@ func TestDevSeedAccountIDsMatchTheAccountSeed(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Errorf("01-account.sql 的種子帳號 %v 與 devSeedAccountIDs %v 不一致", got, want)
 	}
-	stores := map[ids.AccountID]uuid.UUID{}
+	stores := map[ids.AccountID]ids.StoreID{}
 	for _, st := range devSeedStores() {
 		stores[st.AccountID] = st.StoreID
 	}

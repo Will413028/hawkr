@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/imageai"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type AdminModule interface {
@@ -24,9 +25,9 @@ type AdminModule interface {
 	UpdateStyle(ctx context.Context, in imageai.UpdateStyleInput) (imageai.AdminStyle, error)
 	SetDefaultStyle(ctx context.Context, actor imageai.Actor, id uuid.UUID, version int64) (imageai.AdminStyle, error)
 	DeleteStyle(ctx context.Context, actor imageai.Actor, id uuid.UUID, version int64) error
-	GetQuota(ctx context.Context, storeID uuid.UUID) (imageai.AdminQuota, error)
+	GetQuota(ctx context.Context, storeID ids.StoreID) (imageai.AdminQuota, error)
 	UpdateQuota(ctx context.Context, in imageai.UpdateQuotaInput) (imageai.AdminQuota, error)
-	DeleteQuota(ctx context.Context, actor imageai.Actor, storeID uuid.UUID, version int64) error
+	DeleteQuota(ctx context.Context, actor imageai.Actor, storeID ids.StoreID, version int64) error
 }
 
 type Admin struct {
@@ -174,7 +175,7 @@ func (h *Admin) DeleteAiStyle(ctx context.Context, req *connect.Request[adminpb.
 }
 
 func (h *Admin) GetAiQuota(ctx context.Context, req *connect.Request[adminpb.GetAiQuotaRequest]) (*connect.Response[adminpb.GetAiQuotaResponse], error) {
-	storeID, err := rpc.ParseID("store_id", req.Msg.GetStoreId())
+	storeID, err := rpc.ParseEntityID[ids.StoreID]("store_id", req.Msg.GetStoreId())
 	if err != nil {
 		return nil, err
 	}
@@ -191,7 +192,7 @@ func (h *Admin) UpdateAiQuota(ctx context.Context, req *connect.Request[adminpb.
 		return nil, err
 	}
 	msg := req.Msg.GetAiQuota()
-	storeID, err := rpc.ParseID("ai_quota.store_id", msg.GetStoreId())
+	storeID, err := rpc.ParseEntityID[ids.StoreID]("ai_quota.store_id", msg.GetStoreId())
 	if err != nil {
 		return nil, err
 	}
@@ -231,7 +232,7 @@ func (h *Admin) DeleteAiQuota(ctx context.Context, req *connect.Request[adminpb.
 	if err != nil {
 		return nil, err
 	}
-	storeID, err := rpc.ParseID("store_id", req.Msg.GetStoreId())
+	storeID, err := rpc.ParseEntityID[ids.StoreID]("store_id", req.Msg.GetStoreId())
 	if err != nil {
 		return nil, err
 	}

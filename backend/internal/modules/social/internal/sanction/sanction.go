@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type Deps struct {
@@ -62,7 +63,7 @@ func (s *Service) Owner(ctx context.Context, t model.Target) (model.ContentOwner
 		if err != nil {
 			return model.ContentOwner{}, fmt.Errorf("social：讀取貼文的歸屬 %s：%w", t.ID, err)
 		}
-		return model.ContentOwner{Exists: r.ExistsNow, Author: model.Actor{Kind: model.ActorStore, ID: r.StoreID}, StoreID: r.StoreID, Readable: r.Readable}, nil
+		return model.ContentOwner{Exists: r.ExistsNow, Author: model.StoreActor(r.StoreID), StoreID: r.StoreID, Readable: r.Readable}, nil
 	}
 	return model.ContentOwner{}, apperr.ForUser(apperr.KindInvalidInput, text.HideTargetKindInvalid()).On("Target")
 }
@@ -160,20 +161,20 @@ func (s *Service) AvailableLinks(ctx context.Context, postIDs []uuid.UUID, threa
 	out := model.LinkAvailability{Posts: map[uuid.UUID]bool{}, Threads: map[model.ForumThread]bool{}}
 	q := s.q(ctx)
 	if len(postIDs) > 0 {
-		ids, err := q.AvailableLinkPosts(ctx, postIDs)
+		idList, err := q.AvailableLinkPosts(ctx, postIDs)
 		if err != nil {
 			return model.LinkAvailability{}, fmt.Errorf("social：讀取連結的貼文是否存在：%w", err)
 		}
-		for _, id := range ids {
+		for _, id := range idList {
 			out.Posts[id] = true
 		}
 	}
 	if len(threads) > 0 {
-		ids := make([]uuid.UUID, len(threads))
+		idList := make([]uuid.UUID, len(threads))
 		for i, t := range threads {
-			ids[i] = t.ThreadID
+			idList[i] = t.ThreadID
 		}
-		rows, err := reads.Many[reads.EntryRow](ctx, s.d.DB.Conn(ctx), reads.ForumThreadsReadable(ids, s.d.Now().UTC()))
+		rows, err := reads.Many[reads.EntryRow](ctx, s.d.DB.Conn(ctx), reads.ForumThreadsReadable(idList, s.d.Now().UTC()))
 		if err != nil {
 			return model.LinkAvailability{}, fmt.Errorf("social：讀取連結的討論串是否對外可讀：%w", err)
 		}
@@ -184,8 +185,8 @@ func (s *Service) AvailableLinks(ctx context.Context, postIDs []uuid.UUID, threa
 	return out, nil
 }
 
-func (s *Service) ContentPreviews(ctx context.Context, ids []uuid.UUID) ([]model.ContentPreview, error) {
-	rows, err := s.q(ctx).ContentPreviewsByIDs(ctx, ids)
+func (s *Service) ContentPreviews(ctx context.Context, idList []uuid.UUID) ([]model.ContentPreview, error) {
+	rows, err := s.q(ctx).ContentPreviewsByIDs(ctx, idList)
 	if err != nil {
 		return nil, fmt.Errorf("social：讀取下架的買家內容：%w", err)
 	}
@@ -195,7 +196,7 @@ func (s *Service) ContentPreviews(ctx context.Context, ids []uuid.UUID) ([]model
 		if item.Target.Kind == model.TargetComment {
 			item.PostID = &r.PostID
 		} else {
-			item.StoreID = &r.StoreID
+			item.StoreID = new(ids.From[ids.StoreID](r.StoreID))
 		}
 		out[i] = item
 	}

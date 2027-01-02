@@ -28,7 +28,7 @@ type closedStores struct {
 	stores []model.Store
 }
 
-func (c closedStores) Store(_ context.Context, storeID uuid.UUID) (model.Store, error) {
+func (c closedStores) Store(_ context.Context, storeID ids.StoreID) (model.Store, error) {
 	for _, s := range c.stores {
 		if s.StoreID == storeID {
 			return s, nil
@@ -47,32 +47,32 @@ func (c closedStores) AccountStores(_ context.Context, accountID ids.AccountID) 
 	return out, nil
 }
 
-func (m *paymentModule) read(storeID uuid.UUID) { m.reads = append(m.reads, storeID) }
+func (m *paymentModule) read(storeID ids.StoreID) { m.reads = append(m.reads, storeID) }
 
-func (m *paymentModule) StoreBalances(_ context.Context, storeID uuid.UUID) (payment.StoreBalances, error) {
+func (m *paymentModule) StoreBalances(_ context.Context, storeID ids.StoreID) (payment.StoreBalances, error) {
 	m.read(storeID)
 	return m.balances, m.err
 }
 
-func (m *paymentModule) EarningsSummary(_ context.Context, storeID uuid.UUID, month payment.EarningsMonth) ([]payment.CurrencySummary, error) {
+func (m *paymentModule) EarningsSummary(_ context.Context, storeID ids.StoreID, month payment.EarningsMonth) ([]payment.CurrencySummary, error) {
 	m.read(storeID)
 	m.month = month
 	return m.summaries, m.err
 }
 
-func (m *paymentModule) EarningsEntries(_ context.Context, storeID uuid.UUID, _ int32, after *payment.TimeCursor) (payment.EarningsEntryPage, error) {
+func (m *paymentModule) EarningsEntries(_ context.Context, storeID ids.StoreID, _ int32, after *payment.TimeCursor) (payment.EarningsEntryPage, error) {
 	m.read(storeID)
 	m.after = after
 	return m.entries, m.err
 }
 
-func (m *paymentModule) PayoutTransfers(_ context.Context, storeID uuid.UUID, _ int32, after *payment.TimeCursor) (payment.PayoutTransferPage, error) {
+func (m *paymentModule) PayoutTransfers(_ context.Context, storeID ids.StoreID, _ int32, after *payment.TimeCursor) (payment.PayoutTransferPage, error) {
 	m.read(storeID)
 	m.after = after
 	return m.transfers, m.err
 }
 
-func (m *paymentModule) CreatePayoutViewSession(_ context.Context, storeID uuid.UUID, runtimes []payment.EmbeddedRuntime) (payment.StripeEmbeddedSession, error) {
+func (m *paymentModule) CreatePayoutViewSession(_ context.Context, storeID ids.StoreID, runtimes []payment.EmbeddedRuntime) (payment.StripeEmbeddedSession, error) {
 	m.read(storeID)
 	m.runtimes = runtimes
 	return payment.StripeEmbeddedSession{ClientSecret: "secret", PublishableKey: "pk"}, m.err
@@ -121,10 +121,10 @@ func ownedStoreCalls(app *App, storeID string) map[string]func(context.Context) 
 
 func ownershipFixture(t *testing.T) (*App, *paymentModule) {
 	t.Helper()
-	store := func(id uuid.UUID, account ids.AccountID, status model.Status) model.Store {
+	store := func(id ids.StoreID, account ids.AccountID, status model.Status) model.Store {
 		s := currentStore()
 		s.StoreID, s.AccountID, s.Status = id, account, status
-		s.StoreCode, s.CreatedAt = idfixture.Number(id)+100, time.Date(2026, 10, int(idfixture.Number(id)), 1, 2, 3, 0, time.UTC)
+		s.StoreCode, s.CreatedAt = idfixture.Number(id.UUID())+100, time.Date(2026, 10, int(idfixture.Number(id.UUID())), 1, 2, 3, 0, time.UTC)
 		return s
 	}
 	suspended := store(idfixture.Store(14), idfixture.Account(7), model.Active)
@@ -146,7 +146,7 @@ func TestAnotherAccountsStoreAndAMissingStoreAnswerTheSameNotFound(t *testing.T)
 				t.Errorf("%s %s：err=%v", name, method, err)
 			}
 		}
-		if len(payments.reads)+len(payments.syncedFor)+payments.calls != 0 || payments.earningsStore != uuid.Nil() {
+		if len(payments.reads)+len(payments.syncedFor)+payments.calls != 0 || !payments.earningsStore.IsZero() {
 			t.Errorf("%s：被拒的請求讀了 payment：%v", name, payments.reads)
 		}
 	}

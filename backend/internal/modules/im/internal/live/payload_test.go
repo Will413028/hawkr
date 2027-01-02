@@ -19,7 +19,7 @@ func TestEncodedPayloadFitsFarBelowTheNotifyLimit(t *testing.T) {
 		"message": Message(c, idfixture.Buyer(math.MaxInt64), idfixture.Store(math.MaxInt64), math.MaxInt64),
 		"visible": Visible(c, idfixture.Buyer(math.MaxInt64), idfixture.Store(math.MaxInt64), math.MaxInt64),
 		"read":    Read(c, idfixture.Buyer(math.MaxInt64), idfixture.Store(math.MaxInt64), math.MaxInt64, SideStore),
-		"batch":   ReadBatch(idfixture.Buyer(math.MaxInt64), uuid.Nil()),
+		"batch":   ReadBatch(idfixture.Buyer(math.MaxInt64), ids.StoreID{}),
 	} {
 		if n := len(p.Encode()); n >= MaxPayloadBytes/10 {
 			t.Errorf("%s：payload %d bytes，預期遠小於 %d", name, n, MaxPayloadBytes)

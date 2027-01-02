@@ -111,7 +111,7 @@ func sweep(ctx context.Context, list func(context.Context, uuid.UUID) ([]uuid.UU
 	}
 }
 
-func anyParty(ids.BuyerID, uuid.UUID) bool { return true }
+func anyParty(ids.BuyerID, ids.StoreID) bool { return true }
 
 func ignoreMissing(err error) error {
 	if errors.Is(err, pgx.ErrNoRows) || apperr.KindOf(err) == apperr.KindNotFound {

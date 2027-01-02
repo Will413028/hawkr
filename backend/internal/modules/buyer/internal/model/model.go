@@ -142,7 +142,7 @@ type ListInput struct {
 }
 
 type Item struct {
-	ID   uuid.UUID
+	ID   ids.StoreID
 	Time time.Time
 }
 
@@ -168,7 +168,7 @@ type ProductPage struct {
 }
 
 type SubscribersInput struct {
-	StoreID  uuid.UUID
+	StoreID  ids.StoreID
 	PageSize int32
 	After    *Cursor
 }
@@ -208,7 +208,7 @@ type SellerFollowed struct {
 	OccurredAt time.Time
 	EventID    uuid.UUID
 	BuyerID    ids.BuyerID
-	StoreID    uuid.UUID
+	StoreID    ids.StoreID
 }
 
 type BuyerDeleted struct {
@@ -294,7 +294,7 @@ func PageOf(items []Item, size int32) Page {
 	if len(items) > int(size) {
 		page.Items = items[:size]
 		last := page.Items[len(page.Items)-1]
-		page.Next = &Cursor{Time: last.Time, ID: last.ID}
+		page.Next = &Cursor{Time: last.Time, ID: last.ID.UUID()}
 	}
 	return page
 }

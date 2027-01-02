@@ -6,12 +6,13 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/revalidate"
 )
 
 type Stores interface {
-	Store(ctx context.Context, storeID uuid.UUID) (seller.Store, error)
+	Store(ctx context.Context, storeID ids.StoreID) (seller.Store, error)
 }
 
 const maxPostsPerJob = 200
@@ -21,7 +22,7 @@ type Cache struct {
 	Stores Stores
 }
 
-func (c Cache) BustPost(ctx context.Context, postID uuid.UUID, storeID uuid.UUID) error {
+func (c Cache) BustPost(ctx context.Context, postID uuid.UUID, storeID ids.StoreID) error {
 	tags := []string{revalidate.PostTag(postID)}
 	store, err := c.Stores.Store(ctx, storeID)
 	switch {
@@ -34,7 +35,7 @@ func (c Cache) BustPost(ctx context.Context, postID uuid.UUID, storeID uuid.UUID
 	return c.Jobs.Enqueue(ctx, revalidate.Args{Tags: tags}, nil)
 }
 
-func (c Cache) BustStore(ctx context.Context, storeID uuid.UUID) error {
+func (c Cache) BustStore(ctx context.Context, storeID ids.StoreID) error {
 	store, err := c.Stores.Store(ctx, storeID)
 	switch {
 	case err == nil:

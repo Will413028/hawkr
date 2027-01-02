@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/money"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 )
@@ -55,7 +56,7 @@ func (s *Service) Create(ctx context.Context, actor adminaudit.Actor, in model.C
 		f, sort := ruleColumns(in)
 		row, err := q.InsertCollection(ctx, store.InsertCollectionParams{
 			ID: s.d.NewID(), Kind: string(in.Kind), Name: in.Name, CategoryIds: nonNil(f.CategoryIDs), PriceMin: f.PriceMin, PriceMax: f.PriceMax, Currency: currencyColumn(f),
-			Hashtags: nonNil(f.Hashtags), HashtagAll: f.HashtagAll, StoreIds: nonNil(f.StoreIDs), OnSale: f.OnSale, Sort: sort, At: s.d.Now(),
+			Hashtags: nonNil(f.Hashtags), HashtagAll: f.HashtagAll, StoreIds: ids.UUIDs(nonNil(f.StoreIDs)), OnSale: f.OnSale, Sort: sort, At: s.d.Now(),
 		})
 		if err != nil {
 			return err
@@ -90,7 +91,7 @@ func (s *Service) Update(ctx context.Context, actor adminaudit.Actor, id uuid.UU
 		f, sort := ruleColumns(in)
 		row, err := q.UpdateCollection(ctx, store.UpdateCollectionParams{
 			ID: id, Name: in.Name, CategoryIds: nonNil(f.CategoryIDs), PriceMin: f.PriceMin, PriceMax: f.PriceMax, Currency: currencyColumn(f),
-			Hashtags: nonNil(f.Hashtags), HashtagAll: f.HashtagAll, StoreIds: nonNil(f.StoreIDs), OnSale: f.OnSale, Sort: sort, At: s.d.Now(),
+			Hashtags: nonNil(f.Hashtags), HashtagAll: f.HashtagAll, StoreIds: ids.UUIDs(nonNil(f.StoreIDs)), OnSale: f.OnSale, Sort: sort, At: s.d.Now(),
 		})
 		if err != nil {
 			return err
@@ -278,7 +279,7 @@ func (s *Service) checkRule(ctx context.Context, in model.CollectionInput) (mode
 		return in, model.Invalid("StoreIDs", model.ReasonDuplicate)
 	}
 	for _, id := range f.StoreIDs {
-		if id == uuid.Nil() {
+		if id.IsZero() {
 			return in, model.Invalid("StoreIDs", model.ReasonInvalid)
 		}
 	}

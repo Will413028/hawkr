@@ -65,13 +65,13 @@ func (s *Service) hideBatch(ctx context.Context, buyerID ids.BuyerID, accountID 
 			return nil
 		}
 		next, n = batch[len(batch)-1].ID, len(batch)
-		ids := make([]uuid.UUID, len(batch))
-		stores, products := make([]uuid.UUID, 0, len(batch)), make([]uuid.UUID, 0, len(batch))
+		idList := make([]uuid.UUID, len(batch))
+		stores, products := make([]ids.StoreID, 0, len(batch)), make([]uuid.UUID, 0, len(batch))
 		for i, r := range batch {
-			ids[i] = r.ID
+			idList[i] = r.ID
 			stores, products = append(stores, r.StoreID), append(products, r.ProductID)
 		}
-		if err := s.withdrawImages(ctx, q, accountID, ids); err != nil {
+		if err := s.withdrawImages(ctx, q, accountID, idList); err != nil {
 			return err
 		}
 		if err := rows.RequestRatingRecompute(ctx, q, s.d.Now().UTC(), distinctProductIDs(products)...); err != nil {

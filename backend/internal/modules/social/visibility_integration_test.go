@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type readable struct {
@@ -21,7 +22,7 @@ type readable struct {
 	feed     bool
 }
 
-func (f *fixture) readable(t *testing.T, postID uuidT, storeID uuid.UUID) readable {
+func (f *fixture) readable(t *testing.T, postID uuidT, storeID ids.StoreID) readable {
 	t.Helper()
 	ctx := context.Background()
 	var r readable

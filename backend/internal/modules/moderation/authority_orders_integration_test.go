@@ -622,7 +622,7 @@ func TestMeasureSourceAuthorityOrderNamingAndListFilter(t *testing.T) {
 	wholeAccount := f.createOrder(t, f.orderIn(AuthorityOther, AuthorityTargetInput{AccountID: account}))
 	firstStintOnly := f.createOrder(t, f.orderIn(AuthorityOther, AuthorityTargetInput{AccountID: account, StoreID: &s1.StoreID}))
 	review := f.now.Add(7 * 24 * time.Hour)
-	risk := func(storeID uuid.UUID, order *uuid.UUID) (CreateMeasureResult, error) {
+	risk := func(storeID ids.StoreID, order *uuid.UUID) (CreateMeasureResult, error) {
 		return f.module.CreateMeasure(ctx, CreateMeasureInput{Action: "test",
 			AdminID: idfixture.Admin(7), StoreID: storeID, Kind: MeasureSuspension, Statement: "疑似詐欺", Note: "來函導出", ReviewBy: &review,
 			Risk: &RiskBasis{Ground: seller.RiskFraud}, SourceAuthorityOrderID: order,
@@ -759,7 +759,7 @@ func TestPreservationPredicateDecidesWhichOrdersCount(t *testing.T) {
 		if sc.noOrder {
 			continue
 		}
-		var storeID *uuid.UUID
+		var storeID *ids.StoreID
 		if sc.byStore {
 			storeID = &sc.store.StoreID
 		}
@@ -776,7 +776,7 @@ func TestPreservationPredicateDecidesWhichOrdersCount(t *testing.T) {
 	}
 }
 
-func (f *fixture) holdOrderAt(t *testing.T, accountID ids.AccountID, storeID *uuid.UUID, receivedOffset time.Duration) AdminAuthorityOrder {
+func (f *fixture) holdOrderAt(t *testing.T, accountID ids.AccountID, storeID *ids.StoreID, receivedOffset time.Duration) AdminAuthorityOrder {
 	t.Helper()
 	in := f.orderIn(AuthorityDataRequest, AuthorityTargetInput{AccountID: accountID, StoreID: storeID})
 	in.ReceivedAt = f.now.Add(receivedOffset)
@@ -976,7 +976,7 @@ func TestTargetNoticeAndMeasureEntryAvailabilityAreServerDerived(t *testing.T) {
 		}
 	}
 	type flags struct{ measure, termination bool }
-	want := map[uuid.UUID]flags{openStore.StoreID: {true, true}, closedStore.StoreID: {false, true}, superseded.StoreID: {false, false}, newer.StoreID: {true, true}}
+	want := map[ids.StoreID]flags{openStore.StoreID: {true, true}, closedStore.StoreID: {false, true}, superseded.StoreID: {false, false}, newer.StoreID: {true, true}}
 	for _, tgt := range o.Targets {
 		for _, st := range tgt.Stores {
 			if w := want[st.StoreID]; st.CanCreateMeasure != w.measure || st.CanCreateTermination != w.termination {
@@ -1009,7 +1009,7 @@ func TestTargetNoticeAndMeasureEntryAvailabilityAreServerDerived(t *testing.T) {
 	must(t, err)
 }
 
-func (f *fixture) riskFromOrder(storeID uuid.UUID, order uuid.UUID) CreateMeasureInput {
+func (f *fixture) riskFromOrder(storeID ids.StoreID, order uuid.UUID) CreateMeasureInput {
 	review := f.now.Add(7 * 24 * time.Hour)
 	return CreateMeasureInput{Action: "test",
 		AdminID: idfixture.Admin(7), StoreID: storeID, Kind: MeasureSuspension, Statement: "依主管機關來函暫停", Note: "來函導出", ReviewBy: &review,

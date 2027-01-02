@@ -47,7 +47,7 @@ func (f fakeOrderReads) OrderAfterSales(context.Context, []uuid.UUID) (map[uuid.
 
 type fakeAssistantStores struct{}
 
-func (fakeAssistantStores) StoreCards(context.Context, []uuid.UUID) ([]seller.StoreCard, error) {
+func (fakeAssistantStores) StoreCards(context.Context, []ids.StoreID) ([]seller.StoreCard, error) {
 	name := "店"
 	return []seller.StoreCard{{StoreID: idfixture.Store(3), Name: &name}}, nil
 }

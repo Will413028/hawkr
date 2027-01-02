@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log/slog"
 	"time"
-	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
@@ -14,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
 )
 
@@ -41,7 +41,7 @@ func New(d Deps) *Service {
 }
 
 type Ranked struct {
-	StoreID      uuid.UUID
+	StoreID      ids.StoreID
 	RecentOrders int64
 }
 
@@ -94,15 +94,15 @@ func (s *Service) read(ctx context.Context, q *store.Queries, limit int) ([]Rank
 		if len(page) == 0 {
 			break
 		}
-		ids := make([]uuid.UUID, len(page))
+		storeIDs := make([]ids.StoreID, len(page))
 		for i, row := range page {
-			ids[i] = row.StoreID
+			storeIDs[i] = row.StoreID
 		}
-		exposable, err := s.d.Stores.ExposableStores(ctx, ids)
+		exposable, err := s.d.Stores.ExposableStores(ctx, storeIDs)
 		if err != nil {
 			return nil, fmt.Errorf("discovery：確認店家的曝光資格：%w", err)
 		}
-		ok := make(map[uuid.UUID]bool, len(exposable))
+		ok := make(map[ids.StoreID]bool, len(exposable))
 		for _, e := range exposable {
 			ok[e.StoreID] = true
 		}
@@ -115,13 +115,13 @@ func (s *Service) read(ctx context.Context, q *store.Queries, limit int) ([]Rank
 		if len(page) < pageSize {
 			break
 		}
-		cursor = &store.NextSellerScoresParams{AfterScore: last.Score, AfterPublishedAt: last.PublishedAt, AfterStoreID: last.StoreID, PageSize: pageSize}
+		cursor = &store.NextSellerScoresParams{AfterScore: last.Score, AfterPublishedAt: last.PublishedAt, AfterStoreID: last.StoreID.UUID(), PageSize: pageSize}
 	}
 	return out, nil
 }
 
 type scoreRow struct {
-	StoreID          uuid.UUID
+	StoreID          ids.StoreID
 	QualifyingOrders int64
 	RatingCount      int64
 	RatingAverage    *float64

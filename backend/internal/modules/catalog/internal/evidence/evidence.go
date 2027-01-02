@@ -68,14 +68,14 @@ type productLocker interface {
 	GetAdmin(context.Context, uuid.UUID) (model.Product, error)
 }
 
-func productBelongsToStore(product model.Product, storeID uuid.UUID) bool {
+func productBelongsToStore(product model.Product, storeID ids.StoreID) bool {
 	return product.StoreID == storeID
 }
 
 type Snapshot struct {
 	ID             uuid.UUID
 	ProductID      uuid.UUID
-	StoreID        uuid.UUID
+	StoreID        ids.StoreID
 	CapturedAt     time.Time
 	ContentVersion int64
 	Content        SnapshotContent
@@ -139,10 +139,10 @@ type Service struct {
 	now          func() time.Time
 	newID        func() uuid.UUID
 	products     productLocker
-	storeAccount func(context.Context, uuid.UUID) (ids.AccountID, error)
+	storeAccount func(context.Context, ids.StoreID) (ids.AccountID, error)
 }
 
-func New(database *db.DB, pres *preservation.Module, media Media, fingerprints FingerprintReader, matcher ContentMatcher, linkedIDs func(context.Context, db.DBTX, ids.AccountID) ([]ids.AccountID, error), now func() time.Time, newID func() uuid.UUID, products productLocker, storeAccount func(context.Context, uuid.UUID) (ids.AccountID, error), storeAccounts func(context.Context, []uuid.UUID) (map[uuid.UUID]ids.AccountID, error)) *Service {
+func New(database *db.DB, pres *preservation.Module, media Media, fingerprints FingerprintReader, matcher ContentMatcher, linkedIDs func(context.Context, db.DBTX, ids.AccountID) ([]ids.AccountID, error), now func() time.Time, newID func() uuid.UUID, products productLocker, storeAccount func(context.Context, ids.StoreID) (ids.AccountID, error), storeAccounts func(context.Context, []ids.StoreID) (map[ids.StoreID]ids.AccountID, error)) *Service {
 	s := &Service{db: database, media: media, fingerprints: fingerprints, contentmatch: matcher, linkedIDs: linkedIDs, pres: pres, now: now, newID: newID, products: products, storeAccount: storeAccount}
 	s.holds = pevidence.Holds[preservation.Owner, preservation.Holder]{Registry: pres, Owner: preservation.OwnerCatalog, Lock: func(ctx context.Context, id uuid.UUID) error {
 		_, err := s.q(ctx).LockEvidenceSnapshotByID(ctx, id)
@@ -269,7 +269,7 @@ func contentHash(p model.Product) ([sha256.Size]byte, error) {
 		identity[id] = id
 	}
 	encoded, err := json.Marshal(struct {
-		StoreID uuid.UUID
+		StoreID ids.StoreID
 		Content SnapshotContent
 	}{p.StoreID, contentOf(p, identity, nil)})
 	if err != nil {
@@ -278,7 +278,7 @@ func contentHash(p model.Product) ([sha256.Size]byte, error) {
 	return sha256.Sum256(encoded), nil
 }
 
-func (s *Service) snapshotOf(ctx context.Context, ref contentkind.EvidenceSnapshotRef, productID uuid.UUID, storeID uuid.UUID) (store.CatalogEvidenceSnapshot, SnapshotContent, error) {
+func (s *Service) snapshotOf(ctx context.Context, ref contentkind.EvidenceSnapshotRef, productID uuid.UUID, storeID ids.StoreID) (store.CatalogEvidenceSnapshot, SnapshotContent, error) {
 	if ref.OwnerKind != contentkind.EvidenceOwnerCatalog {
 		return store.CatalogEvidenceSnapshot{}, SnapshotContent{}, &TakedownContentError{Kind: contentkind.Product, ID: productID}
 	}
@@ -332,7 +332,7 @@ func (s *Service) RegisterViolatingImages(ctx context.Context, in contentaction.
 	})
 }
 
-func (s *Service) SnapshotPrints(ctx context.Context, ref contentkind.EvidenceSnapshotRef, productID uuid.UUID, storeID uuid.UUID) ([]contentaction.ImagePrint, error) {
+func (s *Service) SnapshotPrints(ctx context.Context, ref contentkind.EvidenceSnapshotRef, productID uuid.UUID, storeID ids.StoreID) ([]contentaction.ImagePrint, error) {
 	if _, err := s.q(ctx).GetEvidenceSnapshot(ctx, ref.SnapshotID); errors.Is(err, pgx.ErrNoRows) {
 		return nil, apperr.DeveloperOnly(apperr.KindNotFound, "catalog: evidence snapshot is gone")
 	} else if err != nil {

@@ -253,7 +253,7 @@ func (s *Service) audit(ctx context.Context, c model.Case, in model.DecideInput,
 		detail["action"] = string(in.Action)
 		detail["category"] = string(in.Category)
 		detail["severity"] = in.Severity
-		if res.storeID != uuid.Nil() {
+		if !res.storeID.IsZero() {
 			detail["store_id"] = res.storeID
 		}
 		if in.Submission != nil {
@@ -328,7 +328,7 @@ func errCaseModified() error {
 
 type applied struct {
 	lockCase  func(context.Context) error
-	storeID   uuid.UUID
+	storeID   ids.StoreID
 	measureID *uuid.UUID
 	evidence  *caseEvidence
 }
@@ -338,7 +338,7 @@ type caseEvidence struct {
 	snapshotID uuid.UUID
 	kind       model.TargetKind
 	contentID  uuid.UUID
-	storeID    uuid.UUID
+	storeID    ids.StoreID
 	author     social.Actor
 }
 
@@ -439,7 +439,7 @@ func (s *Service) author(ctx context.Context, q *store.Queries, c model.Case, re
 	case model.TargetBuyer:
 		return social.BuyerActor(t.BuyerID), social.ContentOwner{}, nil
 	case model.TargetProduct, model.TargetStore:
-		subject := social.Actor{Kind: social.ActorStore, ID: c.SubjectStoreID}
+		subject := social.StoreActor(c.SubjectStoreID)
 		return subject, social.ContentOwner{Author: subject, StoreID: c.SubjectStoreID, Exists: true}, nil
 	case model.TargetReview, model.TargetChatMessage, model.TargetReviewReply:
 		evidence, err := s.caseEvidence(ctx, q, c, res, text.DecideSnapshotMissing(), nil)
@@ -486,7 +486,7 @@ func (s *Service) caseEvidence(ctx context.Context, q *store.Queries, c model.Ca
 			return nil, err
 		}
 		e.kind, e.contentID, e.storeID = model.TargetProduct, row.ProductID, row.StoreID
-		e.author = social.Actor{Kind: social.ActorStore, ID: row.StoreID}
+		e.author = social.StoreActor(row.StoreID)
 	case model.EvidenceSeller:
 		rows, err := s.d.Seller.EvidenceSnapshotsByIDs(ctx, []uuid.UUID{e.snapshotID})
 		if err != nil {
@@ -496,7 +496,7 @@ func (s *Service) caseEvidence(ctx context.Context, q *store.Queries, c model.Ca
 			return nil, apperr.ForUser(apperr.KindFailedPrecondition, missing)
 		}
 		e.kind, e.contentID, e.storeID = model.TargetStore, uuid.Nil(), rows[0].StoreID
-		e.author = social.Actor{Kind: social.ActorStore, ID: rows[0].StoreID}
+		e.author = social.StoreActor(rows[0].StoreID)
 	case model.EvidenceBuyer:
 		return nil, fmt.Errorf("moderation：案件 %s 的對象沒有用到買家快照", c.ID)
 	case model.EvidenceSocial:
@@ -561,8 +561,9 @@ func (s *Service) evidenceRef(ctx context.Context, q *store.Queries, caseID uuid
 	return ownerKind, snapshotID, nil
 }
 
-func CheckTakedownStore(owner social.ContentOwner, frozenStoreID uuid.UUID) error {
-	if frozenStoreID == uuid.Nil() || owner.Author.Kind != social.ActorStore || owner.Author.ID != frozenStoreID || owner.StoreID != frozenStoreID {
+func CheckTakedownStore(owner social.ContentOwner, frozenStoreID ids.StoreID) error {
+	authorStore, byStore := owner.Author.Store()
+	if frozenStoreID.IsZero() || !byStore || authorStore != frozenStoreID || owner.StoreID != frozenStoreID {
 		return apperr.ForUser(apperr.KindFailedPrecondition, text.DecideTakedownWrongStore())
 	}
 	return nil

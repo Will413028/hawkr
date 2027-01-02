@@ -90,7 +90,7 @@ type orderViews interface {
 }
 
 type storeNameReader interface {
-	StoreCards(ctx context.Context, storeIDs []uuid.UUID) ([]seller.StoreCard, error)
+	StoreCards(ctx context.Context, storeIDs []ids.StoreID) ([]seller.StoreCard, error)
 }
 
 type buyerOrders struct {
@@ -100,8 +100,8 @@ type buyerOrders struct {
 
 var _ buyeragent.Orders = buyerOrders{}
 
-func (a buyerOrders) storeNames(ctx context.Context, storeIDs []uuid.UUID) (map[uuid.UUID]string, error) {
-	names := make(map[uuid.UUID]string, len(storeIDs))
+func (a buyerOrders) storeNames(ctx context.Context, storeIDs []ids.StoreID) (map[ids.StoreID]string, error) {
+	names := make(map[ids.StoreID]string, len(storeIDs))
 	if len(storeIDs) == 0 {
 		return names, nil
 	}
@@ -127,7 +127,7 @@ func (a buyerOrders) MyOrders(ctx context.Context, buyerID ids.BuyerID, q BuyerO
 		return BuyerOrderList{}, err
 	}
 	orderIDs := make([]uuid.UUID, 0, len(page.Orders))
-	storeIDs := make([]uuid.UUID, 0, len(page.Orders))
+	storeIDs := make([]ids.StoreID, 0, len(page.Orders))
 	for _, o := range page.Orders {
 		orderIDs = append(orderIDs, o.ID)
 		storeIDs = append(storeIDs, o.StoreID)
@@ -163,7 +163,7 @@ func (a buyerOrders) OrderDetail(ctx context.Context, buyerID ids.BuyerID, order
 	if err != nil {
 		return BuyerOrder{}, err
 	}
-	names, err := a.storeNames(ctx, []uuid.UUID{d.StoreID})
+	names, err := a.storeNames(ctx, []ids.StoreID{d.StoreID})
 	if err != nil {
 		return BuyerOrder{}, err
 	}

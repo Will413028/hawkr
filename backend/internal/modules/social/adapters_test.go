@@ -11,12 +11,13 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-type productLinksFunc func(context.Context, uuid.UUID, uuid.UUID) error
+type productLinksFunc func(context.Context, uuid.UUID, ids.StoreID) error
 
-func (f productLinksFunc) VerifyLinkable(ctx context.Context, productID uuid.UUID, storeID uuid.UUID) error {
+func (f productLinksFunc) VerifyLinkable(ctx context.Context, productID uuid.UUID, storeID ids.StoreID) error {
 	return f(ctx, productID, storeID)
 }
 
@@ -29,7 +30,7 @@ func TestSocialProductsTranslatesCatalogLinkErrors(t *testing.T) {
 		"other":       {other, other},
 	} {
 		productID := uuid.NewV7()
-		a := catalogProducts{catalog: productLinksFunc(func(_ context.Context, gotProduct uuid.UUID, gotStore uuid.UUID) error {
+		a := catalogProducts{catalog: productLinksFunc(func(_ context.Context, gotProduct uuid.UUID, gotStore ids.StoreID) error {
 			if gotProduct != productID || gotStore != idfixture.Store(7) {
 				t.Fatalf("%s: VerifyLinkable(%s, %s), want (%s, %s)", name, gotProduct, gotStore, productID, idfixture.Store(7))
 			}

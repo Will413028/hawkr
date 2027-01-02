@@ -114,7 +114,7 @@ func (f *visibilityFixture) deleted(assetID uuid.UUID) bool {
 	return state == media.AssetDeleting || state == media.AssetDeleted
 }
 
-func (f *visibilityFixture) authorityOrder(storeID uuid.UUID, accountID ids.AccountID, products []uuid.UUID, kind moderation.AuthorityOrderKind) moderation.AdminAuthorityOrder {
+func (f *visibilityFixture) authorityOrder(storeID ids.StoreID, accountID ids.AccountID, products []uuid.UUID, kind moderation.AuthorityOrderKind) moderation.AdminAuthorityOrder {
 	f.t.Helper()
 	ids := make([]string, len(products))
 	for i, id := range products {
@@ -414,7 +414,7 @@ func (f *visibilityFixture) exec(sql string, args ...any) {
 	}
 }
 
-func (f *visibilityFixture) store() (storeID uuid.UUID, accountID ids.AccountID) {
+func (f *visibilityFixture) store() (storeID ids.StoreID, accountID ids.AccountID) {
 	f.t.Helper()
 	ctx := context.Background()
 	var err error
@@ -427,7 +427,7 @@ func (f *visibilityFixture) store() (storeID uuid.UUID, accountID ids.AccountID)
 	return storeID, accountID
 }
 
-func (f *visibilityFixture) product(storeID uuid.UUID, accountID ids.AccountID, status catalog.ProductStatus, stock int32) catalog.Product {
+func (f *visibilityFixture) product(storeID ids.StoreID, accountID ids.AccountID, status catalog.ProductStatus, stock int32) catalog.Product {
 	f.t.Helper()
 	ctx := context.Background()
 	f.seq++
@@ -462,7 +462,7 @@ func (f *visibilityFixture) product(storeID uuid.UUID, accountID ids.AccountID, 
 	return p
 }
 
-func (f *visibilityFixture) productWithoutImages(storeID uuid.UUID, accountID ids.AccountID) catalog.Product {
+func (f *visibilityFixture) productWithoutImages(storeID ids.StoreID, accountID ids.AccountID) catalog.Product {
 	f.t.Helper()
 	cats, err := f.catalog.Categories(context.Background())
 	if err != nil {
@@ -485,7 +485,7 @@ func (f *visibilityFixture) productWithoutImages(storeID uuid.UUID, accountID id
 	return p
 }
 
-func (f *visibilityFixture) suspend(storeID uuid.UUID) moderation.Measure {
+func (f *visibilityFixture) suspend(storeID ids.StoreID) moderation.Measure {
 	f.t.Helper()
 	review := f.now.Add(7 * 24 * time.Hour)
 	r, err := f.moderation.CreateMeasure(context.Background(), moderation.CreateMeasureInput{Action: "test",
@@ -498,7 +498,7 @@ func (f *visibilityFixture) suspend(storeID uuid.UUID) moderation.Measure {
 	return r.Measure
 }
 
-func (f *visibilityFixture) takedown(storeID uuid.UUID, productID uuid.UUID) moderation.Measure {
+func (f *visibilityFixture) takedown(storeID ids.StoreID, productID uuid.UUID) moderation.Measure {
 	f.t.Helper()
 	r, err := f.moderation.CreateMeasure(context.Background(), moderation.CreateMeasureInput{Action: "test",
 		AdminID: idfixture.Admin(7), StoreID: storeID, Kind: moderation.MeasureContentTakedown, Statement: "商品下架", Note: "內部紀錄",
@@ -557,7 +557,7 @@ func (f *visibilityFixture) expectBuyerVisibility(p catalog.Product, visible boo
 	if visible != (err == nil) || (!visible && !errors.Is(err, catalog.ErrProductNotFound)) {
 		t.Errorf("%s：公開頁 err=%v，預期可見=%v", label, err, visible)
 	}
-	page, err := f.catalog.ListPublicProducts(ctx, f.now, catalog.PublicFilter{StoreIDs: []uuid.UUID{p.StoreID}}, catalog.SortLatest, nil, 50)
+	page, err := f.catalog.ListPublicProducts(ctx, f.now, catalog.PublicFilter{StoreIDs: []ids.StoreID{p.StoreID}}, catalog.SortLatest, nil, 50)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -568,7 +568,7 @@ func (f *visibilityFixture) expectBuyerVisibility(p catalog.Product, visible boo
 	if listed != visible {
 		t.Errorf("%s：公開列表含有=%v，預期 %v", label, listed, visible)
 	}
-	of, err := f.catalog.ListPublicProductsOfStores(ctx, f.now, []uuid.UUID{p.StoreID}, nil, 50)
+	of, err := f.catalog.ListPublicProductsOfStores(ctx, f.now, []ids.StoreID{p.StoreID}, nil, 50)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -694,7 +694,7 @@ func TestArchivedProductPageStaysViewableButNotVisible(t *testing.T) {
 	if err != nil || pub.Status != catalog.StatusArchived {
 		t.Fatalf("已下架商品的單筆頁仍可讀：%+v err=%v", pub, err)
 	}
-	page, err := f.catalog.ListPublicProducts(ctx, f.now, catalog.PublicFilter{StoreIDs: []uuid.UUID{storeID}}, catalog.SortLatest, nil, 50)
+	page, err := f.catalog.ListPublicProducts(ctx, f.now, catalog.PublicFilter{StoreIDs: []ids.StoreID{storeID}}, catalog.SortLatest, nil, 50)
 	if err != nil || len(page.Items) != 0 {
 		t.Fatalf("已下架商品不在公開列表：%+v err=%v", page.Items, err)
 	}

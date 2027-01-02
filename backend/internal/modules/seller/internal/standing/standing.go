@@ -50,16 +50,16 @@ func found(row store.SellerStore, err error) (model.StoreStanding, error) {
 	return standingOf(row), nil
 }
 
-func (s *Service) Store(ctx context.Context, storeID uuid.UUID) (model.StoreStanding, error) {
+func (s *Service) Store(ctx context.Context, storeID ids.StoreID) (model.StoreStanding, error) {
 	return found(s.queries(ctx).StoreByID(ctx, storeID))
 }
 
-func (s *Service) Stores(ctx context.Context, storeIDs []uuid.UUID) (map[uuid.UUID]model.StoreStanding, error) {
-	rows, err := s.queries(ctx).StoresByIDs(ctx, storeIDs)
+func (s *Service) Stores(ctx context.Context, storeIDs []ids.StoreID) (map[ids.StoreID]model.StoreStanding, error) {
+	rows, err := s.queries(ctx).StoresByIDs(ctx, ids.UUIDs(storeIDs))
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[uuid.UUID]model.StoreStanding, len(rows))
+	out := make(map[ids.StoreID]model.StoreStanding, len(rows))
 	for _, row := range rows {
 		out[row.StoreID] = standingOf(row)
 	}
@@ -74,7 +74,7 @@ func (s *Service) LatestStore(ctx context.Context, accountID ids.AccountID) (mod
 	return found(s.queries(ctx).LatestStoreOfAccount(ctx, accountID))
 }
 
-func (s *Service) StoreView(ctx context.Context, storeID uuid.UUID, now time.Time) (model.Store, error) {
+func (s *Service) StoreView(ctx context.Context, storeID ids.StoreID, now time.Time) (model.Store, error) {
 	q := s.queries(ctx)
 	row, err := q.StoreByID(ctx, storeID)
 	if err != nil {
@@ -83,7 +83,7 @@ func (s *Service) StoreView(ctx context.Context, storeID uuid.UUID, now time.Tim
 	return stint.Load(ctx, q, row, now)
 }
 
-func (s *Service) LockStoreAccount(ctx context.Context, storeID uuid.UUID) (model.StoreStanding, error) {
+func (s *Service) LockStoreAccount(ctx context.Context, storeID ids.StoreID) (model.StoreStanding, error) {
 	return found(stint.LockAccountOf(ctx, s.queries(ctx), storeID))
 }
 
@@ -133,16 +133,16 @@ func (s *Service) ReleaseTermination(ctx context.Context, accountID ids.AccountI
 	return s.d.Closing.ReleaseTermination(ctx, s.queries(ctx), accountID, restrictionID)
 }
 
-func (s *Service) LockReopenPlan(ctx context.Context, accountID ids.AccountID, revoking []uuid.UUID, now time.Time) (uuid.UUID, error) {
+func (s *Service) LockReopenPlan(ctx context.Context, accountID ids.AccountID, revoking []uuid.UUID, now time.Time) (ids.StoreID, error) {
 	return s.d.Closing.LockReopenPlan(ctx, s.queries(ctx), accountID, revoking, now)
 }
 
-func (s *Service) Reopen(ctx context.Context, storeID uuid.UUID, now time.Time) error {
+func (s *Service) Reopen(ctx context.Context, storeID ids.StoreID, now time.Time) error {
 	return s.d.Closing.Reopen(ctx, s.queries(ctx), storeID, now)
 }
 
-func (s *Service) ClosedByTermination(ctx context.Context, storeID uuid.UUID, restrictionID uuid.UUID) (bool, error) {
-	reasons, err := s.queries(ctx).CurrentStoreClosureReasons(ctx, []uuid.UUID{storeID})
+func (s *Service) ClosedByTermination(ctx context.Context, storeID ids.StoreID, restrictionID uuid.UUID) (bool, error) {
+	reasons, err := s.queries(ctx).CurrentStoreClosureReasons(ctx, ids.UUIDs([]ids.StoreID{storeID}))
 	if err != nil {
 		return false, err
 	}
@@ -170,7 +170,7 @@ func (s *Service) TerminationClosedStores(ctx context.Context, accountID ids.Acc
 	return out, nil
 }
 
-func (s *Service) UnpurgedStoreIDs(ctx context.Context, accountIDs []ids.AccountID) ([]uuid.UUID, error) {
+func (s *Service) UnpurgedStoreIDs(ctx context.Context, accountIDs []ids.AccountID) ([]ids.StoreID, error) {
 	return s.queries(ctx).UnpurgedStoresOfAccounts(ctx, ids.UUIDs(accountIDs))
 }
 

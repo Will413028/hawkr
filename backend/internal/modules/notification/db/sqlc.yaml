@@ -15,6 +15,11 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AccountID"
+          - column: "notification.deliveries.store_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "StoreID"
+              pointer: true
           - column: "notification.device_tokens.account_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -28,10 +33,20 @@ sql:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AccountID"
               slice: true
+          - column: "notification.inbox_items.store_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "StoreID"
+              pointer: true
           - column: "notification.intents.kept_account_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AccountID"
+              pointer: true
+          - column: "notification.intents.kept_store_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "StoreID"
               pointer: true
           - column: "notification.preference_overrides.account_id"
             go_type:
@@ -41,15 +56,36 @@ sql:
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AccountID"
+          - column: "seller.pub_bank_account_hit.store_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "StoreID"
+          - column: "seller.pub_exposable_store.store_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "StoreID"
+          - column: "seller.pub_retired_store.store_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "StoreID"
           - column: "seller.pub_review_item.account_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AccountID"
               pointer: true
+          - column: "seller.pub_review_item.store_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "StoreID"
+              pointer: true
           - column: "seller.pub_store_standing.account_id"
             go_type:
               import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
               type: "AccountID"
+          - column: "seller.pub_store_standing.store_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "StoreID"
           - db_type: "uuid"
             go_type:
               import: "uuid"

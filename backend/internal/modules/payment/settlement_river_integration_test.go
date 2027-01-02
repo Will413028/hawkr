@@ -7,7 +7,6 @@ import (
 	"log/slog"
 	"testing"
 	"time"
-	"uuid"
 
 	"github.com/riverqueue/river"
 
@@ -16,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
@@ -33,7 +33,7 @@ func setupChargeOnRiver(t *testing.T) *chargeFixture {
 	log := slog.New(slog.NewTextHandler(&f.logs, nil))
 	clock := func() time.Time { return time.Now().UTC() }
 	f.inbox = inbox.New(inbox.Deps{DB: f.db, Jobs: insert, Now: clock, Logger: log})
-	f.accountFake, f.owners = paymenttest.NewFake(), &owners{emails: map[uuid.UUID]string{}}
+	f.accountFake, f.owners = paymenttest.NewFake(), &owners{emails: map[ids.StoreID]string{}}
 	f.module = NewForTest(Ports{
 		Preservation: preservation.New(preservation.Deps{DB: f.db, Now: clock}),
 		DB:           f.db, Events: events.NewBus(), Jobs: insert, Inbox: f.inbox, Audit: adminaudit.New(f.db, clock), Provider: f.accountFake, Identity: f.owners,

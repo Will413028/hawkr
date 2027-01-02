@@ -11,6 +11,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/revalidate"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
@@ -27,7 +28,7 @@ type stores struct {
 	err error
 }
 
-func (s stores) Store(context.Context, uuid.UUID) (seller.Store, error) { return s.st, s.err }
+func (s stores) Store(context.Context, ids.StoreID) (seller.Store, error) { return s.st, s.err }
 
 var product700 = uuid.UUID{15: 0xbc, 14: 2}
 

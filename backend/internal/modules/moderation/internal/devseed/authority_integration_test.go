@@ -9,6 +9,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
@@ -28,8 +29,8 @@ func TestClearingTheSeedDeletesWholeAuthorityOrdersAndNeverLeavesAGap(t *testing
 	ctx := context.Background()
 	d := pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "seller", Dir: seller.Migrations()}, migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()}, migrate.Module{Name: "moderation", Dir: moderation.Migrations()}))
 	now := time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)
-	var seedStore, otherStore uuid.UUID
-	for i, dst := range []*uuid.UUID{&seedStore, &otherStore} {
+	var seedStore, otherStore ids.StoreID
+	for i, dst := range []*ids.StoreID{&seedStore, &otherStore} {
 		if err := d.Pool().QueryRow(ctx, `INSERT INTO seller.stores (store_id, store_code, account_id, store_name, currency, created_at, updated_at) VALUES (uuidv7(), $1, $2, '店', 'TWD', $3, $3) RETURNING store_id`,
 			i+1, idfixture.Account(int64(100+i)), now).Scan(dst); err != nil {
 			t.Fatal(err)
@@ -57,7 +58,7 @@ func TestClearingTheSeedDeletesWholeAuthorityOrdersAndNeverLeavesAGap(t *testing
 		t.Fatal("刪掉中間的位置必須被資料庫擋下")
 	}
 
-	if err := devseed.New(d).Clear(ctx, []uuid.UUID{seedStore}); err != nil {
+	if err := devseed.New(d).Clear(ctx, []ids.StoreID{seedStore}); err != nil {
 		t.Fatal(err)
 	}
 	var remaining []string
@@ -90,8 +91,8 @@ func TestMixedAuthorityOrdersListsOnlyTheOrdersReachingBeyondTheSeed(t *testing.
 	ctx := context.Background()
 	d := pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "seller", Dir: seller.Migrations()}, migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()}, migrate.Module{Name: "moderation", Dir: moderation.Migrations()}))
 	now := time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)
-	var seedStore, otherStore uuid.UUID
-	for i, dst := range []*uuid.UUID{&seedStore, &otherStore} {
+	var seedStore, otherStore ids.StoreID
+	for i, dst := range []*ids.StoreID{&seedStore, &otherStore} {
 		if err := d.Pool().QueryRow(ctx, `INSERT INTO seller.stores (store_id, store_code, account_id, store_name, currency, created_at, updated_at) VALUES (uuidv7(), $1, $2, '店', 'TWD', $3, $3) RETURNING store_id`,
 			i+1, idfixture.Account(int64(100+i)), now).Scan(dst); err != nil {
 			t.Fatal(err)
@@ -179,7 +180,7 @@ func TestMixedAuthorityOrdersListsOnlyTheOrdersReachingBeyondTheSeed(t *testing.
 		t.Fatal(err)
 	}
 
-	mixed, err := devseed.New(d).MixedAuthorityOrders(ctx, []uuid.UUID{seedStore})
+	mixed, err := devseed.New(d).MixedAuthorityOrders(ctx, []ids.StoreID{seedStore})
 	if err != nil {
 		t.Fatal(err)
 	}

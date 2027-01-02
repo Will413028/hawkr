@@ -39,7 +39,7 @@ func (f *fixture) holdSubject(t *testing.T, subject preservation.Subject) (relea
 	}
 }
 
-func (f *fixture) engagedIn(t *testing.T, buyerID ids.BuyerID, storeID uuid.UUID) []int64 {
+func (f *fixture) engagedIn(t *testing.T, buyerID ids.BuyerID, storeID ids.StoreID) []int64 {
 	t.Helper()
 	return []int64{
 		f.scalar(t, "SELECT count(*) FROM social.comments c JOIN social.posts p ON p.id = c.post_id WHERE c.actor_kind = 'BUYER' AND c.actor_id = $1 AND p.store_id = $2 AND c.body IS NOT NULL", buyerID, storeID),
@@ -57,7 +57,7 @@ func TestBuyerPurgeKeepsContentUnderHeldStoresUntilReleased(t *testing.T) {
 	heldStore, _ := f.exposableStore(t)
 	freeStore, _ := f.exposableStore(t)
 	leaving, staying := f.newBuyer(t), f.newBuyer(t)
-	for _, storeID := range []uuid.UUID{heldStore, freeStore} {
+	for _, storeID := range []ids.StoreID{heldStore, freeStore} {
 		p := f.publishedPost(t, storeID, "貼文")
 		other := mustV[social.Comment](t)(f.module.CreateComment(ctx, f.asBuyer(staying), social.CommentInput{PostID: p.ID, Body: "別人的留言"}))
 		mustV[social.Comment](t)(f.module.CreateComment(ctx, f.asBuyer(leaving), social.CommentInput{PostID: p.ID, Body: "留言"}))
@@ -73,7 +73,7 @@ func TestBuyerPurgeKeepsContentUnderHeldStoresUntilReleased(t *testing.T) {
 	releaseStore := f.holdSubject(t, preservation.Store(heldStore))
 	releaseBuyer := f.holdSubject(t, preservation.Account(leaving.AccountID))
 	must(t, f.buyers.CloseForDeletion(ctx, leaving.BuyerID))
-	check := func(storeID uuid.UUID, want int64) {
+	check := func(storeID ids.StoreID, want int64) {
 		t.Helper()
 		for i, n := range f.engagedIn(t, leaving.BuyerID, storeID) {
 			rows := want
@@ -204,7 +204,7 @@ func TestStorePurgeLeavesAHeldStoreUntouchedUntilReleased(t *testing.T) {
 		}
 	}
 	mustV[int](t)(f.module.SweepPurge(ctx))
-	if got := f.jobs.sweptIDs(t, "social.purge_store_content", "store_id"); !slices.Equal(got, []uuid.UUID{storeID}) {
+	if got := f.jobs.sweptIDs(t, "social.purge_store_content", "store_id"); !slices.Equal(got, []uuid.UUID{storeID.UUID()}) {
 		t.Fatalf("補清要找得到保留中的店：%v", got)
 	}
 	release()

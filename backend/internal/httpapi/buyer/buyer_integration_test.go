@@ -82,8 +82,8 @@ var (
 type source struct {
 	products  map[uuid.UUID]httpbuyer.ProductInfo
 	skus      map[ids.SkuID]httpbuyer.RestockSku
-	stores    map[uuid.UUID]seller.StoreCard
-	owners    map[uuid.UUID]ids.AccountID
+	stores    map[ids.StoreID]seller.StoreCard
+	owners    map[ids.StoreID]ids.AccountID
 	summaries []httpbuyer.MerchantSummary
 	storesErr error
 }
@@ -97,13 +97,13 @@ func (s *source) RestockSku(_ context.Context, skuID ids.SkuID) (httpbuyer.Resto
 	return sku, ok, nil
 }
 
-func openCard(id uuid.UUID, name string) seller.StoreCard {
-	return seller.StoreCard{StoreID: id, StoreCode: idfixture.Number(id) + 2600000000, Name: &name, Status: seller.CardOpen}
+func openCard(id ids.StoreID, name string) seller.StoreCard {
+	return seller.StoreCard{StoreID: id, StoreCode: idfixture.Number(id.UUID()) + 2600000000, Name: &name, Status: seller.CardOpen}
 }
 
 type storeSource struct{ *source }
 
-func (s storeSource) StoreCards(_ context.Context, ids []uuid.UUID) ([]seller.StoreCard, error) {
+func (s storeSource) StoreCards(_ context.Context, ids []ids.StoreID) ([]seller.StoreCard, error) {
 	var out []seller.StoreCard
 	for _, id := range ids {
 		if c, ok := s.stores[id]; ok {
@@ -113,11 +113,11 @@ func (s storeSource) StoreCards(_ context.Context, ids []uuid.UUID) ([]seller.St
 	return out, s.storesErr
 }
 
-func (s storeSource) StoreCurrency(context.Context, uuid.UUID) (string, error) {
+func (s storeSource) StoreCurrency(context.Context, ids.StoreID) (string, error) {
 	return "TWD", nil
 }
 
-func (s storeSource) PublicStores(_ context.Context, ids []uuid.UUID) ([]seller.Store, error) {
+func (s storeSource) PublicStores(_ context.Context, ids []ids.StoreID) ([]seller.Store, error) {
 	var out []seller.Store
 	for _, id := range ids {
 		if owner, ok := s.owners[id]; ok {
@@ -130,12 +130,12 @@ func (s storeSource) PublicStores(_ context.Context, ids []uuid.UUID) ([]seller.
 func (s *source) MerchantSummary(context.Context, ids.BuyerID) ([]httpbuyer.MerchantSummary, error) {
 	return s.summaries, nil
 }
-func (*source) SpendingRecords(context.Context, ids.BuyerID, uuid.UUID, *httpbuyer.SpendingPosition, int) (httpbuyer.SpendingPage, error) {
+func (*source) SpendingRecords(context.Context, ids.BuyerID, ids.StoreID, *httpbuyer.SpendingPosition, int) (httpbuyer.SpendingPage, error) {
 	return httpbuyer.SpendingPage{}, nil
 }
 func (*source) OpenOrders(context.Context, int64) (bool, error) { return false, nil }
-func (*source) VIPStatuses(context.Context, ids.BuyerID, []uuid.UUID) (map[uuid.UUID]bool, error) {
-	return map[uuid.UUID]bool{}, nil
+func (*source) VIPStatuses(context.Context, ids.BuyerID, []ids.StoreID) (map[ids.StoreID]bool, error) {
+	return map[ids.StoreID]bool{}, nil
 }
 
 type fixture struct {
@@ -160,15 +160,15 @@ type fixture struct {
 
 type switchStores struct{ current httpbuyer.Stores }
 
-func (s *switchStores) StoreCards(ctx context.Context, ids []uuid.UUID) ([]seller.StoreCard, error) {
+func (s *switchStores) StoreCards(ctx context.Context, ids []ids.StoreID) ([]seller.StoreCard, error) {
 	return s.current.StoreCards(ctx, ids)
 }
 
-func (s *switchStores) PublicStores(ctx context.Context, ids []uuid.UUID) ([]seller.Store, error) {
+func (s *switchStores) PublicStores(ctx context.Context, ids []ids.StoreID) ([]seller.Store, error) {
 	return s.current.PublicStores(ctx, ids)
 }
 
-func (s *switchStores) StoreCurrency(ctx context.Context, id uuid.UUID) (string, error) {
+func (s *switchStores) StoreCurrency(ctx context.Context, id ids.StoreID) (string, error) {
 	return s.current.StoreCurrency(ctx, id)
 }
 
@@ -216,7 +216,7 @@ func setup(t *testing.T) *fixture {
 		t.Fatal(err)
 	}
 	stores := &switchStores{}
-	s := &source{products: map[uuid.UUID]httpbuyer.ProductInfo{}, skus: map[ids.SkuID]httpbuyer.RestockSku{}, stores: map[uuid.UUID]seller.StoreCard{}, owners: map[uuid.UUID]ids.AccountID{}}
+	s := &source{products: map[uuid.UUID]httpbuyer.ProductInfo{}, skus: map[ids.SkuID]httpbuyer.RestockSku{}, stores: map[ids.StoreID]seller.StoreCard{}, owners: map[ids.StoreID]ids.AccountID{}}
 	images, err := rpc.NewImages("https://media.example.test")
 	if err != nil {
 		t.Fatal(err)
@@ -769,11 +769,11 @@ func TestRequiredFieldsAreEnforced(t *testing.T) {
 
 type noDashboardOrders struct{}
 
-func (noDashboardOrders) SalesStats(context.Context, uuid.UUID, []httpseller.SalesWindow) ([]httpseller.SalesStats, error) {
+func (noDashboardOrders) SalesStats(context.Context, ids.StoreID, []httpseller.SalesWindow) ([]httpseller.SalesStats, error) {
 	return nil, errors.New("not used")
 }
 
-func (noDashboardOrders) StatusCounts(context.Context, uuid.UUID) (httpseller.OrderStatusCounts, error) {
+func (noDashboardOrders) StatusCounts(context.Context, ids.StoreID) (httpseller.OrderStatusCounts, error) {
 	return httpseller.OrderStatusCounts{}, errors.New("not used")
 }
 

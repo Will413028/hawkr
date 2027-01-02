@@ -57,7 +57,7 @@ type Item struct {
 	KYCApplicationID *uuid.UUID
 	MatchReviewID    *uuid.UUID
 	OrderNo          *string
-	StoreID          *uuid.UUID
+	StoreID          *ids.StoreID
 	StoreName        string
 	Start            time.Time
 	Due              time.Time

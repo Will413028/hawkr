@@ -29,9 +29,9 @@ type Buyers interface {
 }
 
 type Stores interface {
-	RequireNotRetired(ctx context.Context, storeID uuid.UUID) error
+	RequireNotRetired(ctx context.Context, storeID ids.StoreID) error
 
-	Store(ctx context.Context, storeID uuid.UUID) (seller.Store, error)
+	Store(ctx context.Context, storeID ids.StoreID) (seller.Store, error)
 }
 
 type Deps struct {
@@ -48,8 +48,8 @@ func New(d Deps) *Service { return &Service{d: d} }
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
 
-func checkIDs(storeID uuid.UUID, buyerID ids.BuyerID) error {
-	if storeID == uuid.Nil() || buyerID.IsZero() {
+func checkIDs(storeID ids.StoreID, buyerID ids.BuyerID) error {
+	if storeID.IsZero() || buyerID.IsZero() {
 		return fmt.Errorf("crm：店家 %s 或買家 %s 不可為空", storeID, buyerID)
 	}
 	return nil
@@ -63,7 +63,7 @@ func tagNotFound(ctx context.Context) error {
 	return model.WithReason(apperr.ForUser(apperr.KindNotFound, text.CrmTagNotFound(uitext.LocaleFrom(ctx))), model.ReasonTagNotFound)
 }
 
-func (s *Service) requireStore(ctx context.Context, storeID uuid.UUID, notFound func(context.Context) error) error {
+func (s *Service) requireStore(ctx context.Context, storeID ids.StoreID, notFound func(context.Context) error) error {
 	if err := s.d.Stores.RequireNotRetired(ctx, storeID); err != nil {
 		if apperr.KindOf(err) == apperr.KindNotFound {
 			return notFound(ctx)
@@ -73,7 +73,7 @@ func (s *Service) requireStore(ctx context.Context, storeID uuid.UUID, notFound 
 	return s.authorize(ctx, storeID)
 }
 
-func (s *Service) authorize(ctx context.Context, storeID uuid.UUID) error {
+func (s *Service) authorize(ctx context.Context, storeID ids.StoreID) error {
 	st, err := s.d.Stores.Store(ctx, storeID)
 	if err != nil {
 		return err
@@ -81,7 +81,7 @@ func (s *Service) authorize(ctx context.Context, storeID uuid.UUID) error {
 	return seller.Authorize(uitext.LocaleFrom(ctx), st, model.RequiredCapability)
 }
 
-func (s *Service) requireCustomerParties(ctx context.Context, storeID uuid.UUID, buyerID ids.BuyerID) error {
+func (s *Service) requireCustomerParties(ctx context.Context, storeID ids.StoreID, buyerID ids.BuyerID) error {
 	if err := s.d.Buyers.RequireNotClosed(ctx, buyerID); err != nil {
 		if apperr.KindOf(err) == apperr.KindNotFound {
 			return customerNotFound(ctx)
@@ -115,8 +115,8 @@ func withTags(ctx context.Context, q *store.Queries, c model.Customer) (model.Cu
 	return c, nil
 }
 
-func findCustomer(ctx context.Context, q *store.Queries, storeID uuid.UUID, buyerID ids.BuyerID) (model.Customer, error) {
-	r, err := q.GetCustomer(ctx, store.GetCustomerParams{StoreID: storeID, BuyerID: buyerID.UUID()})
+func findCustomer(ctx context.Context, q *store.Queries, storeID ids.StoreID, buyerID ids.BuyerID) (model.Customer, error) {
+	r, err := q.GetCustomer(ctx, store.GetCustomerParams{StoreID: storeID.UUID(), BuyerID: buyerID.UUID()})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return model.Customer{}, customerNotFound(ctx)
 	}
@@ -129,7 +129,7 @@ func findCustomer(ctx context.Context, q *store.Queries, storeID uuid.UUID, buye
 	}, nil
 }
 
-func (s *Service) annotate(ctx context.Context, q *store.Queries, storeID uuid.UUID, buyerID ids.BuyerID) (model.Customer, error) {
+func (s *Service) annotate(ctx context.Context, q *store.Queries, storeID ids.StoreID, buyerID ids.BuyerID) (model.Customer, error) {
 	c, err := findCustomer(ctx, q, storeID, buyerID)
 	if err != nil {
 		return model.Customer{}, err
@@ -137,7 +137,7 @@ func (s *Service) annotate(ctx context.Context, q *store.Queries, storeID uuid.U
 	return c, q.InsertCustomer(ctx, store.InsertCustomerParams{StoreID: storeID, BuyerID: buyerID, Now: s.d.Now().UTC()})
 }
 
-func (s *Service) SetCustomerType(ctx context.Context, storeID uuid.UUID, buyerID ids.BuyerID, t model.CustomerType) (model.Customer, error) {
+func (s *Service) SetCustomerType(ctx context.Context, storeID ids.StoreID, buyerID ids.BuyerID, t model.CustomerType) (model.Customer, error) {
 	if err := checkIDs(storeID, buyerID); err != nil {
 		return model.Customer{}, err
 	}
@@ -166,8 +166,8 @@ func (s *Service) SetCustomerType(ctx context.Context, storeID uuid.UUID, buyerI
 	return out, err
 }
 
-func (s *Service) CreateTag(ctx context.Context, storeID uuid.UUID, name string) (model.Tag, error) {
-	if storeID == uuid.Nil() {
+func (s *Service) CreateTag(ctx context.Context, storeID ids.StoreID, name string) (model.Tag, error) {
+	if storeID.IsZero() {
 		return model.Tag{}, fmt.Errorf("crm：店家 %s 不可為空", storeID)
 	}
 	n, err := NormalizeTagName(ctx, name)
@@ -180,7 +180,7 @@ func (s *Service) CreateTag(ctx context.Context, storeID uuid.UUID, name string)
 		if err := s.requireStore(ctx, storeID, tagNotFound); err != nil {
 			return err
 		}
-		if err := q.LockStoreTags(ctx, storeID); err != nil {
+		if err := q.LockStoreTags(ctx, storeID.UUID()); err != nil {
 			return err
 		}
 		if err := s.checkStoreCap(ctx, q, storeID, 1); err != nil {
@@ -201,7 +201,7 @@ func (s *Service) CreateTag(ctx context.Context, storeID uuid.UUID, name string)
 	return tag, nil
 }
 
-func (s *Service) checkStoreCap(ctx context.Context, q *store.Queries, storeID uuid.UUID, adding int) error {
+func (s *Service) checkStoreCap(ctx context.Context, q *store.Queries, storeID ids.StoreID, adding int) error {
 	count, err := q.CountStoreTags(ctx, storeID)
 	if err != nil {
 		return err
@@ -212,8 +212,8 @@ func (s *Service) checkStoreCap(ctx context.Context, q *store.Queries, storeID u
 	return nil
 }
 
-func (s *Service) RenameTag(ctx context.Context, storeID uuid.UUID, tagID uuid.UUID, name string) (model.Tag, error) {
-	if storeID == uuid.Nil() {
+func (s *Service) RenameTag(ctx context.Context, storeID ids.StoreID, tagID uuid.UUID, name string) (model.Tag, error) {
+	if storeID.IsZero() {
 		return model.Tag{}, fmt.Errorf("crm：店家 %s 不可為空", storeID)
 	}
 	n, err := NormalizeTagName(ctx, name)
@@ -226,7 +226,7 @@ func (s *Service) RenameTag(ctx context.Context, storeID uuid.UUID, tagID uuid.U
 		if err := s.requireStore(ctx, storeID, tagNotFound); err != nil {
 			return err
 		}
-		if err := q.LockStoreTags(ctx, storeID); err != nil {
+		if err := q.LockStoreTags(ctx, storeID.UUID()); err != nil {
 			return err
 		}
 		r, err := q.RenameTag(ctx, store.RenameTagParams{Name: n, Now: s.d.Now().UTC(), StoreID: storeID, ID: tagID})
@@ -246,8 +246,8 @@ func (s *Service) RenameTag(ctx context.Context, storeID uuid.UUID, tagID uuid.U
 	return out, err
 }
 
-func (s *Service) DeleteTag(ctx context.Context, storeID uuid.UUID, tagID uuid.UUID) error {
-	if storeID == uuid.Nil() {
+func (s *Service) DeleteTag(ctx context.Context, storeID ids.StoreID, tagID uuid.UUID) error {
+	if storeID.IsZero() {
 		return fmt.Errorf("crm：店家 %s 不可為空", storeID)
 	}
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
@@ -255,7 +255,7 @@ func (s *Service) DeleteTag(ctx context.Context, storeID uuid.UUID, tagID uuid.U
 		if err := s.requireStore(ctx, storeID, tagNotFound); err != nil {
 			return err
 		}
-		if err := q.LockStoreTags(ctx, storeID); err != nil {
+		if err := q.LockStoreTags(ctx, storeID.UUID()); err != nil {
 			return err
 		}
 		rows, err := q.DeleteTag(ctx, store.DeleteTagParams{StoreID: storeID, ID: tagID})
@@ -269,7 +269,7 @@ func (s *Service) DeleteTag(ctx context.Context, storeID uuid.UUID, tagID uuid.U
 	})
 }
 
-func (s *Service) AddCustomerTags(ctx context.Context, storeID uuid.UUID, buyerID ids.BuyerID, names []string) (model.Customer, error) {
+func (s *Service) AddCustomerTags(ctx context.Context, storeID ids.StoreID, buyerID ids.BuyerID, names []string) (model.Customer, error) {
 	if err := checkIDs(storeID, buyerID); err != nil {
 		return model.Customer{}, err
 	}
@@ -305,7 +305,7 @@ func (s *Service) AddCustomerTags(ctx context.Context, storeID uuid.UUID, buyerI
 			return err
 		}
 		customer.Type = model.CustomerType(customerType)
-		if err := q.LockStoreTags(ctx, storeID); err != nil {
+		if err := q.LockStoreTags(ctx, storeID.UUID()); err != nil {
 			return err
 		}
 		existing, err := q.ListTagIDsByNames(ctx, store.ListTagIDsByNamesParams{StoreID: storeID, Names: uniq})
@@ -363,7 +363,7 @@ func (s *Service) AddCustomerTags(ctx context.Context, storeID uuid.UUID, buyerI
 	return out, err
 }
 
-func (s *Service) RemoveCustomerTag(ctx context.Context, storeID uuid.UUID, buyerID ids.BuyerID, tagID uuid.UUID) (model.Customer, error) {
+func (s *Service) RemoveCustomerTag(ctx context.Context, storeID ids.StoreID, buyerID ids.BuyerID, tagID uuid.UUID) (model.Customer, error) {
 	if err := checkIDs(storeID, buyerID); err != nil {
 		return model.Customer{}, err
 	}

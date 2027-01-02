@@ -26,20 +26,20 @@ import (
 type Buyers interface {
 	AccountIDByBuyerID(ctx context.Context, buyerID ids.BuyerID) (ids.AccountID, error)
 	ProfileByBuyerID(ctx context.Context, buyerID ids.BuyerID) (buyer.Profile, error)
-	IsBlockingStore(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID) (bool, error)
+	IsBlockingStore(ctx context.Context, buyerID ids.BuyerID, storeID ids.StoreID) (bool, error)
 
 	RequireNotClosed(ctx context.Context, buyerID ids.BuyerID) error
 	RequireUnrestricted(ctx context.Context, buyerID ids.BuyerID) error
 }
 
 type Stores interface {
-	Store(ctx context.Context, storeID uuid.UUID) (seller.Store, error)
-	StoreBlocksBuyer(ctx context.Context, storeID uuid.UUID, buyerID ids.BuyerID) (bool, error)
+	Store(ctx context.Context, storeID ids.StoreID) (seller.Store, error)
+	StoreBlocksBuyer(ctx context.Context, storeID ids.StoreID, buyerID ids.BuyerID) (bool, error)
 
-	StoresBlockingBuyer(ctx context.Context, buyerID ids.BuyerID, storeIDs []uuid.UUID) (map[uuid.UUID]bool, error)
-	BuyersBlockedByStore(ctx context.Context, storeID uuid.UUID, buyerIDs []ids.BuyerID) (map[ids.BuyerID]bool, error)
+	StoresBlockingBuyer(ctx context.Context, buyerID ids.BuyerID, storeIDs []ids.StoreID) (map[ids.StoreID]bool, error)
+	BuyersBlockedByStore(ctx context.Context, storeID ids.StoreID, buyerIDs []ids.BuyerID) (map[ids.BuyerID]bool, error)
 
-	RequireNotRetired(ctx context.Context, storeID uuid.UUID) error
+	RequireNotRetired(ctx context.Context, storeID ids.StoreID) error
 }
 
 type Deps struct {
@@ -57,7 +57,7 @@ type Deps struct {
 type Service struct {
 	d                  Deps
 	inactive           func(ctx context.Context, kind model.PartyKind, id uuid.UUID) (bool, error)
-	conversationExists func(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID) (bool, error)
+	conversationExists func(ctx context.Context, buyerID ids.BuyerID, storeID ids.StoreID) (bool, error)
 }
 
 func New(d Deps) *Service {
@@ -65,7 +65,7 @@ func New(d Deps) *Service {
 	s.inactive = func(ctx context.Context, kind model.PartyKind, id uuid.UUID) (bool, error) {
 		return s.q(ctx).PartyInactive(ctx, store.PartyInactiveParams{Kind: string(kind), PartyID: id})
 	}
-	s.conversationExists = func(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID) (bool, error) {
+	s.conversationExists = func(ctx context.Context, buyerID ids.BuyerID, storeID ids.StoreID) (bool, error) {
 		return s.q(ctx).ConversationExists(ctx, store.ConversationExistsParams{BuyerID: buyerID, StoreID: storeID})
 	}
 	return s
@@ -95,7 +95,7 @@ func (s *Service) MarkRead(ctx context.Context, conversationID uuid.UUID, p mode
 	return s.inTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
 		var buyerID ids.BuyerID
-		var storeID uuid.UUID
+		var storeID ids.StoreID
 		var readSeq int64
 		var advanced bool
 		var side string
@@ -130,7 +130,7 @@ func (s *Service) MarkAllRead(ctx context.Context, p model.Party) error {
 		q := s.q(ctx)
 		var n int64
 		var err error
-		payload := live.ReadBatch(p.BuyerID, uuid.Nil())
+		payload := live.ReadBatch(p.BuyerID, ids.StoreID{})
 		if p.Kind == model.PartyBuyer {
 			n, err = q.MarkAllReadBuyer(ctx, p.BuyerID)
 		} else {

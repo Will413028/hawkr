@@ -20,23 +20,23 @@ import (
 )
 
 type fakeActivity struct {
-	sessionStores []uuid.UUID
-	actionStores  []uuid.UUID
+	sessionStores []ids.StoreID
+	actionStores  []ids.StoreID
 	sessions      moddelegation.SellerSessionPage
 	actions       moddelegation.SellerActionPage
 }
 
-func (f *fakeActivity) StoreDelegationSessions(_ context.Context, storeID uuid.UUID, _ moddelegation.DelegationPaging) (moddelegation.SellerSessionPage, error) {
+func (f *fakeActivity) StoreDelegationSessions(_ context.Context, storeID ids.StoreID, _ moddelegation.DelegationPaging) (moddelegation.SellerSessionPage, error) {
 	f.sessionStores = append(f.sessionStores, storeID)
 	return f.sessions, nil
 }
 
-func (f *fakeActivity) StoreDelegationActions(_ context.Context, storeID uuid.UUID, _ uuid.UUID, _ moddelegation.DelegationPaging) (moddelegation.SellerActionPage, error) {
+func (f *fakeActivity) StoreDelegationActions(_ context.Context, storeID ids.StoreID, _ uuid.UUID, _ moddelegation.DelegationPaging) (moddelegation.SellerActionPage, error) {
 	f.actionStores = append(f.actionStores, storeID)
 	return f.actions, nil
 }
 
-type fakeStores map[ids.AccountID]uuid.UUID
+type fakeStores map[ids.AccountID]ids.StoreID
 
 func (s fakeStores) ActingStore(_ context.Context, accountID ids.AccountID, _ seller.Capability) (seller.Store, error) {
 	return seller.Store{StoreID: s[accountID]}, nil

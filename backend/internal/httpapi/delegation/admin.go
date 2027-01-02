@@ -16,6 +16,7 @@ import (
 	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type Governance interface {
@@ -29,7 +30,7 @@ type Governance interface {
 	DelegationSessionSummary(ctx context.Context, id uuid.UUID) (moddelegation.DelegationSummary, error)
 	DelegationAuditLogs(ctx context.Context, f moddelegation.AuditLogFilter, p moddelegation.DelegationPaging) (moddelegation.AuditLogPage, error)
 	DelegationAuthorizations(ctx context.Context, in moddelegation.ListDelegationAuthorizationsInput) (moddelegation.DelegationAuthorizationPage, error)
-	DelegationAuthorizationOfStore(ctx context.Context, adminID uuid.UUID, storeID uuid.UUID) (moddelegation.DelegationAuthorizationPanel, error)
+	DelegationAuthorizationOfStore(ctx context.Context, adminID uuid.UUID, storeID ids.StoreID) (moddelegation.DelegationAuthorizationPanel, error)
 	GrantDelegationAuthorization(ctx context.Context, in moddelegation.DelegationAuthorizationChange) (moddelegation.GrantedAuthorization, error)
 	UpdateDelegationAuthorization(ctx context.Context, in moddelegation.DelegationAuthorizationChange) (moddelegation.DelegationAuthorization, error)
 	RevokeDelegationAuthorization(ctx context.Context, in moddelegation.DelegationAuthorizationRevocation) (moddelegation.RevokedAuthorization, error)
@@ -48,7 +49,7 @@ func NewAdmin(m Governance, d *db.DB, idem rpc.IdempotencyStore) *Admin {
 	return &Admin{m: m, db: d, idem: idem}
 }
 
-func idempotentWrite[Resp proto.Message](ctx context.Context, h *Admin, procedure string, adminID uuid.UUID, storeID uuid.UUID, requestID *uuid.UUID, msg proto.Message, newResp func() Resp, fn func(ctx context.Context) (Resp, error)) (Resp, error) {
+func idempotentWrite[Resp proto.Message](ctx context.Context, h *Admin, procedure string, adminID uuid.UUID, storeID ids.StoreID, requestID *uuid.UUID, msg proto.Message, newResp func() Resp, fn func(ctx context.Context) (Resp, error)) (Resp, error) {
 	var zero Resp
 	hash, err := rpc.RequestHash(msg)
 	if err != nil {
@@ -119,11 +120,11 @@ func requireRequestID(raw string) (*uuid.UUID, error) {
 
 func total(n int64) int32 { return int32(min(n, int64(^uint32(0)>>1))) } //nolint:gosec // count is nonnegative and capped at MaxInt32
 
-func optionalID(path, raw string) (*uuid.UUID, error) {
+func optionalID(path, raw string) (*ids.StoreID, error) {
 	if raw == "" {
 		return nil, nil
 	}
-	id, err := rpc.ParseID(path, raw)
+	id, err := rpc.ParseEntityID[ids.StoreID](path, raw)
 	if err != nil {
 		return nil, err
 	}
@@ -220,7 +221,7 @@ func (h *Admin) PreflightDelegation(ctx context.Context, req *connect.Request[ad
 	if err != nil {
 		return nil, err
 	}
-	storeID, err := rpc.ParseID("store_id", req.Msg.GetStoreId())
+	storeID, err := rpc.ParseEntityID[ids.StoreID]("store_id", req.Msg.GetStoreId())
 	if err != nil {
 		return nil, err
 	}
@@ -261,7 +262,7 @@ func (h *Admin) StartDelegation(ctx context.Context, req *connect.Request[adminp
 	if err != nil {
 		return nil, err
 	}
-	storeID, err := rpc.ParseID("store_id", msg.GetStoreId())
+	storeID, err := rpc.ParseEntityID[ids.StoreID]("store_id", msg.GetStoreId())
 	if err != nil {
 		return nil, err
 	}
@@ -575,7 +576,7 @@ func (h *Admin) GetAuthorization(ctx context.Context, req *connect.Request[admin
 	if err != nil {
 		return nil, err
 	}
-	storeID, err := rpc.ParseID("store_id", req.Msg.GetStoreId())
+	storeID, err := rpc.ParseEntityID[ids.StoreID]("store_id", req.Msg.GetStoreId())
 	if err != nil {
 		return nil, err
 	}
@@ -591,7 +592,7 @@ func (h *Admin) GetAuthorization(ctx context.Context, req *connect.Request[admin
 }
 
 func authorizationChange(ctx context.Context, adminID uuid.UUID, id *uuid.UUID, storeID string, source adminpb.AuthorizationSource, ref string, caps []dpb.Capability, until *timestamppb.Timestamp, reason string) (moddelegation.DelegationAuthorizationChange, error) {
-	store, err := rpc.ParseID("store_id", storeID)
+	store, err := rpc.ParseEntityID[ids.StoreID]("store_id", storeID)
 	if err != nil {
 		return moddelegation.DelegationAuthorizationChange{}, err
 	}
@@ -690,7 +691,7 @@ func (h *Admin) RevokeAuthorization(ctx context.Context, req *connect.Request[ad
 	if err != nil {
 		return nil, err
 	}
-	storeID, err := rpc.ParseID("store_id", req.Msg.GetStoreId())
+	storeID, err := rpc.ParseEntityID[ids.StoreID]("store_id", req.Msg.GetStoreId())
 	if err != nil {
 		return nil, err
 	}
@@ -726,7 +727,7 @@ func (h *Admin) ListAuthorizationHistory(ctx context.Context, req *connect.Reque
 	if err != nil {
 		return nil, err
 	}
-	storeID, err := rpc.ParseID("store_id", req.Msg.GetStoreId())
+	storeID, err := rpc.ParseEntityID[ids.StoreID]("store_id", req.Msg.GetStoreId())
 	if err != nil {
 		return nil, err
 	}

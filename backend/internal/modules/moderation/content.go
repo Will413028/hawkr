@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type contentOwners struct {
@@ -33,7 +34,7 @@ type sampleOwner interface {
 	RegisterViolatingImages(context.Context, contentaction.SampleRegistration) (int, error)
 	MatchContent(context.Context, uuid.UUID, uuid.UUID, ...uuid.UUID) (contentmatch.ContentHit, error)
 	FreezeMatched(context.Context, uuid.UUID, string) (contentkind.EvidenceSnapshotRef, bool, error)
-	SnapshotPrints(context.Context, contentkind.EvidenceSnapshotRef, uuid.UUID, uuid.UUID) ([]contentaction.ImagePrint, error)
+	SnapshotPrints(context.Context, contentkind.EvidenceSnapshotRef, uuid.UUID, ids.StoreID) ([]contentaction.ImagePrint, error)
 }
 
 type reviewOwner interface {
@@ -82,7 +83,7 @@ func (o contentOwners) FreezeMatched(ctx context.Context, ref contentkind.Conten
 	return owner.FreezeMatched(ctx, ref.ID, identity)
 }
 
-func (o contentOwners) SnapshotPrints(ctx context.Context, snapshot contentkind.EvidenceSnapshotRef, ref contentkind.ContentRef, storeID uuid.UUID) ([]contentaction.ImagePrint, error) {
+func (o contentOwners) SnapshotPrints(ctx context.Context, snapshot contentkind.EvidenceSnapshotRef, ref contentkind.ContentRef, storeID ids.StoreID) ([]contentaction.ImagePrint, error) {
 	owner, err := o.sampled(ref.Kind)
 	if err != nil {
 		return nil, err

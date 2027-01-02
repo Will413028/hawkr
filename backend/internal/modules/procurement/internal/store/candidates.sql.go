@@ -63,7 +63,7 @@ VALUES ($1, $2, $3, $4, $5, $6)
 type InsertCandidateParams struct {
 	ID             uuid.UUID
 	CandidateSetID uuid.UUID
-	StoreID        uuid.UUID
+	StoreID        ids.StoreID
 	SourceID       string
 	Rank           int32
 	Now            time.Time

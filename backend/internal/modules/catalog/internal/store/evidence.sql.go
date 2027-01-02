@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -28,7 +29,7 @@ type ClaimOldEvidenceSnapshotsParams struct {
 type ClaimOldEvidenceSnapshotsRow struct {
 	ID      uuid.UUID
 	Content []byte
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 }
 
 func (q *Queries) ClaimOldEvidenceSnapshots(ctx context.Context, arg ClaimOldEvidenceSnapshotsParams) ([]ClaimOldEvidenceSnapshotsRow, error) {
@@ -99,7 +100,7 @@ type InsertEvidenceSnapshotParams struct {
 	ID             uuid.UUID
 	CaptureID      uuid.UUID
 	ProductID      uuid.UUID
-	StoreID        uuid.UUID
+	StoreID        ids.StoreID
 	CapturedAt     time.Time
 	ContentVersion int64
 	Content        []byte
@@ -131,8 +132,8 @@ FROM catalog.evidence_snapshots WHERE id = ANY($1::uuid[])
 ORDER BY id
 `
 
-func (q *Queries) ListEvidenceSnapshotsByIDs(ctx context.Context, ids []uuid.UUID) ([]CatalogEvidenceSnapshot, error) {
-	rows, err := q.db.Query(ctx, listEvidenceSnapshotsByIDs, ids)
+func (q *Queries) ListEvidenceSnapshotsByIDs(ctx context.Context, argIds []uuid.UUID) ([]CatalogEvidenceSnapshot, error) {
+	rows, err := q.db.Query(ctx, listEvidenceSnapshotsByIDs, argIds)
 	if err != nil {
 		return nil, err
 	}
@@ -182,7 +183,7 @@ type LockEvidenceSnapshotByHashRow struct {
 	ContentKind    string
 	ContentID      uuid.UUID
 	ProductID      uuid.UUID
-	StoreID        uuid.UUID
+	StoreID        ids.StoreID
 	CapturedAt     time.Time
 	ContentVersion int64
 	Content        []byte

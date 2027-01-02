@@ -47,9 +47,9 @@ func (s *stubSearch) Page(context.Context, candidate.Query, candidate.Cursor) (c
 
 type allOpen struct{}
 
-func (allOpen) OpenStoreIDs(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]struct{}, error) {
-	out := map[uuid.UUID]struct{}{}
-	for _, id := range ids {
+func (allOpen) OpenStoreIDs(_ context.Context, storeIDs []ids.StoreID) (map[ids.StoreID]struct{}, error) {
+	out := map[ids.StoreID]struct{}{}
+	for _, id := range storeIDs {
 		out[id] = struct{}{}
 	}
 	return out, nil
@@ -57,7 +57,7 @@ func (allOpen) OpenStoreIDs(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]s
 
 type noBlocks struct{}
 
-func (noBlocks) StoreIDsBlockingBuyer(context.Context, ids.BuyerID, []uuid.UUID) (map[uuid.UUID]struct{}, error) {
+func (noBlocks) StoreIDsBlockingBuyer(context.Context, ids.BuyerID, []ids.StoreID) (map[ids.StoreID]struct{}, error) {
 	return nil, nil
 }
 

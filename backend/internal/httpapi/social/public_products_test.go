@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/money"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
@@ -167,7 +168,7 @@ type rendezvousStores struct {
 	met             bool
 }
 
-func (f *rendezvousStores) StoreCards(ctx context.Context, ids []uuid.UUID) ([]seller.StoreCard, error) {
+func (f *rendezvousStores) StoreCards(ctx context.Context, ids []ids.StoreID) ([]seller.StoreCard, error) {
 	close(f.storesStarted)
 	select {
 	case <-f.productsStarted:

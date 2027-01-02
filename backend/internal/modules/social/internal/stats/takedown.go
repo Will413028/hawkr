@@ -57,7 +57,7 @@ func splitContents(cs []Content) (contentSet, error) {
 func (c contentSet) empty() bool { return len(c.posts)+len(c.comments)+len(c.entries) == 0 }
 
 type Party struct {
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 	BuyerID ids.BuyerID
 }
 
@@ -149,7 +149,7 @@ func (s *Service) checkAuthor(ctx context.Context, party Party, set contentSet) 
 		return nil
 	}
 	bad, err := q.InvalidTakedownContents(ctx, store.InvalidTakedownContentsParams{
-		StoreID: party.StoreID, PostIds: set.posts, CommentIds: set.comments, ForumEntryIds: set.entries,
+		StoreID: party.StoreID.UUID(), PostIds: set.posts, CommentIds: set.comments, ForumEntryIds: set.entries,
 	})
 	if err != nil {
 		return fmt.Errorf("social：核對內容下架的歸屬：%w", err)

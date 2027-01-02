@@ -28,6 +28,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/paymenttest"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
@@ -61,33 +62,33 @@ func TestEveryAuditedPaymentProcedureWritesOneRecordForTheCaller(t *testing.T) {
 		}
 	}
 	const insertRow = `INSERT INTO payment.accounts (store_id, owner_account_id, provider, requirement_collection, created_at, updated_at, %s) VALUES ($1::uuid, $4::uuid, 'fake', 'PROVIDER', $2, $2, $3)`
-	failedRow := func(store uuid.UUID) {
-		exec(strings.Replace(insertRow, "%s", "create_failed_at", 1), store, now, now, idfixture.Account(idfixture.Number(store)))
+	failedRow := func(store ids.StoreID) {
+		exec(strings.Replace(insertRow, "%s", "create_failed_at", 1), store, now, now, idfixture.Account(idfixture.Number(store.UUID())))
 	}
-	blockedRow := func(store uuid.UUID) {
+	blockedRow := func(store ids.StoreID) {
 		exec(`INSERT INTO payment.accounts (store_id, owner_account_id, provider, requirement_collection, created_at, updated_at, purge_pending_at, purge_blocked_at, purge_blocked_reason)
-VALUES ($1::uuid, $3::uuid, 'fake', 'PROVIDER', $2, $2, $2, $2, 'provider_refused：no')`, store, now, idfixture.Account(idfixture.Number(store)))
+VALUES ($1::uuid, $3::uuid, 'fake', 'PROVIDER', $2, $2, $2, $2, 'provider_refused：no')`, store, now, idfixture.Account(idfixture.Number(store.UUID())))
 	}
-	account := func(store uuid.UUID, err error) (string, string, error) {
+	account := func(store ids.StoreID, err error) (string, string, error) {
 		return "payment_account", store.String(), err
 	}
-	scenarios := map[string]func(store uuid.UUID) (targetType, targetID string, err error){
-		paymentv1connect.PaymentAdminServiceRetryPaymentAccountCreateProcedure: func(store uuid.UUID) (string, string, error) {
+	scenarios := map[string]func(store ids.StoreID) (targetType, targetID string, err error){
+		paymentv1connect.PaymentAdminServiceRetryPaymentAccountCreateProcedure: func(store ids.StoreID) (string, string, error) {
 			failedRow(store)
 			_, err := client.RetryPaymentAccountCreate(ctx, connect.NewRequest(&adminpb.RetryPaymentAccountCreateRequest{StoreId: store.String()}))
 			return account(store, err)
 		},
-		paymentv1connect.PaymentAdminServiceRetryPaymentAccountPurgeProcedure: func(store uuid.UUID) (string, string, error) {
+		paymentv1connect.PaymentAdminServiceRetryPaymentAccountPurgeProcedure: func(store ids.StoreID) (string, string, error) {
 			blockedRow(store)
 			_, err := client.RetryPaymentAccountPurge(ctx, connect.NewRequest(&adminpb.RetryPaymentAccountPurgeRequest{StoreId: store.String()}))
 			return account(store, err)
 		},
-		paymentv1connect.PaymentAdminServiceDeletePaymentAccountMappingProcedure: func(store uuid.UUID) (string, string, error) {
+		paymentv1connect.PaymentAdminServiceDeletePaymentAccountMappingProcedure: func(store ids.StoreID) (string, string, error) {
 			blockedRow(store)
 			_, err := client.DeletePaymentAccountMapping(ctx, connect.NewRequest(&adminpb.DeletePaymentAccountMappingRequest{StoreId: store.String()}))
 			return account(store, err)
 		},
-		paymentv1connect.PaymentAdminServiceRetryOrderSettlementProcedure: func(store uuid.UUID) (string, string, error) {
+		paymentv1connect.PaymentAdminServiceRetryOrderSettlementProcedure: func(store ids.StoreID) (string, string, error) {
 			paymentID, orderID := uuid.NewV7(), uuid.NewV7()
 			exec(`INSERT INTO payment.payments (id, buyer_id, amount, currency, provider, description, status, external_payment_id, external_charge_id, paid_at, created_at, updated_at)
 VALUES ($1, $2, 100, 'TWD', $3, '藍色 T 恤', 'SUCCEEDED', 'pi_x', 'ch_x', $4, $4, $4)`, paymentID, store, payment.ChargeFakeName, now)
@@ -96,7 +97,7 @@ VALUES ($1, $2, $3, $4, 100, 'TWD', $5, $5, 'ACCOUNT_INACTIVE', $5)`, orderID, p
 			_, err := client.RetryOrderSettlement(ctx, connect.NewRequest(&adminpb.RetryOrderSettlementRequest{PaymentOrderId: orderID.String(), Note: "賣家帳戶已補齊"}))
 			return "payment_order", orderID.String(), err
 		},
-		paymentv1connect.PaymentAdminServiceRecordExternalSettlementPayoutProcedure: func(store uuid.UUID) (string, string, error) {
+		paymentv1connect.PaymentAdminServiceRecordExternalSettlementPayoutProcedure: func(store ids.StoreID) (string, string, error) {
 			paymentID, orderID := uuid.NewV7(), uuid.NewV7()
 			exec(`INSERT INTO payment.closed_stores (store_id, closed_at) VALUES ($1, $2)`, store, now)
 			exec(`INSERT INTO payment.payments (id, buyer_id, amount, currency, provider, description, status, external_payment_id, external_charge_id, paid_at, settlement_currency, settlement_amount, settlement_fee, exchange_rate, created_at, updated_at)
@@ -109,7 +110,7 @@ VALUES ($1, $2, $3, $4, 100, 'TWD', $5, $5, 'TWD', 100, 81, 'ACCOUNT_INACTIVE', 
 			}))
 			return "payment_order", orderID.String(), err
 		},
-		paymentv1connect.PaymentAdminServiceResolvePaymentAnomalyProcedure: func(store uuid.UUID) (string, string, error) {
+		paymentv1connect.PaymentAdminServiceResolvePaymentAnomalyProcedure: func(store ids.StoreID) (string, string, error) {
 			id := uuid.NewV7()
 			exec(`INSERT INTO payment.payments (id, buyer_id, amount, currency, provider, description, status, failure_reason, created_at, updated_at)
 VALUES ($1, $2, 100, 'TWD', $3, '藍色 T 恤', 'ANOMALY', 'lookup_failed', $4, $4)`, id, store, payment.ChargeFakeName, now)
@@ -120,19 +121,19 @@ VALUES ($1, $2, 100, 'TWD', $3, '藍色 T 恤', 'ANOMALY', 'lookup_failed', $4, 
 			}))
 			return "payment_payment", id.String(), err
 		},
-		paymentv1connect.PaymentAdminServiceRetryPaymentRefundProcedure: func(store uuid.UUID) (string, string, error) {
+		paymentv1connect.PaymentAdminServiceRetryPaymentRefundProcedure: func(store ids.StoreID) (string, string, error) {
 			_, refundID, _ := seedRefund(t, exec, now, store, "NEEDS_ACTION")
 			_, err := client.RetryPaymentRefund(ctx, connect.NewRequest(&adminpb.RetryPaymentRefundRequest{RefundId: refundID.String(), Note: "原卡已恢復"}))
 			return "payment_refund", refundID.String(), err
 		},
-		paymentv1connect.PaymentAdminServiceRecordExternalPaymentRefundProcedure: func(store uuid.UUID) (string, string, error) {
+		paymentv1connect.PaymentAdminServiceRecordExternalPaymentRefundProcedure: func(store ids.StoreID) (string, string, error) {
 			_, refundID, _ := seedRefund(t, exec, now, store, "NEEDS_ACTION")
 			_, err := client.RecordExternalPaymentRefund(ctx, connect.NewRequest(&adminpb.RecordExternalPaymentRefundRequest{
 				RefundId: refundID.String(), TransferredOn: &date.Date{Year: 2026, Month: 11, Day: 13}, Reference: "TX-1",
 			}))
 			return "payment_refund", refundID.String(), err
 		},
-		paymentv1connect.PaymentAdminServiceRecordPaymentRefundDisputeRecoveryProcedure: func(store uuid.UUID) (string, string, error) {
+		paymentv1connect.PaymentAdminServiceRecordPaymentRefundDisputeRecoveryProcedure: func(store ids.StoreID) (string, string, error) {
 			paymentID, refundID, _ := seedRefund(t, exec, now, store, "NEEDS_ACTION")
 			external := "dp_" + refundID.String()
 			exec(`INSERT INTO payment.disputes (id, provider, external_dispute_id, payment_id, external_payment_id, status, opened_at, closed_at, fetched_at)
@@ -140,7 +141,7 @@ VALUES ($1, $2, $3, $4, $5, 'lost', $6, $6, $6)`, uuid.NewV7(), payment.ChargeFa
 			_, err := client.RecordPaymentRefundDisputeRecovery(ctx, connect.NewRequest(&adminpb.RecordPaymentRefundDisputeRecoveryRequest{RefundId: refundID.String(), ExternalDisputeId: external}))
 			return "payment_refund", refundID.String(), err
 		},
-		paymentv1connect.PaymentAdminServiceResolvePaymentRefundDuplicateProcedure: func(store uuid.UUID) (string, string, error) {
+		paymentv1connect.PaymentAdminServiceResolvePaymentRefundDuplicateProcedure: func(store ids.StoreID) (string, string, error) {
 			_, refundID, attemptID := seedRefund(t, exec, now, store, "SUCCEEDED")
 			id := uuid.NewV7()
 			exec(`INSERT INTO payment.refund_duplicates (id, refund_id, attempt_id, found_at) VALUES ($1, $2, $3, $4)`, id, refundID, attemptID, now)
@@ -157,7 +158,7 @@ VALUES ($1, $2, $3, $4, $5, 'lost', $6, $6, $6)`, uuid.NewV7(), payment.ChargeFa
 			}
 			return "payment_refund_duplicate", id.String(), err
 		},
-		paymentv1connect.PaymentAdminServiceAssignPaymentDisputeProcedure: func(store uuid.UUID) (string, string, error) {
+		paymentv1connect.PaymentAdminServiceAssignPaymentDisputeProcedure: func(store ids.StoreID) (string, string, error) {
 			paymentID, first, second, disputeID := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 			exec(`INSERT INTO payment.payments (id, buyer_id, amount, currency, provider, description, status, external_payment_id, external_charge_id, paid_at, created_at, updated_at)
 VALUES ($1, $2, 200, 'TWD', $3, '藍色 T 恤', 'SUCCEEDED', $5, 'ch_d', $4, $4, $4)`, paymentID, store, payment.ChargeFakeName, now, "pi_"+paymentID.String())
@@ -170,7 +171,7 @@ VALUES ($1, $2, $3, $4, $5, 'needs_response', $6, $6, 'TWD', 50, 'MANUAL', $6)`,
 			_, err := client.AssignPaymentDispute(ctx, connect.NewRequest(&adminpb.AssignPaymentDisputeRequest{DisputeId: disputeID.String(), PaymentOrderId: second.String(), Reason: "買家指第二張"}))
 			return "payment_dispute", disputeID.String(), err
 		},
-		paymentv1connect.PaymentAdminServiceSetPaymentDisputeAbsorbedProcedure: func(store uuid.UUID) (string, string, error) {
+		paymentv1connect.PaymentAdminServiceSetPaymentDisputeAbsorbedProcedure: func(store ids.StoreID) (string, string, error) {
 			paymentID, refundID, _ := seedRefund(t, exec, now, store, "NEEDS_ACTION")
 			disputeID := uuid.NewV7()
 			exec(`INSERT INTO payment.disputes (id, provider, external_dispute_id, payment_id, external_payment_id, status, opened_at, fetched_at)
@@ -202,7 +203,7 @@ VALUES ($1, $2, 'dp_open', $3, $4, 'needs_response', $5, $5)`, uuid.NewV7(), pay
 			t.Errorf("%s 宣告為 audited，但這裡沒有情境", procedure)
 			continue
 		}
-		store = idfixture.Offset(store, 1)
+		store = idfixture.OffsetStore(store, 1)
 		targetType, targetID, err := run(store)
 		if err != nil {
 			t.Errorf("%s：%v", procedure, err)
@@ -220,7 +221,7 @@ VALUES ($1, $2, 'dp_open', $3, $4, 'needs_response', $5, $5)`, uuid.NewV7(), pay
 	}
 }
 
-func seedRefund(t *testing.T, exec func(string, ...any), now time.Time, store uuid.UUID, status string) (paymentID, refundID, attemptID uuid.UUID) {
+func seedRefund(t *testing.T, exec func(string, ...any), now time.Time, store ids.StoreID, status string) (paymentID, refundID, attemptID uuid.UUID) {
 	t.Helper()
 	paymentID, refundID, attemptID = uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	orderID := uuid.NewV7()

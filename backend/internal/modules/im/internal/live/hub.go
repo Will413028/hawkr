@@ -235,7 +235,7 @@ func (h *Hub) dispatch(raw string) {
 			f(s)
 		}
 	}
-	buyer, store := partyKey{model.PartyBuyer, p.Buyer.UUID()}, partyKey{model.PartyStore, p.Store}
+	buyer, store := partyKey{model.PartyBuyer, p.Buyer.UUID()}, partyKey{model.PartyStore, p.Store.UUID()}
 	switch p.Kind {
 	case KindMessage, KindVisible:
 		visible := p.Kind == KindVisible

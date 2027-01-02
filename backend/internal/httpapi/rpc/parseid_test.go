@@ -9,7 +9,7 @@ import (
 )
 
 func TestParseIDAcceptsOnlyUUIDsAndNamesTheField(t *testing.T) {
-	if id, err := ParseID("store_id", idfixture.Store(42).String()); err != nil || id != idfixture.Store(42) {
+	if id, err := ParseID("store_id", idfixture.Store(42).String()); err != nil || id != idfixture.Store(42).UUID() {
 		t.Fatalf("id=%s err=%v", id, err)
 	}
 	for _, raw := range []string{"", "42", "00000000-0000-0000-0000-000000000000", "0", "-1", "abc", "1.5", " 1", "99999999999999999999"} {

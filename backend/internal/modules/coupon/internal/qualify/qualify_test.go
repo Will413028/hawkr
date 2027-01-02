@@ -4,16 +4,16 @@ import (
 	"context"
 	"testing"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type testStoreFacts struct{ fact StoreFact }
 
-func (s testStoreFacts) StoreFacts(context.Context, uuid.UUID) (StoreFact, error) {
+func (s testStoreFacts) StoreFacts(context.Context, ids.StoreID) (StoreFact, error) {
 	return s.fact, nil
 }
 

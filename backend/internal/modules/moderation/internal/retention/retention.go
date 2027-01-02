@@ -52,7 +52,7 @@ var expiredReportHolds = platformretention.Policy[purgeRow]{
 	Buyers: func(r purgeRow) []ids.BuyerID {
 		return append(platformretention.Optional(r.reporterBuyer), platformretention.Optional(r.subjectBuyer)...)
 	},
-	Stores: func(r purgeRow) []uuid.UUID {
+	Stores: func(r purgeRow) []ids.StoreID {
 		return append(platformretention.Optional(r.reporterStore), platformretention.Optional(r.subjectStore)...)
 	},
 }
@@ -62,9 +62,9 @@ var eraseReporterHolds = platformretention.Policy[ids.AccountID]{Job: "moderatio
 type purgeRow struct {
 	id, caseID    uuid.UUID
 	reporterBuyer *ids.BuyerID
-	reporterStore *uuid.UUID
+	reporterStore *ids.StoreID
 	subjectBuyer  *ids.BuyerID
-	subjectStore  *uuid.UUID
+	subjectStore  *ids.StoreID
 }
 
 func (s *Service) PurgeExpiredReports(ctx context.Context) error {
@@ -178,7 +178,7 @@ func (w *eraseReporterWorker) Work(ctx context.Context, job *river.Job[EraseRepo
 	return w.svc.EraseReporter(ctx, job.Args.BuyerID, job.Args.AccountID)
 }
 
-func ClearStoreReporterRecords(ctx context.Context, d *db.DB, storeID uuid.UUID) error {
+func ClearStoreReporterRecords(ctx context.Context, d *db.DB, storeID ids.StoreID) error {
 	q := store.New(d.Conn(ctx))
 	if _, err := q.DeleteStoreReporterDailyCount(ctx, &storeID); err != nil {
 		return fmt.Errorf("moderation：刪除店家檢舉人 %s 的每日計數：%w", storeID, err)

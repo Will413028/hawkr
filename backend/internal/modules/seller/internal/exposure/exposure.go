@@ -4,7 +4,6 @@ import (
 	"context"
 	"slices"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
@@ -28,7 +27,7 @@ func (s *Service) Classify(ctx context.Context, q *store.Queries, at time.Time, 
 		return []Verdict{}, nil
 	}
 	at = at.UTC()
-	storeIDs := make([]uuid.UUID, len(rows))
+	storeIDs := make([]ids.StoreID, len(rows))
 	accountIDs := make([]ids.AccountID, len(rows))
 	for i, row := range rows {
 		storeIDs[i], accountIDs[i] = row.StoreID, row.AccountID
@@ -45,7 +44,7 @@ func (s *Service) Classify(ctx context.Context, q *store.Queries, at time.Time, 
 	if err := stint.WithConditions(ctx, q, stores); err != nil {
 		return nil, err
 	}
-	exposable, err := q.ExposableStoreIDs(ctx, store.ExposableStoreIDsParams{StoreIds: storeIDs, At: at})
+	exposable, err := q.ExposableStoreIDs(ctx, store.ExposableStoreIDsParams{StoreIds: ids.UUIDs(storeIDs), At: at})
 	if err != nil {
 		return nil, err
 	}

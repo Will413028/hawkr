@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
@@ -26,16 +27,16 @@ func wednesdayWeekStart() time.Time { return time.Date(2026, 11, 23, 0, 0, 0, 0,
 
 var admin = imageai.Actor{AdminID: idfixture.Admin(9), Action: "/test/Admin"}
 
-type stubStores struct{ missing map[uuid.UUID]bool }
+type stubStores struct{ missing map[ids.StoreID]bool }
 
-func (s stubStores) Store(_ context.Context, id uuid.UUID) (seller.Store, error) {
+func (s stubStores) Store(_ context.Context, id ids.StoreID) (seller.Store, error) {
 	if s.missing[id] {
 		return seller.Store{}, apperr.DeveloperOnly(apperr.KindNotFound, "no such store")
 	}
 	return seller.Store{StoreID: id}, nil
 }
 
-func (s stubStores) LockNotRetired(ctx context.Context, id uuid.UUID) error {
+func (s stubStores) LockNotRetired(ctx context.Context, id ids.StoreID) error {
 	_, err := s.Store(ctx, id)
 	return err
 }
@@ -52,7 +53,7 @@ func setupAdmin(t *testing.T) *adminFixture {
 	t.Parallel()
 	d := pg.NewDB(t, testdb.Jobs(),
 		testdb.Migrations(migrate.Module{Name: "imageai", Dir: imageai.Migrations()}, migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()}))
-	f := &adminFixture{d: d, media: mediatest.NewFake(), stores: stubStores{missing: map[uuid.UUID]bool{idfixture.Store(404): true}}}
+	f := &adminFixture{d: d, media: mediatest.NewFake(), stores: stubStores{missing: map[ids.StoreID]bool{idfixture.Store(404): true}}}
 	f.m = imageai.NewForTest(imageai.Ports{
 		DB: d, Now: func() time.Time { return wednesday }, Seller: f.stores, Stores: f.stores, Media: f.media, NewID: uuid.NewV7,
 		Log: slog.New(slog.DiscardHandler),

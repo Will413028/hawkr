@@ -36,7 +36,7 @@ func (f *fixture) revokeMeasure(t *testing.T, id uuid.UUID) {
 	mustV[Measure](t)(f.module.RevokeMeasure(context.Background(), RevokeMeasureInput{Action: "test", MeasureID: id, ExpectedVersion: m.Version, AdminID: idfixture.Admin(7), Reason: RevokeAdminCorrection}))
 }
 
-func (f *fixture) storeParty(t *testing.T, storeID uuid.UUID) im.Party {
+func (f *fixture) storeParty(t *testing.T, storeID ids.StoreID) im.Party {
 	t.Helper()
 	st := mustV[seller.Store](t)(f.sellerRd.Store(context.Background(), storeID))
 	return im.Party{Kind: im.PartyStore, Store: &st}
@@ -48,16 +48,16 @@ func TestStoreChatTakedownTombstonesAndRevokeRestores(t *testing.T) {
 	ctx := context.Background()
 	storeID, _ := f.exposableStore(t)
 	b, _ := f.newBuyer(t)
-	conv, ids := f.seedChat(t, b, storeID, 2, 0)
+	conv, idList := f.seedChat(t, b, storeID, 2, 0)
 	buyerParty := im.Party{Kind: im.PartyBuyer, BuyerID: b}
 	storeParty := f.storeParty(t, storeID)
 
-	res := f.submit(t, b, Target{Kind: TargetChatMessage, ContentID: ids[2]}, policy.Harassment)
+	res := f.submit(t, b, Target{Kind: TargetChatMessage, ContentID: idList[2]}, policy.Harassment)
 	d := mustV[CaseDetail](t)(f.module.DecideCase(ctx, f.takedownInput(res.Case)))
 	if decidedMeasure(d) == nil || d.Case.SubjectStoreID != storeID {
 		t.Fatalf("案件要綁定措施與店家：%+v", d.Case)
 	}
-	if n := f.count(t, `SELECT count(*) FROM moderation.measure_contents WHERE measure_id = $1 AND content_kind = 'CHAT_MESSAGE' AND content_id = $2`, decidedMeasure(d), ids[2]); n != 1 {
+	if n := f.count(t, `SELECT count(*) FROM moderation.measure_contents WHERE measure_id = $1 AND content_kind = 'CHAT_MESSAGE' AND content_id = $2`, decidedMeasure(d), idList[2]); n != 1 {
 		t.Fatalf("措施的對象 = %d", n)
 	}
 	for name, p := range map[string]im.Party{"買家": buyerParty, "店家": storeParty} {
@@ -171,30 +171,30 @@ func TestStoreReporterIsAcceptedOnlyForChatMessages(t *testing.T) {
 	storeID, _ := f.exposableStore(t)
 	otherStore, _ := f.exposableStore(t)
 	b, _ := f.newBuyer(t)
-	_, ids := f.seedChat(t, b, storeID, 4, 0)
-	submit := func(store uuid.UUID, kind TargetKind, id uuid.UUID, rid *uuid.UUID) (SubmitResult, error) {
+	_, idList := f.seedChat(t, b, storeID, 4, 0)
+	submit := func(store ids.StoreID, kind TargetKind, id uuid.UUID, rid *uuid.UUID) (SubmitResult, error) {
 		return f.module.SubmitReport(ctx, SubmitInput{ReporterStoreID: store, Target: Target{Kind: kind, ContentID: id}, Category: policy.Harassment, RequestID: rid})
 	}
 	rid := uuid.New()
-	first, err := submit(storeID, TargetChatMessage, ids[1], &rid)
+	first, err := submit(storeID, TargetChatMessage, idList[1], &rid)
 	if err != nil || !first.Created || first.Report.ReporterStoreID != storeID || !first.Report.ReporterBuyerID.IsZero() {
 		t.Fatalf("店家檢舉買家寄的訊息：%+v %v", first, err)
 	}
 	if n := f.count(t, `SELECT count(*) FROM moderation.reports WHERE id = $1 AND reporter_store_id = $2 AND reporter_buyer_id IS NULL`, first.Report.ID, storeID); n != 1 {
 		t.Fatalf("檢舉列的檢舉人 = %d", n)
 	}
-	again, err := submit(storeID, TargetChatMessage, ids[1], new(uuid.New()))
+	again, err := submit(storeID, TargetChatMessage, idList[1], new(uuid.New()))
 	if err != nil || again.Created || again.Report.ID != first.Report.ID {
 		t.Fatalf("同店家重送回既有：%+v %v", again, err)
 	}
-	replay, err := submit(storeID, TargetChatMessage, ids[1], &rid)
+	replay, err := submit(storeID, TargetChatMessage, idList[1], &rid)
 	if err != nil || replay.Report.ID != first.Report.ID {
 		t.Fatalf("同 request_id 重送回第一次：%+v %v", replay, err)
 	}
-	if _, err := submit(storeID, TargetChatMessage, ids[2], new(uuid.New())); kindOf(err) != apperr.KindInvalidInput {
+	if _, err := submit(storeID, TargetChatMessage, idList[2], new(uuid.New())); kindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("店家檢舉自己寄的訊息：%v", err)
 	}
-	if _, err := submit(otherStore, TargetChatMessage, ids[3], new(uuid.New())); kindOf(err) != apperr.KindNotFound {
+	if _, err := submit(otherStore, TargetChatMessage, idList[3], new(uuid.New())); kindOf(err) != apperr.KindNotFound {
 		t.Fatalf("非對話方的店家：%v", err)
 	}
 	r := f.reviewBy(t, f.buyerProfile(t), storeID, 2, "普通")
@@ -204,7 +204,7 @@ func TestStoreReporterIsAcceptedOnlyForChatMessages(t *testing.T) {
 	if _, err := submit(storeID, TargetReviewReply, r.ID, new(uuid.New())); kindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("店家檢舉評價回覆：%v", err)
 	}
-	if _, err := f.module.SubmitReport(ctx, SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: b, ReporterStoreID: storeID, Target: Target{Kind: TargetChatMessage, ContentID: ids[3]}, Category: policy.Harassment}); kindOf(err) != apperr.KindInvalidInput {
+	if _, err := f.module.SubmitReport(ctx, SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: b, ReporterStoreID: storeID, Target: Target{Kind: TargetChatMessage, ContentID: idList[3]}, Category: policy.Harassment}); kindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("買家與店家同時：%v", err)
 	}
 }
@@ -215,17 +215,17 @@ func TestStoreDailyQuotaIsCountedSeparatelyFromTheBuyer(t *testing.T) {
 	ctx := context.Background()
 	storeID, _ := f.exposableStore(t)
 	b, _ := f.newBuyer(t)
-	_, ids := f.seedChat(t, b, storeID, 44, 0)
+	_, idList := f.seedChat(t, b, storeID, 44, 0)
 	for i := range DailyReportLimit {
 		seq := int64(2*i + 1)
-		if _, err := f.module.SubmitReport(ctx, SubmitInput{RequestID: new(uuid.New()), ReporterStoreID: storeID, Target: Target{Kind: TargetChatMessage, ContentID: ids[seq]}, Category: policy.Harassment}); err != nil {
+		if _, err := f.module.SubmitReport(ctx, SubmitInput{RequestID: new(uuid.New()), ReporterStoreID: storeID, Target: Target{Kind: TargetChatMessage, ContentID: idList[seq]}, Category: policy.Harassment}); err != nil {
 			t.Fatalf("第 %d 筆：%v", i+1, err)
 		}
 	}
-	if _, err := f.module.SubmitReport(ctx, SubmitInput{RequestID: new(uuid.New()), ReporterStoreID: storeID, Target: Target{Kind: TargetChatMessage, ContentID: ids[41]}, Category: policy.Harassment}); kindOf(err) != apperr.KindResourceExhausted {
+	if _, err := f.module.SubmitReport(ctx, SubmitInput{RequestID: new(uuid.New()), ReporterStoreID: storeID, Target: Target{Kind: TargetChatMessage, ContentID: idList[41]}, Category: policy.Harassment}); kindOf(err) != apperr.KindResourceExhausted {
 		t.Fatalf("第 21 筆：%v", err)
 	}
-	if _, err := f.module.SubmitReport(ctx, SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: b, Target: Target{Kind: TargetChatMessage, ContentID: ids[2]}, Category: policy.Harassment}); err != nil {
+	if _, err := f.module.SubmitReport(ctx, SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: b, Target: Target{Kind: TargetChatMessage, ContentID: idList[2]}, Category: policy.Harassment}); err != nil {
 		t.Fatalf("買家的額度不受店家影響：%v", err)
 	}
 	if n := f.count(t, `SELECT count(*) FROM moderation.reporter_daily_counts WHERE reporter_store_id = $1 AND submitted = $2`, storeID, DailyReportLimit); n != 1 {
@@ -239,8 +239,8 @@ func TestReporterKindCheckRejectsNoneAndBoth(t *testing.T) {
 	ctx := context.Background()
 	storeID, _ := f.exposableStore(t)
 	b, _ := f.newBuyer(t)
-	_, ids := f.seedChat(t, b, storeID, 2, 0)
-	res := f.submit(t, b, Target{Kind: TargetChatMessage, ContentID: ids[2]}, policy.Harassment)
+	_, idList := f.seedChat(t, b, storeID, 2, 0)
+	res := f.submit(t, b, Target{Kind: TargetChatMessage, ContentID: idList[2]}, policy.Harassment)
 	caseArg := map[string]bool{"reports 皆空": true, "reports 皆有": true, "requests 皆空": true, "requests 皆有": true}
 	for name, sql := range map[string]string{
 		"reports 皆空":      `INSERT INTO moderation.reports (id, case_id, created_at) VALUES (gen_random_uuid(), $1, now())`,
@@ -269,8 +269,8 @@ func TestTakedownRejectsAMessageThatIsNotTheMeasureStores(t *testing.T) {
 	storeID, _ := f.exposableStore(t)
 	otherStore, _ := f.exposableStore(t)
 	b, _ := f.newBuyer(t)
-	_, ids := f.seedChat(t, b, storeID, 2, 0)
-	create := func(store uuid.UUID, id uuid.UUID) error {
+	_, idList := f.seedChat(t, b, storeID, 2, 0)
+	create := func(store ids.StoreID, id uuid.UUID) error {
 		_, err := f.module.CreateMeasure(ctx, CreateMeasureInput{Action: "test",
 			AdminID: idfixture.Admin(3), StoreID: store, Kind: MeasureContentTakedown, Statement: "下架", Note: "測試",
 			Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.Spam, Severity: Severity(SeverityValues()[0])}},
@@ -281,16 +281,16 @@ func TestTakedownRejectsAMessageThatIsNotTheMeasureStores(t *testing.T) {
 		return err
 	}
 	var bad *im.TakedownContentError
-	if err := create(otherStore, ids[2]); !errors.As(err, &bad) {
+	if err := create(otherStore, idList[2]); !errors.As(err, &bad) {
 		t.Fatalf("別家店的訊息：%v", err)
 	}
-	if err := create(storeID, ids[1]); !errors.As(err, &bad) {
+	if err := create(storeID, idList[1]); !errors.As(err, &bad) {
 		t.Fatalf("買家寄的訊息：%v", err)
 	}
 	if n := f.count(t, `SELECT count(*) FROM moderation.measures WHERE kind = 'CONTENT_TAKEDOWN'`); n != 0 {
 		t.Fatalf("措施要回滾：%d", n)
 	}
-	if err := create(storeID, ids[2]); err != nil {
+	if err := create(storeID, idList[2]); err != nil {
 		t.Fatalf("自家店的訊息：%v", err)
 	}
 	if err := create(storeID, uuid.NewV7()); err != nil {
@@ -305,9 +305,9 @@ func TestTakedownRacesWithEraseAndSendWithoutDeadlock(t *testing.T) {
 	const rounds = 8
 	for i := range rounds {
 		b, _ := f.newBuyer(t)
-		conv, ids := f.seedChat(t, b, storeID, 2, 0)
+		conv, idList := f.seedChat(t, b, storeID, 2, 0)
 		_ = conv
-		res := f.submit(t, b, Target{Kind: TargetChatMessage, ContentID: ids[2]}, policy.Harassment)
+		res := f.submit(t, b, Target{Kind: TargetChatMessage, ContentID: idList[2]}, policy.Harassment)
 		errs := make([]error, 3)
 		var wg sync.WaitGroup
 		ops := []func() error{
@@ -315,9 +315,9 @@ func TestTakedownRacesWithEraseAndSendWithoutDeadlock(t *testing.T) {
 				_, err := f.module.DecideCase(context.Background(), f.takedownInput(res.Case))
 				return err
 			},
-			func() error { return f.im.ErasePartyMessages(context.Background(), im.PartyStore, storeID) },
+			func() error { return f.im.ErasePartyMessages(context.Background(), im.PartyStore, storeID.UUID()) },
 			func() error {
-				_, err := f.im.Send(context.Background(), im.SendInput{RequestID: uuid.NewV4(), Sender: im.Party{Kind: im.PartyBuyer, BuyerID: b}, CounterpartID: storeID, Type: im.TypeText, Text: "並行送出"})
+				_, err := f.im.Send(context.Background(), im.SendInput{RequestID: uuid.NewV4(), Sender: im.Party{Kind: im.PartyBuyer, BuyerID: b}, CounterpartID: storeID.UUID(), Type: im.TypeText, Text: "並行送出"})
 				return err
 			},
 		}
@@ -341,7 +341,7 @@ func TestTakedownRacesWithEraseAndSendWithoutDeadlock(t *testing.T) {
 				t.Errorf("第 %d 輪的 Send 回了內部錯誤：%v", i, err)
 			}
 		}
-		if n := f.count(t, `SELECT count(*) FROM moderation.measure_contents WHERE content_kind = 'CHAT_MESSAGE' AND content_id = $1`, ids[2]); n != 1 {
+		if n := f.count(t, `SELECT count(*) FROM moderation.measure_contents WHERE content_kind = 'CHAT_MESSAGE' AND content_id = $1`, idList[2]); n != 1 {
 			t.Errorf("第 %d 輪：TAKEDOWN 成功後訊息要有一筆措施對象：%d", i, n)
 		}
 	}

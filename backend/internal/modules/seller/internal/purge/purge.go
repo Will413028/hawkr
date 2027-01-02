@@ -32,7 +32,7 @@ type Deps struct {
 }
 
 type Payment interface {
-	ForgetOwners(ctx context.Context, storeIDs []uuid.UUID) error
+	ForgetOwners(ctx context.Context, storeIDs []ids.StoreID) error
 }
 
 type Service struct {
@@ -49,8 +49,8 @@ func New(d Deps) *Service {
 
 func (s *Service) Run(ctx context.Context) (int, error) {
 	purged := 0
-	for i, stage := range []func(context.Context, *uuid.UUID) (int, int, *uuid.UUID, error){s.retireBatch, s.purgeBatch, s.expireIdentityHashBatch} {
-		var after *uuid.UUID
+	for i, stage := range []func(context.Context, *ids.StoreID) (int, int, *ids.StoreID, error){s.retireBatch, s.purgeBatch, s.expireIdentityHashBatch} {
+		var after *ids.StoreID
 		for {
 			done, candidates, last, err := stage(ctx, after)
 			if i == 1 {
@@ -69,38 +69,38 @@ func (s *Service) Run(ctx context.Context) (int, error) {
 }
 
 type storeOwner struct {
-	storeID   uuid.UUID
+	storeID   ids.StoreID
 	accountID ids.AccountID
 }
 
 var storeHolds = retention.Policy[storeOwner]{
 	Job:      "seller.purge_pii",
-	Stores:   func(o storeOwner) []uuid.UUID { return retention.Self(o.storeID) },
+	Stores:   func(o storeOwner) []ids.StoreID { return retention.Self(o.storeID) },
 	Accounts: func(o storeOwner) []ids.AccountID { return retention.Self(o.accountID) },
 }
 
-func (s *Service) holds(ctx context.Context, stores []storeOwner) (map[uuid.UUID]bool, error) {
+func (s *Service) holds(ctx context.Context, stores []storeOwner) (map[ids.StoreID]bool, error) {
 	_, held, err := storeHolds.Split(ctx, s.gate, stores)
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[uuid.UUID]bool, len(held))
+	out := make(map[ids.StoreID]bool, len(held))
 	for _, o := range held {
 		out[o.storeID] = true
 	}
 	return out, nil
 }
 
-func (s *Service) retireBatch(ctx context.Context, after *uuid.UUID) (int, int, *uuid.UUID, error) {
-	var due []uuid.UUID
+func (s *Service) retireBatch(ctx context.Context, after *ids.StoreID) (int, int, *ids.StoreID, error) {
+	var due []ids.StoreID
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		rows, err := store.New(s.d.DB.Conn(ctx)).RetireDueStores(ctx, store.RetireDueStoresParams{
-			Now: s.d.Now().UTC(), Hours: model.StoreRetireAfterHours, BatchLimit: batchSize, AfterStoreID: after,
+			Now: s.d.Now().UTC(), Hours: model.StoreRetireAfterHours, BatchLimit: batchSize, AfterStoreID: ids.UUIDPtr(after),
 		})
 		if err != nil {
 			return err
 		}
-		due = make([]uuid.UUID, len(rows))
+		due = make([]ids.StoreID, len(rows))
 		for i, row := range rows {
 			due[i] = row.StoreID
 		}
@@ -123,13 +123,13 @@ func (s *Service) retireBatch(ctx context.Context, after *uuid.UUID) (int, int, 
 	return retiredCount, len(due), &last, nil
 }
 
-func (s *Service) retireStore(ctx context.Context, storeID uuid.UUID) (bool, error) {
+func (s *Service) retireStore(ctx context.Context, storeID ids.StoreID) (bool, error) {
 	done := false
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		done = false
 		q := store.New(s.d.DB.Conn(ctx))
 		now := s.d.Now().UTC()
-		params := store.RetireDueStoresParams{Now: now, Hours: model.StoreRetireAfterHours, BatchLimit: 1, StoreIds: []uuid.UUID{storeID}}
+		params := store.RetireDueStoresParams{Now: now, Hours: model.StoreRetireAfterHours, BatchLimit: 1, StoreIds: ids.UUIDs([]ids.StoreID{storeID})}
 		rows, err := q.RetireDueStores(ctx, params)
 		if err != nil || len(rows) == 0 {
 			return err
@@ -143,7 +143,7 @@ func (s *Service) retireStore(ctx context.Context, storeID uuid.UUID) (bool, err
 		if err != nil || held[row.StoreID] {
 			return err
 		}
-		retired, err := q.RetireStores(ctx, store.RetireStoresParams{StoreIds: []uuid.UUID{storeID}, Now: &now})
+		retired, err := q.RetireStores(ctx, store.RetireStoresParams{StoreIds: ids.UUIDs([]ids.StoreID{storeID}), Now: &now})
 		if err != nil || len(retired) == 0 {
 			return err
 		}
@@ -169,16 +169,16 @@ func (s *Service) retireStore(ctx context.Context, storeID uuid.UUID) (bool, err
 	return done, err
 }
 
-func (s *Service) purgeBatch(ctx context.Context, after *uuid.UUID) (int, int, *uuid.UUID, error) {
+func (s *Service) purgeBatch(ctx context.Context, after *ids.StoreID) (int, int, *ids.StoreID, error) {
 	purgedCount, candidateCount := 0, 0
-	var last *uuid.UUID
+	var last *ids.StoreID
 	s.hooks.beforePurgeBatch()
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		purgedCount, candidateCount, last = 0, 0, nil
 		q := store.New(s.d.DB.Conn(ctx))
 		now := s.d.Now().UTC()
 		params := store.RetireDueStoresParams{
-			SecondStage: true, Now: now, Hours: retention.Hours(retention.StoreClosure), BatchLimit: batchSize, AfterStoreID: after,
+			SecondStage: true, Now: now, Hours: retention.Hours(retention.StoreClosure), BatchLimit: batchSize, AfterStoreID: ids.UUIDPtr(after),
 		}
 		rows, err := q.RetireDueStores(ctx, params)
 		if err != nil {
@@ -191,16 +191,16 @@ func (s *Service) purgeBatch(ctx context.Context, after *uuid.UUID) (int, int, *
 		lastID := rows[len(rows)-1].StoreID
 		last = &lastID
 		s.hooks.afterPurgeCandidates()
-		due := make([]uuid.UUID, len(rows))
+		due := make([]ids.StoreID, len(rows))
 		for i, r := range rows {
 			due[i] = r.StoreID
 		}
-		params.StoreIds, params.AfterStoreID = due, nil
+		params.StoreIds, params.AfterStoreID = ids.UUIDs(due), nil
 		rechecked, err := q.RetireDueStores(ctx, params)
 		if err != nil {
 			return err
 		}
-		recheck := make([]uuid.UUID, len(rechecked))
+		recheck := make([]ids.StoreID, len(rechecked))
 		for i, r := range rechecked {
 			recheck[i] = r.StoreID
 		}
@@ -212,7 +212,7 @@ func (s *Service) purgeBatch(ctx context.Context, after *uuid.UUID) (int, int, *
 		if err != nil {
 			return err
 		}
-		var candidates []uuid.UUID
+		var candidates []ids.StoreID
 		for _, id := range recheck {
 			if !held[id] {
 				candidates = append(candidates, id)
@@ -221,19 +221,19 @@ func (s *Service) purgeBatch(ctx context.Context, after *uuid.UUID) (int, int, *
 		if len(candidates) == 0 {
 			return nil
 		}
-		cleared, err := q.PurgeStores(ctx, store.PurgeStoresParams{StoreIds: candidates, Now: &now})
+		cleared, err := q.PurgeStores(ctx, store.PurgeStoresParams{StoreIds: ids.UUIDs(candidates), Now: &now})
 		if err != nil {
 			return err
 		}
 		purgedCount = len(cleared)
-		purged := make([]uuid.UUID, len(cleared))
+		purged := make([]ids.StoreID, len(cleared))
 		for i, r := range cleared {
 			purged[i] = r.StoreID
 			if err := s.d.Jobs.Enqueue(ctx, revalidate.Args{Tags: revalidate.StoreTags(r.StoreID, r.StoreCode)}, nil); err != nil {
 				return err
 			}
 		}
-		applications, err := q.PurgeKYCApplications(ctx, store.PurgeKYCApplicationsParams{StoreIds: purged, Now: &now})
+		applications, err := q.PurgeKYCApplications(ctx, store.PurgeKYCApplicationsParams{StoreIds: ids.UUIDs(purged), Now: &now})
 		if err != nil {
 			return err
 		}
@@ -253,7 +253,7 @@ func (s *Service) purgeBatch(ctx context.Context, after *uuid.UUID) (int, int, *
 				return err
 			}
 		}
-		if _, err := q.PurgeAgreementSources(ctx, store.PurgeAgreementSourcesParams{StoreIds: purged, Now: &now}); err != nil {
+		if _, err := q.PurgeAgreementSources(ctx, store.PurgeAgreementSourcesParams{StoreIds: ids.UUIDs(purged), Now: &now}); err != nil {
 			return err
 		}
 		return s.d.Payment.ForgetOwners(ctx, purged)
@@ -261,15 +261,15 @@ func (s *Service) purgeBatch(ctx context.Context, after *uuid.UUID) (int, int, *
 	return purgedCount, candidateCount, last, err
 }
 
-func (s *Service) expireIdentityHashBatch(ctx context.Context, after *uuid.UUID) (int, int, *uuid.UUID, error) {
+func (s *Service) expireIdentityHashBatch(ctx context.Context, after *ids.StoreID) (int, int, *ids.StoreID, error) {
 	var deleted, candidates int
-	var last *uuid.UUID
+	var last *ids.StoreID
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		deleted, candidates, last = 0, 0, nil
 		q := store.New(s.d.DB.Conn(ctx))
 		now := s.d.Now().UTC()
 		rows, err := q.ExpiredIdentityHashStores(ctx, store.ExpiredIdentityHashStoresParams{
-			Now: now, Hours: retention.Hours(retention.IdentityHash), AfterStoreID: after, BatchLimit: batchSize,
+			Now: now, Hours: retention.Hours(retention.IdentityHash), AfterStoreID: ids.UUIDPtr(after), BatchLimit: batchSize,
 		})
 		if err != nil {
 			return err
@@ -278,19 +278,19 @@ func (s *Service) expireIdentityHashBatch(ctx context.Context, after *uuid.UUID)
 		if candidates == 0 {
 			return nil
 		}
-		ids := make([]uuid.UUID, len(rows))
+		matched := make([]ids.StoreID, len(rows))
 		owners := make([]storeOwner, len(rows))
 		for i, row := range rows {
-			ids[i], owners[i] = row.StoreID, storeOwner{row.StoreID, row.AccountID}
+			matched[i], owners[i] = row.StoreID, storeOwner{row.StoreID, row.AccountID}
 		}
-		last = &ids[candidates-1]
+		last = &matched[candidates-1]
 		s.hooks.afterHashCandidates()
 		held, err := s.holds(ctx, owners)
 		if err != nil {
 			return err
 		}
-		var due []uuid.UUID
-		for _, id := range ids {
+		var due []ids.StoreID
+		for _, id := range matched {
 			if !held[id] {
 				due = append(due, id)
 			}
@@ -298,7 +298,7 @@ func (s *Service) expireIdentityHashBatch(ctx context.Context, after *uuid.UUID)
 		if len(due) == 0 {
 			return nil
 		}
-		if _, err := q.DeleteExpiredAccountIdentityHashes(ctx, store.DeleteExpiredAccountIdentityHashesParams{StoreIds: due, Now: now, Hours: retention.Hours(retention.IdentityHash)}); err != nil {
+		if _, err := q.DeleteExpiredAccountIdentityHashes(ctx, store.DeleteExpiredAccountIdentityHashesParams{StoreIds: ids.UUIDs(due), Now: now, Hours: retention.Hours(retention.IdentityHash)}); err != nil {
 			return err
 		}
 		deleted = len(due)

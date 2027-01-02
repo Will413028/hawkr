@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	platformretention "github.com/Will413028/hawkr/backend/internal/platform/retention"
@@ -33,20 +32,20 @@ import (
 )
 
 type fakeSellers struct {
-	calls        [][]uuid.UUID
-	exposable    map[uuid.UUID]bool
-	blocking     map[uuid.UUID]bool
-	blockCalls   [][]uuid.UUID
+	calls        [][]ids.StoreID
+	exposable    map[ids.StoreID]bool
+	blocking     map[ids.StoreID]bool
+	blockCalls   [][]ids.StoreID
 	blockErrorOn int
 }
 
-func (f *fakeSellers) StoresBlockingBuyer(_ context.Context, _ ids.BuyerID, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
-	f.blockCalls = append(f.blockCalls, append([]uuid.UUID(nil), ids...))
+func (f *fakeSellers) StoresBlockingBuyer(_ context.Context, _ ids.BuyerID, storeIDs []ids.StoreID) (map[ids.StoreID]bool, error) {
+	f.blockCalls = append(f.blockCalls, append([]ids.StoreID(nil), storeIDs...))
 	if f.blockErrorOn > 0 && len(f.blockCalls) == f.blockErrorOn {
 		return nil, errors.New("boom")
 	}
-	out := map[uuid.UUID]bool{}
-	for _, id := range ids {
+	out := map[ids.StoreID]bool{}
+	for _, id := range storeIDs {
 		if f.blocking[id] {
 			out[id] = true
 		}
@@ -54,10 +53,10 @@ func (f *fakeSellers) StoresBlockingBuyer(_ context.Context, _ ids.BuyerID, ids 
 	return out, nil
 }
 
-func (f *fakeSellers) ExposableStores(_ context.Context, ids []uuid.UUID) ([]seller.ExposableStore, error) {
-	f.calls = append(f.calls, append([]uuid.UUID(nil), ids...))
+func (f *fakeSellers) ExposableStores(_ context.Context, storeIDs []ids.StoreID) ([]seller.ExposableStore, error) {
+	f.calls = append(f.calls, append([]ids.StoreID(nil), storeIDs...))
 	var out []seller.ExposableStore
-	for _, id := range ids {
+	for _, id := range storeIDs {
 		if f.exposable[id] {
 			out = append(out, seller.ExposableStore{StoreID: id})
 		}
@@ -66,12 +65,12 @@ func (f *fakeSellers) ExposableStores(_ context.Context, ids []uuid.UUID) ([]sel
 }
 
 func TestOpenStoresBatchesBySellerLimit(t *testing.T) {
-	fake := &fakeSellers{exposable: map[uuid.UUID]bool{idfixture.Store(1): true, idfixture.Store(int64(seller.MaxBatchSize) + 1): true}}
-	ids := make([]uuid.UUID, 0, seller.MaxBatchSize+2)
+	fake := &fakeSellers{exposable: map[ids.StoreID]bool{idfixture.Store(1): true, idfixture.Store(int64(seller.MaxBatchSize) + 1): true}}
+	idList := make([]ids.StoreID, 0, seller.MaxBatchSize+2)
 	for i := range seller.MaxBatchSize + 2 {
-		ids = append(ids, idfixture.Store(int64(i+1)))
+		idList = append(idList, idfixture.Store(int64(i+1)))
 	}
-	got, err := procurement.NewOpenStores(fake).OpenStoreIDs(context.Background(), ids)
+	got, err := procurement.NewOpenStores(fake).OpenStoreIDs(context.Background(), idList)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,12 +89,12 @@ func TestOpenStoresBatchesBySellerLimit(t *testing.T) {
 
 func TestBlockedStoresBatchesBySellerLimitAndFailsClosed(t *testing.T) {
 	last := idfixture.Store(int64(seller.MaxBatchSize) + 1)
-	fake := &fakeSellers{blocking: map[uuid.UUID]bool{idfixture.Store(2): true, last: true}}
-	ids := make([]uuid.UUID, 0, seller.MaxBatchSize+2)
+	fake := &fakeSellers{blocking: map[ids.StoreID]bool{idfixture.Store(2): true, last: true}}
+	idList := make([]ids.StoreID, 0, seller.MaxBatchSize+2)
 	for i := range seller.MaxBatchSize + 2 {
-		ids = append(ids, idfixture.Store(int64(i+1)))
+		idList = append(idList, idfixture.Store(int64(i+1)))
 	}
-	got, err := procurement.NewBlockedStores(fake).StoreIDsBlockingBuyer(context.Background(), idfixture.Buyer(5), ids)
+	got, err := procurement.NewBlockedStores(fake).StoreIDsBlockingBuyer(context.Background(), idfixture.Buyer(5), idList)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +105,7 @@ func TestBlockedStoresBatchesBySellerLimitAndFailsClosed(t *testing.T) {
 		t.Fatalf("got = %v", got)
 	}
 	failing := &fakeSellers{blockErrorOn: 2}
-	if got, err := procurement.NewBlockedStores(failing).StoreIDsBlockingBuyer(context.Background(), idfixture.Buyer(5), ids); err == nil || got != nil {
+	if got, err := procurement.NewBlockedStores(failing).StoreIDsBlockingBuyer(context.Background(), idfixture.Buyer(5), idList); err == nil || got != nil {
 		t.Fatalf("第二批失敗要整個失敗：%v %v", got, err)
 	}
 }
@@ -392,7 +391,7 @@ func TestNewTreatsATypedNilSellersAsMissing(t *testing.T) {
 }
 
 func unitParties() platformretention.PartyAccounts {
-	none := func(context.Context, []uuid.UUID) (map[uuid.UUID]ids.AccountID, error) { return nil, nil }
+	none := func(context.Context, []ids.StoreID) (map[ids.StoreID]ids.AccountID, error) { return nil, nil }
 	buyers := func(context.Context, []ids.BuyerID) (map[ids.BuyerID]ids.AccountID, error) { return nil, nil }
 	return platformretention.PartyAccounts{Buyers: buyers, Stores: none}
 }

@@ -7,7 +7,6 @@ import (
 	"slices"
 	"testing"
 	"time"
-	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -44,12 +43,12 @@ func TestStoreBatchesRejectOversizedAndNonPositiveIDs(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	tooMany := make([]uuid.UUID, 101)
+	tooMany := make([]ids.StoreID, 101)
 	for i := range tooMany {
 		tooMany[i] = idfixture.Store(int64(i + 1))
 	}
-	for label, ids := range map[string][]uuid.UUID{"too many": tooMany, "zero": {uuid.Nil()}} {
-		if _, err := f.module.StoresByIDs(ctx, ids); apperr.KindOf(err) != apperr.KindInvalidInput {
+	for label, idList := range map[string][]ids.StoreID{"too many": tooMany, "zero": {ids.StoreID{}}} {
+		if _, err := f.module.StoresByIDs(ctx, idList); apperr.KindOf(err) != apperr.KindInvalidInput {
 			t.Errorf("%s: %v", label, err)
 		}
 	}
@@ -59,19 +58,19 @@ func TestCapabilitiesAgreeWithExposableStoresAcrossStintStates(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	w := f.stintWorld(t)
-	ids := []uuid.UUID{w.exposed.StoreID, w.pending.StoreID, w.suspended.StoreID, w.deleting.StoreID, w.closed.StoreID, w.reopened.StoreID}
-	got, err := f.module.StoresByIDs(context.Background(), ids)
+	storeIDs := []ids.StoreID{w.exposed.StoreID, w.pending.StoreID, w.suspended.StoreID, w.deleting.StoreID, w.closed.StoreID, w.reopened.StoreID}
+	got, err := f.module.StoresByIDs(context.Background(), storeIDs)
 	must(t, err)
-	exposed := f.exposed(t, ids...)
-	if !slices.Equal(exposed, []uuid.UUID{w.exposed.StoreID}) || len(got) != len(ids) {
+	exposed := f.exposed(t, storeIDs...)
+	if !slices.Equal(exposed, []ids.StoreID{w.exposed.StoreID}) || len(got) != len(storeIDs) {
 		t.Fatalf("exposed=%v got=%d", exposed, len(got))
 	}
 	for i, st := range got {
-		if st.StoreID != ids[i] {
-			t.Errorf("%s: %+v", ids[i], st)
+		if st.StoreID != storeIDs[i] {
+			t.Errorf("%s: %+v", storeIDs[i], st)
 		}
 	}
-	for id, want := range map[uuid.UUID]bool{w.exposed.StoreID: true, w.pending.StoreID: true, w.suspended.StoreID: false, w.deleting.StoreID: false, w.closed.StoreID: false} {
+	for id, want := range map[ids.StoreID]bool{w.exposed.StoreID: true, w.pending.StoreID: true, w.suspended.StoreID: false, w.deleting.StoreID: false, w.closed.StoreID: false} {
 		for _, st := range got {
 			if st.StoreID == id && st.Can(CapProductManage) != want {
 				t.Errorf("store %s Can(CapProductManage)=%v, want %v", id, !want, want)
@@ -86,7 +85,7 @@ func TestStoreIDsByAccountListsEveryStint(t *testing.T) {
 	w := f.stintWorld(t)
 	got, err := f.module.StoreIDsByAccount(context.Background(), w.closedAccount)
 	must(t, err)
-	if !slices.Equal(got, []uuid.UUID{w.closed.StoreID, w.reopened.StoreID}) {
+	if !slices.Equal(got, []ids.StoreID{w.closed.StoreID, w.reopened.StoreID}) {
 		t.Fatalf("got=%v", got)
 	}
 	none, err := f.module.StoreIDsByAccount(context.Background(), idfixture.Account(999999))
@@ -133,7 +132,7 @@ func TestStoreCarriesTheEffectiveMeasuresOfTheSameRead(t *testing.T) {
 	if _, err := f.module.Store(ctx, idfixture.Store(999999)); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("err=%v", err)
 	}
-	batch, err := f.module.StoresByIDs(ctx, []uuid.UUID{w.suspended.StoreID, gov.StoreID})
+	batch, err := f.module.StoresByIDs(ctx, []ids.StoreID{w.suspended.StoreID, gov.StoreID})
 	must(t, err)
 	if len(batch) != 2 || len(batch[0].EffectiveRestrictions()) != 1 || batch[0].EffectiveRestrictions()[0].Basis != "RISK" || batch[1].EffectiveRestrictions()[0].Basis != "VIOLATION" {
 		t.Fatalf("batch=%+v", batch)

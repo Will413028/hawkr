@@ -18,7 +18,7 @@ SELECT count(*) FROM crm.customer_tags WHERE store_id = $1 AND buyer_id = $2
 `
 
 type CountCustomerTagsParams struct {
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 	BuyerID ids.BuyerID
 }
 
@@ -35,7 +35,7 @@ WHERE store_id = $1 AND buyer_id = $2 AND tag_id = ANY($3::uuid[])
 `
 
 type CountCustomerTagsAmongParams struct {
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 	BuyerID ids.BuyerID
 	TagIds  []uuid.UUID
 }
@@ -51,7 +51,7 @@ const countStoreTags = `-- name: CountStoreTags :one
 SELECT count(*) FROM crm.tags WHERE store_id = $1
 `
 
-func (q *Queries) CountStoreTags(ctx context.Context, storeID uuid.UUID) (int64, error) {
+func (q *Queries) CountStoreTags(ctx context.Context, storeID ids.StoreID) (int64, error) {
 	row := q.db.QueryRow(ctx, countStoreTags, storeID)
 	var count int64
 	err := row.Scan(&count)
@@ -63,7 +63,7 @@ DELETE FROM crm.customer_tags WHERE store_id = $1 AND buyer_id = $2 AND tag_id =
 `
 
 type DeleteCustomerTagParams struct {
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 	BuyerID ids.BuyerID
 	TagID   uuid.UUID
 }
@@ -81,7 +81,7 @@ DELETE FROM crm.tags WHERE store_id = $1 AND id = $2
 `
 
 type DeleteTagParams struct {
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 	ID      uuid.UUID
 }
 
@@ -100,7 +100,7 @@ ON CONFLICT (store_id, buyer_id, tag_id) DO NOTHING
 `
 
 type InsertCustomerTagsParams struct {
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 	BuyerID ids.BuyerID
 	Now     time.Time
 	TagIds  []uuid.UUID
@@ -127,7 +127,7 @@ ON CONFLICT (store_id, name) DO NOTHING
 
 type InsertTagParams struct {
 	ID      uuid.UUID
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 	Name    string
 	Now     time.Time
 }
@@ -153,7 +153,7 @@ ORDER BY ct.buyer_id, t.name, t.id
 `
 
 type ListCustomerTagsParams struct {
-	StoreID  uuid.UUID
+	StoreID  ids.StoreID
 	BuyerIds []uuid.UUID
 }
 
@@ -188,7 +188,7 @@ SELECT id, name FROM crm.tags WHERE store_id = $1 AND name = ANY($2::text[])
 `
 
 type ListTagIDsByNamesParams struct {
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 	Names   []string
 }
 
@@ -229,7 +229,7 @@ type ListTagsRow struct {
 	Name string
 }
 
-func (q *Queries) ListTags(ctx context.Context, storeID uuid.UUID) ([]ListTagsRow, error) {
+func (q *Queries) ListTags(ctx context.Context, storeID ids.StoreID) ([]ListTagsRow, error) {
 	rows, err := q.db.Query(ctx, listTags, storeID)
 	if err != nil {
 		return nil, err
@@ -256,7 +256,7 @@ FOR UPDATE
 `
 
 type LockCustomerParams struct {
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 	BuyerID ids.BuyerID
 }
 
@@ -285,7 +285,7 @@ RETURNING id, name
 type RenameTagParams struct {
 	Name    string
 	Now     time.Time
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 	ID      uuid.UUID
 }
 

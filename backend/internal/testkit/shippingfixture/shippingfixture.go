@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 )
 
@@ -44,10 +45,10 @@ func DefaultProfile(d *db.DB, now func() time.Time) func(*events.Bus, *seller.Mo
 }
 
 type optionLister interface {
-	ShippingOptions(ctx context.Context, storeID uuid.UUID) ([]shipping.ShippingOption, error)
+	ShippingOptions(ctx context.Context, storeID ids.StoreID) ([]shipping.ShippingOption, error)
 }
 
-func StandardOptionID(ctx context.Context, module optionLister, storeID uuid.UUID) (uuid.UUID, error) {
+func StandardOptionID(ctx context.Context, module optionLister, storeID ids.StoreID) (uuid.UUID, error) {
 	options, err := module.ShippingOptions(ctx, storeID)
 	if err != nil {
 		return uuid.Nil(), err
@@ -58,7 +59,7 @@ func StandardOptionID(ctx context.Context, module optionLister, storeID uuid.UUI
 	return options[0].ID, nil
 }
 
-func Profile(storeID uuid.UUID, optionID uuid.UUID) shipping.ShippingProfileInput {
+func Profile(storeID ids.StoreID, optionID uuid.UUID) shipping.ShippingProfileInput {
 	return shipping.ShippingProfileInput{
 		StoreID: storeID, Name: "預設", IsDefault: true, HandlingDays: 3,
 		Zones: []shipping.Zone{{

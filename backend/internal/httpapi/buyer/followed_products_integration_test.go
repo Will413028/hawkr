@@ -46,11 +46,11 @@ func (m feedModule) CurrentBuyerID(_ context.Context, accountID ids.AccountID) (
 
 type feedCards struct{}
 
-func (feedCards) StoreCards(_ context.Context, ids []uuid.UUID) ([]seller.StoreCard, error) {
+func (feedCards) StoreCards(_ context.Context, ids []ids.StoreID) ([]seller.StoreCard, error) {
 	out := make([]seller.StoreCard, len(ids))
 	for i, id := range ids {
 		name := "店" + id.String()
-		out[i] = seller.StoreCard{StoreID: id, StoreCode: idfixture.Number(id), Name: &name, Status: seller.CardOpen}
+		out[i] = seller.StoreCard{StoreID: id, StoreCode: idfixture.Number(id.UUID()), Name: &name, Status: seller.CardOpen}
 	}
 	return out, nil
 }

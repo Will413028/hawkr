@@ -8,6 +8,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type Media interface {
@@ -63,7 +64,7 @@ const (
 )
 
 type TransformInput struct {
-	StoreID  uuid.UUID
+	StoreID  ids.StoreID
 	Image    []byte
 	MimeType string
 	Prompt   string
@@ -113,7 +114,7 @@ type UpdateStyleInput struct {
 }
 
 type AdminQuota struct {
-	StoreID     uuid.UUID
+	StoreID     ids.StoreID
 	WeeklyLimit int32
 	WeeklyUsage int32
 	Memo        string
@@ -124,7 +125,7 @@ type AdminQuota struct {
 
 type UpdateQuotaInput struct {
 	Actor       Actor
-	StoreID     uuid.UUID
+	StoreID     ids.StoreID
 	WeeklyLimit int32
 	Memo        string
 	Version     int64

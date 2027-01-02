@@ -46,7 +46,7 @@ func (f *fixture) revoke(t *testing.T, m Measure) Measure {
 	return out
 }
 
-func (f *fixture) storeClosures(t *testing.T, storeID uuid.UUID) int64 {
+func (f *fixture) storeClosures(t *testing.T, storeID ids.StoreID) int64 {
 	t.Helper()
 	return f.countRows(t, "SELECT count(*) FROM seller.store_closures WHERE store_id=$1 AND reopened_at IS NOT NULL", storeID)
 }
@@ -400,7 +400,7 @@ func TestLinkedAccountsListCreateAndCascade(t *testing.T) {
 			t.Fatalf("不列本帳號與未命中者：%+v", other)
 		}
 	}
-	linkedInput := func(storeID uuid.UUID, src uuid.UUID) func(*CreateMeasureInput) {
+	linkedInput := func(storeID ids.StoreID, src uuid.UUID) func(*CreateMeasureInput) {
 		return func(in *CreateMeasureInput) { in.Termination.SourceMeasureID = &src }
 	}
 	if _, err := f.createTermination(sB.StoreID, seller.GroundLinkedAccount, linkedInput(sB.StoreID, uuid.NewV7())); apperr.KindOf(err) != apperr.KindInvalidInput {
@@ -515,7 +515,7 @@ func TestSourceRevocationCascadesInTheSameTransactionOnEveryPath(t *testing.T) {
 			if f.measureOf(t, source.ID).Status != MeasureStatusRevoked {
 				t.Fatal("來源撤銷")
 			}
-			for _, id := range []uuid.UUID{sA.StoreID, sB.StoreID} {
+			for _, id := range []ids.StoreID{sA.StoreID, sB.StoreID} {
 				if got := f.storeRow(t, id); got.Status != seller.Active || got.Closure != nil {
 					t.Fatalf("申覆期間內兩家店都重開：%+v", got)
 				}

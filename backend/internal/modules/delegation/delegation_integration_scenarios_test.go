@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
@@ -63,9 +64,9 @@ func (f *fixture) delegationAdmin(t *testing.T, email string, owner bool) uuid.U
 	return id
 }
 
-func storeOf(id uuid.UUID, status seller.Status, suspended bool) seller.Store {
+func storeOf(id ids.StoreID, status seller.Status, suspended bool) seller.Store {
 	var st seller.Store
-	st.StoreID, st.AccountID, st.StoreName, st.Status, st.Sanctions = id, idfixture.Account(idfixture.Number(idfixture.Offset(id, int64(7)))), "梨山盛花園", status, sanctionsOf(suspended)
+	st.StoreID, st.AccountID, st.StoreName, st.Status, st.Sanctions = id, idfixture.Account(idfixture.Number(idfixture.OffsetStore(id, int64(7)).UUID())), "梨山盛花園", status, sanctionsOf(suspended)
 	st.Conditions = seller.Conditions{
 		Derived: true, Active: status != seller.Closed, NotClosing: status != seller.Closing, KYCApproved: true, TransfersActive: true,
 		StoreName: true, Logo: true, Address: true,
@@ -73,17 +74,17 @@ func storeOf(id uuid.UUID, status seller.Status, suspended bool) seller.Store {
 	return st
 }
 
-func liveFn(id uuid.UUID) (seller.Store, error) {
+func liveFn(id ids.StoreID) (seller.Store, error) {
 	return storeOf(id, seller.Active, false), nil
 }
 
-func missingFn(uuid.UUID) (seller.Store, error) {
+func missingFn(ids.StoreID) (seller.Store, error) {
 	return seller.Store{}, apperr.DeveloperOnly(apperr.KindNotFound, "store not found")
 }
 
 var errSellerDown = errors.New("seller 沒有回應")
 
-func downFn(uuid.UUID) (seller.Store, error) { return seller.Store{}, errSellerDown }
+func downFn(ids.StoreID) (seller.Store, error) { return seller.Store{}, errSellerDown }
 
 func wantSellerError(t *testing.T, err error) {
 	t.Helper()
@@ -92,11 +93,11 @@ func wantSellerError(t *testing.T, err error) {
 	}
 }
 
-func fixedFn(status seller.Status, suspended bool) func(uuid.UUID) (seller.Store, error) {
-	return func(id uuid.UUID) (seller.Store, error) { return storeOf(id, status, suspended), nil }
+func fixedFn(status seller.Status, suspended bool) func(ids.StoreID) (seller.Store, error) {
+	return func(id ids.StoreID) (seller.Store, error) { return storeOf(id, status, suspended), nil }
 }
 
-func (f *fixture) grant(t *testing.T, admin uuid.UUID, storeID uuid.UUID, caps ...Capability) GrantedAuthorization {
+func (f *fixture) grant(t *testing.T, admin uuid.UUID, storeID ids.StoreID, caps ...Capability) GrantedAuthorization {
 	t.Helper()
 	if len(caps) == 0 {
 		caps = []Capability{model.CapabilityProductsRead, CapabilityProductsWrite, model.CapabilityPostsRead, model.CapabilityPostsWrite, model.CapabilityPostsPublish, model.CapabilityOrdersRead}
@@ -111,7 +112,7 @@ func (f *fixture) grant(t *testing.T, admin uuid.UUID, storeID uuid.UUID, caps .
 	return g
 }
 
-func startInput(admin uuid.UUID, storeID uuid.UUID, key string, caps ...Capability) StartDelegationInput {
+func startInput(admin uuid.UUID, storeID ids.StoreID, key string, caps ...Capability) StartDelegationInput {
 	if len(caps) == 0 {
 		caps = []Capability{model.CapabilityProductsRead, CapabilityProductsWrite}
 	}
@@ -176,7 +177,7 @@ func TestDelegationLifecycle(t *testing.T) {
 	started := f.create(t, startInput(admin, testStore, "ik-1"))
 	s := started.Session
 	if s.Status != model.DelegationActive || s.Revision != 0 || !regexp.MustCompile(`^OPS-[0-9A-Z]{13}$`).MatchString(s.DisplayCode) ||
-		s.Target.SellerAccountID != idfixture.Account(idfixture.Number(idfixture.Offset(testStore, int64(7)))) || s.ExpiresAt.Sub(s.IssuedAt) != 30*time.Minute {
+		s.Target.SellerAccountID != idfixture.Account(idfixture.Number(idfixture.OffsetStore(testStore, int64(7)).UUID())) || s.ExpiresAt.Sub(s.IssuedAt) != 30*time.Minute {
 		t.Fatalf("建立 = %+v", started)
 	}
 
@@ -210,7 +211,7 @@ func TestPreflightDenials(t *testing.T) {
 	admin := f.delegationAdmin(t, "ops@hawkr.example", true)
 	other := f.delegationAdmin(t, "other@hawkr.example", true)
 	outsider := f.delegationAdmin(t, "outsider@hawkr.example", false)
-	preflight := func(adminID uuid.UUID, storeID uuid.UUID) DelegationPreflight {
+	preflight := func(adminID uuid.UUID, storeID ids.StoreID) DelegationPreflight {
 		t.Helper()
 		p, err := f.m.DelegationPreflight(ctx, DelegationPreflightInput{AdminID: adminID, StoreID: storeID})
 		if err != nil {
@@ -246,7 +247,7 @@ func TestPreflightDenials(t *testing.T) {
 
 	f.grant(t, admin, testStore, model.CapabilityPostsRead)
 	for name, tc := range map[string]struct {
-		fn    func(uuid.UUID) (seller.Store, error)
+		fn    func(ids.StoreID) (seller.Store, error)
 		label string
 	}{
 		"停權":  {fixedFn(seller.Active, true), seller.StoreActionUnavailableText(seller.StoreReasonAccountSuspended, seller.StoreActionDelegate).String()},
@@ -278,13 +279,13 @@ func TestPreflightDenials(t *testing.T) {
 	f.now = until
 	wantDenied(preflight(admin, testStore), DenialAuthorizationRevoked)
 
-	var store2 = idfixture.Offset(testStore, 1)
+	var store2 = idfixture.OffsetStore(testStore, 1)
 	f.grant(t, admin, store2)
 	f.start(t, startInput(admin, store2, "ik-1"))
 	wantDenied(preflight(admin, store2), DenialActorBusy)
 	wantDenied(preflight(other, store2), DenialStoreBusy)
 
-	var store4 = idfixture.Offset(testStore, 3)
+	var store4 = idfixture.OffsetStore(testStore, 3)
 	f.grant(t, admin, store4)
 	if _, err := f.m.RevokeDelegationAuthorization(ctx, DelegationAuthorizationRevocation{AdminID: admin, StoreID: store4, Reason: "合約到期"}); err != nil {
 		t.Fatal(err)
@@ -373,7 +374,7 @@ func TestIdleTimeout(t *testing.T) {
 	ctx := context.Background()
 	admin := f.delegationAdmin(t, "ops@hawkr.example", true)
 	f.grant(t, admin, testStore)
-	var store2 = idfixture.Offset(testStore, 1)
+	var store2 = idfixture.OffsetStore(testStore, 1)
 	f.grant(t, admin, store2)
 	other := f.delegationAdmin(t, "other@hawkr.example", true)
 
@@ -503,9 +504,9 @@ func TestAdminSignOutEndsItsDelegations(t *testing.T) {
 	admin := f.delegationAdmin(t, "ops@hawkr.example", true)
 	other := f.delegationAdmin(t, "other@hawkr.example", true)
 	f.grant(t, admin, testStore)
-	f.grant(t, admin, idfixture.Offset(testStore, 1))
+	f.grant(t, admin, idfixture.OffsetStore(testStore, 1))
 	mine := f.start(t, startInput(admin, testStore, "ik-1"))
-	theirs := f.start(t, startInput(other, idfixture.Offset(testStore, 1), "ik-2"))
+	theirs := f.start(t, startInput(other, idfixture.OffsetStore(testStore, 1), "ik-2"))
 
 	f.now = f.now.Add(time.Minute)
 	if err := f.m.EndDelegationsOfAdmin(ctx, admin); err != nil {
@@ -681,7 +682,7 @@ func TestOperationAuditRequiresAUsableSessionAndAValidInput(t *testing.T) {
 	ctx := context.Background()
 	admin := f.delegationAdmin(t, "ops@hawkr.example", true)
 	f.grant(t, admin, testStore)
-	f.grant(t, admin, idfixture.Offset(testStore, 1))
+	f.grant(t, admin, idfixture.OffsetStore(testStore, 1))
 	s := f.start(t, startInput(admin, testStore, "ik-1"))
 	record := func(in model.OperationAuditInput) error {
 		return f.m.audit.RecordOperation(ctx, in, model.OperationOutcome{})
@@ -709,7 +710,7 @@ func TestOperationAuditRequiresAUsableSessionAndAValidInput(t *testing.T) {
 	f.now = s.Session.ExpiresAt
 	wantDenial(t, record(operationInput(s.Session.ID, "ik-late")), DenialSessionExpired)
 	f.now = f.now.Add(time.Minute)
-	live := f.start(t, startInput(admin, idfixture.Offset(testStore, 1), "ik-2"))
+	live := f.start(t, startInput(admin, idfixture.OffsetStore(testStore, 1), "ik-2"))
 	if _, err := f.m.RevokeDelegation(ctx, RevokeDelegationInput{SessionID: live.Session.ID, AdminID: admin, Reason: "中止"}); err != nil {
 		t.Fatal(err)
 	}
@@ -722,9 +723,9 @@ func TestAuditLogsAndSummary(t *testing.T) {
 	admin := f.delegationAdmin(t, "ops@hawkr.example", true)
 	other := f.delegationAdmin(t, "other@hawkr.example", true)
 	f.grant(t, admin, testStore)
-	f.grant(t, admin, idfixture.Offset(testStore, 1))
+	f.grant(t, admin, idfixture.OffsetStore(testStore, 1))
 	s := f.start(t, startInput(admin, testStore, "ik-1"))
-	o := f.start(t, startInput(other, idfixture.Offset(testStore, 1), "ik-2"))
+	o := f.start(t, startInput(other, idfixture.OffsetStore(testStore, 1), "ik-2"))
 
 	f.succeeded(t, operationInput(s.Session.ID, "ik-a"))
 	f.now = f.now.Add(time.Second)
@@ -751,7 +752,7 @@ func TestAuditLogsAndSummary(t *testing.T) {
 		t.Fatalf("時間區間 = %+v", page)
 	}
 	for name, filter := range map[string]AuditLogFilter{
-		"動作": {Action: "SHIP"}, "資源": {ResourceType: "sku"}, "結果": {Result: "DONE"}, "店家": {StoreID: ptr(uuid.Nil())},
+		"動作": {Action: "SHIP"}, "資源": {ResourceType: "sku"}, "結果": {Result: "DONE"}, "店家": {StoreID: ptr(ids.StoreID{})},
 		"區間": {From: &from, To: ptr(f.now)},
 	} {
 		_, err := f.m.DelegationAuditLogs(ctx, filter, DelegationPaging{})
@@ -804,10 +805,10 @@ func TestListDelegationSessions(t *testing.T) {
 	admin := f.delegationAdmin(t, "ops@hawkr.example", true)
 	other := f.delegationAdmin(t, "other@hawkr.example", true)
 	f.grant(t, admin, testStore)
-	f.grant(t, admin, idfixture.Offset(testStore, 1))
+	f.grant(t, admin, idfixture.OffsetStore(testStore, 1))
 	a := f.start(t, startInput(admin, testStore, "ik-1"))
 	f.now = f.now.Add(time.Second)
-	b := f.start(t, startInput(other, idfixture.Offset(testStore, 1), "ik-2"))
+	b := f.start(t, startInput(other, idfixture.OffsetStore(testStore, 1), "ik-2"))
 	if _, err := f.m.RevokeDelegation(ctx, RevokeDelegationInput{SessionID: a.Session.ID, AdminID: other, Reason: "中止"}); err != nil {
 		t.Fatal(err)
 	}
@@ -848,7 +849,7 @@ func TestMissingRevokerDoesNotBreakSessionReads(t *testing.T) {
 	}
 }
 
-func (f *fixture) history(t *testing.T, admin uuid.UUID, storeID uuid.UUID) AuthorizationHistoryPage {
+func (f *fixture) history(t *testing.T, admin uuid.UUID, storeID ids.StoreID) AuthorizationHistoryPage {
 	t.Helper()
 	h, err := f.m.DelegationAuthorizationHistory(context.Background(), DelegationAuthorizationHistoryInput{AdminID: admin, StoreID: storeID, Paging: DelegationPaging{}})
 	if err != nil {
@@ -857,7 +858,7 @@ func (f *fixture) history(t *testing.T, admin uuid.UUID, storeID uuid.UUID) Auth
 	return h
 }
 
-func change(admin uuid.UUID, storeID uuid.UUID, key string, caps ...Capability) DelegationAuthorizationChange {
+func change(admin uuid.UUID, storeID ids.StoreID, key string, caps ...Capability) DelegationAuthorizationChange {
 	return DelegationAuthorizationChange{
 		AdminID: admin, StoreID: storeID, Source: model.AuthorizationContract, SourceReference: "CT-2026-0927",
 		Capabilities: caps, OperationReason: "合約簽署", RequestID: "req", CorrelationID: "corr",
@@ -1067,19 +1068,19 @@ func TestStatusFilterIsATotalPartition(t *testing.T) {
 	ctx := context.Background()
 	admin := f.delegationAdmin(t, "ops@hawkr.example", true)
 	f.grant(t, admin, testStore)
-	f.grant(t, admin, idfixture.Offset(testStore, 1))
+	f.grant(t, admin, idfixture.OffsetStore(testStore, 1))
 	until := f.now.Add(time.Hour)
-	in := change(admin, idfixture.Offset(testStore, 2), "", model.CapabilityPostsRead)
+	in := change(admin, idfixture.OffsetStore(testStore, 2), "", model.CapabilityPostsRead)
 	in.EffectiveUntil = &until
 	if _, err := f.m.GrantDelegationAuthorization(ctx, in); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.m.RevokeDelegationAuthorization(ctx, DelegationAuthorizationRevocation{AdminID: admin, StoreID: idfixture.Offset(testStore, 1), Reason: "撤回"}); err != nil {
+	if _, err := f.m.RevokeDelegationAuthorization(ctx, DelegationAuthorizationRevocation{AdminID: admin, StoreID: idfixture.OffsetStore(testStore, 1), Reason: "撤回"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.db.Pool().Exec(ctx, `INSERT INTO delegation.seller_delegation_authorizations
 		(id, target_store_id, source, source_reference, granted_capabilities, effective_from, approved_by_admin_id, approved_at)
-		VALUES ($1, $2, 'TICKET', 'TICKET-2026-1', '{POSTS_READ}', $3, $4, $3)`, uuid.NewV7(), idfixture.Offset(testStore, 3), f.now.Add(24*time.Hour), admin); err != nil {
+		VALUES ($1, $2, 'TICKET', 'TICKET-2026-1', '{POSTS_READ}', $3, $4, $3)`, uuid.NewV7(), idfixture.OffsetStore(testStore, 3), f.now.Add(24*time.Hour), admin); err != nil {
 		t.Fatal(err)
 	}
 	f.now = until
@@ -1101,7 +1102,7 @@ func TestStatusFilterIsATotalPartition(t *testing.T) {
 	}
 	_, err := f.m.DelegationAuthorizations(ctx, ListDelegationAuthorizationsInput{AdminID: admin, Filter: DelegationAuthorizationFilter{Status: "active"}, Paging: DelegationPaging{}})
 	wantDenial(t, err, DenialInvalidCommand)
-	if p, _ := f.m.DelegationAuthorizations(ctx, ListDelegationAuthorizationsInput{AdminID: admin, Filter: DelegationAuthorizationFilter{StoreID: ptr(idfixture.Offset(testStore, 1))}, Paging: DelegationPaging{}}); p.Total != 1 {
+	if p, _ := f.m.DelegationAuthorizations(ctx, ListDelegationAuthorizationsInput{AdminID: admin, Filter: DelegationAuthorizationFilter{StoreID: ptr(idfixture.OffsetStore(testStore, 1))}, Paging: DelegationPaging{}}); p.Total != 1 {
 		t.Fatalf("以店家 = %+v", p)
 	}
 }

@@ -8,6 +8,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 const (
@@ -51,7 +52,7 @@ func (s *Service) postEarnings(ctx context.Context, q *store.Queries, paymentID 
 	}
 	for _, f := range facts {
 		if err := q.InsertEarningsEntry(ctx, store.InsertEarningsEntryParams{
-			ID: s.d.NewID(), PaymentOrderID: f.PaymentOrderID, StoreID: f.StoreID, SourceKind: f.SourceKind, SourceID: f.SourceID,
+			ID: s.d.NewID(), PaymentOrderID: f.PaymentOrderID, StoreID: ids.From[ids.StoreID](f.StoreID), SourceKind: f.SourceKind, SourceID: f.SourceID,
 			Seq: f.Seq, EntryKind: entryKindOf(f.Seq, f.Cleared && f.SourceKind != earningsCapture), Currency: f.Currency,
 			Gross: f.Gross, Fee: f.Fee, Net: f.Net, OccurredAt: f.OccurredAt, CreatedAt: now,
 		}); err != nil {
@@ -99,8 +100,8 @@ func (s *Service) EarningsMismatchAmounts(ctx context.Context, paymentOrderIDs [
 	return out, nil
 }
 
-func (s *Service) StoreBalances(ctx context.Context, storeID uuid.UUID) (model.StoreBalances, error) {
-	rows, err := store.New(s.d.DB.Conn(ctx)).StoreEarningsBalances(ctx, storeID)
+func (s *Service) StoreBalances(ctx context.Context, storeID ids.StoreID) (model.StoreBalances, error) {
+	rows, err := store.New(s.d.DB.Conn(ctx)).StoreEarningsBalances(ctx, storeID.UUID())
 	if err != nil {
 		return model.StoreBalances{}, fmt.Errorf("charge：讀店家收入餘額：%w", err)
 	}

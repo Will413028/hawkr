@@ -49,12 +49,12 @@ type fakeModule struct {
 	options      catalog.FilterOptions
 	currencies   []string
 	collection   catalog.Collection
-	stores       []uuid.UUID
+	stores       []ids.StoreID
 	uploader     []ids.AccountID
 	at           []time.Time
 	filters      []catalog.PublicFilter
 	adminFilters []catalog.AdminFilter
-	statsStores  []*uuid.UUID
+	statsStores  []*ids.StoreID
 	stats        catalog.AdminProductStats
 	sorts        []catalog.ProductSort
 	sizes        []int32
@@ -126,25 +126,25 @@ func (f *fakeModule) TrendingHashtags(_ context.Context, at time.Time, _ int32) 
 
 func (f *fakeModule) Categories(context.Context) ([]catalog.Category, error) { return nil, f.err }
 
-func (f *fakeModule) ListSellerProducts(_ context.Context, storeID uuid.UUID, _ catalog.SellerFilter, _ *catalog.ListCursor, _ int32) (catalog.ProductPage, error) {
+func (f *fakeModule) ListSellerProducts(_ context.Context, storeID ids.StoreID, _ catalog.SellerFilter, _ *catalog.ListCursor, _ int32) (catalog.ProductPage, error) {
 	f.rec("ListSellerProducts")
 	f.stores = append(f.stores, storeID)
 	return f.page, f.err
 }
 
-func (f *fakeModule) CountSellerProducts(_ context.Context, storeID uuid.UUID, _ catalog.SellerFilter) (int32, error) {
+func (f *fakeModule) CountSellerProducts(_ context.Context, storeID ids.StoreID, _ catalog.SellerFilter) (int32, error) {
 	f.rec("CountSellerProducts")
 	f.stores = append(f.stores, storeID)
 	return 0, f.err
 }
 
-func (f *fakeModule) Product(_ context.Context, storeID uuid.UUID, _ uuid.UUID) (catalog.Product, error) {
+func (f *fakeModule) Product(_ context.Context, storeID ids.StoreID, _ uuid.UUID) (catalog.Product, error) {
 	f.rec("Product")
 	f.stores = append(f.stores, storeID)
 	return f.product, f.err
 }
 
-func (f *fakeModule) OwnSku(_ context.Context, storeID uuid.UUID, _ ids.SkuID) (catalog.SkuState, error) {
+func (f *fakeModule) OwnSku(_ context.Context, storeID ids.StoreID, _ ids.SkuID) (catalog.SkuState, error) {
 	f.rec("OwnSku")
 	f.stores = append(f.stores, storeID)
 	if f.sku.Sku.Currency == "" {
@@ -153,31 +153,31 @@ func (f *fakeModule) OwnSku(_ context.Context, storeID uuid.UUID, _ ids.SkuID) (
 	return f.sku, f.err
 }
 
-func (f *fakeModule) CreateProduct(_ context.Context, storeID uuid.UUID, up media.Uploader, _ catalog.ProductInput, _ *delegatedactor.Actor) (catalog.Product, error) {
+func (f *fakeModule) CreateProduct(_ context.Context, storeID ids.StoreID, up media.Uploader, _ catalog.ProductInput, _ *delegatedactor.Actor) (catalog.Product, error) {
 	f.rec("CreateProduct")
 	f.stores, f.uploader = append(f.stores, storeID), append(f.uploader, up.AccountID)
 	return f.product, f.err
 }
 
-func (f *fakeModule) UpdateProduct(_ context.Context, storeID uuid.UUID, up media.Uploader, _ uuid.UUID, version int64, _ catalog.ProductInput, _ *delegatedactor.Actor) (catalog.Product, error) {
+func (f *fakeModule) UpdateProduct(_ context.Context, storeID ids.StoreID, up media.Uploader, _ uuid.UUID, version int64, _ catalog.ProductInput, _ *delegatedactor.Actor) (catalog.Product, error) {
 	f.rec("UpdateProduct")
 	f.stores, f.uploader, f.versions = append(f.stores, storeID), append(f.uploader, up.AccountID), append(f.versions, version)
 	return f.product, f.err
 }
 
-func (f *fakeModule) SetProductStatus(_ context.Context, storeID uuid.UUID, _ uuid.UUID, version int64, _ catalog.ProductStatus, _ *delegatedactor.Actor) (catalog.Product, error) {
+func (f *fakeModule) SetProductStatus(_ context.Context, storeID ids.StoreID, _ uuid.UUID, version int64, _ catalog.ProductStatus, _ *delegatedactor.Actor) (catalog.Product, error) {
 	f.rec("SetProductStatus")
 	f.stores, f.versions = append(f.stores, storeID), append(f.versions, version)
 	return f.product, f.err
 }
 
-func (f *fakeModule) DeleteProduct(_ context.Context, storeID uuid.UUID, _ uuid.UUID, version int64, _ *delegatedactor.Actor) error {
+func (f *fakeModule) DeleteProduct(_ context.Context, storeID ids.StoreID, _ uuid.UUID, version int64, _ *delegatedactor.Actor) error {
 	f.rec("DeleteProduct")
 	f.stores, f.versions = append(f.stores, storeID), append(f.versions, version)
 	return f.err
 }
 
-func (f *fakeModule) UnpublishProducts(_ context.Context, storeID uuid.UUID, items []catalog.VersionedProduct, _ *delegatedactor.Actor) ([]catalog.UnpublishedItem, error) {
+func (f *fakeModule) UnpublishProducts(_ context.Context, storeID ids.StoreID, items []catalog.VersionedProduct, _ *delegatedactor.Actor) ([]catalog.UnpublishedItem, error) {
 	f.rec("UnpublishProducts")
 	f.stores = append(f.stores, storeID)
 	out := make([]catalog.UnpublishedItem, len(items))
@@ -187,13 +187,13 @@ func (f *fakeModule) UnpublishProducts(_ context.Context, storeID uuid.UUID, ite
 	return out, f.err
 }
 
-func (f *fakeModule) AdjustStock(_ context.Context, storeID uuid.UUID, _ ids.SkuID, delta int32, _ *delegatedactor.Actor) error {
+func (f *fakeModule) AdjustStock(_ context.Context, storeID ids.StoreID, _ ids.SkuID, delta int32, _ *delegatedactor.Actor) error {
 	f.rec("AdjustStock")
 	f.stores, f.deltas = append(f.stores, storeID), append(f.deltas, delta)
 	return f.err
 }
 
-func (f *fakeModule) SetStock(_ context.Context, storeID uuid.UUID, _ ids.SkuID, _, _ int32, _ *delegatedactor.Actor) error {
+func (f *fakeModule) SetStock(_ context.Context, storeID ids.StoreID, _ ids.SkuID, _, _ int32, _ *delegatedactor.Actor) error {
 	f.rec("SetStock")
 	f.stores = append(f.stores, storeID)
 	return f.err
@@ -210,7 +210,7 @@ func (f *fakeModule) ListAdminProducts(_ context.Context, flt catalog.AdminFilte
 	return f.page, 0, f.err
 }
 
-func (f *fakeModule) AdminProductStats(_ context.Context, storeID *uuid.UUID) (catalog.AdminProductStats, error) {
+func (f *fakeModule) AdminProductStats(_ context.Context, storeID *ids.StoreID) (catalog.AdminProductStats, error) {
 	f.rec("AdminProductStats")
 	f.statsStores = append(f.statsStores, storeID)
 	return f.stats, f.err
@@ -239,12 +239,12 @@ func (a *fakeActing) ActingStore(_ context.Context, accountID ids.AccountID, c s
 
 type fakeCards struct{}
 
-func (fakeCards) StoreCards(_ context.Context, ids []uuid.UUID) ([]seller.StoreCard, error) {
+func (fakeCards) StoreCards(_ context.Context, ids []ids.StoreID) ([]seller.StoreCard, error) {
 	out := make([]seller.StoreCard, len(ids))
 	for i, id := range ids {
 		name := "店" + id.String()
 		logo, cover, region, area, town := "logo/"+name, "cover/"+name, "TW", "63000", "63000010"
-		out[i] = seller.StoreCard{StoreID: id, StoreCode: idfixture.Number(id) + 5, Name: &name, Status: seller.CardOpen, LogoKey: &logo, CoverKey: &cover, RegionCode: &region, AdministrativeArea: &area, Locality: &town}
+		out[i] = seller.StoreCard{StoreID: id, StoreCode: idfixture.Number(id.UUID()) + 5, Name: &name, Status: seller.CardOpen, LogoKey: &logo, CoverKey: &cover, RegionCode: &region, AdministrativeArea: &area, Locality: &town}
 	}
 	return out, nil
 }

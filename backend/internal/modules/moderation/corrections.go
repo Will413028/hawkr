@@ -9,6 +9,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type CorrectionInput = sanction.CorrectionInput
@@ -63,11 +64,11 @@ func (m *Module) CorrectionStats(ctx context.Context, from, to time.Time) (Corre
 	return m.measure.CorrectionStats(ctx, from, to)
 }
 
-func (m *Module) PriorClearanceTimes(ctx context.Context, storeID uuid.UUID, prints []contentaction.ImagePrint) (map[uuid.UUID]time.Time, error) {
+func (m *Module) PriorClearanceTimes(ctx context.Context, storeID ids.StoreID, prints []contentaction.ImagePrint) (map[uuid.UUID]time.Time, error) {
 	return m.measure.PriorClearanceTimes(ctx, storeID, prints)
 }
 
-func (m *Module) ClearedSnapshotImages(ctx context.Context, snapshot contentkind.EvidenceSnapshotRef, content contentkind.ContentRef, storeID uuid.UUID) (map[uuid.UUID]time.Time, error) {
+func (m *Module) ClearedSnapshotImages(ctx context.Context, snapshot contentkind.EvidenceSnapshotRef, content contentkind.ContentRef, storeID ids.StoreID) (map[uuid.UUID]time.Time, error) {
 	return m.measure.ClearedSnapshotImages(ctx, snapshot, content, storeID)
 }
 

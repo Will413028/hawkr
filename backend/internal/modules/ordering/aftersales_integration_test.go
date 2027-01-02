@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -30,7 +31,7 @@ func (f *lifecycleFixture) shippedOrder(t *testing.T, key string) shippedOrder {
 	return shippedOrder{fulfillmentOrder: o, shippedAt: res.ShippedAt, due: res.CompletionDueAt}
 }
 
-func (f *lifecycleFixture) giveStoreAddress(t *testing.T, storeID uuid.UUID) {
+func (f *lifecycleFixture) giveStoreAddress(t *testing.T, storeID ids.StoreID) {
 	t.Helper()
 	if _, err := f.d.Pool().Exec(context.Background(), `UPDATE seller.stores SET region_code = 'TW', postal_code = '106', administrative_area = '63000',
 		locality = '63000030', address_line1 = '信義路 2 號', contact_name = '倉管', contact_mobile = '0987654321' WHERE store_id = $1`, storeID); err != nil {
@@ -38,7 +39,7 @@ func (f *lifecycleFixture) giveStoreAddress(t *testing.T, storeID uuid.UUID) {
 	}
 }
 
-func (f *lifecycleFixture) clearStoreAddress(t *testing.T, storeID uuid.UUID) {
+func (f *lifecycleFixture) clearStoreAddress(t *testing.T, storeID ids.StoreID) {
 	t.Helper()
 	if _, err := f.d.Pool().Exec(context.Background(), `UPDATE seller.stores SET region_code = NULL, postal_code = NULL, administrative_area = NULL,
 		locality = NULL, address_line1 = NULL, address_line2 = NULL WHERE store_id = $1`, storeID); err != nil {
@@ -207,7 +208,7 @@ func TestB8AfterSaleLimitsOpenRequestsAttemptsAndOwnership(t *testing.T) {
 	wantNotFound(t, err)
 	_, err = f.ordering.ReportNotReceived(ctx, ReportNotReceivedInput{Owner: other, OrderNo: o.No, RequestID: uuid.NewV4()})
 	wantNotFound(t, err)
-	_, err = f.ordering.RefundSellerOrder(ctx, RefundSellerOrderInput{StoreID: uuid.NewV7(), OrderNo: o.No, Currency: "TWD", Amount: 1, Reason: "x"})
+	_, err = f.ordering.RefundSellerOrder(ctx, RefundSellerOrderInput{StoreID: ids.New[ids.StoreID](uuid.NewV7), OrderNo: o.No, Currency: "TWD", Amount: 1, Reason: "x"})
 	wantNotFound(t, err)
 
 	first := f.requestReturn(t, o, ReturnReasonChangeOfMind)
@@ -216,8 +217,8 @@ func TestB8AfterSaleLimitsOpenRequestsAttemptsAndOwnership(t *testing.T) {
 	_, err = f.ordering.RefundSellerOrder(ctx, RefundSellerOrderInput{StoreID: o.StoreID, OrderNo: o.No, Currency: "TWD", Amount: 1, Reason: "x"})
 	wantReason(t, err, apperr.ReasonAfterSaleAlreadyOpen)
 	wantNotFound(t, f.ordering.WithdrawAfterSale(ctx, other.BuyerID, first))
-	wantNotFound(t, f.ordering.RejectReturnRequest(ctx, uuid.NewV7(), first, "不"))
-	wantNotFound(t, f.ordering.ExtendReturnConfirmation(ctx, uuid.NewV7(), first))
+	wantNotFound(t, f.ordering.RejectReturnRequest(ctx, ids.New[ids.StoreID](uuid.NewV7), first, "不"))
+	wantNotFound(t, f.ordering.ExtendReturnConfirmation(ctx, ids.New[ids.StoreID](uuid.NewV7), first))
 	for range 2 {
 		if err := f.ordering.RejectReturnRequest(ctx, o.StoreID, first, "超過約定"); err != nil {
 			t.Fatal(err)

@@ -49,8 +49,8 @@ func (r retainedResolver) BuyerAccounts(ctx context.Context, buyerIDs []ids.Buye
 	return out, nil
 }
 
-func (r retainedResolver) StoreAccounts(ctx context.Context, storeIDs []uuid.UUID) (map[uuid.UUID]ids.AccountID, error) {
-	out := make(map[uuid.UUID]ids.AccountID, len(storeIDs))
+func (r retainedResolver) StoreAccounts(ctx context.Context, storeIDs []ids.StoreID) (map[ids.StoreID]ids.AccountID, error) {
+	out := make(map[ids.StoreID]ids.AccountID, len(storeIDs))
 	for _, id := range storeIDs {
 		st, err := r.stores.Store(ctx, id)
 		if apperr.KindOf(err) == apperr.KindNotFound {
@@ -68,9 +68,9 @@ func (r resolver) BuyerAccounts(ctx context.Context, buyerIDs []ids.BuyerID) (ma
 	return r.buyers.ResolvePrincipals(ctx, buyerIDs)
 }
 
-func (r resolver) StoreAccounts(ctx context.Context, storeIDs []uuid.UUID) (map[uuid.UUID]ids.AccountID, error) {
-	out := make(map[uuid.UUID]ids.AccountID, len(storeIDs))
-	for _, id := range slices.Compact(slices.SortedFunc(slices.Values(storeIDs), uuid.UUID.Compare)) {
+func (r resolver) StoreAccounts(ctx context.Context, storeIDs []ids.StoreID) (map[ids.StoreID]ids.AccountID, error) {
+	out := make(map[ids.StoreID]ids.AccountID, len(storeIDs))
+	for _, id := range slices.Compact(slices.SortedFunc(slices.Values(storeIDs), ids.StoreID.Compare)) {
 		st, err := r.stores.Store(ctx, id)
 		if apperr.KindOf(err) == apperr.KindNotFound {
 			continue
@@ -86,7 +86,7 @@ func (r resolver) StoreAccounts(ctx context.Context, storeIDs []uuid.UUID) (map[
 	return out, nil
 }
 
-func (r resolver) StoreSuspended(ctx context.Context, storeID uuid.UUID) (bool, error) {
+func (r resolver) StoreSuspended(ctx context.Context, storeID ids.StoreID) (bool, error) {
 	st, err := r.stores.Store(ctx, storeID)
 	if err != nil {
 		return false, err
@@ -98,15 +98,15 @@ func (r resolver) BuyersBlockedBetween(ctx context.Context, buyerA, buyerB ids.B
 	return r.buyers.IsBlockedBetween(ctx, buyerA, buyerB)
 }
 
-func (r resolver) BuyerBlocksStore(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID) (bool, error) {
+func (r resolver) BuyerBlocksStore(ctx context.Context, buyerID ids.BuyerID, storeID ids.StoreID) (bool, error) {
 	return r.buyers.IsBlockingStore(ctx, buyerID, storeID)
 }
 
-func (r resolver) StoreBlocksBuyer(ctx context.Context, storeID uuid.UUID, buyerID ids.BuyerID) (bool, error) {
+func (r resolver) StoreBlocksBuyer(ctx context.Context, storeID ids.StoreID, buyerID ids.BuyerID) (bool, error) {
 	return r.stores.StoreBlocksBuyer(ctx, storeID, buyerID)
 }
 
-func (r resolver) StoreFollowers(ctx context.Context, storeID uuid.UUID, afterBuyerID ids.BuyerID, limit int, followedBy time.Time) ([]registry.FollowerRef, error) {
+func (r resolver) StoreFollowers(ctx context.Context, storeID ids.StoreID, afterBuyerID ids.BuyerID, limit int, followedBy time.Time) ([]registry.FollowerRef, error) {
 	rows, err := r.buyers.ListLiveFollowerAccounts(ctx, storeID, afterBuyerID, limit, followedBy)
 	if err != nil {
 		return nil, err
@@ -122,10 +122,10 @@ type storeCodes struct{ stores *seller.Module }
 
 func newStoreCodes(s *seller.Module) app.StoreCodes { return storeCodes{stores: s} }
 
-func (c storeCodes) StoreCodes(ctx context.Context, storeIDs []uuid.UUID) (map[uuid.UUID]int64, error) {
-	ids := slices.Compact(slices.SortedFunc(slices.Values(storeIDs), uuid.UUID.Compare))
-	out := make(map[uuid.UUID]int64, len(ids))
-	for chunk := range slices.Chunk(ids, seller.MaxBatchSize) {
+func (c storeCodes) StoreCodes(ctx context.Context, storeIDs []ids.StoreID) (map[ids.StoreID]int64, error) {
+	matched := slices.Compact(slices.SortedFunc(slices.Values(storeIDs), ids.StoreID.Compare))
+	out := make(map[ids.StoreID]int64, len(matched))
+	for chunk := range slices.Chunk(matched, seller.MaxBatchSize) {
 		cards, err := c.stores.StoreCards(ctx, chunk)
 		if err != nil {
 			return nil, err

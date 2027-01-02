@@ -3,6 +3,8 @@ package model
 import (
 	"time"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 const (
@@ -68,7 +70,7 @@ type ScheduledBy struct {
 type Schedule struct {
 	ID           uuid.UUID
 	PostID       uuid.UUID
-	StoreID      uuid.UUID
+	StoreID      ids.StoreID
 	PublishAt    time.Time
 	By           ScheduledBy
 	State        ScheduleState

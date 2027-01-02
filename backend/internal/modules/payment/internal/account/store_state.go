@@ -4,34 +4,34 @@ import (
 	"context"
 	"errors"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
-func (s *Service) StoreClosed(ctx context.Context, storeID uuid.UUID, closedAt time.Time) error {
+func (s *Service) StoreClosed(ctx context.Context, storeID ids.StoreID, closedAt time.Time) error {
 	q, err := s.storeStateQueries(ctx)
 	if err != nil {
 		return err
 	}
-	return q.MarkStoreClosed(ctx, store.MarkStoreClosedParams{StoreID: storeID, ClosedAt: closedAt.UTC()})
+	return q.MarkStoreClosed(ctx, store.MarkStoreClosedParams{StoreID: storeID.UUID(), ClosedAt: closedAt.UTC()})
 }
 
-func (s *Service) StoreReopened(ctx context.Context, storeID uuid.UUID) error {
+func (s *Service) StoreReopened(ctx context.Context, storeID ids.StoreID) error {
 	q, err := s.storeStateQueries(ctx)
 	if err != nil {
 		return err
 	}
-	return q.DeleteClosedStore(ctx, storeID)
+	return q.DeleteClosedStore(ctx, storeID.UUID())
 }
 
-func (s *Service) LockStoreClosures(ctx context.Context, storeIDs []uuid.UUID) error {
+func (s *Service) LockStoreClosures(ctx context.Context, storeIDs []ids.StoreID) error {
 	q, err := s.storeStateQueries(ctx)
 	if err != nil {
 		return err
 	}
-	_, err = q.LockClosedStores(ctx, storeIDs)
+	_, err = q.LockClosedStores(ctx, ids.UUIDs(storeIDs))
 	return err
 }
 

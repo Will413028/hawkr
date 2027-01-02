@@ -50,8 +50,8 @@ func (s *Service) ListOrders(ctx context.Context, buyerID ids.BuyerID, f model.O
 	return s.page(ctx, orders, size)
 }
 
-func (s *Service) ListSellerOrders(ctx context.Context, storeID uuid.UUID, f model.SellerOrderFilter, after *model.OrderCursor, size int32) (model.OrderPage, error) {
-	if storeID == uuid.Nil() {
+func (s *Service) ListSellerOrders(ctx context.Context, storeID ids.StoreID, f model.SellerOrderFilter, after *model.OrderCursor, size int32) (model.OrderPage, error) {
+	if storeID.IsZero() {
 		return model.OrderPage{}, fmt.Errorf("ordering/read: invalid store %s", storeID)
 	}
 	if err := checkOrderPageSize(size); err != nil {
@@ -92,7 +92,7 @@ func (s *Service) SearchOrders(ctx context.Context, f model.SearchOrderFilter, a
 	}
 	at, id := seek(after)
 	rows, err := s.q(ctx).SearchOrderPage(ctx, store.SearchOrderPageParams{
-		OrderNo: f.OrderNo, BuyerID: db.NullID(f.BuyerID.UUID()), StoreID: db.NullID(f.StoreID), Statuses: statusStrings(f.Statuses),
+		OrderNo: f.OrderNo, BuyerID: db.NullID(f.BuyerID.UUID()), StoreID: ids.UUIDPtr(db.NullID(f.StoreID)), Statuses: statusStrings(f.Statuses),
 		AfterPlacedAt: at, AfterID: id, PageLimit: size + 1,
 	})
 	if err != nil {
@@ -112,7 +112,7 @@ func (s *Service) BuyerOrderView(ctx context.Context, buyerID ids.BuyerID, order
 	})
 }
 
-func (s *Service) StoreOrder(ctx context.Context, storeID uuid.UUID, orderNo string) (model.Order, error) {
+func (s *Service) StoreOrder(ctx context.Context, storeID ids.StoreID, orderNo string) (model.Order, error) {
 	r, err := s.q(ctx).GetStoreOrder(ctx, store.GetStoreOrderParams{OrderNo: orderNo, StoreID: storeID})
 	if err != nil {
 		return model.Order{}, notFound(ctx, err)
@@ -122,7 +122,7 @@ func (s *Service) StoreOrder(ctx context.Context, storeID uuid.UUID, orderNo str
 	return o, nil
 }
 
-func (s *Service) SellerOrderView(ctx context.Context, storeID uuid.UUID, orderNo string) (model.OrderDetail, error) {
+func (s *Service) SellerOrderView(ctx context.Context, storeID ids.StoreID, orderNo string) (model.OrderDetail, error) {
 	d, err := s.detail(ctx, func(ctx context.Context) (store.OrderingOrder, error) {
 		r, err := s.q(ctx).GetStoreOrder(ctx, store.GetStoreOrderParams{OrderNo: orderNo, StoreID: storeID})
 		return r.OrderingOrder, err

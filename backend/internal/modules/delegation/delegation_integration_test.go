@@ -49,7 +49,7 @@ type fixture struct {
 	db         *db.DB
 	bus        *events.Bus
 	now        time.Time
-	storeFn    func(id uuid.UUID) (seller.Store, error)
+	storeFn    func(id ids.StoreID) (seller.Store, error)
 	social     SocialSchedules
 	jobs       *queue
 	realSocial *social.Module
@@ -65,13 +65,13 @@ func (noSchedules) CancelScheduledBy(context.Context, social.ScheduleKind, []str
 	return nil, nil
 }
 
-func (noSchedules) CancelDelegatedSchedulesOfStore(context.Context, uuid.UUID, social.CancelReason) ([]uuid.UUID, error) {
+func (noSchedules) CancelDelegatedSchedulesOfStore(context.Context, ids.StoreID, social.CancelReason) ([]uuid.UUID, error) {
 	return nil, nil
 }
 
 type fakeSeller struct{ f *fixture }
 
-func (s fakeSeller) Store(_ context.Context, id uuid.UUID) (seller.Store, error) {
+func (s fakeSeller) Store(_ context.Context, id ids.StoreID) (seller.Store, error) {
 	return s.f.storeFn(id)
 }
 
@@ -157,8 +157,8 @@ func build(t *testing.T, withSocial bool) *fixture {
 func (f *fixture) deps() ports {
 	parties := partyfixture.DB(f.db)
 	if f.realSocial == nil {
-		parties = partyfixture.Each(noBuyerAccount, func(_ context.Context, storeID uuid.UUID) (ids.AccountID, error) {
-			return idfixture.Account(idfixture.Number(storeID) + 900000), nil
+		parties = partyfixture.Each(noBuyerAccount, func(_ context.Context, storeID ids.StoreID) (ids.AccountID, error) {
+			return idfixture.Account(idfixture.Number(storeID.UUID()) + 900000), nil
 		})
 	}
 	ports := portsOf(Deps{Preservation: preservation.New(preservation.Deps{DB: f.db, Now: func() time.Time { return f.now }}), DB: f.db, Events: f.bus, Identity: f.identity,
@@ -278,7 +278,7 @@ func (f *fixture) stage(t *testing.T, uploader sellerfixture.Uploader) string {
 	return staged.Token
 }
 
-func (f *fixture) postToken(t *testing.T, storeID uuid.UUID) string {
+func (f *fixture) postToken(t *testing.T, storeID ids.StoreID) string {
 	t.Helper()
 	st, err := f.sellers.Store(context.Background(), storeID)
 	if err != nil {

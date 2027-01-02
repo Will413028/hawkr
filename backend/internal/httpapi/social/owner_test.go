@@ -29,6 +29,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
@@ -128,7 +129,7 @@ func (f *fakeOwner) StoreSocialSummary(_ context.Context, st seller.Store) (soci
 	return f.summary, f.rec("summary", st)
 }
 
-func ownPost(storeID uuid.UUID, status social.PostStatus) social.Post {
+func ownPost(storeID ids.StoreID, status social.PostStatus) social.Post {
 	at := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
 	p := post(storeID)
 	p.Status, p.Version, p.CreatedAt, p.UpdatedAt, p.PublishedAt = status, 4, at, at.Add(time.Hour), nil
@@ -540,9 +541,9 @@ func (r *reaching) StoreSocialSummary(ctx context.Context, st seller.Store) (s s
 	return
 }
 
-func storeIn(id uuid.UUID, suspended, closed bool) seller.Store {
+func storeIn(id ids.StoreID, suspended, closed bool) seller.Store {
 	var st seller.Store
-	st.StoreID, st.AccountID, st.Status = id, idfixture.Account(idfixture.Number(idfixture.Offset(id, int64(7)))), seller.Active
+	st.StoreID, st.AccountID, st.Status = id, idfixture.Account(idfixture.Number(idfixture.OffsetStore(id, int64(7)).UUID())), seller.Active
 	st.Sanctions = seller.NoSanctions()
 	if suspended {
 		st.Sanctions = seller.SanctionedBy(seller.EffectiveRestriction{SourceID: uuid.NewV7()})

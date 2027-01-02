@@ -18,7 +18,7 @@ func TestContentTakedownHidesTheMessageUntilItIsRevokedAndRejectsASecondOne(t *t
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	msg := f.say(t, f.storeParty(t, f.s1), b1.UUID(), "要下架的訊息")
+	msg := f.say(t, f.storeParty(t, f.s1), b1, "要下架的訊息")
 	conversation := f.conversation(t, b1, f.s1)
 	refs := []contentkind.ContentRef{{Kind: contentkind.ChatMessage, ID: msg.ID}}
 	evidence := map[uuid.UUID]map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef{}
@@ -35,7 +35,7 @@ func TestContentTakedownHidesTheMessageUntilItIsRevokedAndRejectsASecondOne(t *t
 		})
 	}
 	hidden := func() bool {
-		page, err := f.m.ListMessages(ctx, conversation, f.buyerParty(b1.UUID()), 0, 10)
+		page, err := f.m.ListMessages(ctx, conversation, f.buyerParty(b1), 0, 10)
 		if err != nil || len(page.Items) != 1 {
 			t.Fatalf("%+v %v", page, err)
 		}

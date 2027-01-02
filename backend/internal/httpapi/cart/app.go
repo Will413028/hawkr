@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"strconv"
-	"uuid"
 
 	"connectrpc.com/connect"
 
@@ -25,11 +24,11 @@ type Module interface {
 	AddItem(ctx context.Context, owner cart.Owner, skuID ids.SkuID, quantity int32) (cart.Cart, error)
 	SetItemQuantity(ctx context.Context, owner cart.Owner, skuID ids.SkuID, quantity int32) (cart.Cart, error)
 	RemoveItems(ctx context.Context, buyerID ids.BuyerID, skuIDs []ids.SkuID) (cart.Cart, error)
-	SetShippingSelection(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID, handle string, selected []ids.SkuID) (cart.Cart, error)
+	SetShippingSelection(ctx context.Context, buyerID ids.BuyerID, storeID ids.StoreID, handle string, selected []ids.SkuID) (cart.Cart, error)
 }
 
 type StoreCards interface {
-	StoreCards(ctx context.Context, storeIDs []uuid.UUID) ([]seller.StoreCard, error)
+	StoreCards(ctx context.Context, storeIDs []ids.StoreID) ([]seller.StoreCard, error)
 }
 
 type App struct {
@@ -140,11 +139,11 @@ func (h *App) RemoveCartItems(ctx context.Context, req *connect.Request[pb.Remov
 	if err != nil {
 		return nil, err
 	}
-	ids, err := parseSkuIDs("sku_ids", req.Msg.GetSkuIds())
+	idList, err := parseSkuIDs("sku_ids", req.Msg.GetSkuIds())
 	if err != nil {
 		return nil, err
 	}
-	c, err := h.m.RemoveItems(ctx, buyerID, ids)
+	c, err := h.m.RemoveItems(ctx, buyerID, idList)
 	if err != nil {
 		return nil, err
 	}
@@ -160,7 +159,7 @@ func (h *App) SetShippingSelection(ctx context.Context, req *connect.Request[pb.
 	if err != nil {
 		return nil, err
 	}
-	storeID, err := rpc.ParseID("store_id", req.Msg.GetStoreId())
+	storeID, err := rpc.ParseEntityID[ids.StoreID]("store_id", req.Msg.GetStoreId())
 	if err != nil {
 		return nil, err
 	}
@@ -183,7 +182,7 @@ func (h *App) SetShippingSelection(ctx context.Context, req *connect.Request[pb.
 }
 
 func (h *App) toCart(ctx context.Context, c cart.Cart) (*pb.Cart, error) {
-	var storeIDs []uuid.UUID
+	var storeIDs []ids.StoreID
 	for _, g := range c.Groups {
 		storeIDs = append(storeIDs, g.StoreID)
 	}
@@ -277,11 +276,11 @@ func unavailability(loc uitext.Locale, p catalog.Purchase) *pb.CartLineUnavailab
 	return &pb.CartLineUnavailability{Reason: reason, Message: rpc.LocalizedMessage(m)}
 }
 
-func (h *App) storeCards(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]*commonpb.StoreCard, error) {
-	out := make(map[uuid.UUID]*commonpb.StoreCard, len(ids))
-	for start := 0; start < len(ids); start += seller.MaxBatchSize {
-		end := min(start+seller.MaxBatchSize, len(ids))
-		rows, err := h.cards.StoreCards(ctx, ids[start:end])
+func (h *App) storeCards(ctx context.Context, matched []ids.StoreID) (map[ids.StoreID]*commonpb.StoreCard, error) {
+	out := make(map[ids.StoreID]*commonpb.StoreCard, len(matched))
+	for start := 0; start < len(matched); start += seller.MaxBatchSize {
+		end := min(start+seller.MaxBatchSize, len(matched))
+		rows, err := h.cards.StoreCards(ctx, matched[start:end])
 		if err != nil {
 			return nil, fmt.Errorf("httpapi/cart：讀店家卡片：%w", err)
 		}

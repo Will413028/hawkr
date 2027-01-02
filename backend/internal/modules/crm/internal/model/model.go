@@ -53,7 +53,7 @@ type Tag struct {
 }
 
 type Customer struct {
-	StoreID      uuid.UUID
+	StoreID      ids.StoreID
 	BuyerID      ids.BuyerID
 	Type         CustomerType
 	TotalSpent   int64
@@ -70,7 +70,7 @@ type CustomerCursor struct {
 }
 
 type CustomerListInput struct {
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 	Type    *CustomerType
 	TagID   *uuid.UUID
 	Sort    SortBy

@@ -15,11 +15,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/quote"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type SubmitInput struct {
-	StoreID                    uuid.UUID
+	StoreID                    ids.StoreID
 	PublicationID              uuid.UUID
 	ClientRequestID            uuid.UUID
 	ExpectedPublicationVersion string

@@ -10,6 +10,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type VersionBump bool
@@ -63,7 +64,7 @@ func reasonArg(r model.CancelReason) *string {
 	return &s
 }
 
-func ids(rows []store.SocialPostSchedule) []uuid.UUID {
+func scheduleIDs(rows []store.SocialPostSchedule) []uuid.UUID {
 	out := make([]uuid.UUID, len(rows))
 	for i, r := range rows {
 		out[i] = r.ID
@@ -83,7 +84,7 @@ func (c Canceler) FromLockedPosts(ctx context.Context, postIDs []uuid.UUID, reas
 	if err := c.After(ctx, rows, now, bump); err != nil {
 		return nil, err
 	}
-	return ids(rows), nil
+	return scheduleIDs(rows), nil
 }
 
 func (c Canceler) ByScheduler(ctx context.Context, kind model.ScheduleKind, refs []string, reason model.CancelReason, now time.Time) ([]uuid.UUID, error) {
@@ -113,13 +114,13 @@ func (c Canceler) ByScheduler(ctx context.Context, kind model.ScheduleKind, refs
 		if err := c.After(ctx, rows, now, BumpVersion); err != nil {
 			return err
 		}
-		out = ids(rows)
+		out = scheduleIDs(rows)
 		return nil
 	})
 	return out, err
 }
 
-func (c Canceler) OfStoreByKind(ctx context.Context, storeID uuid.UUID, kind model.ScheduleKind, reason model.CancelReason, now time.Time) ([]uuid.UUID, error) {
+func (c Canceler) OfStoreByKind(ctx context.Context, storeID ids.StoreID, kind model.ScheduleKind, reason model.CancelReason, now time.Time) ([]uuid.UUID, error) {
 	var out []uuid.UUID
 	err := c.DB.InTx(ctx, func(ctx context.Context) error {
 		out = nil
@@ -143,7 +144,7 @@ func (c Canceler) OfStoreByKind(ctx context.Context, storeID uuid.UUID, kind mod
 		if err := c.After(ctx, rows, now, BumpVersion); err != nil {
 			return err
 		}
-		out = ids(rows)
+		out = scheduleIDs(rows)
 		return nil
 	})
 	return out, err

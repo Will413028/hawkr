@@ -38,7 +38,7 @@ type ApplyPaymentSnapshotParams struct {
 	Now                  time.Time
 	StatusReason         *string
 	FetchedAt            *time.Time
-	StoreID              uuid.UUID
+	StoreID              ids.StoreID
 }
 
 func (q *Queries) ApplyPaymentSnapshot(ctx context.Context, arg ApplyPaymentSnapshotParams) (PaymentAccount, error) {
@@ -96,7 +96,7 @@ WHERE store_id = $3 AND purge_pending_at IS NOT NULL AND purge_blocked_at IS NUL
 type BlockPaymentAccountPurgeParams struct {
 	Now     time.Time
 	Reason  string
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 }
 
 func (q *Queries) BlockPaymentAccountPurge(ctx context.Context, arg BlockPaymentAccountPurgeParams) (int64, error) {
@@ -118,7 +118,7 @@ RETURNING store_id, owner_account_id, provider, external_account_id, requirement
 
 type ClaimPaymentAccountSellerReadParams struct {
 	Now         *time.Time
-	StoreID     uuid.UUID
+	StoreID     ids.StoreID
 	StaleBefore *time.Time
 }
 
@@ -166,7 +166,7 @@ WHERE store_id = $2 AND create_completed_at IS NULL AND create_failed_at IS NOT 
 
 type ClearPaymentAccountCreateFailedParams struct {
 	Now     time.Time
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 }
 
 func (q *Queries) ClearPaymentAccountCreateFailed(ctx context.Context, arg ClearPaymentAccountCreateFailedParams) (int64, error) {
@@ -186,7 +186,7 @@ WHERE store_id = $2 AND purge_replay_requested_at IS NOT NULL
 
 type ClearPaymentAccountPurgeReplayParams struct {
 	Now     time.Time
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 }
 
 func (q *Queries) ClearPaymentAccountPurgeReplay(ctx context.Context, arg ClearPaymentAccountPurgeReplayParams) (int64, error) {
@@ -210,7 +210,7 @@ RETURNING store_id, owner_account_id, provider, external_account_id, requirement
 
 type CompletePaymentAccountCreateParams struct {
 	Now     time.Time
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 }
 
 func (q *Queries) CompletePaymentAccountCreate(ctx context.Context, arg CompletePaymentAccountCreateParams) (PaymentAccount, error) {
@@ -257,7 +257,7 @@ WHERE store_id = $2 AND purge_blocked_at IS NULL
 
 type DeferPaymentAccountPurgeParams struct {
 	Now     time.Time
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 }
 
 func (q *Queries) DeferPaymentAccountPurge(ctx context.Context, arg DeferPaymentAccountPurgeParams) (int64, error) {
@@ -306,7 +306,7 @@ ON CONFLICT (store_id) DO NOTHING
 `
 
 type InsertPaymentAccountParams struct {
-	StoreID               uuid.UUID
+	StoreID               ids.StoreID
 	OwnerAccountID        ids.AccountID
 	Provider              string
 	RequirementCollection string
@@ -334,7 +334,7 @@ WHERE store_id = $1
 FOR UPDATE
 `
 
-func (q *Queries) LockPaymentAccount(ctx context.Context, storeID uuid.UUID) (PaymentAccount, error) {
+func (q *Queries) LockPaymentAccount(ctx context.Context, storeID ids.StoreID) (PaymentAccount, error) {
 	row := q.db.QueryRow(ctx, lockPaymentAccount, storeID)
 	var i PaymentAccount
 	err := row.Scan(
@@ -378,7 +378,7 @@ RETURNING store_id, owner_account_id, provider, external_account_id, requirement
 
 type MarkPaymentAccountCreateCalledParams struct {
 	Now     time.Time
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 }
 
 func (q *Queries) MarkPaymentAccountCreateCalled(ctx context.Context, arg MarkPaymentAccountCreateCalledParams) (PaymentAccount, error) {
@@ -426,7 +426,7 @@ WHERE store_id = $3 AND create_completed_at IS NULL AND purge_pending_at IS NULL
 type MarkPaymentAccountCreateFailedParams struct {
 	Now     time.Time
 	Refused bool
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 }
 
 func (q *Queries) MarkPaymentAccountCreateFailed(ctx context.Context, arg MarkPaymentAccountCreateFailedParams) (int64, error) {
@@ -447,7 +447,7 @@ WHERE store_id = $2
 
 type MarkPaymentAccountPurgePendingParams struct {
 	Now     time.Time
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 }
 
 func (q *Queries) MarkPaymentAccountPurgePending(ctx context.Context, arg MarkPaymentAccountPurgePendingParams) (int64, error) {
@@ -509,7 +509,7 @@ FROM payment.accounts
 WHERE store_id = $1
 `
 
-func (q *Queries) PaymentAccountByStore(ctx context.Context, storeID uuid.UUID) (PaymentAccount, error) {
+func (q *Queries) PaymentAccountByStore(ctx context.Context, storeID ids.StoreID) (PaymentAccount, error) {
 	row := q.db.QueryRow(ctx, paymentAccountByStore, storeID)
 	var i PaymentAccount
 	err := row.Scan(
@@ -556,12 +556,12 @@ LIMIT $4
 type PaymentAccountDeadlinesParams struct {
 	Now          time.Time
 	Until        time.Time
-	AfterStoreID uuid.UUID
+	AfterStoreID ids.StoreID
 	Batch        int32
 }
 
 type PaymentAccountDeadlinesRow struct {
-	StoreID              uuid.UUID
+	StoreID              ids.StoreID
 	RequirementsDeadline *time.Time
 }
 
@@ -602,15 +602,15 @@ type PaymentAccountStoreIDsByExternalParams struct {
 	ExternalAccountIds []string
 }
 
-func (q *Queries) PaymentAccountStoreIDsByExternal(ctx context.Context, arg PaymentAccountStoreIDsByExternalParams) ([]uuid.UUID, error) {
+func (q *Queries) PaymentAccountStoreIDsByExternal(ctx context.Context, arg PaymentAccountStoreIDsByExternalParams) ([]ids.StoreID, error) {
 	rows, err := q.db.Query(ctx, paymentAccountStoreIDsByExternal, arg.Provider, arg.ExternalAccountIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.StoreID{}
 	for rows.Next() {
-		var store_id uuid.UUID
+		var store_id ids.StoreID
 		if err := rows.Scan(&store_id); err != nil {
 			return nil, err
 		}
@@ -636,19 +636,19 @@ LIMIT $2
 `
 
 type PollablePaymentAccountStoreIDsParams struct {
-	AfterStoreID uuid.UUID
+	AfterStoreID ids.StoreID
 	Batch        int32
 }
 
-func (q *Queries) PollablePaymentAccountStoreIDs(ctx context.Context, arg PollablePaymentAccountStoreIDsParams) ([]uuid.UUID, error) {
+func (q *Queries) PollablePaymentAccountStoreIDs(ctx context.Context, arg PollablePaymentAccountStoreIDsParams) ([]ids.StoreID, error) {
 	rows, err := q.db.Query(ctx, pollablePaymentAccountStoreIDs, arg.AfterStoreID, arg.Batch)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.StoreID{}
 	for rows.Next() {
-		var store_id uuid.UUID
+		var store_id ids.StoreID
 		if err := rows.Scan(&store_id); err != nil {
 			return nil, err
 		}
@@ -669,19 +669,19 @@ LIMIT $2
 `
 
 type PurgePendingPaymentAccountStoreIDsParams struct {
-	AfterStoreID uuid.UUID
+	AfterStoreID ids.StoreID
 	Batch        int32
 }
 
-func (q *Queries) PurgePendingPaymentAccountStoreIDs(ctx context.Context, arg PurgePendingPaymentAccountStoreIDsParams) ([]uuid.UUID, error) {
+func (q *Queries) PurgePendingPaymentAccountStoreIDs(ctx context.Context, arg PurgePendingPaymentAccountStoreIDsParams) ([]ids.StoreID, error) {
 	rows, err := q.db.Query(ctx, purgePendingPaymentAccountStoreIDs, arg.AfterStoreID, arg.Batch)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.StoreID{}
 	for rows.Next() {
-		var store_id uuid.UUID
+		var store_id ids.StoreID
 		if err := rows.Scan(&store_id); err != nil {
 			return nil, err
 		}
@@ -702,7 +702,7 @@ WHERE store_id = $2 AND purge_blocked_at IS NOT NULL
 
 type RequestPaymentAccountPurgeReplayParams struct {
 	Now     time.Time
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 }
 
 func (q *Queries) RequestPaymentAccountPurgeReplay(ctx context.Context, arg RequestPaymentAccountPurgeReplayParams) (int64, error) {
@@ -726,7 +726,7 @@ RETURNING store_id, owner_account_id, provider, external_account_id, requirement
 
 type RestartPaymentAccountPurgeParams struct {
 	Now     time.Time
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 }
 
 func (q *Queries) RestartPaymentAccountPurge(ctx context.Context, arg RestartPaymentAccountPurgeParams) (PaymentAccount, error) {
@@ -774,7 +774,7 @@ RETURNING store_id, owner_account_id, provider, external_account_id, requirement
 
 type RotatePaymentAccountIdempotencyKeyParams struct {
 	Now     time.Time
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 }
 
 func (q *Queries) RotatePaymentAccountIdempotencyKey(ctx context.Context, arg RotatePaymentAccountIdempotencyKeyParams) (PaymentAccount, error) {
@@ -822,7 +822,7 @@ RETURNING store_id, owner_account_id, provider, external_account_id, requirement
 type SetPaymentAccountExternalParams struct {
 	ExternalAccountID *string
 	Now               time.Time
-	StoreID           uuid.UUID
+	StoreID           ids.StoreID
 }
 
 func (q *Queries) SetPaymentAccountExternal(ctx context.Context, arg SetPaymentAccountExternalParams) (PaymentAccount, error) {
@@ -870,7 +870,7 @@ RETURNING store_id, owner_account_id, provider, external_account_id, requirement
 type SetPaymentAccountExternalForPurgeParams struct {
 	ExternalAccountID *string
 	Now               time.Time
-	StoreID           uuid.UUID
+	StoreID           ids.StoreID
 }
 
 func (q *Queries) SetPaymentAccountExternalForPurge(ctx context.Context, arg SetPaymentAccountExternalForPurgeParams) (PaymentAccount, error) {
@@ -918,19 +918,19 @@ LIMIT $3
 
 type StalePaymentAccountCreateStoreIDsParams struct {
 	IdleBefore   time.Time
-	AfterStoreID uuid.UUID
+	AfterStoreID ids.StoreID
 	Batch        int32
 }
 
-func (q *Queries) StalePaymentAccountCreateStoreIDs(ctx context.Context, arg StalePaymentAccountCreateStoreIDsParams) ([]uuid.UUID, error) {
+func (q *Queries) StalePaymentAccountCreateStoreIDs(ctx context.Context, arg StalePaymentAccountCreateStoreIDsParams) ([]ids.StoreID, error) {
 	rows, err := q.db.Query(ctx, stalePaymentAccountCreateStoreIDs, arg.IdleBefore, arg.AfterStoreID, arg.Batch)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.StoreID{}
 	for rows.Next() {
-		var store_id uuid.UUID
+		var store_id ids.StoreID
 		if err := rows.Scan(&store_id); err != nil {
 			return nil, err
 		}
@@ -956,11 +956,11 @@ LIMIT $4
 type UnresolvedPaymentAccountStoreIDsParams struct {
 	CalledBefore  time.Time
 	ExpiredBefore time.Time
-	AfterStoreID  uuid.UUID
+	AfterStoreID  ids.StoreID
 	Batch         int32
 }
 
-func (q *Queries) UnresolvedPaymentAccountStoreIDs(ctx context.Context, arg UnresolvedPaymentAccountStoreIDsParams) ([]uuid.UUID, error) {
+func (q *Queries) UnresolvedPaymentAccountStoreIDs(ctx context.Context, arg UnresolvedPaymentAccountStoreIDsParams) ([]ids.StoreID, error) {
 	rows, err := q.db.Query(ctx, unresolvedPaymentAccountStoreIDs,
 		arg.CalledBefore,
 		arg.ExpiredBefore,
@@ -971,9 +971,9 @@ func (q *Queries) UnresolvedPaymentAccountStoreIDs(ctx context.Context, arg Unre
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.StoreID{}
 	for rows.Next() {
-		var store_id uuid.UUID
+		var store_id ids.StoreID
 		if err := rows.Scan(&store_id); err != nil {
 			return nil, err
 		}

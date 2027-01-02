@@ -15,7 +15,7 @@ import (
 
 var collectionActor = adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "/hawkr.admin.catalog.v1.CatalogAdminService/CreateCollection"}
 
-func (f *productFixture) priced(storeID uuid.UUID, acct ids.AccountID, title string, skus ...SkuInput) Product {
+func (f *productFixture) priced(storeID ids.StoreID, acct ids.AccountID, title string, skus ...SkuInput) Product {
 	f.t.Helper()
 	in := f.input(title)
 	in.Skus = skus
@@ -60,7 +60,7 @@ func TestOnSaleMeansAnyLiveSkuHasACompareAtPrice(t *testing.T) {
 	plain := f.priced(s, acct, "plain", price(100))
 	single := f.priced(s, acct, "single", discounted(100, 101))
 	mixed := f.priced(s, acct, "mixed", price(100), discounted(200, 300))
-	page, err := f.m.ListPublicProducts(f.ct, f.clock(), PublicFilter{StoreIDs: []uuid.UUID{s}, OnSale: true}, SortLatest, nil, 50)
+	page, err := f.m.ListPublicProducts(f.ct, f.clock(), PublicFilter{StoreIDs: []ids.StoreID{s}, OnSale: true}, SortLatest, nil, 50)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,11 +68,11 @@ func TestOnSaleMeansAnyLiveSkuHasACompareAtPrice(t *testing.T) {
 	if !slices.Contains(got, single.ID) || !slices.Contains(got, mixed.ID) || slices.Contains(got, plain.ID) || len(got) != 2 {
 		t.Fatalf("on sale = a compare-at price on any live SKU: %v (plain %v)", got, plain.ID)
 	}
-	n, err := f.m.CountPublicProducts(f.ct, f.clock(), PublicFilter{StoreIDs: []uuid.UUID{s}, OnSale: true}, 100)
+	n, err := f.m.CountPublicProducts(f.ct, f.clock(), PublicFilter{StoreIDs: []ids.StoreID{s}, OnSale: true}, 100)
 	if err != nil || n.Size != 2 {
 		t.Fatalf("the count applies the same condition: %v %v", n, err)
 	}
-	all, err := f.m.ListPublicProducts(f.ct, f.clock(), PublicFilter{StoreIDs: []uuid.UUID{s}}, SortLatest, nil, 50)
+	all, err := f.m.ListPublicProducts(f.ct, f.clock(), PublicFilter{StoreIDs: []ids.StoreID{s}}, SortLatest, nil, 50)
 	if err != nil || len(all.Items) != 3 {
 		t.Fatalf("without on_sale nothing is filtered: %d %v", len(all.Items), err)
 	}
@@ -89,7 +89,7 @@ func TestRuleCollectionListsOnlyMatchingVisibleProducts(t *testing.T) {
 	hidden := f.priced(b, bAcct, "hidden store", discounted(200, 250))
 	f.setExposable(b, false)
 	c, err := f.m.AdminCreateCollection(f.ct, collectionActor, CollectionInput{
-		Kind: CollectionRule, Name: " 特價 ", Filter: PublicFilter{StoreIDs: []uuid.UUID{a, b}, OnSale: true}, Sort: SortPriceAsc,
+		Kind: CollectionRule, Name: " 特價 ", Filter: PublicFilter{StoreIDs: []ids.StoreID{a, b}, OnSale: true}, Sort: SortPriceAsc,
 	})
 	if err != nil {
 		t.Fatal(err)

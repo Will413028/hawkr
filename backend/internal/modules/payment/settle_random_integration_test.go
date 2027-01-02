@@ -13,6 +13,7 @@ import (
 	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -21,13 +22,13 @@ type randomWorld struct {
 	rng      *rand.Rand
 	orders   []randomOrder
 	steps    []string
-	accounts map[uuid.UUID]string
+	accounts map[ids.StoreID]string
 }
 
 type randomOrder struct {
 	no       string
 	amount   int64
-	store    uuid.UUID
+	store    ids.StoreID
 	released bool
 }
 
@@ -52,7 +53,7 @@ func newRandomWorld(t *testing.T, seed uint64) *randomWorld {
 		f.sync(t, p.ID)
 		w.orders = append(w.orders, randomOrder{no: no, amount: amount, store: store})
 	}
-	w.accounts = map[uuid.UUID]string{idfixture.Store(7): f.openAccount(t, idfixture.Store(7)), idfixture.Store(8): f.openAccount(t, idfixture.Store(8))}
+	w.accounts = map[ids.StoreID]string{idfixture.Store(7): f.openAccount(t, idfixture.Store(7)), idfixture.Store(8): f.openAccount(t, idfixture.Store(8))}
 	t.Cleanup(func() {
 		if t.Failed() {
 			t.Logf("seed=%d\n%s", seed, strings.Join(w.steps, "\n"))

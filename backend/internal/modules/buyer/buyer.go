@@ -248,7 +248,7 @@ func (module *Module) ListLiveAccounts(ctx context.Context, afterBuyerID ids.Buy
 	return module.profile.ListLiveAccounts(ctx, afterBuyerID, limit)
 }
 
-func (module *Module) ListLiveFollowerAccounts(ctx context.Context, storeID uuid.UUID, afterBuyerID ids.BuyerID, limit int, followedBy time.Time) ([]AccountRef, error) {
+func (module *Module) ListLiveFollowerAccounts(ctx context.Context, storeID ids.StoreID, afterBuyerID ids.BuyerID, limit int, followedBy time.Time) ([]AccountRef, error) {
 	return module.follow.ListLiveFollowerAccounts(ctx, storeID, afterBuyerID, limit, followedBy)
 }
 
@@ -328,15 +328,15 @@ func (module *Module) CheckFavorite(ctx context.Context, buyerID ids.BuyerID, id
 	return module.favorite.Check(ctx, buyerID, id)
 }
 
-func (module *Module) Follow(ctx context.Context, buyerID ids.BuyerID, id uuid.UUID) error {
+func (module *Module) Follow(ctx context.Context, buyerID ids.BuyerID, id ids.StoreID) error {
 	return module.follow.Add(ctx, buyerID, id)
 }
 
-func (module *Module) Unfollow(ctx context.Context, buyerID ids.BuyerID, id uuid.UUID) error {
+func (module *Module) Unfollow(ctx context.Context, buyerID ids.BuyerID, id ids.StoreID) error {
 	return module.follow.Remove(ctx, buyerID, id)
 }
 
-func (module *Module) CheckFollow(ctx context.Context, buyerID ids.BuyerID, id uuid.UUID) (bool, error) {
+func (module *Module) CheckFollow(ctx context.Context, buyerID ids.BuyerID, id ids.StoreID) (bool, error) {
 	return module.follow.Check(ctx, buyerID, id)
 }
 
@@ -368,7 +368,7 @@ func (module *Module) FavoritedProductIDs(ctx context.Context, buyerID ids.Buyer
 	return module.favorite.IDs(ctx, buyerID)
 }
 
-func (module *Module) FollowedStoreIDs(ctx context.Context, buyerID ids.BuyerID) ([]uuid.UUID, error) {
+func (module *Module) FollowedStoreIDs(ctx context.Context, buyerID ids.BuyerID) ([]ids.StoreID, error) {
 	return module.follow.IDs(ctx, buyerID)
 }
 
@@ -380,7 +380,7 @@ func (module *Module) BatchCheckFavorites(ctx context.Context, buyerID ids.Buyer
 	return module.favorite.BatchCheck(ctx, buyerID, ids)
 }
 
-func (module *Module) BatchCheckFollows(ctx context.Context, buyerID ids.BuyerID, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
+func (module *Module) BatchCheckFollows(ctx context.Context, buyerID ids.BuyerID, ids []ids.StoreID) (map[ids.StoreID]bool, error) {
 	return module.follow.BatchCheck(ctx, buyerID, ids)
 }
 
@@ -388,11 +388,11 @@ func (module *Module) Subscribers(ctx context.Context, input SubscribersInput) (
 	return module.follow.Subscribers(ctx, input)
 }
 
-func (module *Module) SubscriberCounts(ctx context.Context, storeIDs []uuid.UUID) (map[uuid.UUID]int64, error) {
+func (module *Module) SubscriberCounts(ctx context.Context, storeIDs []ids.StoreID) (map[ids.StoreID]int64, error) {
 	return module.follow.SubscriberCounts(ctx, storeIDs)
 }
 
-func (module *Module) SubscriberStats(ctx context.Context, storeID uuid.UUID, windows []TimeWindow) (SubscriberStats, error) {
+func (module *Module) SubscriberStats(ctx context.Context, storeID ids.StoreID, windows []TimeWindow) (SubscriberStats, error) {
 	return module.follow.SubscriberStats(ctx, storeID, windows)
 }
 
@@ -515,11 +515,11 @@ func (module *Module) UnblockBuyer(ctx context.Context, buyerID, targetBuyerID i
 	return module.block.RemoveBuyer(ctx, buyerID, targetBuyerID)
 }
 
-func (module *Module) BlockStore(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID) (bool, error) {
+func (module *Module) BlockStore(ctx context.Context, buyerID ids.BuyerID, storeID ids.StoreID) (bool, error) {
 	return module.block.AddStore(ctx, buyerID, storeID)
 }
 
-func (module *Module) UnblockStore(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID) (bool, error) {
+func (module *Module) UnblockStore(ctx context.Context, buyerID ids.BuyerID, storeID ids.StoreID) (bool, error) {
 	return module.block.RemoveStore(ctx, buyerID, storeID)
 }
 
@@ -531,7 +531,7 @@ func (module *Module) ListBlockedStores(ctx context.Context, input BlockedStoreL
 	return module.block.ListStores(ctx, input)
 }
 
-func (module *Module) IsBlockingStore(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID) (bool, error) {
+func (module *Module) IsBlockingStore(ctx context.Context, buyerID ids.BuyerID, storeID ids.StoreID) (bool, error) {
 	return module.block.IsBlockingStore(ctx, buyerID, storeID)
 }
 

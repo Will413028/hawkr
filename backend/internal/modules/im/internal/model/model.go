@@ -56,7 +56,7 @@ func (p Party) ID() uuid.UUID {
 	case p.Kind == PartyBuyer:
 		return p.BuyerID.UUID()
 	case p.Kind == PartyStore && p.Store != nil:
-		return p.Store.StoreID
+		return p.Store.StoreID.UUID()
 	}
 	return uuid.Nil()
 }
@@ -101,8 +101,8 @@ func ReasonOf(err error) Reason {
 }
 
 type Orders interface {
-	OpenOrderBetween(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID) (bool, error)
-	PaidOrderBetween(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID) (bool, error)
+	OpenOrderBetween(ctx context.Context, buyerID ids.BuyerID, storeID ids.StoreID) (bool, error)
+	PaidOrderBetween(ctx context.Context, buyerID ids.BuyerID, storeID ids.StoreID) (bool, error)
 }
 
 type Image struct {
@@ -134,7 +134,7 @@ type Preview struct {
 type Conversation struct {
 	ID            uuid.UUID
 	BuyerID       ids.BuyerID
-	StoreID       uuid.UUID
+	StoreID       ids.StoreID
 	LastSeq       int64
 	Unread        int64
 	LastMessageAt time.Time
@@ -181,13 +181,13 @@ type SendInput struct {
 type ConversationParties struct {
 	ConversationID uuid.UUID
 	BuyerID        ids.BuyerID
-	StoreID        uuid.UUID
+	StoreID        ids.StoreID
 }
 
 type RelayMessage struct {
 	Message
 	BuyerID          ids.BuyerID
-	StoreID          uuid.UUID
+	StoreID          ids.StoreID
 	ReceiverInactive bool
 	Preview          Preview
 }
@@ -195,7 +195,7 @@ type RelayMessage struct {
 type ReportedMessage struct {
 	ConversationID uuid.UUID
 	BuyerID        ids.BuyerID
-	StoreID        uuid.UUID
+	StoreID        ids.StoreID
 	Message        ReportedChatMessage
 	Context        []ReportedChatMessage
 }
@@ -215,7 +215,7 @@ type ReportedChatMessage struct {
 
 type ContentPreview struct {
 	ContentID uuid.UUID
-	StoreID   uuid.UUID
+	StoreID   ids.StoreID
 	Body      string
 }
 
@@ -227,5 +227,5 @@ type MessageSent struct {
 	Seq            int64
 	SenderKind     PartyKind
 	BuyerID        ids.BuyerID
-	StoreID        uuid.UUID
+	StoreID        ids.StoreID
 }

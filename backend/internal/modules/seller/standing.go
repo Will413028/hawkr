@@ -17,12 +17,12 @@ type TerminationClosedStore = model.TerminationClosedStore
 
 type Media = model.Media
 
-func (m *Module) StoreStanding(ctx context.Context, storeID uuid.UUID) (StoreStanding, error) {
+func (m *Module) StoreStanding(ctx context.Context, storeID ids.StoreID) (StoreStanding, error) {
 	standing, err := m.stores.Store(ctx, storeID)
 	return standing, model.Error(ctx, err)
 }
 
-func (m *Module) StoreStandings(ctx context.Context, storeIDs []uuid.UUID) (map[uuid.UUID]StoreStanding, error) {
+func (m *Module) StoreStandings(ctx context.Context, storeIDs []ids.StoreID) (map[ids.StoreID]StoreStanding, error) {
 	return m.stores.Stores(ctx, storeIDs)
 }
 
@@ -34,11 +34,11 @@ func (m *Module) LatestStoreStanding(ctx context.Context, accountID ids.AccountI
 	return m.stores.LatestStore(ctx, accountID)
 }
 
-func (m *Module) StoreView(ctx context.Context, storeID uuid.UUID, now time.Time) (Store, error) {
+func (m *Module) StoreView(ctx context.Context, storeID ids.StoreID, now time.Time) (Store, error) {
 	return m.stores.StoreView(ctx, storeID, now)
 }
 
-func (m *Module) LockStoreAccount(ctx context.Context, storeID uuid.UUID) (StoreStanding, error) {
+func (m *Module) LockStoreAccount(ctx context.Context, storeID ids.StoreID) (StoreStanding, error) {
 	return m.stores.LockStoreAccount(ctx, storeID)
 }
 
@@ -78,15 +78,15 @@ func (m *Module) ReleaseTerminationClosing(ctx context.Context, accountID ids.Ac
 	return m.stores.ReleaseTermination(ctx, accountID, restrictionID)
 }
 
-func (m *Module) LockReopenPlan(ctx context.Context, accountID ids.AccountID, revoking []uuid.UUID, now time.Time) (uuid.UUID, error) {
+func (m *Module) LockReopenPlan(ctx context.Context, accountID ids.AccountID, revoking []uuid.UUID, now time.Time) (ids.StoreID, error) {
 	return m.stores.LockReopenPlan(ctx, accountID, revoking, now)
 }
 
-func (m *Module) ReopenStore(ctx context.Context, storeID uuid.UUID, now time.Time) error {
+func (m *Module) ReopenStore(ctx context.Context, storeID ids.StoreID, now time.Time) error {
 	return m.stores.Reopen(ctx, storeID, now)
 }
 
-func (m *Module) ClosedByTermination(ctx context.Context, storeID uuid.UUID, restrictionID uuid.UUID) (bool, error) {
+func (m *Module) ClosedByTermination(ctx context.Context, storeID ids.StoreID, restrictionID uuid.UUID) (bool, error) {
 	return m.stores.ClosedByTermination(ctx, storeID, restrictionID)
 }
 
@@ -94,7 +94,7 @@ func (m *Module) TerminationClosedStores(ctx context.Context, accountID ids.Acco
 	return m.stores.TerminationClosedStores(ctx, accountID, now)
 }
 
-func (m *Module) UnpurgedStoreIDs(ctx context.Context, accountIDs []ids.AccountID) ([]uuid.UUID, error) {
+func (m *Module) UnpurgedStoreIDs(ctx context.Context, accountIDs []ids.AccountID) ([]ids.StoreID, error) {
 	return m.stores.UnpurgedStoreIDs(ctx, accountIDs)
 }
 

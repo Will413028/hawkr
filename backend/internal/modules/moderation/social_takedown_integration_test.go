@@ -12,6 +12,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
@@ -28,7 +29,7 @@ const repostBody = "限量手作陶杯 現貨"
 type repostWorld struct {
 	*fixture
 	tt      *testing.T
-	storeID uuid.UUID
+	storeID ids.StoreID
 	source  social.Post
 	hash    pdq.Hash
 }
@@ -51,7 +52,7 @@ ON CONFLICT (day) DO NOTHING`, f.clock())
 	return w
 }
 
-func (f *fixture) contentTakedownInput(storeID uuid.UUID, refs ...contentkind.ContentRef) CreateMeasureInput {
+func (f *fixture) contentTakedownInput(storeID ids.StoreID, refs ...contentkind.ContentRef) CreateMeasureInput {
 	contents := make([]TakedownContent, len(refs))
 	for i, r := range refs {
 		choice, identity := f.allImages(r)
@@ -64,7 +65,7 @@ func (f *fixture) contentTakedownInput(storeID uuid.UUID, refs ...contentkind.Co
 	}
 }
 
-func (f *fixture) takeDown(t *testing.T, storeID uuid.UUID, refs ...contentkind.ContentRef) uuid.UUID {
+func (f *fixture) takeDown(t *testing.T, storeID ids.StoreID, refs ...contentkind.ContentRef) uuid.UUID {
 	t.Helper()
 	return mustV[CreateMeasureResult](t)(f.module.CreateMeasure(context.Background(), f.contentTakedownInput(storeID, refs...))).Measure.ID
 }
@@ -437,7 +438,7 @@ func TestRevokedTakedownKeepsItsSnapshotThroughTheAppealPeriod(t *testing.T) {
 	}
 }
 
-func (f *fixture) storeCaller(t *testing.T, storeID uuid.UUID) social.Caller {
+func (f *fixture) storeCaller(t *testing.T, storeID ids.StoreID) social.Caller {
 	t.Helper()
 	st := mustV[seller.Store](t)(f.sellerRd.Store(context.Background(), storeID))
 	return social.Caller{Store: &st}

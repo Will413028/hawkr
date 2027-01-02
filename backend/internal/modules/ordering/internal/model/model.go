@@ -34,11 +34,11 @@ const (
 	MaxBuyerNoteRunes      = 500
 )
 
-type SellerOrdersChanged struct{ StoreID uuid.UUID }
+type SellerOrdersChanged struct{ StoreID ids.StoreID }
 
 const SellerOrdersChangedSubscriber = "notification.seller_workspace"
 
-func PublishSellerOrdersChanged(ctx context.Context, bus *events.Bus, storeID uuid.UUID) error {
+func PublishSellerOrdersChanged(ctx context.Context, bus *events.Bus, storeID ids.StoreID) error {
 	return events.PublishRequired(ctx, bus, SellerOrdersChanged{StoreID: storeID}, SellerOrdersChangedSubscriber)
 }
 
@@ -55,12 +55,12 @@ type CheckoutItemInput struct {
 }
 
 type PreviewStoreSelection struct {
-	StoreID              uuid.UUID
+	StoreID              ids.StoreID
 	ShippingOptionHandle string
 }
 
 type ConfirmStoreSelection struct {
-	StoreID                  uuid.UUID
+	StoreID                  ids.StoreID
 	ShippingOptionHandle     string
 	ExpectedShippingFee      int64
 	ExpectedShippingCurrency string
@@ -96,7 +96,7 @@ type CheckoutShippingOption struct {
 }
 
 type CheckoutStorePreview struct {
-	StoreID                      uuid.UUID
+	StoreID                      ids.StoreID
 	Currency                     string
 	Items                        []CheckoutItemPreview
 	ItemsSubtotal                int64
@@ -131,7 +131,7 @@ type ConfirmCheckoutInput struct {
 type CreatedOrder struct {
 	OrderID        uuid.UUID
 	OrderNo        string
-	StoreID        uuid.UUID
+	StoreID        ids.StoreID
 	Status         Status
 	Currency       string
 	ItemsSubtotal  int64
@@ -169,7 +169,7 @@ func (r ShippingRecipient) AddressLines() (string, *string) {
 type AcceptanceOrderInput struct {
 	AcceptanceID   uuid.UUID
 	BuyerID        ids.BuyerID
-	StoreID        uuid.UUID
+	StoreID        ids.StoreID
 	Currency       string
 	GoodsAmount    int64
 	ShippingAmount int64
@@ -193,7 +193,7 @@ type OrderPlaced struct {
 	OrderNo       string
 	CheckoutID    *uuid.UUID
 	BuyerID       ids.BuyerID
-	StoreID       uuid.UUID
+	StoreID       ids.StoreID
 	Status        Status
 	Currency      string
 	PayableAmount int64
@@ -217,7 +217,7 @@ type OrderPaid struct {
 	OrderNo       string
 	CheckoutID    *uuid.UUID
 	BuyerID       ids.BuyerID
-	StoreID       uuid.UUID
+	StoreID       ids.StoreID
 	Currency      string
 	PayableAmount int64
 	PaidAt        time.Time
@@ -229,7 +229,7 @@ type OrderCancelled struct {
 	OrderNo      string
 	CheckoutID   *uuid.UUID
 	BuyerID      ids.BuyerID
-	StoreID      uuid.UUID
+	StoreID      ids.StoreID
 	Role         CancellationRole
 	ReasonCode   CancellationReason
 	CancelledAt  time.Time
@@ -263,7 +263,7 @@ type CheckoutPaid struct {
 type OrderHandlingDueSoon struct {
 	OrderID       uuid.UUID
 	OrderNo       string
-	StoreID       uuid.UUID
+	StoreID       ids.StoreID
 	HandlingDueAt time.Time
 	WarnAt        time.Time
 }
@@ -373,7 +373,7 @@ type OrderShipped struct {
 	OrderNo         string
 	CheckoutID      *uuid.UUID
 	BuyerID         ids.BuyerID
-	StoreID         uuid.UUID
+	StoreID         ids.StoreID
 	Carrier         Carrier
 	CarrierName     *string
 	TrackingNo      string
@@ -387,7 +387,7 @@ type OrderReceiptConfirmed struct {
 	OrderNo         string
 	CheckoutID      *uuid.UUID
 	BuyerID         ids.BuyerID
-	StoreID         uuid.UUID
+	StoreID         ids.StoreID
 	ConfirmedAt     time.Time
 	CompletionDueAt time.Time
 }
@@ -397,7 +397,7 @@ type OrderCompleted struct {
 	OrderNo       string
 	CheckoutID    *uuid.UUID
 	BuyerID       ids.BuyerID
-	StoreID       uuid.UUID
+	StoreID       ids.StoreID
 	Currency      string
 	PayableAmount int64
 	CompletedAt   time.Time

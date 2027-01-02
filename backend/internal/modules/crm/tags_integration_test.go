@@ -21,14 +21,14 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-func (f *fixture) mustAddTags(storeID uuid.UUID, buyerID ids.BuyerID, names ...string) {
+func (f *fixture) mustAddTags(storeID ids.StoreID, buyerID ids.BuyerID, names ...string) {
 	f.t.Helper()
 	if _, err := f.m.AddCustomerTags(context.Background(), storeID, buyerID, names); err != nil {
 		f.t.Fatal(err)
 	}
 }
 
-func (f *fixture) tagNames(storeID uuid.UUID) []string {
+func (f *fixture) tagNames(storeID ids.StoreID) []string {
 	f.t.Helper()
 	tags, err := f.m.ListTags(context.Background(), storeID)
 	if err != nil {

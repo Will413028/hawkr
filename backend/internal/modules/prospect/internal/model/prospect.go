@@ -10,6 +10,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/prospect/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -177,7 +178,7 @@ type Prospect struct {
 	Status           ProspectStatus
 	OutreachStatus   OutreachStatus
 	TaxID            *string
-	ConvertedStore   *uuid.UUID
+	ConvertedStore   *ids.StoreID
 	ConvertedAt      *time.Time
 	MergedInto       *uuid.UUID
 	Category         *string
@@ -333,12 +334,12 @@ type DuplicatePage struct {
 type TaxIDMatchCursor struct {
 	CreatedAt  time.Time
 	ProspectID uuid.UUID
-	StoreID    uuid.UUID
+	StoreID    ids.StoreID
 }
 
 type TaxIDMatch struct {
 	Prospect    Prospect
-	StoreID     uuid.UUID
+	StoreID     ids.StoreID
 	StoreName   *string
 	CompanyName *string
 	KYCStatus   seller.KYCStatus
@@ -374,7 +375,7 @@ type MergeProspectsInput struct {
 
 type ConvertProspectInput struct {
 	ProspectID      uuid.UUID
-	StoreID         uuid.UUID
+	StoreID         ids.StoreID
 	ExpectedVersion int64
 	AdminID         uuid.UUID
 }

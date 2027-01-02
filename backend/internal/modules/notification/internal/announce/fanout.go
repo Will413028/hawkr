@@ -152,14 +152,14 @@ func (s *Service) recipients(ctx context.Context, aud model.Audience, after uuid
 	case model.AudienceBuyer:
 		return s.d.Directory.Buyers(ctx, ids.From[ids.BuyerID](after), s.d.Chunk)
 	case model.AudienceStore:
-		return s.d.Directory.Stores(ctx, after, s.d.Chunk)
+		return s.d.Directory.Stores(ctx, ids.From[ids.StoreID](after), s.d.Chunk)
 	default:
 		return nil, river.JobCancel(fmt.Errorf("公告受眾 %q 不合法", aud))
 	}
 }
 
-func storeID(r Recipient) *uuid.UUID {
-	if r.StoreID != uuid.Nil() {
+func storeID(r Recipient) *ids.StoreID {
+	if !r.StoreID.IsZero() {
 		return &r.StoreID
 	}
 	return nil

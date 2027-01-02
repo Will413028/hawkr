@@ -97,7 +97,7 @@ func (f *productFixture) release(b restockBuyer) {
 	}
 }
 
-func (f *productFixture) twoSizes(storeID uuid.UUID, acct ids.AccountID) (Product, ids.SkuID, ids.SkuID) {
+func (f *productFixture) twoSizes(storeID ids.StoreID, acct ids.AccountID) (Product, ids.SkuID, ids.SkuID) {
 	f.t.Helper()
 	in := f.input("兩個尺寸")
 	in.Axes = []Axis{{Name: "尺寸", Values: []string{"S", "M"}}}

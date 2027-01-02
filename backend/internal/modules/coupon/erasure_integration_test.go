@@ -35,8 +35,8 @@ func (r *recorder) Enqueue(_ context.Context, args river.JobArgs, _ *river.Inser
 func testParties() retention.PartyAccounts {
 	return partyfixture.Each(func(_ context.Context, id ids.BuyerID) (ids.AccountID, error) {
 		return idfixture.Account(idfixture.Number(idfixture.Offset(id.UUID(), int64(5000)))), nil
-	}, func(_ context.Context, id uuid.UUID) (ids.AccountID, error) {
-		return idfixture.Account(idfixture.Number(idfixture.Offset(id, int64(7000)))), nil
+	}, func(_ context.Context, id ids.StoreID) (ids.AccountID, error) {
+		return idfixture.Account(idfixture.Number(idfixture.OffsetStore(id, int64(7000)).UUID())), nil
 	})
 }
 
@@ -94,7 +94,7 @@ func TestErasableBuyersTargetListEntriesKeepHeldPartiesUntilReleased(t *testing.
 		t.Fatalf("只留保留店家的名單：%d %d", p, s)
 	}
 	releaseStore()
-	releaseOwner := f.holdSubject(preservation.Account(idfixture.Account(idfixture.Number(storeA) + 7000)))
+	releaseOwner := f.holdSubject(preservation.Account(idfixture.Account(idfixture.Number(storeA.UUID()) + 7000)))
 	purge()
 	if _, s := f.targetsAt(buyer1); s != 1 {
 		t.Fatal("店主帳號被保留時店家名單要留著")

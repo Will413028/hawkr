@@ -35,10 +35,10 @@ func (f *fixture) holdSubject(t *testing.T, subject preservation.Subject) (relea
 	}
 }
 
-func (f *fixture) sendImage(t *testing.T, buyerID ids.BuyerID, storeID uuid.UUID) (im.Message, uuid.UUID) {
+func (f *fixture) sendImage(t *testing.T, buyerID ids.BuyerID, storeID ids.StoreID) (im.Message, uuid.UUID) {
 	t.Helper()
 	token, asset := f.stage(t, idfixture.Account(idfixture.Number(idfixture.Offset(buyerID.UUID(), 1000))))
-	m, err := f.m.Send(context.Background(), im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(buyerID.UUID()), CounterpartID: storeID, Type: im.TypeImage, StagedToken: token})
+	m, err := f.m.Send(context.Background(), im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(buyerID), CounterpartID: storeID.UUID(), Type: im.TypeImage, StagedToken: token})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +89,7 @@ func TestErasureKeepsConversationsOfAHeldCounterpartUntilReleased(t *testing.T) 
 	f := setup(t)
 	ctx := context.Background()
 	held, public := f.sendImage(t, b1, f.s1)
-	f.say(t, f.buyerParty(b1.UUID()), f.s2, "沒有保留的店")
+	f.say(t, f.buyerParty(b1), f.s2, "沒有保留的店")
 	store, err := f.stores.Store(ctx, f.s1)
 	if err != nil {
 		t.Fatal(err)
@@ -122,8 +122,8 @@ func TestErasureKeepsEverythingOfAHeldBuyerAndHeldStore(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	f.say(t, f.buyerParty(b1.UUID()), f.s1, "一")
-	f.say(t, f.buyerParty(b1.UUID()), f.s2, "二")
+	f.say(t, f.buyerParty(b1), f.s1, "一")
+	f.say(t, f.buyerParty(b1), f.s2, "二")
 	releaseBuyer := f.holdSubject(t, preservation.Account(idfixture.Account(idfixture.Number(idfixture.Offset(b1.UUID(), int64(1000))))))
 	releaseStore := f.holdSubject(t, preservation.Store(f.s2))
 	f.buyerDeleted(t, b1)
@@ -193,7 +193,7 @@ func TestErasingEvidenceWaitsForAHoldBeingPlaced(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	f.say(t, f.buyerParty(b1.UUID()), f.s1, "要保全的訊息")
+	f.say(t, f.buyerParty(b1), f.s1, "要保全的訊息")
 	messageID := mustMessageID(t, f, b1)
 	caseID := uuid.NewV7()
 	holder := preservation.Holder{Kind: preservation.HolderReportCase, ID: caseID}

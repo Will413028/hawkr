@@ -55,7 +55,7 @@ type Target struct {
 	Kind      TargetKind
 	ContentID uuid.UUID
 	BuyerID   ids.BuyerID
-	StoreID   uuid.UUID
+	StoreID   ids.StoreID
 }
 
 func (t Target) ContentIDPtr() *uuid.UUID {
@@ -72,7 +72,7 @@ func (t Target) BuyerIDPtr() *ids.BuyerID {
 	return &t.BuyerID
 }
 
-func (t Target) StoreIDPtr() *uuid.UUID {
+func (t Target) StoreIDPtr() *ids.StoreID {
 	if t.Kind != TargetStore {
 		return nil
 	}
@@ -85,12 +85,12 @@ func (t Target) Validate() bool {
 	}
 	switch t.Kind {
 	case TargetBuyer:
-		return !t.BuyerID.IsZero() && t.StoreID == uuid.Nil() && t.ContentID == uuid.UUID{}
+		return !t.BuyerID.IsZero() && t.StoreID.IsZero() && t.ContentID == uuid.UUID{}
 	case TargetStore:
-		return t.StoreID != uuid.Nil() && t.BuyerID.IsZero() && t.ContentID == uuid.UUID{}
+		return !t.StoreID.IsZero() && t.BuyerID.IsZero() && t.ContentID == uuid.UUID{}
 	case TargetPost, TargetComment, TargetForumEntry, TargetReview, TargetChatMessage, TargetReviewReply, TargetProduct:
 	}
-	return t.ContentID != uuid.UUID{} && t.BuyerID.IsZero() && t.StoreID == uuid.Nil()
+	return t.ContentID != uuid.UUID{} && t.BuyerID.IsZero() && t.StoreID.IsZero()
 }
 
 func (k TargetKind) OwnsStoreReportFields() bool { return k == TargetProduct || k == TargetStore }
@@ -250,7 +250,7 @@ type Case struct {
 	ReportCount        int64
 	SupplementCount    int64
 	Categories         []policy.Category
-	SubjectStoreID     uuid.UUID
+	SubjectStoreID     ids.StoreID
 	SubjectBuyerID     ids.BuyerID
 	AwaitingSeller     bool
 	StorePurged        bool
@@ -261,7 +261,7 @@ type Case struct {
 func (c Case) Open() bool { return c.ClosedAt == nil }
 
 func (c Case) CanCreateInquiry() bool {
-	return c.Open() && c.SubjectStoreID != uuid.Nil() && !c.StorePurged && !c.AwaitingSeller
+	return c.Open() && !c.SubjectStoreID.IsZero() && !c.StorePurged && !c.AwaitingSeller
 }
 
 func (c Case) WarnsBeforeInquiry() bool {
@@ -283,7 +283,7 @@ type CaseMeasure struct {
 	Kind      string
 	State     string
 	EndsAt    *time.Time
-	StoreID   uuid.UUID
+	StoreID   ids.StoreID
 	BuyerID   ids.BuyerID
 	Category  policy.Category
 }
@@ -309,7 +309,7 @@ type Report struct {
 	CaseID uuid.UUID
 
 	ReporterBuyerID    ids.BuyerID
-	ReporterStoreID    uuid.UUID
+	ReporterStoreID    ids.StoreID
 	Category           policy.Category
 	Description        string
 	EvidenceOwnerKind  string
@@ -324,7 +324,7 @@ type Report struct {
 
 type SubmitInput struct {
 	ReporterBuyerID ids.BuyerID
-	ReporterStoreID uuid.UUID
+	ReporterStoreID ids.StoreID
 	Target          Target
 	Category        policy.Category
 	Description     string
@@ -412,7 +412,7 @@ type CaseSnapshot struct {
 	ReportID        uuid.UUID
 	Seq             int32
 	ReporterBuyerID ids.BuyerID
-	ReporterStoreID uuid.UUID
+	ReporterStoreID ids.StoreID
 	CreatedAt       time.Time
 }
 
@@ -531,7 +531,7 @@ type CaseFilter struct {
 	TargetKinds    []TargetKind
 	Categories     []policy.Category
 	Severities     []policy.Severity
-	StoreID        uuid.UUID
+	StoreID        ids.StoreID
 	BuyerID        ids.BuyerID
 	AwaitingSeller bool
 	Order          CaseOrder
@@ -557,7 +557,7 @@ type ReportReceived struct {
 	CaseID          uuid.UUID
 	Target          Target
 	ReporterBuyerID ids.BuyerID
-	ReporterStoreID uuid.UUID
+	ReporterStoreID ids.StoreID
 	Category        policy.Category
 }
 
@@ -567,7 +567,7 @@ type ReportMarkedInsufficient struct {
 	ReportID        uuid.UUID
 	SubmissionSeq   int32
 	ReporterBuyerID ids.BuyerID
-	ReporterStoreID uuid.UUID
+	ReporterStoreID ids.StoreID
 }
 
 type CaseClosedEvent struct {
@@ -582,7 +582,7 @@ type CaseClosedEvent struct {
 type Reporter struct {
 	ReportID uuid.UUID
 	BuyerID  ids.BuyerID
-	StoreID  uuid.UUID
+	StoreID  ids.StoreID
 	Mark     ReportMark
 }
 

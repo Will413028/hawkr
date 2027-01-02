@@ -2,11 +2,11 @@ package lead
 
 import (
 	"context"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/prospect/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/prospect/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 )
 
@@ -77,19 +77,19 @@ func (s *Service) matchStores(ctx context.Context, q *store.Queries, rows []stor
 	if err != nil || len(found) == 0 {
 		return nil, err
 	}
-	storeIDs := make([]uuid.UUID, len(found))
+	storeIDs := make([]ids.StoreID, len(found))
 	byTaxID := map[string][]seller.TaxIDStore{}
 	for i, st := range found {
 		storeIDs[i] = st.StoreID
 		byTaxID[st.TaxID] = append(byTaxID[st.TaxID], st)
 	}
-	claimedIDs, err := q.ClaimedStores(ctx, storeIDs)
+	claimedIDs, err := q.ClaimedStores(ctx, ids.UUIDs(storeIDs))
 	if err != nil {
 		return nil, err
 	}
-	claimed := make(map[uuid.UUID]bool, len(claimedIDs))
+	claimed := make(map[ids.StoreID]bool, len(claimedIDs))
 	for _, id := range claimedIDs {
-		claimed[id] = true
+		claimed[ids.From[ids.StoreID](id)] = true
 	}
 	var out []model.TaxIDMatch
 	for _, row := range rows {

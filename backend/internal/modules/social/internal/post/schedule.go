@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -37,7 +38,7 @@ func (PublishScheduledArgs) InsertOpts() river.InsertOpts {
 
 var errDelegatedSchedule = errors.New("social：代行發起的排程由代行的工作處理")
 
-func ownerAuthority(ctx context.Context, stores readcache.Stores, storeID uuid.UUID) (denied bool, err error) {
+func ownerAuthority(ctx context.Context, stores readcache.Stores, storeID ids.StoreID) (denied bool, err error) {
 	st, err := stores.Store(ctx, storeID)
 	if err == nil {
 		err = seller.Authorize(uitext.LocaleFrom(ctx), st, seller.CapMarketing)
@@ -244,7 +245,7 @@ type LockedSchedule struct {
 	now      time.Time
 }
 
-func (l LockedSchedule) StoreID() uuid.UUID { return l.schedule.StoreID }
+func (l LockedSchedule) StoreID() ids.StoreID { return l.schedule.StoreID }
 
 func (l LockedSchedule) By() model.ScheduledBy {
 	return model.ScheduledBy{Kind: model.ScheduleKind(l.schedule.ScheduledByKind), Ref: l.schedule.ScheduledByRef}

@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -36,7 +37,7 @@ DELETE FROM catalog.match_holds WHERE product_id IN (
     WHERE p.store_id = $1 ORDER BY h.product_id FOR UPDATE OF h)
 `
 
-func (q *Queries) DeleteStoreMatchHolds(ctx context.Context, storeID uuid.UUID) error {
+func (q *Queries) DeleteStoreMatchHolds(ctx context.Context, storeID ids.StoreID) error {
 	_, err := q.db.Exec(ctx, deleteStoreMatchHolds, storeID)
 	return err
 }
@@ -130,8 +131,8 @@ ORDER BY p.id
 FOR NO KEY UPDATE
 `
 
-func (q *Queries) LockProductsForTakedown(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, lockProductsForTakedown, ids)
+func (q *Queries) LockProductsForTakedown(ctx context.Context, argIds []uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, lockProductsForTakedown, argIds)
 	if err != nil {
 		return nil, err
 	}

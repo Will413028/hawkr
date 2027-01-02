@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/text"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -41,8 +42,8 @@ func recordsExpired(issuedAt, now time.Time) bool {
 	return issuedAt.Before(model.AuditRetentionCutoff(now))
 }
 
-func (m *Module) StoreSessions(ctx context.Context, storeID uuid.UUID, p model.DelegationPaging) (model.SellerSessionPage, error) {
-	if storeID == uuid.Nil() {
+func (m *Module) StoreSessions(ctx context.Context, storeID ids.StoreID, p model.DelegationPaging) (model.SellerSessionPage, error) {
+	if storeID.IsZero() {
 		return model.SellerSessionPage{}, model.DenyDeveloper(model.DenialInvalidCommand, "storeId is invalid")
 	}
 	p, err := p.Normalize()
@@ -79,7 +80,7 @@ func (m *Module) StoreSessions(ctx context.Context, storeID uuid.UUID, p model.D
 	return out, nil
 }
 
-func (m *Module) StoreSession(ctx context.Context, storeID uuid.UUID, sessionID uuid.UUID) (model.SellerSession, error) {
+func (m *Module) StoreSession(ctx context.Context, storeID ids.StoreID, sessionID uuid.UUID) (model.SellerSession, error) {
 	q := m.q(ctx)
 	r, err := q.GetStoreDelegationSession(ctx, store.GetStoreDelegationSessionParams{ID: sessionID, TargetStoreID: storeID})
 	if errors.Is(err, pgx.ErrNoRows) {

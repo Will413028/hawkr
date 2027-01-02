@@ -83,7 +83,7 @@ func (s *Service) requireBuyers(ctx context.Context, field string, buyerIDs []id
 
 func (s *Service) CreateCampaign(ctx context.Context, actor adminaudit.Actor, in campaign.CreateInput) (model.Campaign, error) {
 	in.Issuer = model.Issuer{AdminID: actor.AdminID}
-	if in.StoreID != uuid.Nil() {
+	if !in.StoreID.IsZero() {
 		return model.Campaign{}, model.Invalid(ctx, "StoreID", model.InvalidStoreOrTargetInvalid)
 	}
 	if in.TargetType == model.TargetDesignated && len(in.TargetBuyers) > 0 && len(in.TargetBuyers) <= model.MaxTargetBuyers {
@@ -123,7 +123,7 @@ func (s *Service) EndCampaign(ctx context.Context, actor adminaudit.Actor, in ca
 	if err != nil {
 		return campaign.EndResult{}, err
 	}
-	in.AdminID, in.StoreID, in.PlatformOnly, in.Reason = actor.AdminID, uuid.Nil(), true, reason
+	in.AdminID, in.StoreID, in.PlatformOnly, in.Reason = actor.AdminID, ids.StoreID{}, true, reason
 	var out campaign.EndResult
 	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		res, err := s.d.Campaign.End(ctx, in)
@@ -173,7 +173,7 @@ func (s *Service) VoidVoucher(ctx context.Context, actor adminaudit.Actor, in vo
 	})
 }
 
-func (s *Service) SetSellerQuota(ctx context.Context, actor adminaudit.Actor, storeID uuid.UUID, maxCount int32) error {
+func (s *Service) SetSellerQuota(ctx context.Context, actor adminaudit.Actor, storeID ids.StoreID, maxCount int32) error {
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		if err := s.d.Campaign.SetQuota(ctx, storeID, maxCount); err != nil {
 			return err

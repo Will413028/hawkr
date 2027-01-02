@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"uuid"
 
 	"connectrpc.com/connect"
 
@@ -13,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -32,14 +32,14 @@ func readOnboarding(ctx context.Context, log *slog.Logger, store model.Store, ky
 	return model.OnboardingTasksOf(uitext.LocaleFrom(ctx), in)
 }
 
-func readShippingFee(ctx context.Context, log *slog.Logger, storeID uuid.UUID, configured bool, err error) model.OnboardingShippingFeeRead {
+func readShippingFee(ctx context.Context, log *slog.Logger, storeID ids.StoreID, configured bool, err error) model.OnboardingShippingFeeRead {
 	if err != nil {
 		log.WarnContext(ctx, "seller.onboarding_shipping_unavailable", "store_id", storeID, "error", err)
 	}
 	return model.OnboardingShippingFeeRead{Configured: configured, Err: err}
 }
 
-func readPaymentAccount(ctx context.Context, log *slog.Logger, storeID uuid.UUID, payments PaymentReader) model.OnboardingPaymentRead {
+func readPaymentAccount(ctx context.Context, log *slog.Logger, storeID ids.StoreID, payments PaymentReader) model.OnboardingPaymentRead {
 	if payments == nil {
 		return model.OnboardingPaymentRead{Err: errors.New("httpapi/seller：沒有收款帳戶的來源")}
 	}
@@ -88,7 +88,7 @@ func (h *App) GetMyOnboarding(ctx context.Context, _ *connect.Request[pb.GetMyOn
 }
 
 func (h *Admin) GetStoreOnboarding(ctx context.Context, req *connect.Request[adminpb.GetStoreOnboardingRequest]) (*connect.Response[adminpb.GetStoreOnboardingResponse], error) {
-	id, err := rpc.ParseID("store_id", req.Msg.GetStoreId())
+	id, err := rpc.ParseEntityID[ids.StoreID]("store_id", req.Msg.GetStoreId())
 	if err != nil {
 		return nil, err
 	}

@@ -57,7 +57,7 @@ func (h *App) ListSellerResponses(ctx context.Context, req *connect.Request[pb.L
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, quotePaths)
 	}
-	ids := make([]uuid.UUID, len(page.Responses))
+	ids := make([]ids.StoreID, len(page.Responses))
 	for i, r := range page.Responses {
 		ids[i] = r.StoreID
 	}
@@ -142,7 +142,7 @@ func (h *App) PreviewQuoteCheckout(ctx context.Context, req *connect.Request[pb.
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, quotePaths)
 	}
-	cards, err := h.storeCards(ctx, []uuid.UUID{c.StoreID})
+	cards, err := h.storeCards(ctx, []ids.StoreID{c.StoreID})
 	if err != nil {
 		return nil, err
 	}

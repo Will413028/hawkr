@@ -30,7 +30,7 @@ func closeBuyerOutside(d *db.DB, buyerID ids.BuyerID) error {
 	return tx.Commit(ctx)
 }
 
-func retireStoreOutside(d *db.DB, storeID uuid.UUID) error {
+func retireStoreOutside(d *db.DB, storeID ids.StoreID) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	tx, err := d.Pool().Begin(ctx)
@@ -58,10 +58,10 @@ func TestAMessageCommittedAfterItsSenderLeftReadsAsErasedThenIsErased(t *testing
 			t.Parallel()
 			f := setup(t)
 			ctx := context.Background()
-			sender, counterpart, reader, id := f.buyerParty(b1.UUID()), f.s1, f.storeParty(t, f.s1), b1
+			sender, counterpart, reader, id := f.buyerParty(b1), f.s1.UUID(), f.storeParty(t, f.s1), b1
 			leave := func() error { return closeBuyerOutside(f.db, b1) }
 			if kind == im.PartyStore {
-				sender, counterpart, reader, id = f.storeParty(t, f.s1), b1.UUID(), f.buyerParty(b1.UUID()), ids.From[ids.BuyerID](f.s1)
+				sender, counterpart, reader, id = f.storeParty(t, f.s1), b1.UUID(), f.buyerParty(b1), ids.From[ids.BuyerID](f.s1.UUID())
 				leave = func() error { return retireStoreOutside(f.db, f.s1) }
 			}
 			var left error

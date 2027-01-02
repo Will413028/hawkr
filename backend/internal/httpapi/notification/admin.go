@@ -5,7 +5,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -154,7 +153,7 @@ func (h *Admin) ListUnreachedNotifications(ctx context.Context, req *connect.Req
 	out := &adminpb.ListUnreachedNotificationsResponse{UnreachedCount: page.Count, Notifications: make([]*adminpb.UnreachedNotification, len(page.Notifications))}
 	for i, n := range page.Notifications {
 		var storeID string
-		if n.StoreID != uuid.Nil() {
+		if !n.StoreID.IsZero() {
 			storeID = n.StoreID.String()
 		}
 		item := &adminpb.UnreachedNotification{

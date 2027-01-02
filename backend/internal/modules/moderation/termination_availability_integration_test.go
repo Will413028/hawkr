@@ -34,13 +34,13 @@ func TestTerminationAvailabilityIsTheSameRuleAsCreateMeasure(t *testing.T) {
 			withoutNotice = append(withoutNotice, g)
 		}
 	}
-	finding := func(storeID uuid.UUID) uuid.UUID {
+	finding := func(storeID ids.StoreID) uuid.UUID {
 		warn := f.violate(t, storeID, SeverityLow, MeasureWarning, nil)
 		return warn.Findings[0].ID
 	}
 	type scene struct {
 		name    string
-		storeID uuid.UUID
+		storeID ids.StoreID
 		want    []seller.TerminationGround
 		cited   uuid.UUID
 	}

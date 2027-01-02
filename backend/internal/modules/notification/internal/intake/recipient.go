@@ -3,7 +3,6 @@ package intake
 import (
 	"context"
 	"fmt"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -27,7 +26,7 @@ const (
 	GoneStoreRetired   Gone = "store_retired"
 )
 
-func CheckRecipient(ctx context.Context, c Checks, audience model.Audience, accountID ids.AccountID, storeID uuid.UUID) (Gone, error) {
+func CheckRecipient(ctx context.Context, c Checks, audience model.Audience, accountID ids.AccountID, storeID ids.StoreID) (Gone, error) {
 	account, err := c.Accounts.Account(ctx, accountID)
 	if err != nil {
 		if apperr.KindOf(err) == apperr.KindNotFound {

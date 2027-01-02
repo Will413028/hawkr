@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -96,7 +97,7 @@ RETURNING id, store_id, parent_id, reply_to_id, actor_kind, actor_id, body, crea
 
 type InsertForumEntryParams struct {
 	ID          uuid.UUID
-	StoreID     uuid.UUID
+	StoreID     ids.StoreID
 	ParentID    *uuid.UUID
 	ReplyToID   *uuid.UUID
 	ActorKind   string

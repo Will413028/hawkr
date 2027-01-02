@@ -29,14 +29,14 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
-func (f *fixture) terminate(t *testing.T, storeID uuid.UUID, ground seller.TerminationGround) Measure {
+func (f *fixture) terminate(t *testing.T, storeID ids.StoreID, ground seller.TerminationGround) Measure {
 	t.Helper()
 	r, err := f.createTermination(storeID, ground, nil)
 	must(t, err)
 	return r.Measure
 }
 
-func (f *fixture) createTermination(storeID uuid.UUID, ground seller.TerminationGround, mutate func(*CreateMeasureInput)) (CreateMeasureResult, error) {
+func (f *fixture) createTermination(storeID ids.StoreID, ground seller.TerminationGround, mutate func(*CreateMeasureInput)) (CreateMeasureResult, error) {
 	in := CreateMeasureInput{Action: "test",
 		AdminID: idfixture.Admin(7), StoreID: storeID, Kind: MeasureTermination, Statement: "終止合作", Note: "內部紀錄",
 		Termination: &TerminationBasis{Ground: ground},
@@ -47,7 +47,7 @@ func (f *fixture) createTermination(storeID uuid.UUID, ground seller.Termination
 	return f.module.CreateMeasure(context.Background(), in)
 }
 
-func (f *fixture) storeRow(t *testing.T, storeID uuid.UUID) seller.Store {
+func (f *fixture) storeRow(t *testing.T, storeID ids.StoreID) seller.Store {
 	t.Helper()
 	s, err := f.seller.Store(context.Background(), storeID)
 	must(t, err)
@@ -558,13 +558,13 @@ func TestDatabaseGuaranteesClosedIffOneCurrentClosure(t *testing.T) {
 		}
 		return tx.Commit(ctx)
 	}
-	closedStore := func() uuid.UUID {
+	closedStore := func() ids.StoreID {
 		account, s := f.open(t)
 		_, err := sellerfixture.Close(ctx, f.db, f.seller, account)
 		must(t, err)
 		return s.StoreID
 	}
-	id := func(storeID uuid.UUID) string { return "'" + storeID.String() + "'" }
+	id := func(storeID ids.StoreID) string { return "'" + storeID.String() + "'" }
 
 	_, active := f.open(t)
 	for name, statements := range map[string][]string{

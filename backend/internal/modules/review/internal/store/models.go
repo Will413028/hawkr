@@ -18,7 +18,7 @@ type BuyerPubBlockedBuyer struct {
 
 type BuyerPubBlockedStore struct {
 	BlockerBuyerID ids.BuyerID
-	StoreID        uuid.UUID
+	StoreID        ids.StoreID
 }
 
 type BuyerPubClosedBuyer struct {
@@ -44,7 +44,7 @@ type ReviewEvidenceSnapshot struct {
 	CaptureID     uuid.UUID
 	ContentKind   string
 	ContentID     uuid.UUID
-	StoreID       uuid.UUID
+	StoreID       ids.StoreID
 	AuthorKind    string
 	AuthorID      uuid.UUID
 	CapturedAt    time.Time
@@ -70,7 +70,7 @@ type ReviewReview struct {
 	OrderNo      string
 	OrderItemID  uuid.UUID
 	BuyerID      ids.BuyerID
-	StoreID      uuid.UUID
+	StoreID      ids.StoreID
 	ProductID    uuid.UUID
 	Rating       int16
 	Content      *string

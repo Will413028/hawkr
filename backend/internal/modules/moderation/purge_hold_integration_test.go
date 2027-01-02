@@ -8,12 +8,13 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type purgeStop struct {
 	f       *fixture
-	storeID uuid.UUID
+	storeID ids.StoreID
 	key     int64
 	unlock  func()
 }
@@ -27,7 +28,7 @@ type purgeHold struct {
 	err   error
 }
 
-func (f *fixture) newPurgeStop(t *testing.T, storeID uuid.UUID) *purgeStop {
+func (f *fixture) newPurgeStop(t *testing.T, storeID ids.StoreID) *purgeStop {
 	t.Helper()
 	ctx := context.Background()
 	stop := &purgeStop{f: f, storeID: storeID, key: purgeStopKeys.Add(1)}
@@ -53,7 +54,7 @@ func (f *fixture) newPurgeStop(t *testing.T, storeID uuid.UUID) *purgeStop {
 	return stop
 }
 
-func (f *fixture) stopPurgeAt(t *testing.T, column string, storeID uuid.UUID) *purgeStop {
+func (f *fixture) stopPurgeAt(t *testing.T, column string, storeID ids.StoreID) *purgeStop {
 	t.Helper()
 	stop := f.newPurgeStop(t, storeID)
 	f.exec(t, fmt.Sprintf(`CREATE TRIGGER "hold_purge_%s" BEFORE UPDATE ON seller.stores FOR EACH ROW
@@ -97,12 +98,12 @@ func (h *purgeHold) waitStopped(t *testing.T, stop *purgeStop) {
 	}
 }
 
-func (f *fixture) holdPurgeAtRetirement(t *testing.T, storeID uuid.UUID) *purgeHold {
+func (f *fixture) holdPurgeAtRetirement(t *testing.T, storeID ids.StoreID) *purgeHold {
 	t.Helper()
 	return f.startHeldPurge(t, f.stopPurgeAt(t, "retired_at", storeID))
 }
 
-func (f *fixture) holdPurgeAtHashExpiry(t *testing.T, storeID uuid.UUID) *purgeHold {
+func (f *fixture) holdPurgeAtHashExpiry(t *testing.T, storeID ids.StoreID) *purgeHold {
 	t.Helper()
 	stop := f.newPurgeStop(t, storeID)
 	f.exec(t, fmt.Sprintf(`CREATE TRIGGER "hold_purge_%s" BEFORE DELETE ON seller.account_identity_hashes FOR EACH ROW
@@ -110,7 +111,7 @@ func (f *fixture) holdPurgeAtHashExpiry(t *testing.T, storeID uuid.UUID) *purgeH
 	return f.startHeldPurge(t, stop)
 }
 
-func (f *fixture) holdPurgeAtPIIPurge(t *testing.T, storeID uuid.UUID) *purgeHold {
+func (f *fixture) holdPurgeAtPIIPurge(t *testing.T, storeID ids.StoreID) *purgeHold {
 	t.Helper()
 	return f.startHeldPurge(t, f.stopPurgeAt(t, "pii_purged_at", storeID))
 }

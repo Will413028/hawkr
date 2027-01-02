@@ -9,6 +9,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type finishScope string
@@ -29,7 +30,7 @@ type finishInput struct {
 	Reason       model.EndReason
 	ID           *uuid.UUID
 	ActorAdminID *uuid.UUID
-	StoreID      *uuid.UUID
+	StoreID      *ids.StoreID
 	Revoke       *revocation
 }
 
@@ -62,7 +63,7 @@ func (m *Module) finish(ctx context.Context, in finishInput) ([]store.Delegation
 		p := store.FinishDelegationSessionsParams{
 			Scope: string(in.Scope), IdleSeconds: int32(model.DelegationIdleTimeout / time.Second), //nolint:gosec // 900
 			Now: now, IdleSince: model.IdleSince(now), EndReason: string(in.Reason),
-			ID: in.ID, ActorAdminID: in.ActorAdminID, TargetStoreID: in.StoreID,
+			ID: in.ID, ActorAdminID: in.ActorAdminID, TargetStoreID: ids.UUIDPtr(in.StoreID),
 		}
 		if in.Revoke != nil {
 			p.Revoke = true

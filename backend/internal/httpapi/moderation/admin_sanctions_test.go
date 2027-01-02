@@ -19,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
@@ -132,11 +133,11 @@ func terminationFixture(ground model.TerminationGround, basis model.MeasureBasis
 	return m
 }
 
-type ownsEverything struct{ storeID uuid.UUID }
+type ownsEverything struct{ storeID ids.StoreID }
 
 func (o ownsEverything) ContentOwner(_ context.Context, _ social.Target) (social.ContentOwner, error) {
 	return social.ContentOwner{
-		Exists: true, Author: social.Actor{Kind: social.ActorStore, ID: o.storeID}, StoreID: o.storeID, Readable: true,
+		Exists: true, Author: social.Actor{Kind: social.ActorStore, ID: o.storeID.UUID()}, StoreID: o.storeID, Readable: true,
 	}, nil
 }
 func (m *governanceModule) CreateMeasure(_ context.Context, in moderation.CreateMeasureInput) (moderation.CreateMeasureResult, error) {

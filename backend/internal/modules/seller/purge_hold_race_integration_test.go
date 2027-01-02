@@ -10,6 +10,7 @@ import (
 	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
@@ -109,7 +110,7 @@ func TestPurgeRechecksTheAppealHoldAfterLockingTheCandidates(t *testing.T) {
 	}
 }
 
-func (f *fixture) holdTerminationLonger(t *testing.T, storeID uuid.UUID, measureID uuid.UUID) {
+func (f *fixture) holdTerminationLonger(t *testing.T, storeID ids.StoreID, measureID uuid.UUID) {
 	t.Helper()
 	tag, err := f.db.Pool().Exec(context.Background(), `UPDATE preservation.holds SET until = $3
 		WHERE subject_kind = 'STORE' AND subject_id = ($1::uuid)::text AND holder_id = $2`, storeID, measureID, f.now.Add(time.Hour))

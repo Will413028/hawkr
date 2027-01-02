@@ -3,7 +3,6 @@ package coupon
 import (
 	"context"
 	"slices"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -13,10 +12,10 @@ import (
 type couponStores struct{ sellers storeReader }
 
 type storeReader interface {
-	StoreFacts(ctx context.Context, storeID uuid.UUID) (seller.StoreFacts, error)
+	StoreFacts(ctx context.Context, storeID ids.StoreID) (seller.StoreFacts, error)
 }
 
-func (s couponStores) StoreFacts(ctx context.Context, storeID uuid.UUID) (StoreFact, error) {
+func (s couponStores) StoreFacts(ctx context.Context, storeID ids.StoreID) (StoreFact, error) {
 	facts, err := s.sellers.StoreFacts(ctx, storeID)
 	if err != nil {
 		return StoreFact{}, err

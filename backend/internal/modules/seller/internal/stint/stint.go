@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"slices"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
@@ -18,7 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-func Lock(ctx context.Context, q *store.Queries, storeID uuid.UUID) (store.SellerStore, error) {
+func Lock(ctx context.Context, q *store.Queries, storeID ids.StoreID) (store.SellerStore, error) {
 	if err := model.Positive(storeID); err != nil {
 		return store.SellerStore{}, err
 	}
@@ -32,7 +31,7 @@ func Lock(ctx context.Context, q *store.Queries, storeID uuid.UUID) (store.Selle
 	return row, nil
 }
 
-func RequireNotRetired(ctx context.Context, q *store.Queries, storeID uuid.UUID) error {
+func RequireNotRetired(ctx context.Context, q *store.Queries, storeID ids.StoreID) error {
 	if err := model.Positive(storeID); err != nil {
 		return err
 	}
@@ -40,7 +39,7 @@ func RequireNotRetired(ctx context.Context, q *store.Queries, storeID uuid.UUID)
 	return judgeNotRetired(ctx, row, err)
 }
 
-func RequireNotRetiredShared(ctx context.Context, q *store.Queries, storeID uuid.UUID) error {
+func RequireNotRetiredShared(ctx context.Context, q *store.Queries, storeID ids.StoreID) error {
 	if err := RequireNotRetired(ctx, q, storeID); err != nil {
 		return err
 	}
@@ -58,7 +57,7 @@ func judgeNotRetired(ctx context.Context, row store.SellerStore, err error) erro
 	return nil
 }
 
-func LockAccountOf(ctx context.Context, q *store.Queries, storeID uuid.UUID) (store.SellerStore, error) {
+func LockAccountOf(ctx context.Context, q *store.Queries, storeID ids.StoreID) (store.SellerStore, error) {
 	if err := model.Positive(storeID); err != nil {
 		return store.SellerStore{}, err
 	}
@@ -220,15 +219,15 @@ func WithConditions(ctx context.Context, q *store.Queries, stores []model.Store)
 	if len(stores) == 0 {
 		return nil
 	}
-	ids := make([]uuid.UUID, len(stores))
+	storeIDs := make([]ids.StoreID, len(stores))
 	for i, s := range stores {
-		ids[i] = s.StoreID
+		storeIDs[i] = s.StoreID
 	}
-	rows, err := q.StoreRequirementFlags(ctx, ids)
+	rows, err := q.StoreRequirementFlags(ctx, ids.UUIDs(storeIDs))
 	if err != nil {
 		return err
 	}
-	byStore := make(map[uuid.UUID]model.Conditions, len(rows))
+	byStore := make(map[ids.StoreID]model.Conditions, len(rows))
 	for _, r := range rows {
 		byStore[r.StoreID] = model.Conditions{
 			Derived: true, Active: r.Active, NotClosing: r.NotClosing, KYCApproved: r.KycApproved, TransfersActive: r.TransfersActive,
@@ -246,7 +245,7 @@ func WithConditions(ctx context.Context, q *store.Queries, stores []model.Store)
 }
 
 func WithClosures(ctx context.Context, q *store.Queries, stores []model.Store) error {
-	var closed, closing []uuid.UUID
+	var closed, closing []ids.StoreID
 	for _, s := range stores {
 		switch s.Status {
 		case model.Closed:
@@ -257,11 +256,11 @@ func WithClosures(ctx context.Context, q *store.Queries, stores []model.Store) e
 		}
 	}
 	if len(closing) > 0 {
-		rows, err := q.ClosingReasons(ctx, closing)
+		rows, err := q.ClosingReasons(ctx, ids.UUIDs(closing))
 		if err != nil {
 			return err
 		}
-		byStore := make(map[uuid.UUID][]model.ClosingReason, len(closing))
+		byStore := make(map[ids.StoreID][]model.ClosingReason, len(closing))
 		for _, r := range rows {
 			byStore[r.StoreID] = append(byStore[r.StoreID], model.ClosingReason{Kind: model.ClosedBy(r.Kind), SourceID: r.SourceID, CancelUnshippedOrders: r.CancelUnshippedOrders})
 		}
@@ -274,19 +273,19 @@ func WithClosures(ctx context.Context, q *store.Queries, stores []model.Store) e
 	if len(closed) == 0 {
 		return nil
 	}
-	rows, err := q.CurrentStoreClosures(ctx, closed)
+	rows, err := q.CurrentStoreClosures(ctx, ids.UUIDs(closed))
 	if err != nil {
 		return err
 	}
-	reasonRows, err := q.CurrentStoreClosureReasons(ctx, closed)
+	reasonRows, err := q.CurrentStoreClosureReasons(ctx, ids.UUIDs(closed))
 	if err != nil {
 		return err
 	}
-	reasonsByStore := make(map[uuid.UUID][]store.SellerStoreClosureReason, len(closed))
+	reasonsByStore := make(map[ids.StoreID][]store.SellerStoreClosureReason, len(closed))
 	for _, r := range reasonRows {
 		reasonsByStore[r.StoreID] = append(reasonsByStore[r.StoreID], r)
 	}
-	byStore := make(map[uuid.UUID]store.SellerStoreClosure, len(rows))
+	byStore := make(map[ids.StoreID]store.SellerStoreClosure, len(rows))
 	for _, r := range rows {
 		byStore[r.StoreID] = r
 	}
@@ -323,8 +322,8 @@ func Invalidate(ctx context.Context, enqueuer jobs.Enqueuer, row store.SellerSto
 	return enqueuer.Enqueue(ctx, revalidate.Args{Tags: revalidate.StoreTags(row.StoreID, row.StoreCode)}, nil)
 }
 
-func StampFirstExposed(ctx context.Context, q *store.Queries, storeID uuid.UUID, now time.Time) error {
-	_, err := q.StampFirstExposedIfExposableByStore(ctx, store.StampFirstExposedIfExposableByStoreParams{StoreID: storeID, Now: now})
+func StampFirstExposed(ctx context.Context, q *store.Queries, storeID ids.StoreID, now time.Time) error {
+	_, err := q.StampFirstExposedIfExposableByStore(ctx, store.StampFirstExposedIfExposableByStoreParams{StoreID: storeID.UUID(), Now: now})
 	return err
 }
 
@@ -333,7 +332,7 @@ func StampFirstExposedByAccount(ctx context.Context, q *store.Queries, accountID
 	return err
 }
 
-func InvalidateByID(ctx context.Context, q *store.Queries, enqueuer jobs.Enqueuer, storeID uuid.UUID) error {
+func InvalidateByID(ctx context.Context, q *store.Queries, enqueuer jobs.Enqueuer, storeID ids.StoreID) error {
 	row, err := q.StoreByID(ctx, storeID)
 	if err != nil {
 		return err

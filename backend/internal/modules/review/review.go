@@ -209,11 +209,11 @@ func (m *Module) ListProductReviews(ctx context.Context, productID uuid.UUID, vi
 	return m.read.ListProductReviews(ctx, productID, viewerBuyerID, f, after, size)
 }
 
-func (m *Module) ListStoreReviews(ctx context.Context, storeID uuid.UUID, viewerBuyerID ids.BuyerID, f Filter, after *Cursor, size int32) (Page, error) {
+func (m *Module) ListStoreReviews(ctx context.Context, storeID ids.StoreID, viewerBuyerID ids.BuyerID, f Filter, after *Cursor, size int32) (Page, error) {
 	return m.read.ListStoreReviews(ctx, storeID, viewerBuyerID, f, after, size)
 }
 
-func (m *Module) ListOwnStoreReviews(ctx context.Context, storeID uuid.UUID, f Filter, after *Cursor, size int32) (Page, error) {
+func (m *Module) ListOwnStoreReviews(ctx context.Context, storeID ids.StoreID, f Filter, after *Cursor, size int32) (Page, error) {
 	return m.read.ListOwnStoreReviews(ctx, storeID, f, after, size)
 }
 
@@ -233,11 +233,11 @@ func (m *Module) ProductStats(ctx context.Context, productID uuid.UUID) (Product
 	return m.read.ProductStats(ctx, productID)
 }
 
-func (m *Module) StoreStats(ctx context.Context, storeID uuid.UUID) (StoreStats, error) {
+func (m *Module) StoreStats(ctx context.Context, storeID ids.StoreID) (StoreStats, error) {
 	return m.read.StoreStats(ctx, storeID)
 }
 
-func (m *Module) StoreRatingStats(ctx context.Context, storeIDs []uuid.UUID) (map[uuid.UUID]StoreRating, error) {
+func (m *Module) StoreRatingStats(ctx context.Context, storeIDs []ids.StoreID) (map[ids.StoreID]StoreRating, error) {
 	return m.read.StoreRatingStats(ctx, storeIDs)
 }
 

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"time"
-	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
@@ -35,8 +34,8 @@ type Buyers interface {
 }
 
 type Stores interface {
-	RequireOpen(ctx context.Context, storeIDs []uuid.UUID) error
-	LockOpen(ctx context.Context, storeIDs []uuid.UUID) error
+	RequireOpen(ctx context.Context, storeIDs []ids.StoreID) error
+	LockOpen(ctx context.Context, storeIDs []ids.StoreID) error
 }
 
 type Orders interface {

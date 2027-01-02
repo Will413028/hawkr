@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/revalidate"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
@@ -353,7 +354,7 @@ func TestBuyerPurgeBustsTheStorePagesOfTheirForumEntries(t *testing.T) {
 	for _, tags := range f.jobs.revalidations() {
 		got = append(got, tags...)
 	}
-	for _, id := range []uuid.UUID{storeA, storeB} {
+	for _, id := range []ids.StoreID{storeA, storeB} {
 		st := f.store(t, id)
 		for _, tag := range revalidate.StoreTags(st.StoreID, st.StoreCode) {
 			if n := slices.Index(got, tag); n < 0 || slices.Index(got[n+1:], tag) >= 0 {
@@ -423,10 +424,10 @@ func TestSweepPurgeEnqueuesOnlyRetiredStoresWithContentLeft(t *testing.T) {
 	ctx := context.Background()
 	f := setup(t)
 	stuck, drained, active := mustStore(t, f), mustStore(t, f), mustStore(t, f)
-	for _, id := range []uuid.UUID{stuck, drained, active} {
+	for _, id := range []ids.StoreID{stuck, drained, active} {
 		f.publishedPost(t, id, "貼文")
 	}
-	retire := func(id uuid.UUID) {
+	retire := func(id ids.StoreID) {
 		store := mustV[seller.Store](t)(f.sellerMod.Store(ctx, id))
 		mustV[seller.Store](t)(sellerfixture.Close(ctx, f.db, f.sellerMod, store.AccountID))
 		f.advance(retention.Period(retention.StoreClosure) + time.Second)
@@ -441,7 +442,7 @@ func TestSweepPurgeEnqueuesOnlyRetiredStoresWithContentLeft(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := f.jobs.sweptIDs(t, "social.purge_store_content", "store_id"); n != 1 || !slices.Equal(got, []uuid.UUID{stuck}) {
+	if got := f.jobs.sweptIDs(t, "social.purge_store_content", "store_id"); n != 1 || !slices.Equal(got, []uuid.UUID{stuck.UUID()}) {
 		t.Fatalf("只補排還有內容的退場店家：n=%d %v", n, got)
 	}
 
@@ -453,7 +454,7 @@ func TestSweepPurgeEnqueuesOnlyRetiredStoresWithContentLeft(t *testing.T) {
 	}
 }
 
-func mustStore(t *testing.T, f *fixture) uuid.UUID {
+func mustStore(t *testing.T, f *fixture) ids.StoreID {
 	t.Helper()
 	id, _ := f.exposableStore(t)
 	return id

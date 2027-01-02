@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"time"
-	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -16,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -33,22 +33,22 @@ func returnPage(d pb.OnboardingReturnDestination) (rpc.ReturnPage, error) {
 }
 
 type PaymentReader interface {
-	Account(ctx context.Context, storeID uuid.UUID) (payment.Account, error)
+	Account(ctx context.Context, storeID ids.StoreID) (payment.Account, error)
 	Configured() bool
 }
 
 type Payments interface {
 	PaymentReader
-	HasUnsettledPayouts(ctx context.Context, storeID uuid.UUID) (bool, error)
-	CreateOnboardingSession(ctx context.Context, storeID uuid.UUID, returnURL, refreshURL string, runtimes []payment.EmbeddedRuntime) (payment.OnboardingSession, error)
-	SyncAccountUnlessFresh(ctx context.Context, storeID uuid.UUID) error
+	HasUnsettledPayouts(ctx context.Context, storeID ids.StoreID) (bool, error)
+	CreateOnboardingSession(ctx context.Context, storeID ids.StoreID, returnURL, refreshURL string, runtimes []payment.EmbeddedRuntime) (payment.OnboardingSession, error)
+	SyncAccountUnlessFresh(ctx context.Context, storeID ids.StoreID) error
 
-	OrderEarnings(ctx context.Context, storeID uuid.UUID, orderNo string) (payment.OrderEarnings, error)
-	StoreBalances(ctx context.Context, storeID uuid.UUID) (payment.StoreBalances, error)
-	EarningsSummary(ctx context.Context, storeID uuid.UUID, month payment.EarningsMonth) ([]payment.CurrencySummary, error)
-	EarningsEntries(ctx context.Context, storeID uuid.UUID, pageSize int32, after *payment.TimeCursor) (payment.EarningsEntryPage, error)
-	PayoutTransfers(ctx context.Context, storeID uuid.UUID, pageSize int32, after *payment.TimeCursor) (payment.PayoutTransferPage, error)
-	CreatePayoutViewSession(ctx context.Context, storeID uuid.UUID, runtimes []payment.EmbeddedRuntime) (payment.StripeEmbeddedSession, error)
+	OrderEarnings(ctx context.Context, storeID ids.StoreID, orderNo string) (payment.OrderEarnings, error)
+	StoreBalances(ctx context.Context, storeID ids.StoreID) (payment.StoreBalances, error)
+	EarningsSummary(ctx context.Context, storeID ids.StoreID, month payment.EarningsMonth) ([]payment.CurrencySummary, error)
+	EarningsEntries(ctx context.Context, storeID ids.StoreID, pageSize int32, after *payment.TimeCursor) (payment.EarningsEntryPage, error)
+	PayoutTransfers(ctx context.Context, storeID ids.StoreID, pageSize int32, after *payment.TimeCursor) (payment.PayoutTransferPage, error)
+	CreatePayoutViewSession(ctx context.Context, storeID ids.StoreID, runtimes []payment.EmbeddedRuntime) (payment.StripeEmbeddedSession, error)
 }
 
 func optTimestamp(t *time.Time) *timestamppb.Timestamp {
@@ -67,7 +67,7 @@ func (h *App) ownedStore(ctx context.Context, rawStoreID string) (model.Store, e
 	if err != nil {
 		return model.Store{}, err
 	}
-	storeID, err := rpc.ParseID("store_id", rawStoreID)
+	storeID, err := rpc.ParseEntityID[ids.StoreID]("store_id", rawStoreID)
 	if err != nil {
 		return model.Store{}, err
 	}
@@ -96,7 +96,7 @@ func (h *App) GetMyPaymentAccount(ctx context.Context, req *connect.Request[pb.G
 	return connect.NewResponse(&pb.GetMyPaymentAccountResponse{Account: out}), nil
 }
 
-func (h *App) paymentAccount(ctx context.Context, storeID uuid.UUID) (*pb.PaymentAccount, error) {
+func (h *App) paymentAccount(ctx context.Context, storeID ids.StoreID) (*pb.PaymentAccount, error) {
 	acct, err := h.payments.Account(ctx, storeID)
 	if err != nil {
 		return nil, err
@@ -127,7 +127,7 @@ func (h *App) CreatePaymentOnboardingSession(ctx context.Context, req *connect.R
 	return connect.NewResponse(out), nil
 }
 
-func (h *App) onboardingSession(ctx context.Context, storeID uuid.UUID, returnURL, refreshURL string, runtimes []paymentpb.EmbeddedRuntime) (*pb.CreatePaymentOnboardingSessionResponse, error) {
+func (h *App) onboardingSession(ctx context.Context, storeID ids.StoreID, returnURL, refreshURL string, runtimes []paymentpb.EmbeddedRuntime) (*pb.CreatePaymentOnboardingSessionResponse, error) {
 	session, err := h.payments.CreateOnboardingSession(ctx, storeID, returnURL, refreshURL, embeddedRuntimes(runtimes))
 	if err != nil {
 		return nil, err
@@ -187,7 +187,7 @@ func (h *App) GetMyOrderEarnings(ctx context.Context, req *connect.Request[pb.Ge
 	return connect.NewResponse(out), nil
 }
 
-func (h *App) orderEarnings(ctx context.Context, storeID uuid.UUID, orderNo string) (*pb.GetMyOrderEarningsResponse, error) {
+func (h *App) orderEarnings(ctx context.Context, storeID ids.StoreID, orderNo string) (*pb.GetMyOrderEarningsResponse, error) {
 	got, err := h.payments.OrderEarnings(ctx, storeID, orderNo)
 	if err != nil {
 		return nil, err

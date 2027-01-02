@@ -106,7 +106,7 @@ func (s *Service) ListProductReviews(ctx context.Context, productID uuid.UUID, v
 	return s.page(ctx, list, size)
 }
 
-func (s *Service) ListStoreReviews(ctx context.Context, storeID uuid.UUID, viewerBuyerID ids.BuyerID, f model.Filter, after *model.Cursor, size int32) (model.Page, error) {
+func (s *Service) ListStoreReviews(ctx context.Context, storeID ids.StoreID, viewerBuyerID ids.BuyerID, f model.Filter, after *model.Cursor, size int32) (model.Page, error) {
 	rating, err := ratingArg(ctx, f)
 	if err != nil {
 		return model.Page{}, err
@@ -129,7 +129,7 @@ func (s *Service) ListStoreReviews(ctx context.Context, storeID uuid.UUID, viewe
 	return s.page(ctx, list, size)
 }
 
-func (s *Service) ListOwnStoreReviews(ctx context.Context, storeID uuid.UUID, f model.Filter, after *model.Cursor, size int32) (model.Page, error) {
+func (s *Service) ListOwnStoreReviews(ctx context.Context, storeID ids.StoreID, f model.Filter, after *model.Cursor, size int32) (model.Page, error) {
 	return s.ListStoreReviews(ctx, storeID, ids.BuyerID{}, f, after, size)
 }
 
@@ -230,7 +230,7 @@ func (s *Service) ProductStats(ctx context.Context, productID uuid.UUID) (model.
 	}, err
 }
 
-func (s *Service) StoreStats(ctx context.Context, storeID uuid.UUID) (model.StoreStats, error) {
+func (s *Service) StoreStats(ctx context.Context, storeID ids.StoreID) (model.StoreStats, error) {
 	r, err := s.q(ctx).StoreStats(ctx, storeID)
 	return model.StoreStats{
 		Count: r.TotalCount, Average: r.AvgRating,
@@ -238,20 +238,20 @@ func (s *Service) StoreStats(ctx context.Context, storeID uuid.UUID) (model.Stor
 	}, err
 }
 
-func (s *Service) StoreRatingStats(ctx context.Context, storeIDs []uuid.UUID) (map[uuid.UUID]model.StoreRating, error) {
+func (s *Service) StoreRatingStats(ctx context.Context, storeIDs []ids.StoreID) (map[ids.StoreID]model.StoreRating, error) {
 	if len(storeIDs) == 0 || len(storeIDs) > model.MaxStoreRatingStatsBatch {
 		return nil, apperr.ForUser(apperr.KindInvalidInput, text.ReviewStoreIdsInvalid(uitext.LocaleFrom(ctx), text.ReviewStoreIdsInvalidArgs{Max: model.MaxStoreRatingStatsBatch})).On("StoreIDs")
 	}
 	for _, id := range storeIDs {
-		if id == uuid.Nil() {
+		if id.IsZero() {
 			return nil, apperr.ForUser(apperr.KindInvalidInput, text.ReviewStoreIdsInvalid(uitext.LocaleFrom(ctx), text.ReviewStoreIdsInvalidArgs{Max: model.MaxStoreRatingStatsBatch})).On("StoreIDs")
 		}
 	}
-	list, err := s.q(ctx).StoreRatingStats(ctx, storeIDs)
+	list, err := s.q(ctx).StoreRatingStats(ctx, ids.UUIDs(storeIDs))
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[uuid.UUID]model.StoreRating, len(list))
+	out := make(map[ids.StoreID]model.StoreRating, len(list))
 	for _, r := range list {
 		out[r.StoreID] = model.StoreRating{Count: r.TotalCount, Average: r.AvgRating}
 	}

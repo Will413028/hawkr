@@ -189,7 +189,7 @@ type Module struct {
 	purge       *purge.Service
 }
 
-func NewMemberStores(buyerID ids.BuyerID, members []uuid.UUID) MemberStores {
+func NewMemberStores(buyerID ids.BuyerID, members []ids.StoreID) MemberStores {
 	return model.NewMemberStores(buyerID, members)
 }
 
@@ -231,7 +231,7 @@ func newModule(d ports) *Module {
 }
 
 func (m *Module) CreateCampaign(ctx context.Context, in CreateCampaignInput) (Campaign, error) {
-	if in.Issuer.StoreID != uuid.Nil() {
+	if !in.Issuer.StoreID.IsZero() {
 		fact, err := qualify.RequireCampaignStore(ctx, m.storeFacts, in.Issuer.StoreID, true)
 		if err != nil {
 			return Campaign{}, err
@@ -252,7 +252,7 @@ func (m *Module) EndCampaign(ctx context.Context, in EndCampaignInput) (EndCampa
 	return m.campaign.End(ctx, in)
 }
 
-func (m *Module) SetSellerQuota(ctx context.Context, storeID uuid.UUID, maxCount int32) error {
+func (m *Module) SetSellerQuota(ctx context.Context, storeID ids.StoreID, maxCount int32) error {
 	return m.campaign.SetQuota(ctx, storeID, maxCount)
 }
 
@@ -296,7 +296,7 @@ func (m *Module) ListSellerCampaigns(ctx context.Context, in SellerListInput) (S
 	return m.read.ListSellerCampaigns(ctx, in)
 }
 
-func (m *Module) GetSellerCampaign(ctx context.Context, storeID uuid.UUID, id uuid.UUID) (CampaignDetail, error) {
+func (m *Module) GetSellerCampaign(ctx context.Context, storeID ids.StoreID, id uuid.UUID) (CampaignDetail, error) {
 	return m.read.GetSellerCampaign(ctx, storeID, id)
 }
 

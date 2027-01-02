@@ -18,7 +18,7 @@ type BuyerPubBlockedBuyer struct {
 
 type BuyerPubBlockedStore struct {
 	BlockerBuyerID ids.BuyerID
-	StoreID        uuid.UUID
+	StoreID        ids.StoreID
 }
 
 type BuyerPubClosedBuyer struct {
@@ -37,16 +37,16 @@ type SellerPubBankAccountHit struct {
 	SourceID   uuid.UUID
 	AccountID  ids.AccountID
 	FirstHitAt time.Time
-	StoreID    uuid.UUID
+	StoreID    ids.StoreID
 	Restricted bool
 }
 
 type SellerPubExposableStore struct {
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 }
 
 type SellerPubRetiredStore struct {
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 }
 
 type SellerPubReviewItem struct {
@@ -62,14 +62,14 @@ type SellerPubReviewItem struct {
 	RequestID        *uuid.UUID
 	KycApplicationID *uuid.UUID
 	MatchReviewID    *uuid.UUID
-	StoreID          *uuid.UUID
+	StoreID          *ids.StoreID
 	StoreName        *string
 	StartAt          time.Time
 	DueAt            time.Time
 }
 
 type SellerPubStoreStanding struct {
-	StoreID     uuid.UUID
+	StoreID     ids.StoreID
 	AccountID   ids.AccountID
 	StoreName   *string
 	Closed      bool
@@ -126,7 +126,7 @@ type SocialEvidenceSnapshot struct {
 	CaptureID     uuid.UUID
 	ContentKind   string
 	ContentID     uuid.UUID
-	StoreID       uuid.UUID
+	StoreID       ids.StoreID
 	AuthorKind    string
 	AuthorID      uuid.UUID
 	CapturedAt    time.Time
@@ -137,7 +137,7 @@ type SocialEvidenceSnapshot struct {
 
 type SocialForumEntry struct {
 	ID        uuid.UUID
-	StoreID   uuid.UUID
+	StoreID   ids.StoreID
 	ParentID  *uuid.UUID
 	ReplyToID *uuid.UUID
 	ActorKind string
@@ -175,7 +175,7 @@ type SocialMatchHold struct {
 
 type SocialPost struct {
 	ID           uuid.UUID
-	StoreID      uuid.UUID
+	StoreID      ids.StoreID
 	Body         string
 	ImageKey     *string
 	ImageAssetID *uuid.UUID
@@ -210,7 +210,7 @@ type SocialPostLike struct {
 type SocialPostSchedule struct {
 	ID              uuid.UUID
 	PostID          uuid.UUID
-	StoreID         uuid.UUID
+	StoreID         ids.StoreID
 	PublishAt       time.Time
 	ScheduledByKind string
 	// 發起者擁有格式的不透明字串；DELEGATION 放代行 session 的 ID，OWNER 放店家帳號 ID 的十進位字串

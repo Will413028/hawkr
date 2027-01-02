@@ -9,7 +9,6 @@ import (
 	"slices"
 	"strings"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -289,7 +288,7 @@ func DeniedLabel(d DelegationDenial) uitext.Message {
 type StoreState struct {
 	Found bool
 
-	StoreID         uuid.UUID
+	StoreID         ids.StoreID
 	SellerAccountID ids.AccountID
 	Name            string
 

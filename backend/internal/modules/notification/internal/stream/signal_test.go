@@ -11,6 +11,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -43,20 +44,20 @@ func TestDecodeRejectsMalformedPayloads(t *testing.T) {
 
 func TestNotifyRejectsInvalidInputBeforeTouchingTheDatabase(t *testing.T) {
 	ctx := context.Background()
-	if err := NotifyWorkspace(ctx, nil, uuid.Nil(), SellerOrder); err == nil {
+	if err := NotifyWorkspace(ctx, nil, ids.StoreID{}, SellerOrder); err == nil {
 		t.Fatal("店 0 應被拒絕")
 	}
 	if err := NotifyWorkspace(ctx, nil, idfixture.Store(7), 0); err == nil {
 		t.Fatal("未指定的變更應被拒絕")
 	}
-	if err := NotifyInbox(ctx, nil, storeKey(idfixture.Account(1)), uuid.Nil(), model.StateHintNone, uuid.Nil()); err == nil {
+	if err := NotifyInbox(ctx, nil, storeKey(idfixture.Account(1)), ids.StoreID{}, model.StateHintNone, uuid.Nil()); err == nil {
 		t.Fatal("STORE 沒有店應被拒絕")
 	}
 }
 
 func TestDispatchRoutesByAccountAudienceAndStore(t *testing.T) {
 	h := newHub(fakeRead, 8, slog.New(slog.DiscardHandler))
-	b := subscribe(t, h, buyer(idfixture.Account(1)), uuid.Nil())
+	b := subscribe(t, h, buyer(idfixture.Account(1)), ids.StoreID{})
 	st := subscribe(t, h, storeKey(idfixture.Account(1)), idfixture.Store(7))
 	other := subscribe(t, h, storeKey(idfixture.Account(2)), idfixture.Store(8))
 	for _, s := range []*Subscription{b, st, other} {
@@ -145,7 +146,7 @@ func TestRunDeliversNotificationsAndResyncsOnReconnect(t *testing.T) {
 	if _, err := st.Next(closedCtx); !errors.Is(err, ErrClosed) {
 		t.Fatalf("Run 結束後開著的訂閱應以 ErrClosed 結束：%v", err)
 	}
-	if _, err := h.Subscribe(t.Context(), buyer(idfixture.Account(1)), uuid.Nil()); !errors.Is(err, ErrClosed) {
+	if _, err := h.Subscribe(t.Context(), buyer(idfixture.Account(1)), ids.StoreID{}); !errors.Is(err, ErrClosed) {
 		t.Fatalf("Run 結束後不再接受訂閱：%v", err)
 	}
 }
@@ -225,7 +226,7 @@ func TestRunWithoutInjectedClockDoesNotPanic(t *testing.T) {
 
 func TestDispatchDeliversTheItemIDOfTheNotification(t *testing.T) {
 	h := newHub(fakeRead, 8, slog.New(slog.DiscardHandler))
-	s := subscribe(t, h, buyer(idfixture.Account(1)), uuid.Nil())
+	s := subscribe(t, h, buyer(idfixture.Account(1)), ids.StoreID{})
 	next(t, s)
 	id := uuid.NewV7()
 	h.dispatch(payload{V: payloadVersion, Kind: kindInbox, Account: idfixture.Account(1), Audience: "BUYER", Item: id.String()}.encode())

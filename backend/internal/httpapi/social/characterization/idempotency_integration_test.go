@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1/socialv1connect"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/shippingfixture"
 )
@@ -30,7 +31,7 @@ type delegatedPostSession struct {
 	client socialv1connect.SocialAppServiceClient
 }
 
-func (m *monolith) delegatedStore(t *testing.T) uuid.UUID {
+func (m *monolith) delegatedStore(t *testing.T) ids.StoreID {
 	t.Helper()
 	account, _, err := m.identity.DevNewSession(t.Context())
 	if err != nil {
@@ -43,12 +44,12 @@ func (m *monolith) delegatedStore(t *testing.T) uuid.UUID {
 	return store
 }
 
-func (m *monolith) delegatePosts(t *testing.T, key string, store uuid.UUID) delegatedPostSession {
+func (m *monolith) delegatePosts(t *testing.T, key string, store ids.StoreID) delegatedPostSession {
 	t.Helper()
 	return m.delegatePostsWith(t, key, store, delegation.CapabilityPostsRead, delegation.CapabilityPostsWrite)
 }
 
-func (m *monolith) delegatePostsWith(t *testing.T, key string, store uuid.UUID, caps ...delegation.Capability) delegatedPostSession {
+func (m *monolith) delegatePostsWith(t *testing.T, key string, store ids.StoreID, caps ...delegation.Capability) delegatedPostSession {
 	t.Helper()
 	ctx := t.Context()
 	a, err := m.identity.Authenticate(ctx, m.adminToken)

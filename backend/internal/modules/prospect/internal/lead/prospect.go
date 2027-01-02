@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 )
@@ -29,7 +30,7 @@ const (
 )
 
 type Stores interface {
-	CurrentStoreExists(ctx context.Context, storeID uuid.UUID) (bool, error)
+	CurrentStoreExists(ctx context.Context, storeID ids.StoreID) (bool, error)
 	TaxIDStores(ctx context.Context, taxIDs []string) ([]seller.TaxIDStore, error)
 }
 

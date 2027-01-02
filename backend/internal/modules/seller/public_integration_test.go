@@ -8,11 +8,11 @@ import (
 	"slices"
 	"testing"
 	"time"
-	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
@@ -25,27 +25,27 @@ func (f *fixture) stampFirstExposed(t *testing.T) int {
 	return n
 }
 
-func (f *fixture) firstExposedAt(t *testing.T, storeID uuid.UUID) *time.Time {
+func (f *fixture) firstExposedAt(t *testing.T, storeID ids.StoreID) *time.Time {
 	t.Helper()
 	var at *time.Time
 	must(t, f.db.Conn(context.Background()).QueryRow(context.Background(), "SELECT first_exposed_at FROM seller.stores WHERE store_id=$1", storeID).Scan(&at))
 	return at
 }
 
-func (f *fixture) cardIDs(t *testing.T, ids ...uuid.UUID) []uuid.UUID {
+func (f *fixture) cardIDs(t *testing.T, idList ...ids.StoreID) []ids.StoreID {
 	t.Helper()
-	cards, err := f.module.StoreCards(context.Background(), ids)
+	cards, err := f.module.StoreCards(context.Background(), idList)
 	must(t, err)
-	out := make([]uuid.UUID, len(cards))
+	out := make([]ids.StoreID, len(cards))
 	for i, c := range cards {
 		out[i] = c.StoreID
 	}
 	return out
 }
 
-func (f *fixture) card(t *testing.T, id uuid.UUID) StoreCard {
+func (f *fixture) card(t *testing.T, id ids.StoreID) StoreCard {
 	t.Helper()
-	cards, err := f.module.StoreCards(context.Background(), []uuid.UUID{id})
+	cards, err := f.module.StoreCards(context.Background(), []ids.StoreID{id})
 	must(t, err)
 	if len(cards) != 1 {
 		t.Fatalf("store %s: cards=%+v", id, cards)
@@ -154,14 +154,14 @@ func TestPublicStoresSelectTheSameStoresAsExposableStores(t *testing.T) {
 	must(t, err)
 	_, b := f.exposable(t)
 	_, unfinished := f.open(t)
-	ids := []uuid.UUID{b.StoreID, closed.StoreID, idfixture.Store(999999), unfinished.StoreID, a.StoreID, b.StoreID}
-	public, err := f.module.PublicStores(ctx, ids)
+	idList := []ids.StoreID{b.StoreID, closed.StoreID, idfixture.Store(999999), unfinished.StoreID, a.StoreID, b.StoreID}
+	public, err := f.module.PublicStores(ctx, idList)
 	must(t, err)
-	got := make([]uuid.UUID, len(public))
+	got := make([]ids.StoreID, len(public))
 	for i, s := range public {
 		got[i] = s.StoreID
 	}
-	if want := f.exposed(t, ids...); !slices.Equal(got, want) || !slices.Equal(got, []uuid.UUID{b.StoreID, a.StoreID}) {
+	if want := f.exposed(t, idList...); !slices.Equal(got, want) || !slices.Equal(got, []ids.StoreID{b.StoreID, a.StoreID}) {
 		t.Fatalf("PublicStores=%v ExposableStores=%v", got, want)
 	}
 	if public[0].AccountID == idfixture.Account(0) {
@@ -285,7 +285,7 @@ func TestFirstExposedAtIsStampedWhenTheStoreBecomesExposableAndNeverOverwritten(
 	if at := f.firstExposedAt(t, first.StoreID); at == nil || !at.Equal(firstAt) {
 		t.Fatalf("first=%v, want %v", at, firstAt)
 	}
-	for name, id := range map[string]uuid.UUID{"unfinished": unfinished.StoreID, "payment account pending": pending.StoreID} {
+	for name, id := range map[string]ids.StoreID{"unfinished": unfinished.StoreID, "payment account pending": pending.StoreID} {
 		if f.firstExposedAt(t, id) != nil {
 			t.Errorf("%s 不可曝光，不該有時間", name)
 		}
@@ -320,12 +320,12 @@ func TestStoreCardsOmitStoresThatWereNeverExposed(t *testing.T) {
 	must(t, err)
 	_, approvedPending := f.approvedStore(t)
 	f.stampFirstExposed(t)
-	ids := []uuid.UUID{noApplication.StoreID, inReview.StoreID, rejected.StoreID, approvedPending.StoreID, approved.StoreID}
-	if got := f.cardIDs(t, ids...); !slices.Equal(got, []uuid.UUID{approved.StoreID}) {
+	storeIDs := []ids.StoreID{noApplication.StoreID, inReview.StoreID, rejected.StoreID, approvedPending.StoreID, approved.StoreID}
+	if got := f.cardIDs(t, storeIDs...); !slices.Equal(got, []ids.StoreID{approved.StoreID}) {
 		t.Fatalf("cards=%v, want only the exposed store %s", got, approved.StoreID)
 	}
 	_, other := f.exposable(t)
-	if got := f.cardIDs(t, other.StoreID, idfixture.Store(999999), approved.StoreID, other.StoreID); !slices.Equal(got, []uuid.UUID{other.StoreID, approved.StoreID}) {
+	if got := f.cardIDs(t, other.StoreID, idfixture.Store(999999), approved.StoreID, other.StoreID); !slices.Equal(got, []ids.StoreID{other.StoreID, approved.StoreID}) {
 		t.Fatalf("cards=%v, want [%s %s]", got, other.StoreID, approved.StoreID)
 	}
 }
@@ -357,13 +357,13 @@ func TestStoreCardsValidateTheBatch(t *testing.T) {
 	if got, err := f.module.StoreCards(ctx, nil); err != nil || len(got) != 0 {
 		t.Fatalf("empty batch: %v %v", got, err)
 	}
-	for name, ids := range map[string][]uuid.UUID{"non-positive": {idfixture.Store(1), uuid.Nil()}, "too many": make([]uuid.UUID, MaxBatchSize+1)} {
-		for i := range ids {
+	for name, idList := range map[string][]ids.StoreID{"non-positive": {idfixture.Store(1), ids.StoreID{}}, "too many": make([]ids.StoreID, MaxBatchSize+1)} {
+		for i := range idList {
 			if name == "too many" {
-				ids[i] = idfixture.Store(int64(i + 1))
+				idList[i] = idfixture.Store(int64(i + 1))
 			}
 		}
-		if _, err := f.module.StoreCards(ctx, ids); apperr.KindOf(err) != apperr.KindInvalidInput {
+		if _, err := f.module.StoreCards(ctx, idList); apperr.KindOf(err) != apperr.KindInvalidInput {
 			t.Errorf("%s: err=%v, want InvalidInput", name, err)
 		}
 	}
@@ -388,7 +388,7 @@ func TestAnOpenCardIsExactlyAnExposableStore(t *testing.T) {
 	}{{open, CardOpen}, {rejected, CardPaused}} {
 		card := f.card(t, c.store.StoreID)
 		_, byCodeErr := f.module.PublicStoreByCode(ctx, c.store.StoreCode)
-		public, err := f.module.PublicStores(ctx, []uuid.UUID{c.store.StoreID})
+		public, err := f.module.PublicStores(ctx, []ids.StoreID{c.store.StoreID})
 		must(t, err)
 		if card.Status != c.status || (card.Status == CardOpen) != (byCodeErr == nil) || (card.Status == CardOpen) != (len(public) == 1) {
 			t.Errorf("store %s: card=%s byCodeErr=%v followable=%d, want status %s", c.store.StoreID, card.Status, byCodeErr, len(public), c.status)
@@ -406,9 +406,9 @@ func (f *fixture) listPublic(t *testing.T, size int32, after *PublicStoreCursor)
 	return page
 }
 
-func (f *fixture) listAllPublic(t *testing.T, size int32) []uuid.UUID {
+func (f *fixture) listAllPublic(t *testing.T, size int32) []ids.StoreID {
 	t.Helper()
-	var ids []uuid.UUID
+	var storeIDs []ids.StoreID
 	var after *PublicStoreCursor
 	for range 100 {
 		page := f.listPublic(t, size, after)
@@ -416,10 +416,10 @@ func (f *fixture) listAllPublic(t *testing.T, size int32) []uuid.UUID {
 			t.Fatalf("page of %d items exceeds page size %d", len(page.Items), limit)
 		}
 		for _, s := range page.Items {
-			ids = append(ids, s.StoreID)
+			storeIDs = append(storeIDs, s.StoreID)
 		}
 		if page.Next == nil {
-			return ids
+			return storeIDs
 		}
 		if after != nil && cmp.Or(page.Next.CreatedAt.Compare(after.CreatedAt), page.Next.StoreID.Compare(after.StoreID)) <= 0 {
 			t.Fatalf("next cursor %+v does not advance past %+v", page.Next, after)
@@ -430,7 +430,7 @@ func (f *fixture) listAllPublic(t *testing.T, size int32) []uuid.UUID {
 	return nil
 }
 
-func (f *fixture) hiddenWorld(t *testing.T) (visible, hidden []uuid.UUID) {
+func (f *fixture) hiddenWorld(t *testing.T) (visible, hidden []ids.StoreID) {
 	t.Helper()
 	ctx := context.Background()
 	_, a := f.exposable(t)
@@ -446,7 +446,7 @@ func (f *fixture) hiddenWorld(t *testing.T) (visible, hidden []uuid.UUID) {
 	accountID, notApproved, _ := f.submitted(t)
 	f.logoed(t, accountID, notApproved)
 	_, unfinished := f.open(t)
-	return []uuid.UUID{a.StoreID, b.StoreID, c.StoreID}, []uuid.UUID{closed.StoreID, deleting.StoreID, suspended.StoreID, notApproved.StoreID, unfinished.StoreID}
+	return []ids.StoreID{a.StoreID, b.StoreID, c.StoreID}, []ids.StoreID{closed.StoreID, deleting.StoreID, suspended.StoreID, notApproved.StoreID, unfinished.StoreID}
 }
 
 func TestListPublicStoresReturnsOnlyExposableStoresInCreationOrder(t *testing.T) {
@@ -531,7 +531,7 @@ func TestListPublicStoresFillsEveryPageBecauseTheRuleFiltersInSQL(t *testing.T) 
 	if len(alone.Items) != 1 || alone.Items[0].StoreID != c.StoreID {
 		t.Fatalf("游標之後的下一個可曝光店要直接在這一頁：%+v", alone)
 	}
-	if got := f.listAllPublic(t, 1); !slices.Equal(got, []uuid.UUID{a.StoreID, c.StoreID}) {
+	if got := f.listAllPublic(t, 1); !slices.Equal(got, []ids.StoreID{a.StoreID, c.StoreID}) {
 		t.Fatalf("listAll=%v", got)
 	}
 }
@@ -543,13 +543,13 @@ func TestListPublicStoresShowsAStoreAgainOnceItIsExposableAgain(t *testing.T) {
 	_, a := f.exposable(t)
 	_, b := f.exposable(t)
 	m := f.suspend(t, b.StoreID)
-	if got := f.listAllPublic(t, 10); !slices.Equal(got, []uuid.UUID{a.StoreID}) {
+	if got := f.listAllPublic(t, 10); !slices.Equal(got, []ids.StoreID{a.StoreID}) {
 		t.Fatalf("停權的店不列出：%v", got)
 	}
 	f.now = f.now.Add(time.Hour)
 	_, err := f.lift(ctx, m)
 	must(t, err)
-	if got := f.listAllPublic(t, 10); !slices.Equal(got, []uuid.UUID{a.StoreID, b.StoreID}) {
+	if got := f.listAllPublic(t, 10); !slices.Equal(got, []ids.StoreID{a.StoreID, b.StoreID}) {
 		t.Fatalf("恢復之後要重新列出：%v", got)
 	}
 }
@@ -566,7 +566,7 @@ func TestListPublicStoresFollowsExposureChangesBetweenPagesWithoutRepeating(t *t
 	}
 	_, d := f.exposable(t)
 	f.suspend(t, b.StoreID)
-	var got []uuid.UUID
+	var got []ids.StoreID
 	for after := first.Next; ; {
 		page := f.listPublic(t, 1, after)
 		for _, s := range page.Items {
@@ -577,7 +577,7 @@ func TestListPublicStoresFollowsExposureChangesBetweenPagesWithoutRepeating(t *t
 		}
 		after = page.Next
 	}
-	if want := []uuid.UUID{c.StoreID, d.StoreID}; !slices.Equal(got, want) {
+	if want := []ids.StoreID{c.StoreID, d.StoreID}; !slices.Equal(got, want) {
 		t.Fatalf("got=%v, want %v", got, want)
 	}
 }
@@ -707,18 +707,18 @@ func TestStoreCardsAndStoreFactsAgreeOnTheSameStores(t *testing.T) {
 	f.stampFirstExposed(t)
 	f.now = f.now.Add(time.Hour)
 	f.setPayment(t, rejected.StoreID, rejectedSnapshot)
-	ids := slices.Concat(visible, hidden, []uuid.UUID{rejected.StoreID})
-	stores, err := f.module.StoresByIDs(ctx, ids)
+	idList := slices.Concat(visible, hidden, []ids.StoreID{rejected.StoreID})
+	stores, err := f.module.StoresByIDs(ctx, idList)
 	must(t, err)
-	if len(stores) != len(ids) {
-		t.Fatalf("stores=%d, want %d", len(stores), len(ids))
+	if len(stores) != len(idList) {
+		t.Fatalf("stores=%d, want %d", len(stores), len(idList))
 	}
-	exposed := f.exposed(t, ids...)
-	cards, err := f.module.StoreCards(ctx, ids)
+	exposed := f.exposed(t, idList...)
+	cards, err := f.module.StoreCards(ctx, idList)
 	must(t, err)
 	missingID := idfixture.Store(9_999_999_999)
-	factsByID := make(map[uuid.UUID]StoreFacts, len(ids)+1)
-	for _, id := range append(slices.Clone(ids), missingID) {
+	factsByID := make(map[ids.StoreID]StoreFacts, len(idList)+1)
+	for _, id := range append(slices.Clone(idList), missingID) {
 		facts, err := f.module.StoreFacts(ctx, id)
 		must(t, err)
 		factsByID[id] = facts
@@ -726,7 +726,7 @@ func TestStoreCardsAndStoreFactsAgreeOnTheSameStores(t *testing.T) {
 	if factsByID[missingID] != (StoreFacts{StoreID: missingID}) {
 		t.Fatalf("missing store facts=%+v", factsByID[missingID])
 	}
-	byID := make(map[uuid.UUID]StoreCard, len(cards))
+	byID := make(map[ids.StoreID]StoreCard, len(cards))
 	for _, c := range cards {
 		byID[c.StoreID] = c
 	}
@@ -779,7 +779,7 @@ func TestStoreFactsUsesPublicCardDuringExposureStampLag(t *testing.T) {
 	must(t, err)
 	facts, err := f.module.StoreFacts(ctx, st.StoreID)
 	must(t, err)
-	cards, err := f.module.StoreCards(ctx, []uuid.UUID{st.StoreID})
+	cards, err := f.module.StoreCards(ctx, []ids.StoreID{st.StoreID})
 	must(t, err)
 	if !facts.Exists || !facts.FirstExposed || len(cards) != 1 || cards[0].StoreID != st.StoreID {
 		t.Fatalf("unstamped exposable store facts=%+v cards=%+v", facts, cards)
@@ -797,7 +797,7 @@ func TestListPublicStoresFollowsCreationTimeEvenWhenTheLaterIDWasCreatedEarlier(
 	if largerID.StoreID.Compare(smallerID.StoreID) <= 0 || !largerID.CreatedAt.Before(smallerID.CreatedAt) {
 		t.Fatalf("測試前提：建立時間與 ID 順序相反：%+v %+v", smallerID, largerID)
 	}
-	if got := f.listAllPublic(t, 1); !slices.Equal(got, []uuid.UUID{largerID.StoreID, smallerID.StoreID}) {
+	if got := f.listAllPublic(t, 1); !slices.Equal(got, []ids.StoreID{largerID.StoreID, smallerID.StoreID}) {
 		t.Fatalf("公開店家依建立時間由舊到新：%v", got)
 	}
 }

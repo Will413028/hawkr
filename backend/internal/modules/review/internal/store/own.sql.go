@@ -38,7 +38,7 @@ type GetReviewForDiagnosisRow struct {
 	OrderNo        string
 	OrderItemID    uuid.UUID
 	BuyerID        ids.BuyerID
-	StoreID        uuid.UUID
+	StoreID        ids.StoreID
 	ProductID      uuid.UUID
 	Rating         int16
 	Content        *string
@@ -87,7 +87,7 @@ WHERE r.id = $1
 `
 
 type GetReviewStoreRow struct {
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 	Public  bool
 }
 
@@ -110,7 +110,7 @@ type InsertReviewParams struct {
 	OrderNo     string
 	OrderItemID uuid.UUID
 	BuyerID     ids.BuyerID
-	StoreID     uuid.UUID
+	StoreID     ids.StoreID
 	ProductID   uuid.UUID
 	Rating      int16
 	Content     *string
@@ -335,7 +335,7 @@ type ReplyToReviewParams struct {
 	Content *string
 	Now     *time.Time
 	ID      uuid.UUID
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 }
 
 func (q *Queries) ReplyToReview(ctx context.Context, arg ReplyToReviewParams) (ReviewReview, error) {

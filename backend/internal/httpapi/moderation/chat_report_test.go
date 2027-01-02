@@ -50,7 +50,7 @@ func TestChatReportFromTheBuyerSideUsesTheBuyerIdentity(t *testing.T) {
 	if _, err := e.client.SubmitReport(context.Background(), signedIn(chatReport(id))); err != nil {
 		t.Fatal(err)
 	}
-	if len(r.in) != 1 || r.in[0].ReporterBuyerID != callerBuyer || r.in[0].ReporterStoreID != uuid.Nil() {
+	if len(r.in) != 1 || r.in[0].ReporterBuyerID != callerBuyer || !r.in[0].ReporterStoreID.IsZero() {
 		t.Fatalf("買家方的檢舉人：%+v", r.in)
 	}
 }
@@ -166,7 +166,7 @@ func TestListMyStoreReportsReadsTheCurrentStoresReportsOnly(t *testing.T) {
 func TestListMyStoreReportsWithoutAStoreIsNotFound(t *testing.T) {
 	r := &fakeReports{}
 	e := newEnvIdentities(t, r, &fakeStores{}, identities{})
-	if _, err := e.client.ListMyStoreReports(context.Background(), signedIn(&pb.ListMyStoreReportsRequest{})); connect.CodeOf(err) != connect.CodeNotFound || r.gotStore != uuid.Nil() {
+	if _, err := e.client.ListMyStoreReports(context.Background(), signedIn(&pb.ListMyStoreReportsRequest{})); connect.CodeOf(err) != connect.CodeNotFound || !r.gotStore.IsZero() {
 		t.Fatalf("沒有店：%v store=%s", err, r.gotStore)
 	}
 }

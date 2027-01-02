@@ -39,7 +39,7 @@ func TestContentAuthorForFollowsTheViewersReadRules(t *testing.T) {
 			t.Fatalf("作者：%+v", got)
 		}
 		got = f.authorFor(t, f.asBuyer(a), social.TargetComment, cS.ID)
-		if !got.Found || got.Author.Kind != social.ActorStore || got.Author.ID != storeID {
+		if !got.Found || got.Author.Kind != social.ActorStore || got.Author.ID != storeID.UUID() {
 			t.Fatalf("店家的留言：%+v", got)
 		}
 	})
@@ -64,7 +64,7 @@ func TestContentAuthorForFollowsTheViewersReadRules(t *testing.T) {
 		}
 	})
 	t.Run("自己封鎖的頂層底下店家的回覆也讀得到（父列條件同樣略過自己的封鎖）", func(t *testing.T) {
-		if got := f.authorFor(t, f.asBuyer(a), social.TargetComment, rX.ID); !got.Found || got.Author != (social.Actor{Kind: social.ActorStore, ID: storeID}) {
+		if got := f.authorFor(t, f.asBuyer(a), social.TargetComment, rX.ID); !got.Found || got.Author != (social.Actor{Kind: social.ActorStore, ID: storeID.UUID()}) {
 			t.Fatalf("A 封鎖 X，店家的回覆：%+v", got)
 		}
 	})
@@ -85,7 +85,7 @@ func TestContentAuthorForFollowsTheViewersReadRules(t *testing.T) {
 		}
 	})
 	t.Run("第三人讀得到", func(t *testing.T) {
-		if got := f.authorFor(t, f.asBuyer(z), social.TargetComment, rX.ID); !got.Found || got.Author != (social.Actor{Kind: social.ActorStore, ID: storeID}) {
+		if got := f.authorFor(t, f.asBuyer(z), social.TargetComment, rX.ID); !got.Found || got.Author != (social.Actor{Kind: social.ActorStore, ID: storeID.UUID()}) {
 			t.Fatalf("第三人：%+v", got)
 		}
 	})
@@ -104,7 +104,7 @@ func TestContentAuthorForFollowsTheViewersReadRules(t *testing.T) {
 		b := f.newBuyer(t)
 		f.blockStore(t, b, storeID)
 		got := f.authorFor(t, f.asBuyer(b), social.TargetComment, cS.ID)
-		if !got.Found || got.Author != (social.Actor{Kind: social.ActorStore, ID: storeID}) {
+		if !got.Found || got.Author != (social.Actor{Kind: social.ActorStore, ID: storeID.UUID()}) {
 			t.Fatalf("封鎖的店的留言：%+v", got)
 		}
 	})

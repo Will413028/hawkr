@@ -7,12 +7,13 @@ import (
 	. "github.com/go-jet/jet/v2/postgres"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/visibility"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type PostNoticeRow struct {
-	ID          uuid.UUID `db:"id"`
-	StoreID     uuid.UUID `db:"store_id"`
-	PublishedAt time.Time `db:"published_at"`
+	ID          uuid.UUID   `db:"id"`
+	StoreID     ids.StoreID `db:"store_id"`
+	PublishedAt time.Time   `db:"published_at"`
 }
 
 type NoticePage struct {

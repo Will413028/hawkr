@@ -201,7 +201,7 @@ func TestWatchBuyerAudienceSubscribesWithoutAStore(t *testing.T) {
 	}
 	fs.mu.Lock()
 	defer fs.mu.Unlock()
-	if fs.params[0].StoreID != uuid.Nil() || fs.params[0].Audience != notification.AudienceBuyer {
+	if !fs.params[0].StoreID.IsZero() || fs.params[0].Audience != notification.AudienceBuyer {
 		t.Errorf("訂閱條件 = %+v", fs.params[0])
 	}
 }

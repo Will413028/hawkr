@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
@@ -160,21 +161,21 @@ func TestValidateMissingActionIsAWiringErrorNotUserInput(t *testing.T) {
 }
 
 func TestCheckTakedownStoreUsesTheSnapshotStore(t *testing.T) {
-	owner := func(author, store uuid.UUID) social.ContentOwner {
-		return social.ContentOwner{Author: social.Actor{Kind: social.ActorStore, ID: author}, StoreID: store}
+	owner := func(author ids.StoreID, store ids.StoreID) social.ContentOwner {
+		return social.ContentOwner{Author: social.Actor{Kind: social.ActorStore, ID: author.UUID()}, StoreID: store}
 	}
 	if err := CheckTakedownStore(owner(idfixture.Store(5), idfixture.Store(5)), idfixture.Store(5)); err != nil {
 		t.Fatalf("作者與歸屬都是快照店家：%v", err)
 	}
 	for name, c := range map[string]struct {
 		o social.ContentOwner
-		s uuid.UUID
+		s ids.StoreID
 	}{
 		"現在的作者不是快照店家": {owner(idfixture.Store(6), idfixture.Store(6)), idfixture.Store(5)},
 		"歸屬不是快照店家":    {owner(idfixture.Store(5), idfixture.Store(6)), idfixture.Store(5)},
-		"快照沒有店家":      {owner(idfixture.Store(5), idfixture.Store(5)), uuid.Nil()},
-		"兩邊都沒有店家":     {owner(uuid.Nil(), uuid.Nil()), uuid.Nil()},
-		"作者是買家":       {social.ContentOwner{Author: social.Actor{Kind: social.ActorBuyer, ID: idfixture.Store(5)}, StoreID: idfixture.Store(5)}, idfixture.Store(5)},
+		"快照沒有店家":      {owner(idfixture.Store(5), idfixture.Store(5)), ids.StoreID{}},
+		"兩邊都沒有店家":     {owner(ids.StoreID{}, ids.StoreID{}), ids.StoreID{}},
+		"作者是買家":       {social.ContentOwner{Author: social.Actor{Kind: social.ActorBuyer, ID: idfixture.Store(5).UUID()}, StoreID: idfixture.Store(5)}, idfixture.Store(5)},
 	} {
 		if err := CheckTakedownStore(c.o, c.s); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 			t.Errorf("%s：%v", name, err)

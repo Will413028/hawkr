@@ -113,7 +113,7 @@ func (f *fakeRepo) MarkRefundAccepted(_ context.Context, arg store.MarkRefundAcc
 	return nil
 }
 
-func (f *fakeRepo) PublishSellerOrdersChanged(context.Context, uuid.UUID) error {
+func (f *fakeRepo) PublishSellerOrdersChanged(context.Context, ids.StoreID) error {
 	return nil
 }
 

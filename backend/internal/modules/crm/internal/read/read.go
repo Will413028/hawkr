@@ -20,7 +20,7 @@ import (
 )
 
 type Stores interface {
-	Store(ctx context.Context, storeID uuid.UUID) (seller.Store, error)
+	Store(ctx context.Context, storeID ids.StoreID) (seller.Store, error)
 }
 
 type Deps struct {
@@ -34,7 +34,7 @@ func New(d Deps) *Service { return &Service{d: d} }
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
 
-func (s *Service) authorize(ctx context.Context, storeID uuid.UUID, notFound func(context.Context) error) error {
+func (s *Service) authorize(ctx context.Context, storeID ids.StoreID, notFound func(context.Context) error) error {
 	st, err := s.d.Stores.Store(ctx, storeID)
 	if err == nil {
 		err = seller.Authorize(uitext.LocaleFrom(ctx), st, model.RequiredCapability)
@@ -65,7 +65,7 @@ func pageSize(size int32) int32 {
 
 type row = store.GetCustomerRow
 
-func toCustomer(storeID uuid.UUID, r row) model.Customer {
+func toCustomer(storeID ids.StoreID, r row) model.Customer {
 	return model.Customer{
 		StoreID: storeID, BuyerID: ids.From[ids.BuyerID](r.BuyerID), Type: model.CustomerType(r.CustomerType),
 		TotalSpent: r.TotalSpent, Currency: r.Currency, OrderCount: r.OrderCount, FirstOrderAt: r.FirstOrderAt, Tags: []model.Tag{},
@@ -73,7 +73,7 @@ func toCustomer(storeID uuid.UUID, r row) model.Customer {
 }
 
 func (s *Service) ListCustomers(ctx context.Context, in model.CustomerListInput) (model.CustomerPage, error) {
-	if in.StoreID == uuid.Nil() {
+	if in.StoreID.IsZero() {
 		return model.CustomerPage{}, fmt.Errorf("crm：店家 %s 不可為空", in.StoreID)
 	}
 	if !in.Sort.Valid() {
@@ -148,24 +148,24 @@ func (s *Service) list(ctx context.Context, in model.CustomerListInput, typ *str
 	switch in.Sort {
 	case model.SortTotalSpent:
 		if in.Desc {
-			rs, err := q.ListCustomersBySpentDesc(ctx, store.ListCustomersBySpentDescParams{StoreID: in.StoreID, CustomerType: typ, TagID: in.TagID, AfterKey: afterNum, AfterBuyer: afterBuyer, MaxRows: limit})
+			rs, err := q.ListCustomersBySpentDesc(ctx, store.ListCustomersBySpentDescParams{StoreID: in.StoreID.UUID(), CustomerType: typ, TagID: in.TagID, AfterKey: afterNum, AfterBuyer: afterBuyer, MaxRows: limit})
 			return convert(rs, err, func(r store.ListCustomersBySpentDescRow) row { return row(r) })
 		}
-		rs, err := q.ListCustomersBySpentAsc(ctx, store.ListCustomersBySpentAscParams{StoreID: in.StoreID, CustomerType: typ, TagID: in.TagID, AfterKey: afterNum, AfterBuyer: afterBuyer, MaxRows: limit})
+		rs, err := q.ListCustomersBySpentAsc(ctx, store.ListCustomersBySpentAscParams{StoreID: in.StoreID.UUID(), CustomerType: typ, TagID: in.TagID, AfterKey: afterNum, AfterBuyer: afterBuyer, MaxRows: limit})
 		return convert(rs, err, func(r store.ListCustomersBySpentAscRow) row { return row(r) })
 	case model.SortOrderCount:
 		if in.Desc {
-			rs, err := q.ListCustomersByOrdersDesc(ctx, store.ListCustomersByOrdersDescParams{StoreID: in.StoreID, CustomerType: typ, TagID: in.TagID, AfterKey: afterNum, AfterBuyer: afterBuyer, MaxRows: limit})
+			rs, err := q.ListCustomersByOrdersDesc(ctx, store.ListCustomersByOrdersDescParams{StoreID: in.StoreID.UUID(), CustomerType: typ, TagID: in.TagID, AfterKey: afterNum, AfterBuyer: afterBuyer, MaxRows: limit})
 			return convert(rs, err, func(r store.ListCustomersByOrdersDescRow) row { return row(r) })
 		}
-		rs, err := q.ListCustomersByOrdersAsc(ctx, store.ListCustomersByOrdersAscParams{StoreID: in.StoreID, CustomerType: typ, TagID: in.TagID, AfterKey: afterNum, AfterBuyer: afterBuyer, MaxRows: limit})
+		rs, err := q.ListCustomersByOrdersAsc(ctx, store.ListCustomersByOrdersAscParams{StoreID: in.StoreID.UUID(), CustomerType: typ, TagID: in.TagID, AfterKey: afterNum, AfterBuyer: afterBuyer, MaxRows: limit})
 		return convert(rs, err, func(r store.ListCustomersByOrdersAscRow) row { return row(r) })
 	case model.SortFirstOrderAt:
 		if in.Desc {
-			rs, err := q.ListCustomersByFirstOrderDesc(ctx, store.ListCustomersByFirstOrderDescParams{StoreID: in.StoreID, CustomerType: typ, TagID: in.TagID, AfterKey: afterAt, AfterBuyer: afterBuyer, MaxRows: limit})
+			rs, err := q.ListCustomersByFirstOrderDesc(ctx, store.ListCustomersByFirstOrderDescParams{StoreID: in.StoreID.UUID(), CustomerType: typ, TagID: in.TagID, AfterKey: afterAt, AfterBuyer: afterBuyer, MaxRows: limit})
 			return convert(rs, err, func(r store.ListCustomersByFirstOrderDescRow) row { return row(r) })
 		}
-		rs, err := q.ListCustomersByFirstOrderAsc(ctx, store.ListCustomersByFirstOrderAscParams{StoreID: in.StoreID, CustomerType: typ, TagID: in.TagID, AfterKey: afterAt, AfterBuyer: afterBuyer, MaxRows: limit})
+		rs, err := q.ListCustomersByFirstOrderAsc(ctx, store.ListCustomersByFirstOrderAscParams{StoreID: in.StoreID.UUID(), CustomerType: typ, TagID: in.TagID, AfterKey: afterAt, AfterBuyer: afterBuyer, MaxRows: limit})
 		return convert(rs, err, func(r store.ListCustomersByFirstOrderAscRow) row { return row(r) })
 	}
 	return nil, fmt.Errorf("crm：未知的排序欄位 %d", in.Sort)
@@ -182,15 +182,15 @@ func convert[R any](rs []R, err error, f func(R) row) ([]row, error) {
 	return out, nil
 }
 
-func (s *Service) GetCustomer(ctx context.Context, storeID uuid.UUID, buyerID ids.BuyerID) (model.Customer, error) {
-	if storeID == uuid.Nil() || buyerID.IsZero() {
+func (s *Service) GetCustomer(ctx context.Context, storeID ids.StoreID, buyerID ids.BuyerID) (model.Customer, error) {
+	if storeID.IsZero() || buyerID.IsZero() {
 		return model.Customer{}, fmt.Errorf("crm：店家 %s 或買家 %s 不可為空", storeID, buyerID)
 	}
 	if err := s.authorize(ctx, storeID, customerNotFound); err != nil {
 		return model.Customer{}, err
 	}
 	q := s.q(ctx)
-	r, err := q.GetCustomer(ctx, store.GetCustomerParams{StoreID: storeID, BuyerID: buyerID.UUID()})
+	r, err := q.GetCustomer(ctx, store.GetCustomerParams{StoreID: storeID.UUID(), BuyerID: buyerID.UUID()})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return model.Customer{}, customerNotFound(ctx)
 	}
@@ -208,8 +208,8 @@ func (s *Service) GetCustomer(ctx context.Context, storeID uuid.UUID, buyerID id
 	return c, nil
 }
 
-func (s *Service) CustomersAmong(ctx context.Context, storeID uuid.UUID, buyerIDs []ids.BuyerID) (map[ids.BuyerID]bool, error) {
-	if storeID == uuid.Nil() {
+func (s *Service) CustomersAmong(ctx context.Context, storeID ids.StoreID, buyerIDs []ids.BuyerID) (map[ids.BuyerID]bool, error) {
+	if storeID.IsZero() {
 		return nil, fmt.Errorf("crm：店家 %s 不可為空", storeID)
 	}
 	if len(buyerIDs) > model.MaxBuyerIDs {
@@ -227,7 +227,7 @@ func (s *Service) CustomersAmong(ctx context.Context, storeID uuid.UUID, buyerID
 	if len(buyerIDs) == 0 {
 		return out, nil
 	}
-	customers, err := s.q(ctx).ListCustomerBuyerIDs(ctx, store.ListCustomerBuyerIDsParams{StoreID: storeID, BuyerIds: ids.UUIDs(buyerIDs)})
+	customers, err := s.q(ctx).ListCustomerBuyerIDs(ctx, store.ListCustomerBuyerIDsParams{StoreID: storeID.UUID(), BuyerIds: ids.UUIDs(buyerIDs)})
 	if err != nil {
 		return nil, err
 	}
@@ -237,8 +237,8 @@ func (s *Service) CustomersAmong(ctx context.Context, storeID uuid.UUID, buyerID
 	return out, nil
 }
 
-func (s *Service) ListTags(ctx context.Context, storeID uuid.UUID) ([]model.Tag, error) {
-	if storeID == uuid.Nil() {
+func (s *Service) ListTags(ctx context.Context, storeID ids.StoreID) ([]model.Tag, error) {
+	if storeID.IsZero() {
 		return nil, fmt.Errorf("crm：店家 %s 不可為空", storeID)
 	}
 	if err := s.authorize(ctx, storeID, tagNotFound); err != nil {
@@ -255,9 +255,9 @@ func (s *Service) ListTags(ctx context.Context, storeID uuid.UUID) ([]model.Tag,
 	return out, nil
 }
 
-func (s *Service) VIPStatuses(ctx context.Context, buyerID ids.BuyerID, storeIDs []uuid.UUID) (map[uuid.UUID]bool, error) {
+func (s *Service) VIPStatuses(ctx context.Context, buyerID ids.BuyerID, storeIDs []ids.StoreID) (map[ids.StoreID]bool, error) {
 	if len(storeIDs) == 0 {
-		return map[uuid.UUID]bool{}, nil
+		return map[ids.StoreID]bool{}, nil
 	}
 	if buyerID.IsZero() {
 		return nil, fmt.Errorf("crm：買家 %s 不可為空", buyerID)
@@ -266,14 +266,14 @@ func (s *Service) VIPStatuses(ctx context.Context, buyerID ids.BuyerID, storeIDs
 	if len(storeIDs) > model.MaxStoreIDs {
 		return nil, invalid
 	}
-	out := make(map[uuid.UUID]bool, len(storeIDs))
+	out := make(map[ids.StoreID]bool, len(storeIDs))
 	for _, id := range storeIDs {
-		if id == uuid.Nil() {
+		if id.IsZero() {
 			return nil, invalid
 		}
 		out[id] = false
 	}
-	vip, err := s.q(ctx).ListVIPStores(ctx, store.ListVIPStoresParams{BuyerID: buyerID, StoreIds: storeIDs})
+	vip, err := s.q(ctx).ListVIPStores(ctx, store.ListVIPStoresParams{BuyerID: buyerID, StoreIds: ids.UUIDs(storeIDs)})
 	if err != nil {
 		return nil, err
 	}

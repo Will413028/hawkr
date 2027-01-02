@@ -22,12 +22,12 @@ func (f *productFixture) view(productID uuid.UUID, v ProductViewer) {
 	}
 }
 
-func (f *productFixture) views(storeID uuid.UUID) int {
+func (f *productFixture) views(storeID ids.StoreID) int {
 	f.t.Helper()
 	return f.count(`SELECT count(*) FROM catalog.product_views WHERE store_id = $1`, storeID)
 }
 
-func (f *productFixture) activeProduct(storeID uuid.UUID, accountID ids.AccountID, title string) Product {
+func (f *productFixture) activeProduct(storeID ids.StoreID, accountID ids.AccountID, title string) Product {
 	f.t.Helper()
 	p := f.create(storeID, accountID, f.input(title))
 	if err := setStatusP(f.m, f.ct, storeID, p.ID, StatusActive); err != nil {
@@ -149,7 +149,7 @@ func TestRecordProductViewDoesNotWaitForASellerSaveInProgress(t *testing.T) {
 	}
 }
 
-func (f *productFixture) seedViews(storeID uuid.UUID, day time.Time, n int) {
+func (f *productFixture) seedViews(storeID ids.StoreID, day time.Time, n int) {
 	f.t.Helper()
 	f.exec(`INSERT INTO catalog.product_views (store_id, view_day, product_id, viewer_key)
 		SELECT $1, $2::date, uuidv7(), sha256(convert_to(i::text, 'UTF8')) FROM generate_series(1, $3::int) i`, storeID, day, n)
@@ -163,7 +163,7 @@ func TestProductViewsBetweenCountsTaipeiDaysHalfOpenPerStore(t *testing.T) {
 		f.seedViews(idfixture.Store(5), twtime.Day(day.AddDate(0, 0, offset)), n)
 	}
 	f.seedViews(idfixture.Store(6), twtime.Day(day), 16)
-	between := func(storeID uuid.UUID, from, to time.Time) int64 {
+	between := func(storeID ids.StoreID, from, to time.Time) int64 {
 		t.Helper()
 		n, err := f.m.ProductViewsBetween(f.ct, storeID, from, to)
 		if err != nil {
@@ -185,10 +185,10 @@ func TestProductViewsBetweenCountsTaipeiDaysHalfOpenPerStore(t *testing.T) {
 	}
 	next := day.AddDate(0, 0, 1)
 	for name, c := range map[string]struct {
-		store    uuid.UUID
+		store    ids.StoreID
 		from, to time.Time
 	}{
-		"store 0": {uuid.Nil(), day, next},
+		"store 0": {ids.StoreID{}, day, next},
 		"起點不是午夜":  {idfixture.Store(5), day.Add(time.Hour), next},
 		"終點不是午夜":  {idfixture.Store(5), day, next.Add(time.Hour)},
 		"空期間":     {idfixture.Store(5), day, day},

@@ -27,7 +27,7 @@ import (
 
 func takedownOf(ctx context.Context, f *fixture, measure, id uuid.UUID, kind contentkind.Kind) error {
 	var buyerID ids.BuyerID
-	var store uuid.UUID
+	var store ids.StoreID
 	if err := f.db.Conn(ctx).QueryRow(ctx, "SELECT buyer_id, store_id FROM review.reviews WHERE id = $1", id).Scan(&buyerID, &store); err != nil {
 		return err
 	}
@@ -485,11 +485,11 @@ func TestStatsAndStoreRatings(t *testing.T) {
 	if st.Count != 2 || st.Average != 4.5 || st.Distribution != [5]int64{0, 0, 0, 1, 1} {
 		t.Fatalf("店家：%+v", st)
 	}
-	got := must[map[uuid.UUID]review.StoreRating](t)(f.module.StoreRatingStats(ctx, []uuid.UUID{s1, s2, s3, s1}))
+	got := must[map[ids.StoreID]review.StoreRating](t)(f.module.StoreRatingStats(ctx, []ids.StoreID{s1, s2, s3, s1}))
 	if len(got) != 2 || got[s1].Count != 2 || got[s2].Average != 3 {
 		t.Fatalf("批次（沒有評價的店不回、重複只算一次）：%+v", got)
 	}
-	for _, bad := range [][]uuid.UUID{nil, {uuid.Nil()}, make([]uuid.UUID, review.MaxStoreRatingStatsBatch+1)} {
+	for _, bad := range [][]ids.StoreID{nil, {ids.StoreID{}}, make([]ids.StoreID, review.MaxStoreRatingStatsBatch+1)} {
 		if _, err := f.module.StoreRatingStats(ctx, bad); kindOf(err) != apperr.KindInvalidInput {
 			t.Fatalf("%v 要被擋：%v", bad, err)
 		}

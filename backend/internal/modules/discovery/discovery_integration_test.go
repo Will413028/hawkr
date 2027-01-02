@@ -19,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
@@ -42,16 +43,16 @@ var clock = time.Date(2026, 10, 3, 12, 0, 0, 0, time.UTC)
 type fakes struct {
 	mu sync.Mutex
 
-	public      []uuid.UUID
-	exposable   map[uuid.UUID]time.Time
-	orders      map[uuid.UUID]OrderStats
-	ratings     map[uuid.UUID]RatingStats
+	public      []ids.StoreID
+	exposable   map[ids.StoreID]time.Time
+	orders      map[ids.StoreID]OrderStats
+	ratings     map[ids.StoreID]RatingStats
 	productErr  error
 	productAt   []time.Time
 	orderErr    error
 	sellerErr   error
-	ratingErr   map[uuid.UUID]error
-	ratingExtra map[uuid.UUID]RatingStats
+	ratingErr   map[ids.StoreID]error
+	ratingExtra map[ids.StoreID]RatingStats
 
 	onOrders func()
 	onSeller func()
@@ -63,10 +64,10 @@ type fakes struct {
 }
 
 func newFakes() *fakes {
-	return &fakes{exposable: map[uuid.UUID]time.Time{}, orders: map[uuid.UUID]OrderStats{}, ratings: map[uuid.UUID]RatingStats{}, ratingErr: map[uuid.UUID]error{}, ratingExtra: map[uuid.UUID]RatingStats{}}
+	return &fakes{exposable: map[ids.StoreID]time.Time{}, orders: map[ids.StoreID]OrderStats{}, ratings: map[ids.StoreID]RatingStats{}, ratingErr: map[ids.StoreID]error{}, ratingExtra: map[ids.StoreID]RatingStats{}}
 }
 
-func (f *fakes) add(id uuid.UUID, opened time.Time) {
+func (f *fakes) add(id ids.StoreID, opened time.Time) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.public = append(f.public, id)
@@ -94,7 +95,7 @@ func (f *fakes) StoreOrderStats(_ context.Context, days int) ([]OrderStats, erro
 	return out, nil
 }
 
-func (f *fakes) StoresWithPublicProducts(_ context.Context, at time.Time) ([]uuid.UUID, error) {
+func (f *fakes) StoresWithPublicProducts(_ context.Context, at time.Time) ([]ids.StoreID, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.productAt = append(f.productAt, at)
@@ -104,12 +105,12 @@ func (f *fakes) StoresWithPublicProducts(_ context.Context, at time.Time) ([]uui
 	return slices.Clone(f.public), nil
 }
 
-func (f *fakes) StoreRatingStats(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]RatingStats, error) {
+func (f *fakes) StoreRatingStats(_ context.Context, matched []ids.StoreID) (map[ids.StoreID]RatingStats, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.ratingBatches = append(f.ratingBatches, len(ids))
-	out := map[uuid.UUID]RatingStats{}
-	for _, id := range ids {
+	f.ratingBatches = append(f.ratingBatches, len(matched))
+	out := map[ids.StoreID]RatingStats{}
+	for _, id := range matched {
 		if err := f.ratingErr[id]; err != nil {
 			return nil, err
 		}
@@ -123,7 +124,7 @@ func (f *fakes) StoreRatingStats(_ context.Context, ids []uuid.UUID) (map[uuid.U
 	return out, nil
 }
 
-func (f *fakes) ExposableStores(_ context.Context, ids []uuid.UUID) ([]seller.ExposableStore, error) {
+func (f *fakes) ExposableStores(_ context.Context, matched []ids.StoreID) ([]seller.ExposableStore, error) {
 	f.mu.Lock()
 	hook := f.onSeller
 	f.onSeller = nil
@@ -134,12 +135,12 @@ func (f *fakes) ExposableStores(_ context.Context, ids []uuid.UUID) ([]seller.Ex
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.sellerCalled++
-	f.sellerBatch = append(f.sellerBatch, len(ids))
+	f.sellerBatch = append(f.sellerBatch, len(matched))
 	if f.sellerErr != nil {
 		return nil, f.sellerErr
 	}
 	var out []seller.ExposableStore
-	for _, id := range ids {
+	for _, id := range matched {
 		if opened, ok := f.exposable[id]; ok {
 			out = append(out, seller.ExposableStore{StoreID: id, PublishedAt: opened})
 		}
@@ -147,10 +148,10 @@ func (f *fakes) ExposableStores(_ context.Context, ids []uuid.UUID) ([]seller.Ex
 	return out, nil
 }
 
-func (f *fakes) suspend(ids ...uuid.UUID) {
+func (f *fakes) suspend(matched ...ids.StoreID) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	for _, id := range ids {
+	for _, id := range matched {
 		delete(f.exposable, id)
 	}
 }
@@ -246,7 +247,7 @@ func (x *fixture) recompute(t *testing.T) int {
 	return r.Candidates
 }
 
-func (x *fixture) recommended(t *testing.T, limit int) []uuid.UUID {
+func (x *fixture) recommended(t *testing.T, limit int) []ids.StoreID {
 	t.Helper()
 	got, err := x.module.RecommendedSellers(context.Background(), limit)
 	if err != nil {
@@ -255,12 +256,12 @@ func (x *fixture) recommended(t *testing.T, limit int) []uuid.UUID {
 	return storeIDs(got.Sellers)
 }
 
-func storeIDs(rows []RankedSeller) []uuid.UUID {
-	ids := make([]uuid.UUID, len(rows))
+func storeIDs(rows []RankedSeller) []ids.StoreID {
+	matched := make([]ids.StoreID, len(rows))
 	for i, r := range rows {
-		ids[i] = r.StoreID
+		matched[i] = r.StoreID
 	}
-	return ids
+	return matched
 }
 
 func (x *fixture) count(t *testing.T, query string, args ...any) int64 {
@@ -310,8 +311,8 @@ func TestRecomputeWritesTheSnapshotAndReadFollowsScoreOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := rec.Sellers
-	if ids := storeIDs(got); !slices.Equal(ids, []uuid.UUID{idfixture.Store(1), idfixture.Store(3), idfixture.Store(2), idfixture.Store(4)}) {
-		t.Fatalf("order = %v", ids)
+	if idList := storeIDs(got); !slices.Equal(idList, []ids.StoreID{idfixture.Store(1), idfixture.Store(3), idfixture.Store(2), idfixture.Store(4)}) {
+		t.Fatalf("order = %v", idList)
 	}
 	if got[0].RecentOrders != 60 || got[1].RecentOrders != 0 {
 		t.Fatalf("recent orders: %+v", got)
@@ -334,7 +335,7 @@ func TestStoresWithoutPublicProductsOrExposureAreNotCandidates(t *testing.T) {
 	if n := x.recompute(t); n != 2 {
 		t.Fatalf("candidates = %d", n)
 	}
-	if got := x.recommended(t, 10); !slices.Equal(got, []uuid.UUID{idfixture.Store(2), idfixture.Store(1)}) {
+	if got := x.recommended(t, 10); !slices.Equal(got, []ids.StoreID{idfixture.Store(2), idfixture.Store(1)}) {
 		t.Fatalf("got %v", got)
 	}
 }
@@ -345,9 +346,9 @@ func TestReplaceDropsStoresThatAreNoLongerCandidatesAndEmptyClears(t *testing.T)
 	x.f.add(idfixture.Store(1), days(5))
 	x.f.add(idfixture.Store(2), days(5))
 	x.recompute(t)
-	x.f.public = []uuid.UUID{idfixture.Store(2)}
+	x.f.public = []ids.StoreID{idfixture.Store(2)}
 	x.recompute(t)
-	if got := x.recommended(t, 10); !slices.Equal(got, []uuid.UUID{idfixture.Store(2)}) {
+	if got := x.recommended(t, 10); !slices.Equal(got, []ids.StoreID{idfixture.Store(2)}) {
 		t.Fatalf("got %v", got)
 	}
 	x.f.public = nil
@@ -467,11 +468,11 @@ func TestStoreSuspendedAfterTheRunIsFilteredAtReadTime(t *testing.T) {
 	x.f.add(idfixture.Store(2), days(2))
 	x.f.add(idfixture.Store(3), days(3))
 	x.recompute(t)
-	if got := x.recommended(t, 10); !slices.Equal(got, []uuid.UUID{idfixture.Store(1), idfixture.Store(2), idfixture.Store(3)}) {
+	if got := x.recommended(t, 10); !slices.Equal(got, []ids.StoreID{idfixture.Store(1), idfixture.Store(2), idfixture.Store(3)}) {
 		t.Fatalf("before: %v", got)
 	}
 	x.f.suspend(idfixture.Store(1))
-	if got := x.recommended(t, 10); !slices.Equal(got, []uuid.UUID{idfixture.Store(2), idfixture.Store(3)}) {
+	if got := x.recommended(t, 10); !slices.Equal(got, []ids.StoreID{idfixture.Store(2), idfixture.Store(3)}) {
 		t.Fatalf("after suspension: %v", got)
 	}
 	if x.count(t, "SELECT count(*) FROM discovery.seller_scores") != 3 {
@@ -510,7 +511,7 @@ func TestReadPagesPastManyFilteredTopRows(t *testing.T) {
 	}
 	x.f.sellerBatch = nil
 	got := x.recommended(t, 50)
-	want := make([]uuid.UUID, 50)
+	want := make([]ids.StoreID, 50)
 	for i := range want {
 		want[i] = idfixture.Store(int64(151 + i))
 	}
@@ -542,7 +543,7 @@ func TestEqualScoresOrderByPublishedAtThenStoreIDDescending(t *testing.T) {
 	x.f.add(idfixture.Store(2), days(50))
 	x.f.add(idfixture.Store(7), days(100))
 	x.recompute(t)
-	if got := x.recommended(t, 10); !slices.Equal(got, []uuid.UUID{idfixture.Store(2), idfixture.Store(9), idfixture.Store(7), idfixture.Store(5)}) {
+	if got := x.recommended(t, 10); !slices.Equal(got, []ids.StoreID{idfixture.Store(2), idfixture.Store(9), idfixture.Store(7), idfixture.Store(5)}) {
 		t.Fatalf("got %v", got)
 	}
 }
@@ -566,7 +567,7 @@ func TestEligibilityErrorAtReadTimeFailsTheRead(t *testing.T) {
 	}
 }
 
-func (x *fixture) insertScore(id uuid.UUID, score, demand string, ratingCount int, ratingAverage string) error {
+func (x *fixture) insertScore(id ids.StoreID, score, demand string, ratingCount int, ratingAverage string) error {
 	_, err := x.d.Pool().Exec(context.Background(), fmt.Sprintf(`INSERT INTO discovery.seller_scores
 		(store_id, score, demand, quality, reliability_penalty, newness, distinct_buyers, qualifying_orders, seller_cancelled_orders, rating_count, rating_average, published_at, formula_version, computed_at)
 		VALUES ('%s', %s, %s, 0, 0, 0, 0, 0, 0, %d, %s, now(), 1, now())`, id, score, demand, ratingCount, ratingAverage))
@@ -637,7 +638,7 @@ func TestNewnessCountsFromTheFirstExposableDay(t *testing.T) {
 	if x.count(t, "SELECT count(*) FROM discovery.seller_scores WHERE store_id = '00000000-0000-7000-800c-000000000002' AND newness > 0 AND newness < 0.1") != 1 {
 		t.Fatal("a store 29 days into its exposure must have almost none left")
 	}
-	if got := x.recommended(t, 10); !slices.Equal(got, []uuid.UUID{idfixture.Store(1), idfixture.Store(2), idfixture.Store(4), idfixture.Store(3)}) {
+	if got := x.recommended(t, 10); !slices.Equal(got, []ids.StoreID{idfixture.Store(1), idfixture.Store(2), idfixture.Store(4), idfixture.Store(3)}) {
 		t.Fatalf("got %v", got)
 	}
 	if x.count(t, "SELECT count(*) FROM discovery.seller_scores WHERE store_id = '00000000-0000-7000-800c-000000000001' AND published_at = $1", runAt) != 1 {
@@ -788,10 +789,10 @@ func TestAnOlderRunFinishingLaterDoesNotOverwriteANewerSnapshot(t *testing.T) {
 	}
 
 	x.f.mu.Lock()
-	x.f.ratings = map[uuid.UUID]RatingStats{idfixture.Store(1): {Count: 10, Average: 1}, idfixture.Store(2): {Count: 10, Average: 5}}
+	x.f.ratings = map[ids.StoreID]RatingStats{idfixture.Store(1): {Count: 10, Average: 1}, idfixture.Store(2): {Count: 10, Average: 5}}
 	x.f.mu.Unlock()
 	x.recompute(t)
-	if got := x.recommended(t, 1); !slices.Equal(got, []uuid.UUID{idfixture.Store(2)}) {
+	if got := x.recommended(t, 1); !slices.Equal(got, []ids.StoreID{idfixture.Store(2)}) {
 		t.Fatalf("got %v", got)
 	}
 }
@@ -825,7 +826,7 @@ func TestReadSeesOneSnapshotEvenWhenARecomputeCommitsBetweenPages(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := make([]uuid.UUID, 50)
+	want := make([]ids.StoreID, 50)
 	for i := range want {
 		want[i] = idfixture.Store(int64(101 + i))
 	}

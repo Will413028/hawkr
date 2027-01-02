@@ -96,7 +96,7 @@ func TestBuyerVisibilityPredicateIsInlinedAndUsesNamedIndexes(t *testing.T) {
 	t.Parallel()
 	f := newVisibilityFixture(t)
 	ctx := context.Background()
-	var storeIDs []uuid.UUID
+	var storeIDs []ids.StoreID
 	for range 200 {
 		id, _ := f.store()
 		storeIDs = append(storeIDs, id)
@@ -122,7 +122,7 @@ func TestBuyerVisibilityPredicateIsInlinedAndUsesNamedIndexes(t *testing.T) {
 	}
 	type target struct {
 		id    uuid.UUID
-		store uuid.UUID
+		store ids.StoreID
 	}
 	var targets []target
 	for rows.Next() {
@@ -170,11 +170,11 @@ func TestBuyerVisibilityPredicateIsInlinedAndUsesNamedIndexes(t *testing.T) {
 		}
 		for _, shape := range []struct {
 			label  string
-			stores []uuid.UUID
+			stores []ids.StoreID
 			want   []string
 		}{
-			{"unfiltered", []uuid.UUID{}, []string{m.index}},
-			{"store", []uuid.UUID{storeIDs[100]}, []string{m.index, "products_store_idx"}},
+			{"unfiltered", []ids.StoreID{}, []string{m.index}},
+			{"store", []ids.StoreID{storeIDs[100]}, []string{m.index, "products_store_idx"}},
 		} {
 			sql, args := catalogStatement(t, "products.sql", "ListPublicProducts"+m.name, map[string]any{
 				"query": m.query, "at": f.now, "category_ids": []uuid.UUID{}, "price_min": nil, "price_max": nil, "price_currency": nil, "hashtags": []string{}, "hashtag_all": false, "on_sale": false,

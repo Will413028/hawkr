@@ -23,7 +23,7 @@ import (
 )
 
 type Store struct {
-	StoreID                                  uuid.UUID
+	StoreID                                  ids.StoreID
 	StoreCode                                int64
 	AccountID                                ids.AccountID
 	Name, Description, ContactPhone          string
@@ -139,7 +139,7 @@ ORDER BY 1, 2`
 
 const seedAccountsSQL = `SELECT DISTINCT account_id FROM seller.stores WHERE store_id = ANY($1) ORDER BY 1`
 
-func effectiveLines(ctx context.Context, conn db.DBTX, storeIDs []uuid.UUID, seedAccounts []ids.AccountID, now time.Time) ([]string, error) {
+func effectiveLines(ctx context.Context, conn db.DBTX, storeIDs []ids.StoreID, seedAccounts []ids.AccountID, now time.Time) ([]string, error) {
 	owned, err := lines(ctx, conn, seedAccountsSQL, func(rows scanner) (string, error) {
 		var id uuid.UUID
 		err := rows.Scan(&id)
@@ -183,7 +183,7 @@ func check(ctx context.Context, conn db.DBTX, stores []Store, seedAccountIDs []i
 	if err := validate(stores); err != nil {
 		return err
 	}
-	idList, codes, owners := make([]uuid.UUID, len(stores)), make([]int64, len(stores)), make([]ids.AccountID, len(stores))
+	idList, codes, owners := make([]ids.StoreID, len(stores)), make([]int64, len(stores)), make([]ids.AccountID, len(stores))
 	for _, st := range stores {
 		if !slices.Contains(seedAccountIDs, st.AccountID) {
 			return fmt.Errorf("seller：種子店家 %s 的擁有者帳號 %s 不在種子帳號清單內", st.StoreID, st.AccountID)
@@ -283,8 +283,8 @@ func (s *Service) Lock(ctx context.Context, stores []Store) error {
 	return nil
 }
 
-func storeIDs(stores []Store) []uuid.UUID {
-	idList := make([]uuid.UUID, len(stores))
+func storeIDs(stores []Store) []ids.StoreID {
+	idList := make([]ids.StoreID, len(stores))
 	for i, st := range stores {
 		idList[i] = st.StoreID
 	}
@@ -341,15 +341,15 @@ func (s *Service) Seed(ctx context.Context, stores []Store, seedAccountIDs []ids
 	})
 }
 
-func snapshots(ctx context.Context, conn db.DBTX, query string, idList []uuid.UUID) (map[uuid.UUID]string, error) {
+func snapshots(ctx context.Context, conn db.DBTX, query string, idList []ids.StoreID) (map[ids.StoreID]string, error) {
 	rows, err := conn.Query(ctx, query, idList)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	out := map[uuid.UUID]string{}
+	out := map[ids.StoreID]string{}
 	for rows.Next() {
-		var id uuid.UUID
+		var id ids.StoreID
 		var snap string
 		if err := rows.Scan(&id, &snap); err != nil {
 			return nil, err
@@ -359,7 +359,7 @@ func snapshots(ctx context.Context, conn db.DBTX, query string, idList []uuid.UU
 	return out, rows.Err()
 }
 
-func lockApplications(ctx context.Context, conn db.DBTX, idList []uuid.UUID) error {
+func lockApplications(ctx context.Context, conn db.DBTX, idList []ids.StoreID) error {
 	rows, err := conn.Query(ctx, lockApplicationsSQL, idList)
 	if err != nil {
 		return err
@@ -368,7 +368,7 @@ func lockApplications(ctx context.Context, conn db.DBTX, idList []uuid.UUID) err
 	return rows.Err()
 }
 
-func (s *Service) retireDocuments(ctx context.Context, conn db.DBTX, idList []uuid.UUID) error {
+func (s *Service) retireDocuments(ctx context.Context, conn db.DBTX, idList []ids.StoreID) error {
 	rows, err := conn.Query(ctx, documentAssetsSQL, idList)
 	if err != nil {
 		return fmt.Errorf("seller：讀種子店家的證件：%w", err)
@@ -395,7 +395,7 @@ func (s *Service) retireDocuments(ctx context.Context, conn db.DBTX, idList []uu
 	return nil
 }
 
-func (s *Service) revalidateChangedProfiles(ctx context.Context, conn db.DBTX, q *store.Queries, stores []Store, idList []uuid.UUID, before map[uuid.UUID]string) error {
+func (s *Service) revalidateChangedProfiles(ctx context.Context, conn db.DBTX, q *store.Queries, stores []Store, idList []ids.StoreID, before map[ids.StoreID]string) error {
 	after, err := snapshots(ctx, conn, profileSnapshotSQL, idList)
 	if err != nil {
 		return err
@@ -423,12 +423,12 @@ func lineAt(lines []string, i int) *string {
 }
 
 func validate(stores []Store) error {
-	var idList []uuid.UUID
+	var idList []ids.StoreID
 	var codes []int64
 	var accounts []ids.AccountID
 	for i := range stores {
 		st := &stores[i]
-		if st.StoreID == uuid.Nil() || st.StoreCode <= 0 || st.AccountID.IsZero() {
+		if st.StoreID.IsZero() || st.StoreCode <= 0 || st.AccountID.IsZero() {
 			return fmt.Errorf("seller：種子店家的 store_id、account_id 必須有值、store_code 必須是正整數：%+v", st.StoreID)
 		}
 		if slices.Contains(idList, st.StoreID) || slices.Contains(codes, st.StoreCode) || slices.Contains(accounts, st.AccountID) {

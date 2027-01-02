@@ -5,14 +5,14 @@ package seller_test
 import (
 	"context"
 	"testing"
-	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-func (f *fixture) onboardingOf(t *testing.T, storeID uuid.UUID) (Store, Onboarding) {
+func (f *fixture) onboardingOf(t *testing.T, storeID ids.StoreID) (Store, Onboarding) {
 	t.Helper()
 	ctx := context.Background()
 	cur, err := f.module.Store(ctx, storeID)
@@ -40,7 +40,7 @@ func TestOnboardingTasksAgreeWithTheGateAndTheView(t *testing.T) {
 	_, pending, _ := f.submitted(t)
 	stages := []struct {
 		name  string
-		store uuid.UUID
+		store ids.StoreID
 		apply func()
 		want  bool
 	}{

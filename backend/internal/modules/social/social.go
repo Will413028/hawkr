@@ -148,6 +148,8 @@ type (
 
 func BuyerActor(id ids.BuyerID) Actor { return model.BuyerActor(id) }
 
+func StoreActor(id ids.StoreID) Actor { return model.StoreActor(id) }
+
 const (
 	StatusDraft       = model.StatusDraft
 	StatusPublished   = model.StatusPublished
@@ -287,7 +289,7 @@ func (m *Module) CancelScheduledBy(ctx context.Context, kind ScheduleKind, refs 
 	return m.cancel.ByScheduler(ctx, kind, refs, reason, m.now().UTC())
 }
 
-func (m *Module) CancelDelegatedSchedulesOfStore(ctx context.Context, storeID uuid.UUID, reason CancelReason) ([]uuid.UUID, error) {
+func (m *Module) CancelDelegatedSchedulesOfStore(ctx context.Context, storeID ids.StoreID, reason CancelReason) ([]uuid.UUID, error) {
 	if err := checkCancelArgs(ScheduleByDelegation, reason); err != nil {
 		return nil, err
 	}
@@ -348,7 +350,7 @@ func (m *Module) ListStoreComments(ctx context.Context, store seller.Store, post
 	return m.comment.ListForStore(ctx, store, postID, unreplied, after, size)
 }
 
-func (m *Module) OwnPost(ctx context.Context, storeID uuid.UUID, id uuid.UUID) (Post, error) {
+func (m *Module) OwnPost(ctx context.Context, storeID ids.StoreID, id uuid.UUID) (Post, error) {
 	return m.post.Own(ctx, storeID, id)
 }
 
@@ -364,7 +366,7 @@ func (m *Module) ListFeed(ctx context.Context, c Caller, after *PostCursor, size
 	return m.post.ListFeed(ctx, c, after, size)
 }
 
-func (m *Module) ListStorePosts(ctx context.Context, c Caller, storeID uuid.UUID, after *PostCursor, size int32) (PostPage, error) {
+func (m *Module) ListStorePosts(ctx context.Context, c Caller, storeID ids.StoreID, after *PostCursor, size int32) (PostPage, error) {
 	return m.post.ListStore(ctx, c, storeID, after, size)
 }
 
@@ -372,7 +374,7 @@ func (m *Module) ListHashtagPosts(ctx context.Context, c Caller, tag string, aft
 	return m.post.ListByHashtag(ctx, c, tag, after, size)
 }
 
-func (m *Module) ListOwnPosts(ctx context.Context, storeID uuid.UUID, status PostStatus, after *CreatedPostCursor, size int32) (CreatedPostPage, error) {
+func (m *Module) ListOwnPosts(ctx context.Context, storeID ids.StoreID, status PostStatus, after *CreatedPostCursor, size int32) (CreatedPostPage, error) {
 	return m.post.ListOwn(ctx, storeID, status, nil, after, size)
 }
 
@@ -424,15 +426,15 @@ func (m *Module) DeleteForumEntry(ctx context.Context, c Caller, id uuid.UUID, v
 	return m.forum.Delete(ctx, c, id, version)
 }
 
-func (m *Module) ListForumEntries(ctx context.Context, c Caller, storeID uuid.UUID, after *CommentCursor, size int32) (ForumPage, error) {
+func (m *Module) ListForumEntries(ctx context.Context, c Caller, storeID ids.StoreID, after *CommentCursor, size int32) (ForumPage, error) {
 	return m.forum.ListTopLevel(ctx, c, storeID, after, size)
 }
 
-func (m *Module) GetForumThread(ctx context.Context, c Caller, storeID uuid.UUID, threadID uuid.UUID, size int32) (ForumThreadView, error) {
+func (m *Module) GetForumThread(ctx context.Context, c Caller, storeID ids.StoreID, threadID uuid.UUID, size int32) (ForumThreadView, error) {
 	return m.forum.GetThread(ctx, c, storeID, threadID, size)
 }
 
-func (m *Module) ListForumReplies(ctx context.Context, c Caller, storeID uuid.UUID, parentID uuid.UUID, after *CommentCursor, size int32) (ForumPage, error) {
+func (m *Module) ListForumReplies(ctx context.Context, c Caller, storeID ids.StoreID, parentID uuid.UUID, after *CommentCursor, size int32) (ForumPage, error) {
 	return m.forum.ListReplies(ctx, c, storeID, parentID, after, size)
 }
 
@@ -498,7 +500,7 @@ func (m *Module) PurgeBuyerContent(ctx context.Context, buyerID ids.BuyerID) err
 	return m.purge.PurgeBuyer(ctx, buyerID)
 }
 
-func (m *Module) PurgeStoreContent(ctx context.Context, storeID uuid.UUID) error {
+func (m *Module) PurgeStoreContent(ctx context.Context, storeID ids.StoreID) error {
 	return m.purge.PurgeStore(ctx, storeID)
 }
 
@@ -688,7 +690,7 @@ func (m *Module) CurrentImages(ctx context.Context, postID uuid.UUID) (contentac
 	return m.post.CurrentImages(ctx, postID)
 }
 
-func (m *Module) SnapshotPrints(ctx context.Context, ref contentkind.EvidenceSnapshotRef, contentID uuid.UUID, storeID uuid.UUID) ([]contentaction.ImagePrint, error) {
+func (m *Module) SnapshotPrints(ctx context.Context, ref contentkind.EvidenceSnapshotRef, contentID uuid.UUID, storeID ids.StoreID) ([]contentaction.ImagePrint, error) {
 	return m.evidence.SnapshotPrints(ctx, ref, contentID, storeID)
 }
 

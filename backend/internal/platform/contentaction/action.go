@@ -15,7 +15,7 @@ import (
 type Takedown struct {
 	MeasureID            uuid.UUID
 	DerivedFromMeasureID *uuid.UUID
-	StoreID              uuid.UUID
+	StoreID              ids.StoreID
 	BuyerID              ids.BuyerID
 	AccountID            ids.AccountID
 	PrimaryCategory      policy.Category
@@ -34,14 +34,14 @@ type Release struct {
 
 type ReviewOpening struct {
 	ReviewID          uuid.UUID
-	StoreID           uuid.UUID
+	StoreID           ids.StoreID
 	Content           contentkind.ContentRef
 	EvidenceSnapshots map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef
 }
 
 type ReviewClosing struct {
 	ReviewID       uuid.UUID
-	StoreID        uuid.UUID
+	StoreID        ids.StoreID
 	Content        contentkind.ContentRef
 	ContentAllowed bool
 	EvidenceRef    *contentkind.EvidenceSnapshotRef
@@ -50,7 +50,7 @@ type ReviewClosing struct {
 type OrderCapture struct {
 	OrderID    uuid.UUID
 	AccountID  ids.AccountID
-	StoreID    *uuid.UUID
+	StoreID    *ids.StoreID
 	ProductIDs []uuid.UUID
 	HoldUntil  time.Time
 }
@@ -122,7 +122,7 @@ type ImagePrint struct {
 }
 
 type CurrentContent struct {
-	StoreID  uuid.UUID
+	StoreID  ids.StoreID
 	Identity string
 	Images   []ContentImage
 }
@@ -130,7 +130,7 @@ type CurrentContent struct {
 type SampleRegistration struct {
 	MeasureID            uuid.UUID
 	DerivedFromMeasureID *uuid.UUID
-	StoreID              uuid.UUID
+	StoreID              ids.StoreID
 	AccountID            ids.AccountID
 	PrimaryCategory      policy.Category
 	OccurredAt           time.Time

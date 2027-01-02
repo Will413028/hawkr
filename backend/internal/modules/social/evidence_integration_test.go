@@ -44,7 +44,7 @@ func (f *fixture) retainUntil(t *testing.T, snapshotID uuid.UUID, holderKind pre
 	return got
 }
 
-func (f *fixture) registerPostImages(t *testing.T, storeID uuid.UUID, measureID uuid.UUID, posts ...uuid.UUID) {
+func (f *fixture) registerPostImages(t *testing.T, storeID ids.StoreID, measureID uuid.UUID, posts ...uuid.UUID) {
 	t.Helper()
 	ctx := context.Background()
 	for _, postID := range posts {
@@ -328,9 +328,9 @@ func TestConcurrentSameVersionFreezeDeletesLosingSecureCopy(t *testing.T) {
 		AuthoredAt time.Time   `json:"authored_at"`
 		PostID     uuid.UUID   `json:"post_id"`
 		ThreadID   uuid.UUID   `json:"thread_id"`
-		StoreID    uuid.UUID   `json:"store_id"`
+		StoreID    ids.StoreID `json:"store_id"`
 		AuthorKind string      `json:"author_kind"`
-		AuthorID   uuid.UUID   `json:"author_id"`
+		AuthorID   ids.StoreID `json:"author_id"`
 		ImageIDs   []uuid.UUID `json:"image_ids"`
 	}{Body: body, AuthoredAt: authoredAt.UTC(), PostID: post.ID, StoreID: storeID, AuthorKind: "STORE", AuthorID: storeID, ImageIDs: []uuid.UUID{sourceID}})
 	if err != nil {

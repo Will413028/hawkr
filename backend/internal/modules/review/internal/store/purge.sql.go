@@ -109,7 +109,7 @@ type LockBuyerReviewBatchParams struct {
 
 type LockBuyerReviewBatchRow struct {
 	ID        uuid.UUID
-	StoreID   uuid.UUID
+	StoreID   ids.StoreID
 	ProductID uuid.UUID
 }
 

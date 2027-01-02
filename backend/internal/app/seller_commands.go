@@ -7,9 +7,9 @@ import (
 	"io"
 	"log/slog"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/assembly"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
@@ -101,7 +101,7 @@ func runDevSeed(ctx context.Context, args []string, out io.Writer, openStore fun
 	module := c.Seller
 	devSeed := moderation.NewDevSeed(c.DB)
 	stores := devSeedStores()
-	storeIDs := make([]uuid.UUID, 0, len(stores))
+	storeIDs := make([]ids.StoreID, 0, len(stores))
 	for _, st := range stores {
 		storeIDs = append(storeIDs, st.StoreID)
 	}
@@ -153,7 +153,7 @@ func runDevSeed(ctx context.Context, args []string, out io.Writer, openStore fun
 	}); err != nil {
 		return err
 	}
-	ids := make([]uuid.UUID, 0, len(stores))
+	ids := make([]ids.StoreID, 0, len(stores))
 	for _, st := range stores {
 		ids = append(ids, st.StoreID)
 	}

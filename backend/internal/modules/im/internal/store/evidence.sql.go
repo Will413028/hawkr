@@ -31,7 +31,7 @@ type ClaimEvidenceSnapshotsOfAuthorParams struct {
 type ClaimEvidenceSnapshotsOfAuthorRow struct {
 	ID                  uuid.UUID
 	Content             []byte
-	StoreID             uuid.UUID
+	StoreID             ids.StoreID
 	AuthorBuyerID       uuid.UUID
 	ConversationBuyerID uuid.UUID
 }
@@ -84,7 +84,7 @@ type ClaimOldEvidenceSnapshotsParams struct {
 type ClaimOldEvidenceSnapshotsRow struct {
 	ID                  uuid.UUID
 	Content             []byte
-	StoreID             uuid.UUID
+	StoreID             ids.StoreID
 	AuthorBuyerID       uuid.UUID
 	ConversationBuyerID uuid.UUID
 }
@@ -140,7 +140,7 @@ type InsertEvidenceSnapshotParams struct {
 	CaptureID     uuid.UUID
 	ContentKind   string
 	ContentID     uuid.UUID
-	StoreID       uuid.UUID
+	StoreID       ids.StoreID
 	AuthorKind    string
 	AuthorID      uuid.UUID
 	CapturedAt    time.Time
@@ -237,7 +237,7 @@ type ListEvidenceSnapshotsByIDsRow struct {
 	CaptureID   uuid.UUID
 	ContentKind string
 	ContentID   uuid.UUID
-	StoreID     uuid.UUID
+	StoreID     ids.StoreID
 	AuthorKind  string
 	AuthorID    uuid.UUID
 	CapturedAt  time.Time
@@ -293,7 +293,7 @@ type LockEvidenceSnapshotByHashRow struct {
 	CaptureID   uuid.UUID
 	ContentKind string
 	ContentID   uuid.UUID
-	StoreID     uuid.UUID
+	StoreID     ids.StoreID
 	AuthorKind  string
 	AuthorID    uuid.UUID
 	CapturedAt  time.Time
@@ -369,7 +369,7 @@ type MessageForEvidenceRow struct {
 	ErasedAt       *time.Time
 	ConversationID uuid.UUID
 	BuyerID        ids.BuyerID
-	StoreID        uuid.UUID
+	StoreID        ids.StoreID
 	AuthorGone     bool
 }
 

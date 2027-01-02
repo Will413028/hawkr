@@ -11,6 +11,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/pdq"
 )
 
@@ -18,7 +19,7 @@ type repostWorld struct {
 	*fixture
 	td      takedowns
 	tt      *testing.T
-	storeID uuid.UUID
+	storeID ids.StoreID
 	source  social.Post
 	hash    pdq.Hash
 }

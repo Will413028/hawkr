@@ -52,15 +52,15 @@ const authorForumStores = `-- name: AuthorForumStores :many
 SELECT DISTINCT store_id FROM social.forum_entries WHERE actor_kind = 'BUYER' AND actor_id = $1 ORDER BY store_id
 `
 
-func (q *Queries) AuthorForumStores(ctx context.Context, buyerID uuid.UUID) ([]uuid.UUID, error) {
+func (q *Queries) AuthorForumStores(ctx context.Context, buyerID uuid.UUID) ([]ids.StoreID, error) {
 	rows, err := q.db.Query(ctx, authorForumStores, buyerID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.StoreID{}
 	for rows.Next() {
-		var store_id uuid.UUID
+		var store_id ids.StoreID
 		if err := rows.Scan(&store_id); err != nil {
 			return nil, err
 		}

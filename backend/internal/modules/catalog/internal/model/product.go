@@ -100,7 +100,7 @@ type PublicFilter struct {
 	PriceCurrency string
 	Hashtags      []string
 	HashtagAll    bool
-	StoreIDs      []uuid.UUID
+	StoreIDs      []ids.StoreID
 	OnSale        bool
 
 	Query string
@@ -113,7 +113,7 @@ type SellerFilter struct {
 }
 
 type AdminFilter struct {
-	StoreID *uuid.UUID
+	StoreID *ids.StoreID
 	Status  ProductStatus
 	Query   string
 }
@@ -237,7 +237,7 @@ type ProductInput struct {
 
 type Product struct {
 	ID               uuid.UUID
-	StoreID          uuid.UUID
+	StoreID          ids.StoreID
 	CategoryID       uuid.UUID
 	Title            string
 	Status           ProductStatus
@@ -265,7 +265,7 @@ type Product struct {
 
 type ProductSummary struct {
 	ID               uuid.UUID
-	StoreID          uuid.UUID
+	StoreID          ids.StoreID
 	CategoryID       uuid.UUID
 	Title            string
 	Status           ProductStatus

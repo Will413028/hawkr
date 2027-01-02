@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
@@ -15,7 +14,7 @@ type Policy[T any] struct {
 	Job      string
 	Buyers   func(T) []ids.BuyerID
 	Accounts func(T) []ids.AccountID
-	Stores   func(T) []uuid.UUID
+	Stores   func(T) []ids.StoreID
 }
 
 func Self[T any](id T) []T { return []T{id} }
@@ -47,7 +46,7 @@ func (p Policy[T]) Split(ctx context.Context, g Gate, rows []T) ([]T, []T, error
 	if err != nil {
 		return nil, nil, fmt.Errorf("retention: %s: buyer accounts: %w", p.Job, err)
 	}
-	stores, storeAccounts, err := resolve(ctx, g.accounts.Stores, collect(rows, p.Stores), uuid.UUID.Compare)
+	stores, storeAccounts, err := resolve(ctx, g.accounts.Stores, collect(rows, p.Stores), ids.StoreID.Compare)
 	if err != nil {
 		return nil, nil, fmt.Errorf("retention: %s: store accounts: %w", p.Job, err)
 	}
@@ -66,7 +65,7 @@ func (p Policy[T]) Split(ctx context.Context, g Gate, rows []T) ([]T, []T, error
 	for _, row := range rows {
 		if anyOf(row, p.Accounts, func(id ids.AccountID) bool { return heldAccounts[id] }) ||
 			anyOf(row, p.Buyers, func(id ids.BuyerID) bool { return heldAccounts[buyerAccounts[id]] }) ||
-			anyOf(row, p.Stores, func(id uuid.UUID) bool { return heldStores[id] || heldAccounts[storeAccounts[id]] }) {
+			anyOf(row, p.Stores, func(id ids.StoreID) bool { return heldStores[id] || heldAccounts[storeAccounts[id]] }) {
 			held = append(held, row)
 			continue
 		}

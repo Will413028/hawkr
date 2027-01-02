@@ -9,6 +9,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/crm"
@@ -24,12 +25,12 @@ func (f *fixture) markInactive(kind string, id uuid.UUID) {
 		f.exec("UPDATE buyer.buyers SET status = 'CLOSED', deleted_at = now(), erasable_at = now() WHERE buyer_id = $1", id)
 		return
 	}
-	if err := f.retireLocked(ctx, id); err != nil {
+	if err := f.retireLocked(ctx, ids.From[ids.StoreID](id)); err != nil {
 		f.t.Fatal(err)
 	}
 }
 
-func (f *fixture) retireLocked(ctx context.Context, storeID uuid.UUID) error {
+func (f *fixture) retireLocked(ctx context.Context, storeID ids.StoreID) error {
 	store, err := f.gate.Store(ctx, storeID)
 	if err != nil {
 		return err
@@ -70,7 +71,7 @@ func TestInactiveBuyerIsInvisibleAndReadOnlyToSellers(t *testing.T) {
 		wantKind(t, err, apperr.KindNotFound, crm.ReasonCustomerNotFound)
 	})
 	t.Run("VIPStatuses", func(t *testing.T) {
-		got, err := f.m.VIPStatuses(ctx, buyer1, []uuid.UUID{f.storeA})
+		got, err := f.m.VIPStatuses(ctx, buyer1, []ids.StoreID{f.storeA})
 		if err != nil || got[f.storeA] {
 			t.Fatalf("got=%v err=%v，預期 false", got, err)
 		}
@@ -106,7 +107,7 @@ func TestInactiveStoreIsInvisibleAndReadOnlyToSellers(t *testing.T) {
 	}
 	tags, _ := f.m.ListTags(ctx, f.storeB)
 	tagID := tags[0].ID
-	f.markInactive("STORE", f.storeB)
+	f.markInactive("STORE", f.storeB.UUID())
 
 	t.Run("ListCustomers", func(t *testing.T) {
 		_, err := f.m.ListCustomers(ctx, crm.CustomerListInput{StoreID: f.storeB, Sort: crm.SortTotalSpent})
@@ -121,7 +122,7 @@ func TestInactiveStoreIsInvisibleAndReadOnlyToSellers(t *testing.T) {
 		wantKind(t, err, apperr.KindNotFound, crm.ReasonTagNotFound)
 	})
 	t.Run("VIPStatuses", func(t *testing.T) {
-		got, err := f.m.VIPStatuses(ctx, buyer1, []uuid.UUID{f.storeB})
+		got, err := f.m.VIPStatuses(ctx, buyer1, []ids.StoreID{f.storeB})
 		if err != nil || got[f.storeB] {
 			t.Fatalf("got=%v err=%v，預期 false", got, err)
 		}

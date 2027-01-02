@@ -35,17 +35,17 @@ func (s *Service) MatchContent(ctx context.Context, productID, onlyMeasureID uui
 	return out, err
 }
 
-func (s *Service) matchable(ctx context.Context, productID uuid.UUID) (contentmatch.Content, uuid.UUID, error) {
+func (s *Service) matchable(ctx context.Context, productID uuid.UUID) (contentmatch.Content, ids.StoreID, error) {
 	p, err := s.GetAdmin(ctx, productID)
 	if errors.Is(err, model.ErrProductNotFound) {
-		return contentmatch.Content{}, uuid.Nil(), nil
+		return contentmatch.Content{}, ids.StoreID{}, nil
 	}
 	if err != nil {
-		return contentmatch.Content{}, uuid.Nil(), err
+		return contentmatch.Content{}, ids.StoreID{}, err
 	}
 	assetIDs := model.ImageAssetIDs(p)
 	if p.Status == model.StatusDraft || len(assetIDs) == 0 {
-		return contentmatch.Content{}, uuid.Nil(), nil
+		return contentmatch.Content{}, ids.StoreID{}, nil
 	}
 	content := contentmatch.Content{Kind: contentkind.Product, ID: p.ID, Identity: model.ProductIdentity(p), Title: p.Title}
 	byAsset, err := s.d.Fingerprints.ImageFingerprints(ctx, s.d.DB.Conn(ctx), assetIDs)
@@ -101,7 +101,7 @@ func (s *Service) ReleaseHold(ctx context.Context, productID uuid.UUID, identity
 	})
 }
 
-func (s *Service) ClearStoreHolds(ctx context.Context, storeID uuid.UUID) error {
+func (s *Service) ClearStoreHolds(ctx context.Context, storeID ids.StoreID) error {
 	if err := s.q(ctx).DeleteStoreMatchHolds(ctx, storeID); err != nil {
 		return fmt.Errorf("catalog: clear match holds of store %s: %w", storeID, err)
 	}
@@ -109,7 +109,7 @@ func (s *Service) ClearStoreHolds(ctx context.Context, storeID uuid.UUID) error 
 }
 
 func (s *Service) ListScreenable(ctx context.Context, accountIDs []ids.AccountID, after uuid.UUID, limit int32) ([]uuid.UUID, error) {
-	var storeIDs []uuid.UUID
+	var storeIDs []ids.StoreID
 	for _, accountID := range accountIDs {
 		ids, err := s.d.StoreIDsByAccount(ctx, accountID)
 		if err != nil {
@@ -117,12 +117,12 @@ func (s *Service) ListScreenable(ctx context.Context, accountIDs []ids.AccountID
 		}
 		storeIDs = append(storeIDs, ids...)
 	}
-	slices.SortFunc(storeIDs, uuid.UUID.Compare)
+	slices.SortFunc(storeIDs, ids.StoreID.Compare)
 	storeIDs = slices.Compact(storeIDs)
 	if len(storeIDs) == 0 {
 		return nil, nil
 	}
-	ids, err := s.q(ctx).ListScreenableProducts(ctx, store.ListScreenableProductsParams{StoreIds: storeIDs, AfterID: after, PageSize: limit})
+	ids, err := s.q(ctx).ListScreenableProducts(ctx, store.ListScreenableProductsParams{StoreIds: ids.UUIDs(storeIDs), AfterID: after, PageSize: limit})
 	if err != nil {
 		return nil, fmt.Errorf("catalog: list screenable products: %w", err)
 	}

@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"time"
-	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
@@ -16,10 +15,11 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-func (s *Service) Sync(ctx context.Context, storeID uuid.UUID) (again bool, err error) {
+func (s *Service) Sync(ctx context.Context, storeID ids.StoreID) (again bool, err error) {
 	if s.d.Provider == nil {
 		return false, nil
 	}
@@ -125,7 +125,7 @@ func busyOutcome(l uitext.Locale, claimedAt, fetchedAt *time.Time, now time.Time
 	return nil
 }
 
-func (s *Service) SyncUnlessFresh(ctx context.Context, storeID uuid.UUID) error {
+func (s *Service) SyncUnlessFresh(ctx context.Context, storeID ids.StoreID) error {
 	l := uitext.LocaleFrom(ctx)
 	if s.d.Provider == nil {
 		return apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentOnboardingNotConfigured(l))
@@ -172,7 +172,7 @@ func (s *Service) SyncUnlessFresh(ctx context.Context, storeID uuid.UUID) error 
 	return nil
 }
 
-func (s *Service) Refresh(ctx context.Context, storeID uuid.UUID) (model.PaymentAccount, error) {
+func (s *Service) Refresh(ctx context.Context, storeID ids.StoreID) (model.PaymentAccount, error) {
 	if s.d.Provider == nil {
 		return model.PaymentAccount{}, apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentAdminOnboardingNotConfigured())
 	}
@@ -195,7 +195,7 @@ func (s *Service) Refresh(ctx context.Context, storeID uuid.UUID) (model.Payment
 	return s.Account(ctx, storeID)
 }
 
-func (s *Service) RetryCreate(ctx context.Context, actor adminaudit.Actor, storeID uuid.UUID, acknowledgeNoProviderAccount bool) (model.PaymentAccount, error) {
+func (s *Service) RetryCreate(ctx context.Context, actor adminaudit.Actor, storeID ids.StoreID, acknowledgeNoProviderAccount bool) (model.PaymentAccount, error) {
 	if s.d.Provider == nil {
 		return model.PaymentAccount{}, apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentAdminOnboardingNotConfigured())
 	}
@@ -253,7 +253,7 @@ func (s *Service) RetryCreate(ctx context.Context, actor adminaudit.Actor, store
 	return ToModel(out, s.d.Now().UTC()), nil
 }
 
-func (s *Service) CreateOnboardingSession(ctx context.Context, storeID uuid.UUID, returnURL, refreshURL string, runtimes []model.EmbeddedRuntime) (model.OnboardingSession, error) {
+func (s *Service) CreateOnboardingSession(ctx context.Context, storeID ids.StoreID, returnURL, refreshURL string, runtimes []model.EmbeddedRuntime) (model.OnboardingSession, error) {
 	l := uitext.LocaleFrom(ctx)
 	if s.d.Provider == nil {
 		return nil, apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentOnboardingNotConfigured(l))
@@ -271,7 +271,7 @@ func (s *Service) CreateOnboardingSession(ctx context.Context, storeID uuid.UUID
 	return s.openSession(ctx, row, returnURL, refreshURL, runtimes)
 }
 
-func (s *Service) CreatePayoutViewSession(ctx context.Context, storeID uuid.UUID, runtimes []model.EmbeddedRuntime) (model.StripeEmbeddedSession, error) {
+func (s *Service) CreatePayoutViewSession(ctx context.Context, storeID ids.StoreID, runtimes []model.EmbeddedRuntime) (model.StripeEmbeddedSession, error) {
 	l := uitext.LocaleFrom(ctx)
 	var none model.StripeEmbeddedSession
 	if s.d.Provider == nil {

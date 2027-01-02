@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -119,7 +120,7 @@ type CancelPendingSchedulesOfStoreByKindParams struct {
 	Reason  *string
 	Now     *time.Time
 	PostIds []uuid.UUID
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 	Kind    string
 }
 
@@ -213,7 +214,7 @@ RETURNING id, post_id, store_id, publish_at, scheduled_by_kind, scheduled_by_ref
 type InsertScheduleParams struct {
 	ID              uuid.UUID
 	PostID          uuid.UUID
-	StoreID         uuid.UUID
+	StoreID         ids.StoreID
 	PublishAt       time.Time
 	ScheduledByKind string
 	ScheduledByRef  string
@@ -252,11 +253,11 @@ SELECT id, store_id FROM social.posts WHERE id = ANY($1::uuid[]) ORDER BY id FOR
 
 type LockPostsByIDRow struct {
 	ID      uuid.UUID
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 }
 
-func (q *Queries) LockPostsByID(ctx context.Context, ids []uuid.UUID) ([]LockPostsByIDRow, error) {
-	rows, err := q.db.Query(ctx, lockPostsByID, ids)
+func (q *Queries) LockPostsByID(ctx context.Context, argIds []uuid.UUID) ([]LockPostsByIDRow, error) {
+	rows, err := q.db.Query(ctx, lockPostsByID, argIds)
 	if err != nil {
 		return nil, err
 	}
@@ -335,7 +336,7 @@ ORDER BY post_id
 `
 
 type PendingPostIDsOfStoreByKindParams struct {
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 	Kind    string
 }
 

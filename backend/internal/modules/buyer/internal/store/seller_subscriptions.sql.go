@@ -21,7 +21,7 @@ ON CONFLICT (buyer_id, store_id) DO NOTHING
 
 type AddFollowParams struct {
 	BuyerID   ids.BuyerID
-	StoreID   uuid.UUID
+	StoreID   ids.StoreID
 	CreatedAt time.Time
 }
 
@@ -44,15 +44,15 @@ type BatchFollowParams struct {
 	Column2 []uuid.UUID
 }
 
-func (q *Queries) BatchFollow(ctx context.Context, arg BatchFollowParams) ([]uuid.UUID, error) {
+func (q *Queries) BatchFollow(ctx context.Context, arg BatchFollowParams) ([]ids.StoreID, error) {
 	rows, err := q.db.Query(ctx, batchFollow, arg.BuyerID, arg.Column2)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.StoreID{}
 	for rows.Next() {
-		var store_id uuid.UUID
+		var store_id ids.StoreID
 		if err := rows.Scan(&store_id); err != nil {
 			return nil, err
 		}
@@ -72,7 +72,7 @@ WHERE buyer_id = $1 AND store_id = $2)
 
 type CheckFollowParams struct {
 	BuyerID ids.BuyerID
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 }
 
 func (q *Queries) CheckFollow(ctx context.Context, arg CheckFollowParams) (bool, error) {
@@ -89,15 +89,15 @@ WHERE buyer_id = $1
 RETURNING store_id
 `
 
-func (q *Queries) ClearFollow(ctx context.Context, buyerID ids.BuyerID) ([]uuid.UUID, error) {
+func (q *Queries) ClearFollow(ctx context.Context, buyerID ids.BuyerID) ([]ids.StoreID, error) {
 	rows, err := q.db.Query(ctx, clearFollow, buyerID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.StoreID{}
 	for rows.Next() {
-		var store_id uuid.UUID
+		var store_id ids.StoreID
 		if err := rows.Scan(&store_id); err != nil {
 			return nil, err
 		}
@@ -127,15 +127,15 @@ WHERE buyer_id = $1
 ORDER BY store_id
 `
 
-func (q *Queries) FollowIDs(ctx context.Context, buyerID ids.BuyerID) ([]uuid.UUID, error) {
+func (q *Queries) FollowIDs(ctx context.Context, buyerID ids.BuyerID) ([]ids.StoreID, error) {
 	rows, err := q.db.Query(ctx, followIDs, buyerID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.StoreID{}
 	for rows.Next() {
-		var store_id uuid.UUID
+		var store_id ids.StoreID
 		if err := rows.Scan(&store_id); err != nil {
 			return nil, err
 		}
@@ -199,7 +199,7 @@ LIMIT $4
 `
 
 type ListLiveFollowerAccountsParams struct {
-	StoreID      uuid.UUID
+	StoreID      ids.StoreID
 	AfterBuyerID ids.BuyerID
 	FollowedBy   time.Time
 	PageSize     int32
@@ -243,7 +243,7 @@ WHERE buyer_id = $1 AND store_id = $2
 
 type RemoveFollowParams struct {
 	BuyerID ids.BuyerID
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 }
 
 func (q *Queries) RemoveFollow(ctx context.Context, arg RemoveFollowParams) (int64, error) {
@@ -262,7 +262,7 @@ GROUP BY s.store_id
 `
 
 type SubscriberCountsRow struct {
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 	Count   int64
 }
 
@@ -301,7 +301,7 @@ ORDER BY w.idx
 type SubscriberStatsParams struct {
 	WindowStarts []time.Time
 	WindowEnds   []time.Time
-	StoreID      uuid.UUID
+	StoreID      ids.StoreID
 }
 
 type SubscriberStatsRow struct {
@@ -340,7 +340,7 @@ LIMIT $5
 `
 
 type SubscribersParams struct {
-	StoreID   uuid.UUID
+	StoreID   ids.StoreID
 	HasAfter  bool
 	AfterTime time.Time
 	AfterID   uuid.UUID

@@ -241,7 +241,7 @@ func (f *fixture) open(t *testing.T) (ids.AccountID, Store) {
 	return accountID, s
 }
 
-func (f *fixture) setContact(t *testing.T, storeID uuid.UUID) {
+func (f *fixture) setContact(t *testing.T, storeID ids.StoreID) {
 	t.Helper()
 	sellerfixture.SetContact(t, f.db, storeID)
 }
@@ -258,7 +258,7 @@ func TestReaderReadsTheSameStoreAsTheModuleWithOnlyTheDatabase(t *testing.T) {
 	if got.StoreID != want.StoreID || got.AccountID != want.AccountID || got.Status != want.Status || got.Suspended() != want.Suspended() {
 		t.Fatalf("Reader.Store = %+v，want %+v", got, want)
 	}
-	if _, err := r.Store(context.Background(), uuid.NewV7()); err == nil {
+	if _, err := r.Store(context.Background(), ids.New[ids.StoreID](uuid.NewV7)); err == nil {
 		t.Fatal("不存在的店家應回錯誤")
 	}
 }

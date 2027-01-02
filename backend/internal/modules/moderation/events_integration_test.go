@@ -53,7 +53,7 @@ func TestSubmitPublishesReportReceivedForEachSubmissionButNotForResends(t *testi
 		t.Fatalf("events=%d", len(got))
 	}
 	e := got[0]
-	if e.ReportID != first.Report.ID || e.CaseID != first.Case.ID || e.Target != commentTarget(w.comment) || e.ReporterBuyerID != reporter || e.ReporterStoreID != uuid.Nil() ||
+	if e.ReportID != first.Report.ID || e.CaseID != first.Case.ID || e.Target != commentTarget(w.comment) || e.ReporterBuyerID != reporter || !e.ReporterStoreID.IsZero() ||
 		e.Category != policy.Harassment || e.EventID == uuid.Nil() || e.OccurredAt.IsZero() {
 		t.Fatalf("event=%+v report=%+v", e, first.Report)
 	}
@@ -183,7 +183,7 @@ func TestCaseReportersPagesEveryReporterOnce(t *testing.T) {
 		page := mustV[ReporterPage](t)(f.module.CaseReporters(ctx, c.ID, ReporterSideBuyer, after, 2))
 		pages++
 		for _, r := range page.Items {
-			if r.StoreID != uuid.Nil() || want[r.BuyerID] != r.ReportID || r.BuyerID.Compare(ids.From[ids.BuyerID](after)) <= 0 {
+			if !r.StoreID.IsZero() || want[r.BuyerID] != r.ReportID || r.BuyerID.Compare(ids.From[ids.BuyerID](after)) <= 0 {
 				t.Fatalf("reporter=%+v after=%s", r, after)
 			}
 			got = append(got, r.BuyerID)

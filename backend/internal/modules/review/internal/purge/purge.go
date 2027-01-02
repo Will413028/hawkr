@@ -30,7 +30,7 @@ const sweepBatch = 100
 const SweepInterval = 15 * time.Minute
 
 type Stores interface {
-	Store(ctx context.Context, storeID uuid.UUID) (seller.Store, error)
+	Store(ctx context.Context, storeID ids.StoreID) (seller.Store, error)
 }
 
 type Deps struct {
@@ -97,7 +97,7 @@ type authoredReview struct {
 var purgeHolds = retention.Policy[authoredReview]{
 	Job:    "review.purge_author",
 	Buyers: func(r authoredReview) []ids.BuyerID { return retention.Self(r.buyerID) },
-	Stores: func(r authoredReview) []uuid.UUID { return retention.Self(r.row.StoreID) },
+	Stores: func(r authoredReview) []ids.StoreID { return retention.Self(r.row.StoreID) },
 }
 
 func (s *Service) Purge(ctx context.Context, buyerID ids.BuyerID) error {
@@ -125,22 +125,22 @@ func (s *Service) purgeReviews(ctx context.Context, batch []authoredReview) erro
 		return nil
 	}
 	q := s.q(ctx)
-	ids := make([]uuid.UUID, len(batch))
-	stores, products := make([]uuid.UUID, 0, len(batch)), make([]uuid.UUID, 0, len(batch))
+	idList := make([]uuid.UUID, len(batch))
+	stores, products := make([]ids.StoreID, 0, len(batch)), make([]uuid.UUID, 0, len(batch))
 	for i, r := range batch {
-		ids[i] = r.row.ID
+		idList[i] = r.row.ID
 		stores, products = append(stores, r.row.StoreID), append(products, r.row.ProductID)
 	}
-	imageRows, err := q.ListReviewImages(ctx, ids)
+	imageRows, err := q.ListReviewImages(ctx, idList)
 	if err != nil {
 		return fmt.Errorf("review：列出附圖：%w", err)
 	}
 	images := rows.Images(imageRows)
-	if _, err := q.DeleteReviewsByID(ctx, ids); err != nil {
+	if _, err := q.DeleteReviewsByID(ctx, idList); err != nil {
 		return fmt.Errorf("review：刪除評價：%w", err)
 	}
 	var assets []uuid.UUID
-	for _, id := range ids {
+	for _, id := range idList {
 		for _, im := range images[id] {
 			assets = append(assets, im.AssetID)
 		}
@@ -160,8 +160,8 @@ func distinctProductIDs(productIDs []uuid.UUID) []uuid.UUID {
 	return slices.Compact(out)
 }
 
-func (s *Service) bust(ctx context.Context, storeIDs []uuid.UUID, productIDs []uuid.UUID) error {
-	slices.SortFunc(storeIDs, uuid.UUID.Compare)
+func (s *Service) bust(ctx context.Context, storeIDs []ids.StoreID, productIDs []uuid.UUID) error {
+	slices.SortFunc(storeIDs, ids.StoreID.Compare)
 	slices.SortFunc(productIDs, uuid.UUID.Compare)
 	var tags []string
 	for _, id := range slices.Compact(productIDs) {

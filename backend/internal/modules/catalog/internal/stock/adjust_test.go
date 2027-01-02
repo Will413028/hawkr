@@ -16,11 +16,11 @@ func TestAdjustRejectsInvalidInputBeforeTouchingTheDatabase(t *testing.T) {
 	s := New(Deps{})
 	sku := ids.New[ids.SkuID](uuid.NewV7)
 	cases := map[string]struct {
-		store uuid.UUID
+		store ids.StoreID
 		sku   ids.SkuID
 		delta int32
 	}{
-		"no store":   {uuid.Nil(), sku, 1},
+		"no store":   {ids.StoreID{}, sku, 1},
 		"zero delta": {idfixture.Store(501), sku, 0},
 		"nil sku":    {idfixture.Store(501), ids.SkuID{}, 1},
 	}

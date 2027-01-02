@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/registry"
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
@@ -26,20 +25,22 @@ func Blocked(ctx context.Context, r registry.Resolver, self registry.Principal, 
 func blockedBetween(ctx context.Context, r registry.Resolver, self, other registry.Principal) (bool, error) {
 	selfBuyer, selfIsBuyer := self.Buyer()
 	otherBuyer, otherIsBuyer := other.Buyer()
+	selfStore, selfIsStore := self.Store()
+	otherStore, otherIsStore := other.Store()
 	switch {
 	case selfIsBuyer && otherIsBuyer:
 		return r.BuyersBlockedBetween(ctx, selfBuyer, otherBuyer)
-	case selfIsBuyer && other.Side() == model.AudienceStore:
-		return eitherBlocks(ctx, r, selfBuyer, other.ID())
-	case self.Side() == model.AudienceStore && otherIsBuyer:
-		return eitherBlocks(ctx, r, otherBuyer, self.ID())
-	case self.Side() == model.AudienceStore && other.Side() == model.AudienceStore:
+	case selfIsBuyer && otherIsStore:
+		return eitherBlocks(ctx, r, selfBuyer, otherStore)
+	case selfIsStore && otherIsBuyer:
+		return eitherBlocks(ctx, r, otherBuyer, selfStore)
+	case selfIsStore && otherIsStore:
 		return false, nil
 	}
 	return false, fmt.Errorf("封鎖檢查的身分面 %q、%q 不合法", self.Side(), other.Side())
 }
 
-func eitherBlocks(ctx context.Context, r registry.Resolver, buyerID ids.BuyerID, storeID uuid.UUID) (bool, error) {
+func eitherBlocks(ctx context.Context, r registry.Resolver, buyerID ids.BuyerID, storeID ids.StoreID) (bool, error) {
 	byBuyer, err := r.BuyerBlocksStore(ctx, buyerID, storeID)
 	if err != nil || byBuyer {
 		return byBuyer, err

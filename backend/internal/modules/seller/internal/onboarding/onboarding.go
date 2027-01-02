@@ -188,7 +188,7 @@ func (s *Service) insert(ctx context.Context, q *store.Queries, accountID ids.Ac
 		}
 		c := model.ColumnsOf(p.Address)
 		row, err := q.CreateStore(ctx, store.CreateStoreParams{
-			StoreID: s.d.NewID(), StoreCode: code, AccountID: accountID, StoreName: p.StoreName, Currency: currency, Description: p.Description,
+			StoreID: ids.New[ids.StoreID](s.d.NewID), StoreCode: code, AccountID: accountID, StoreName: p.StoreName, Currency: currency, Description: p.Description,
 			ContactPhone: p.ContactPhone,
 			RegionCode:   c.RegionCode, PostalCode: c.PostalCode, AdministrativeArea: c.AdministrativeArea, Locality: c.Locality,
 			AddressLine1: c.AddressLine1, AddressLine2: c.AddressLine2,

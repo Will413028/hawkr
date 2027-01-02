@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -57,7 +58,7 @@ type AdminListBlockedSettlementsRow struct {
 	ID                  uuid.UUID
 	PaymentID           uuid.UUID
 	OrderNo             string
-	StoreID             uuid.UUID
+	StoreID             ids.StoreID
 	SettleBlockedReason *string
 	SettleBlockedAt     *time.Time
 	StreakStart         time.Time
@@ -123,7 +124,7 @@ type AdminListMovementsRow struct {
 	PaymentID         uuid.UUID
 	PaymentOrderID    uuid.UUID
 	OrderNo           string
-	StoreID           uuid.UUID
+	StoreID           ids.StoreID
 	Kind              string
 	TargetMovementID  *uuid.UUID
 	Amount            int64
@@ -393,7 +394,7 @@ type AdminPaymentOrdersRow struct {
 	ID        uuid.UUID
 	PaymentID uuid.UUID
 	OrderNo   string
-	StoreID   uuid.UUID
+	StoreID   ids.StoreID
 	Amount    int64
 	Currency  string
 }

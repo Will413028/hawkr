@@ -6,9 +6,9 @@ import (
 	"context"
 	"slices"
 	"testing"
-	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func TestTheTerminationsCancelChoiceTravelsWithItsClosingReason(t *testing.T) {
@@ -30,7 +30,7 @@ func TestTheTerminationsCancelChoiceTravelsWithItsClosingReason(t *testing.T) {
 			if got != tc.want {
 				t.Fatalf("關閉原因要求取消 = %v，預期 %v", got, tc.want)
 			}
-			listed, err := f.module.ListClosingStores(ctx, uuid.Nil(), 100)
+			listed, err := f.module.ListClosingStores(ctx, ids.StoreID{}, 100)
 			must(t, err)
 			if !slices.ContainsFunc(listed, func(a StoreAccount) bool { return a.StoreID == s.StoreID }) {
 				t.Fatalf("關閉中的店家沒列出：%+v", listed)

@@ -29,7 +29,7 @@ import (
 type refundingModule struct {
 	fakeModule
 	sellerRefundIn *modordering.RefundSellerOrderInput
-	rejected       []uuid.UUID
+	rejected       []ids.StoreID
 }
 
 func (m *refundingModule) RefundSellerOrder(_ context.Context, in modordering.RefundSellerOrderInput) (modordering.SellerRefund, error) {
@@ -37,7 +37,7 @@ func (m *refundingModule) RefundSellerOrder(_ context.Context, in modordering.Re
 	return modordering.SellerRefund{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "over").On("refund_amount").WithReason(apperr.ReasonRefundAmountExceeded)
 }
 
-func (m *refundingModule) RejectReturnRequest(_ context.Context, storeID uuid.UUID, _ uuid.UUID, _ string) error {
+func (m *refundingModule) RejectReturnRequest(_ context.Context, storeID ids.StoreID, _ uuid.UUID, _ string) error {
 	m.rejected = append(m.rejected, storeID)
 	return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "no").WithReason(apperr.ReasonReturnRejectionNotAllowed)
 }
@@ -244,7 +244,7 @@ func TestEvidenceFilesOtherThanImagesAreDownloadedInsteadOfOpened(t *testing.T) 
 
 type fakeEvidence struct{}
 
-func (fakeEvidence) EvidenceAsset(context.Context, uuid.UUID) (uuid.UUID, ids.BuyerID, uuid.UUID, error) {
+func (fakeEvidence) EvidenceAsset(context.Context, uuid.UUID) (uuid.UUID, ids.BuyerID, ids.StoreID, error) {
 	return uuid.NewV7(), idfixture.Buyer(50), idfixture.Store(700), nil
 }
 
@@ -262,7 +262,7 @@ func TestEvidenceFileIsOnlyServedToTheOrderBuyerAndStore(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
 		account ids.AccountID
-		store   uuid.UUID
+		store   ids.StoreID
 		want    int
 	}{
 		"order buyer":            {account: idfixture.Account(5), store: idfixture.Store(1), want: http.StatusOK},

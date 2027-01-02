@@ -46,7 +46,7 @@ func (f *fakeBuyers) RequireNotClosed(context.Context, ids.BuyerID) error { retu
 
 func (f *fakeBuyers) RequireUnrestricted(context.Context, ids.BuyerID) error { return nil }
 
-func (f *fakeBuyers) IsBlockingStore(context.Context, ids.BuyerID, uuid.UUID) (bool, error) {
+func (f *fakeBuyers) IsBlockingStore(context.Context, ids.BuyerID, ids.StoreID) (bool, error) {
 	return f.blocking, f.blockingErr
 }
 
@@ -59,23 +59,23 @@ type fakeStores struct {
 	blocksCalls int
 }
 
-func (f *fakeStores) Store(context.Context, uuid.UUID) (seller.Store, error) {
+func (f *fakeStores) Store(context.Context, ids.StoreID) (seller.Store, error) {
 	f.storeCalled++
 	return f.store, f.err
 }
 
-func (f *fakeStores) RequireNotRetired(context.Context, uuid.UUID) error { return nil }
+func (f *fakeStores) RequireNotRetired(context.Context, ids.StoreID) error { return nil }
 
-func (f *fakeStores) StoreBlocksBuyer(context.Context, uuid.UUID, ids.BuyerID) (bool, error) {
+func (f *fakeStores) StoreBlocksBuyer(context.Context, ids.StoreID, ids.BuyerID) (bool, error) {
 	f.blocksCalls++
 	return f.blocks, f.blocksErr
 }
 
-func (f *fakeStores) StoresBlockingBuyer(context.Context, ids.BuyerID, []uuid.UUID) (map[uuid.UUID]bool, error) {
-	return map[uuid.UUID]bool{}, nil
+func (f *fakeStores) StoresBlockingBuyer(context.Context, ids.BuyerID, []ids.StoreID) (map[ids.StoreID]bool, error) {
+	return map[ids.StoreID]bool{}, nil
 }
 
-func (f *fakeStores) BuyersBlockedByStore(context.Context, uuid.UUID, []ids.BuyerID) (map[ids.BuyerID]bool, error) {
+func (f *fakeStores) BuyersBlockedByStore(context.Context, ids.StoreID, []ids.BuyerID) (map[ids.BuyerID]bool, error) {
 	return map[ids.BuyerID]bool{}, nil
 }
 
@@ -88,12 +88,12 @@ type fakeOrders struct {
 	paidCalls int
 }
 
-func (o *fakeOrders) PaidOrderBetween(context.Context, ids.BuyerID, uuid.UUID) (bool, error) {
+func (o *fakeOrders) PaidOrderBetween(context.Context, ids.BuyerID, ids.StoreID) (bool, error) {
 	o.paidCalls++
 	return o.paid, o.paidErr
 }
 
-func (o *fakeOrders) OpenOrderBetween(context.Context, ids.BuyerID, uuid.UUID) (bool, error) {
+func (o *fakeOrders) OpenOrderBetween(context.Context, ids.BuyerID, ids.StoreID) (bool, error) {
 	o.calls++
 	return o.open, o.err
 }
@@ -126,7 +126,7 @@ func newFixture() *fixture {
 	f.s.inactive = func(_ context.Context, kind model.PartyKind, id uuid.UUID) (bool, error) {
 		return f.gone[string(kind)+":"+id.String()], f.goneErr
 	}
-	f.s.conversationExists = func(context.Context, ids.BuyerID, uuid.UUID) (bool, error) {
+	f.s.conversationExists = func(context.Context, ids.BuyerID, ids.StoreID) (bool, error) {
 		return f.hasConversation, f.conversationErr
 	}
 	return f
@@ -143,7 +143,7 @@ func (f *fixture) sender(kind model.PartyKind) model.Party {
 func (f *fixture) input(kind model.PartyKind) model.SendInput {
 	in := model.SendInput{Sender: f.sender(kind), Type: model.TypeText, Text: "你好", RequestID: uuid.NewV4()}
 	if kind == model.PartyBuyer {
-		in.CounterpartID = storeID
+		in.CounterpartID = storeID.UUID()
 	} else {
 		in.CounterpartID = buyerID.UUID()
 	}

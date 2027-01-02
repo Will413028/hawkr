@@ -33,12 +33,12 @@ type fakeModule struct {
 	qty      []int32
 	picked   struct {
 		buyer  ids.BuyerID
-		store  uuid.UUID
+		store  ids.StoreID
 		handle string
 	}
 }
 
-func (m *fakeModule) SetShippingSelection(_ context.Context, buyerID ids.BuyerID, storeID uuid.UUID, handle string, selected []ids.SkuID) (cart.Cart, error) {
+func (m *fakeModule) SetShippingSelection(_ context.Context, buyerID ids.BuyerID, storeID ids.StoreID, handle string, selected []ids.SkuID) (cart.Cart, error) {
 	m.picked.buyer, m.picked.store, m.picked.handle, m.selected = buyerID, storeID, handle, selected
 	return m.cart, m.err
 }
@@ -75,10 +75,10 @@ func (b fakeBuyers) CurrentBuyerID(_ context.Context, accountID ids.AccountID) (
 
 type fakeCards struct {
 	cards []seller.StoreCard
-	asked [][]uuid.UUID
+	asked [][]ids.StoreID
 }
 
-func (c *fakeCards) StoreCards(_ context.Context, ids []uuid.UUID) ([]seller.StoreCard, error) {
+func (c *fakeCards) StoreCards(_ context.Context, ids []ids.StoreID) ([]seller.StoreCard, error) {
 	c.asked = append(c.asked, ids)
 	var out []seller.StoreCard
 	for _, card := range c.cards {
@@ -184,7 +184,7 @@ func TestGetCartUsesTheCallersBuyerAndPassesTheSelection(t *testing.T) {
 	if len(m.buyers) != 1 || m.buyers[0] != idfixture.Buyer(50) || len(m.selected) != 1 || m.selected[0] != skuA {
 		t.Fatalf("buyers=%v selected=%v", m.buyers, m.selected)
 	}
-	if len(cards.asked) != 1 || !slices.Equal(cards.asked[0], []uuid.UUID{idfixture.Store(7), idfixture.Store(8), idfixture.Store(9)}) {
+	if len(cards.asked) != 1 || !slices.Equal(cards.asked[0], []ids.StoreID{idfixture.Store(7), idfixture.Store(8), idfixture.Store(9)}) {
 		t.Fatalf("每一組的店家都查卡片：%v", cards.asked)
 	}
 }

@@ -119,7 +119,7 @@ func setupChargeWith(t *testing.T, wrap func(*paymenttest.ChargeFake) ChargePort
 	if wrap != nil {
 		charge = wrap(f.fake)
 	}
-	f.accountFake, f.owners = paymenttest.NewFake(), &owners{emails: map[uuid.UUID]string{}}
+	f.accountFake, f.owners = paymenttest.NewFake(), &owners{emails: map[ids.StoreID]string{}}
 	f.module = NewForTest(Ports{
 		Preservation: preservation.New(preservation.Deps{DB: f.db, Now: clock}),
 		DB:           f.db, Events: bus, Jobs: f.jobs, Inbox: f.inbox, Audit: adminaudit.New(f.db, clock), Provider: f.accountFake, Identity: f.owners,
@@ -128,7 +128,7 @@ func setupChargeWith(t *testing.T, wrap func(*paymenttest.ChargeFake) ChargePort
 	return f
 }
 
-func (f *chargeFixture) order(no string, buyerID ids.BuyerID, storeID uuid.UUID, amount int64) {
+func (f *chargeFixture) order(no string, buyerID ids.BuyerID, storeID ids.StoreID, amount int64) {
 	f.orders.put(PaymentOrder{OrderNo: no, BuyerID: buyerID, StoreID: storeID, Amount: amount, Payable: true, Description: "商品"})
 }
 

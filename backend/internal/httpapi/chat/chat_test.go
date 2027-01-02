@@ -152,7 +152,7 @@ func (f *fakeBuyers) BatchDisplay(_ context.Context, buyerIDs []ids.BuyerID) ([]
 type fakeStores struct {
 	own   *seller.Store
 	cards []seller.StoreCard
-	asked [][]uuid.UUID
+	asked [][]ids.StoreID
 }
 
 func (f *fakeStores) CurrentStore(context.Context, ids.AccountID) (seller.Store, error) {
@@ -166,7 +166,7 @@ func (*fakeStores) ActingStore(context.Context, ids.AccountID, seller.Capability
 	return seller.Store{}, errors.New("this package resolves the current store, not an acting one")
 }
 
-func (f *fakeStores) StoreCards(_ context.Context, ids []uuid.UUID) ([]seller.StoreCard, error) {
+func (f *fakeStores) StoreCards(_ context.Context, ids []ids.StoreID) ([]seller.StoreCard, error) {
 	f.asked = append(f.asked, slices.Clone(ids))
 	return f.cards, nil
 }
@@ -274,7 +274,7 @@ func assertBuyerParty(t *testing.T, p im.Party) {
 
 func assertStoreParty(t *testing.T, p im.Party) {
 	t.Helper()
-	if p.Kind != im.PartyStore || p.Store == nil || p.Store.StoreID != callerStoreID || p.ID() != callerStoreID {
+	if p.Kind != im.PartyStore || p.Store == nil || p.Store.StoreID != callerStoreID || p.ID() != callerStoreID.UUID() {
 		t.Errorf("要以店 %s 的身分傳給模組：%+v", callerStoreID, p)
 	}
 }
@@ -344,7 +344,7 @@ func TestEveryMethodSucceedsAndPassesTheDerivedPartyToTheModule(t *testing.T) {
 			t.Fatal(err)
 		}
 		assertBuyerParty(t, e.writes.send.Sender)
-		if e.writes.send.CounterpartID != idfixture.Store(99) || e.writes.send.ConversationID != (uuid.UUID{}) {
+		if e.writes.send.CounterpartID != idfixture.Store(99).UUID() || e.writes.send.ConversationID != (uuid.UUID{}) {
 			t.Errorf("以對方 store_id 送出：%+v", e.writes.send)
 		}
 	})
@@ -748,7 +748,7 @@ func TestNewAppRejectsMissingReadsAndWrites(t *testing.T) {
 	}
 }
 
-func sampleConversation(id byte, storeID uuid.UUID, buyerID ids.BuyerID) im.Conversation {
+func sampleConversation(id byte, storeID ids.StoreID, buyerID ids.BuyerID) im.Conversation {
 	txt := "最後一句"
 	return im.Conversation{
 		ID: uuid.UUID{id}, BuyerID: buyerID, StoreID: storeID, LastSeq: 9, Unread: 4, LastMessageAt: at, PeerReadSeq: 6,
@@ -765,7 +765,7 @@ func TestListConversationsBuyerViewAssemblesStoreCardAndPreview(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(e.stores.asked) != 1 || !slices.Equal(e.stores.asked[0], []uuid.UUID{idfixture.Store(99), idfixture.Store(98)}) {
+	if len(e.stores.asked) != 1 || !slices.Equal(e.stores.asked[0], []ids.StoreID{idfixture.Store(99), idfixture.Store(98)}) {
 		t.Errorf("店家卡片以一次批次查詢、去重：%v", e.stores.asked)
 	}
 	got := resp.Msg.GetConversations()
@@ -879,7 +879,7 @@ func TestConversationPageTokenRoundTripsAndIsBoundToProcedureAndIdentity(t *test
 type otherBuyerStub struct{}
 
 func (otherBuyerStub) CurrentBuyerID(context.Context, ids.AccountID) (ids.BuyerID, error) {
-	return ids.From[ids.BuyerID](idfixture.Store(71)), nil
+	return idfixture.Buyer(71), nil
 }
 
 func (otherBuyerStub) BatchDisplay(context.Context, []ids.BuyerID) ([]buyer.Display, error) {

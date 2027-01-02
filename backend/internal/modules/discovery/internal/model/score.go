@@ -4,7 +4,8 @@ import (
 	"fmt"
 	"math"
 	"time"
-	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 const (
@@ -30,7 +31,7 @@ const (
 )
 
 type Input struct {
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 
 	PublishedAt time.Time
 
@@ -55,7 +56,7 @@ type Score struct {
 
 func (in Input) Validate() error {
 	switch {
-	case in.StoreID == uuid.Nil():
+	case in.StoreID.IsZero():
 		return fmt.Errorf("store_id 不可為空：%s", in.StoreID)
 	case in.DistinctBuyers < 0 || in.QualifyingOrders < 0 || in.SellerCancelledOrders < 0 || in.RatingCount < 0:
 		return fmt.Errorf("店家 %s 的統計不可為負數", in.StoreID)
@@ -70,7 +71,7 @@ func (in Input) Validate() error {
 }
 
 func Compute(inputs []Input, now time.Time) ([]Score, error) {
-	seen := make(map[uuid.UUID]bool, len(inputs))
+	seen := make(map[ids.StoreID]bool, len(inputs))
 	var maxLogBuyers, ratingSum, ratingN float64
 	for _, in := range inputs {
 		if err := in.Validate(); err != nil {
@@ -125,7 +126,7 @@ func newness(publishedAt, now time.Time) float64 {
 func clamp(v, lo, hi float64) float64 { return min(max(v, lo), hi) }
 
 type OrderStats struct {
-	StoreID               uuid.UUID
+	StoreID               ids.StoreID
 	DistinctBuyers        int64
 	QualifyingOrders      int64
 	SellerCancelledOrders int64

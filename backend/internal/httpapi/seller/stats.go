@@ -7,10 +7,10 @@ import (
 	"math"
 	"sync"
 	"time"
-	"uuid"
 
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 const statsBudget = 300 * time.Millisecond
@@ -47,7 +47,7 @@ func count32(n int64) *int32 {
 	return &v
 }
 
-func (s *StatsSource) Store(ctx context.Context, storeID uuid.UUID) *pb.StoreStats {
+func (s *StatsSource) Store(ctx context.Context, storeID ids.StoreID) *pb.StoreStats {
 	out := &pb.StoreStats{}
 	var wg sync.WaitGroup
 	wg.Add(2)
@@ -67,8 +67,8 @@ func (s *StatsSource) Store(ctx context.Context, storeID uuid.UUID) *pb.StoreSta
 	return out
 }
 
-func (s *StatsSource) followerCount(ctx context.Context, storeID uuid.UUID) *int32 {
-	counts, err := s.followers.SubscriberCounts(ctx, []uuid.UUID{storeID})
+func (s *StatsSource) followerCount(ctx context.Context, storeID ids.StoreID) *int32 {
+	counts, err := s.followers.SubscriberCounts(ctx, []ids.StoreID{storeID})
 	if err != nil {
 		s.log.WarnContext(ctx, "seller.follower_count_unavailable", "store_id", storeID, "error", err)
 		return nil
@@ -81,8 +81,8 @@ func (s *StatsSource) followerCount(ctx context.Context, storeID uuid.UUID) *int
 	return count32(n)
 }
 
-func (s *StatsSource) reviewStats(ctx context.Context, storeID uuid.UUID) (count *int32, average *float32) {
-	ratings, err := s.ratings.StoreRatingStats(ctx, []uuid.UUID{storeID})
+func (s *StatsSource) reviewStats(ctx context.Context, storeID ids.StoreID) (count *int32, average *float32) {
+	ratings, err := s.ratings.StoreRatingStats(ctx, []ids.StoreID{storeID})
 	if err != nil {
 		s.log.WarnContext(ctx, "seller.review_stats_unavailable", "store_id", storeID, "error", err)
 		return nil, nil
@@ -90,7 +90,7 @@ func (s *StatsSource) reviewStats(ctx context.Context, storeID uuid.UUID) (count
 	return ratingFields(ratings, storeID)
 }
 
-func ratingFields(ratings map[uuid.UUID]RatingStats, storeID uuid.UUID) (count *int32, average *float32) {
+func ratingFields(ratings map[ids.StoreID]RatingStats, storeID ids.StoreID) (count *int32, average *float32) {
 	r, reviewed := ratings[storeID]
 	if !reviewed {
 		return count32(0), nil
@@ -102,7 +102,7 @@ func ratingFields(ratings map[uuid.UUID]RatingStats, storeID uuid.UUID) (count *
 	return count, &a
 }
 
-func (s *StatsSource) RateCards(ctx context.Context, storeIDs []uuid.UUID, cards []*commonpb.StoreCard) {
+func (s *StatsSource) RateCards(ctx context.Context, storeIDs []ids.StoreID, cards []*commonpb.StoreCard) {
 	if len(storeIDs) == 0 {
 		return
 	}

@@ -27,7 +27,7 @@ type payload struct {
 	Kind     string        `json:"k"`
 	Account  ids.AccountID `json:"a,omitzero"`
 	Audience string        `json:"u,omitempty"`
-	Store    uuid.UUID     `json:"s,omitzero"`
+	Store    ids.StoreID   `json:"s,omitzero"`
 	Hint     string        `json:"h,omitempty"`
 	Item     string        `json:"i,omitempty"`
 	Change   int           `json:"c,omitempty"`
@@ -58,11 +58,11 @@ func decode(s string) (payload, error) {
 		}
 		switch model.Audience(p.Audience) {
 		case model.AudienceBuyer:
-			if p.Store != uuid.Nil() {
+			if !p.Store.IsZero() {
 				return payload{}, fmt.Errorf("%w：BUYER 不帶店", errPayload)
 			}
 		case model.AudienceStore:
-			if p.Store == uuid.Nil() {
+			if p.Store.IsZero() {
 				return payload{}, fmt.Errorf("%w：STORE 缺店", errPayload)
 			}
 		default:
@@ -77,7 +77,7 @@ func decode(s string) (payload, error) {
 			}
 		}
 	case kindWorkspace:
-		if p.Store == uuid.Nil() || !SellerChange(p.Change).valid() {
+		if p.Store.IsZero() || !SellerChange(p.Change).valid() {
 			return payload{}, fmt.Errorf("%w：賣家工作區通知缺欄位", errPayload)
 		}
 		if p.Item != "" {
@@ -98,7 +98,7 @@ func isHint(h model.StateHint) bool {
 	return false
 }
 
-func NotifyInbox(ctx context.Context, d *db.DB, key Key, storeID uuid.UUID, hint model.StateHint, itemID uuid.UUID) error {
+func NotifyInbox(ctx context.Context, d *db.DB, key Key, storeID ids.StoreID, hint model.StateHint, itemID uuid.UUID) error {
 	p := payload{V: payloadVersion, Kind: kindInbox, Account: key.AccountID, Audience: string(key.Audience), Store: storeID, Hint: string(hint)}
 	if itemID != uuid.Nil() {
 		p.Item = itemID.String()
@@ -109,8 +109,8 @@ func NotifyInbox(ctx context.Context, d *db.DB, key Key, storeID uuid.UUID, hint
 	return notify(ctx, d, p)
 }
 
-func NotifyWorkspace(ctx context.Context, d *db.DB, storeID uuid.UUID, change SellerChange) error {
-	if storeID == uuid.Nil() || !change.valid() {
+func NotifyWorkspace(ctx context.Context, d *db.DB, storeID ids.StoreID, change SellerChange) error {
+	if storeID.IsZero() || !change.valid() {
 		return fmt.Errorf("notification/stream：賣家工作區事件不合法（店 %s、變更 %d）", storeID, int(change))
 	}
 	return notify(ctx, d, payload{V: payloadVersion, Kind: kindWorkspace, Store: storeID, Change: int(change)})

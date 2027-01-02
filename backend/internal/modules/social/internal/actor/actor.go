@@ -3,7 +3,6 @@ package actor
 import (
 	"context"
 	"fmt"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/model"
@@ -21,7 +20,7 @@ type Buyers interface {
 }
 
 type StoreBlocks interface {
-	StoreBlocksBuyer(ctx context.Context, storeID uuid.UUID, buyerID ids.BuyerID) (bool, error)
+	StoreBlocksBuyer(ctx context.Context, storeID ids.StoreID, buyerID ids.BuyerID) (bool, error)
 }
 
 type Resolver struct {
@@ -29,7 +28,7 @@ type Resolver struct {
 	Blocks StoreBlocks
 }
 
-func ViewerFor(c model.Caller, ownerStoreID uuid.UUID) visibility.Viewer {
+func ViewerFor(c model.Caller, ownerStoreID ids.StoreID) visibility.Viewer {
 	if c.OwnsStore(ownerStoreID) {
 		return visibility.Anonymous
 	}
@@ -46,7 +45,7 @@ func (r Resolver) requireBuyer(ctx context.Context, buyerID ids.BuyerID) error {
 	return r.Buyers.RequireUnrestricted(ctx, buyerID)
 }
 
-func (r Resolver) buyerWrite(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID) error {
+func (r Resolver) buyerWrite(ctx context.Context, buyerID ids.BuyerID, storeID ids.StoreID) error {
 	if err := r.requireBuyer(ctx, buyerID); err != nil {
 		return err
 	}
@@ -60,12 +59,12 @@ func (r Resolver) buyerWrite(ctx context.Context, buyerID ids.BuyerID, storeID u
 	return nil
 }
 
-func (r Resolver) ForWrite(ctx context.Context, c model.Caller, ownerStoreID uuid.UUID, storeCap seller.Capability) (model.Actor, error) {
+func (r Resolver) ForWrite(ctx context.Context, c model.Caller, ownerStoreID ids.StoreID, storeCap seller.Capability) (model.Actor, error) {
 	if c.OwnsStore(ownerStoreID) {
 		if err := seller.Authorize(uitext.LocaleFrom(ctx), *c.Store, storeCap); err != nil {
 			return model.Actor{}, err
 		}
-		return model.Actor{Kind: model.ActorStore, ID: c.Store.StoreID}, nil
+		return model.StoreActor(c.Store.StoreID), nil
 	}
 	if err := r.buyerWrite(ctx, c.BuyerID, ownerStoreID); err != nil {
 		return model.Actor{}, err
@@ -73,7 +72,7 @@ func (r Resolver) ForWrite(ctx context.Context, c model.Caller, ownerStoreID uui
 	return model.BuyerActor(c.BuyerID), nil
 }
 
-func (r Resolver) ForAuthor(ctx context.Context, c model.Caller, author model.Actor, ownerStoreID uuid.UUID, storeCap seller.Capability) error {
+func (r Resolver) ForAuthor(ctx context.Context, c model.Caller, author model.Actor, ownerStoreID ids.StoreID, storeCap seller.Capability) error {
 	if buyerID, ok := author.Buyer(); ok {
 		return r.buyerWrite(ctx, buyerID, ownerStoreID)
 	}
@@ -83,7 +82,7 @@ func (r Resolver) ForAuthor(ctx context.Context, c model.Caller, author model.Ac
 	return seller.Authorize(uitext.LocaleFrom(ctx), *c.Store, storeCap)
 }
 
-func (r Resolver) ForBuyerWrite(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID) error {
+func (r Resolver) ForBuyerWrite(ctx context.Context, buyerID ids.BuyerID, storeID ids.StoreID) error {
 	return r.buyerWrite(ctx, buyerID, storeID)
 }
 
@@ -91,10 +90,10 @@ func (r Resolver) ForSelfService(ctx context.Context, buyerID ids.BuyerID) error
 	return r.requireBuyer(ctx, buyerID)
 }
 
-func ForViewer(c model.Caller, ownerStoreID uuid.UUID) (a model.Actor, ok bool) {
+func ForViewer(c model.Caller, ownerStoreID ids.StoreID) (a model.Actor, ok bool) {
 	switch {
 	case c.OwnsStore(ownerStoreID):
-		return model.Actor{Kind: model.ActorStore, ID: c.Store.StoreID}, true
+		return model.StoreActor(c.Store.StoreID), true
 	case !c.BuyerID.IsZero():
 		return model.BuyerActor(c.BuyerID), true
 	}

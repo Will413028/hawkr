@@ -168,22 +168,22 @@ func (f fakeProducts) Cards(context.Context, []uuid.UUID, bool) (map[uuid.UUID]P
 
 type fakeStores struct {
 	cards       []seller.StoreCard
-	public      map[uuid.UUID]seller.Store
+	public      map[ids.StoreID]seller.Store
 	currencyErr error
 }
 
-func (f fakeStores) StoreCurrency(context.Context, uuid.UUID) (string, error) {
+func (f fakeStores) StoreCurrency(context.Context, ids.StoreID) (string, error) {
 	if f.currencyErr != nil {
 		return "", f.currencyErr
 	}
 	return "USD", nil
 }
 
-func (f fakeStores) StoreCards(context.Context, []uuid.UUID) ([]seller.StoreCard, error) {
+func (f fakeStores) StoreCards(context.Context, []ids.StoreID) ([]seller.StoreCard, error) {
 	return f.cards, nil
 }
 
-func (f fakeStores) PublicStores(_ context.Context, ids []uuid.UUID) ([]seller.Store, error) {
+func (f fakeStores) PublicStores(_ context.Context, ids []ids.StoreID) ([]seller.Store, error) {
 	var out []seller.Store
 	for _, id := range ids {
 		if s, ok := f.public[id]; ok {
@@ -448,8 +448,8 @@ func TestRecordVisitDoesNotTouchTheProductPort(t *testing.T) {
 	}
 }
 
-func openStoreCard(id uuid.UUID, name, logo string) seller.StoreCard {
-	return seller.StoreCard{StoreID: id, StoreCode: idfixture.Number(id) + 2600000000, Name: &name, LogoKey: &logo, Status: seller.CardOpen}
+func openStoreCard(id ids.StoreID, name, logo string) seller.StoreCard {
+	return seller.StoreCard{StoreID: id, StoreCode: idfixture.Number(id.UUID()) + 2600000000, Name: &name, LogoKey: &logo, Status: seller.CardOpen}
 }
 
 func isInvalidArgument(err error) bool {

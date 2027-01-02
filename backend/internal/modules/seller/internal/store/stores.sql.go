@@ -18,7 +18,7 @@ SELECT store_id, account_id FROM seller.stores WHERE store_id = ANY ($1::uuid[])
 `
 
 type AccountIDsByStoreIDsRow struct {
-	StoreID   uuid.UUID
+	StoreID   ids.StoreID
 	AccountID ids.AccountID
 }
 
@@ -49,7 +49,7 @@ ON CONFLICT (store_id, kind, source_id) DO NOTHING
 `
 
 type AddClosingReasonParams struct {
-	StoreID               uuid.UUID
+	StoreID               ids.StoreID
 	Kind                  string
 	SourceID              uuid.UUID
 	Now                   time.Time
@@ -259,7 +259,7 @@ WHERE store_id = $2 AND status <> 'CLOSED'
 
 type CloseStoreParams struct {
 	Now     time.Time
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 }
 
 func (q *Queries) CloseStore(ctx context.Context, arg CloseStoreParams) error {
@@ -330,7 +330,7 @@ RETURNING store_id, store_code, account_id, status, version, store_name, currenc
 `
 
 type CreateStoreParams struct {
-	StoreID            uuid.UUID
+	StoreID            ids.StoreID
 	StoreCode          int64
 	AccountID          ids.AccountID
 	StoreName          string
@@ -522,7 +522,7 @@ const currentStoreExists = `-- name: CurrentStoreExists :one
 SELECT EXISTS (SELECT 1 FROM seller.stores WHERE store_id = $1 AND status <> 'CLOSED')
 `
 
-func (q *Queries) CurrentStoreExists(ctx context.Context, storeID uuid.UUID) (bool, error) {
+func (q *Queries) CurrentStoreExists(ctx context.Context, storeID ids.StoreID) (bool, error) {
 	row := q.db.QueryRow(ctx, currentStoreExists, storeID)
 	var exists bool
 	err := row.Scan(&exists)
@@ -535,7 +535,7 @@ WHERE store_id = $1 AND kind = $2 AND source_id = $3
 `
 
 type DeleteClosingReasonParams struct {
-	StoreID  uuid.UUID
+	StoreID  ids.StoreID
 	Kind     string
 	SourceID uuid.UUID
 }
@@ -553,7 +553,7 @@ WHERE store_id = $2 AND reopened_at IS NULL
 
 type EndStoreClosureParams struct {
 	Now     *time.Time
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 }
 
 func (q *Queries) EndStoreClosure(ctx context.Context, arg EndStoreClosureParams) (int64, error) {
@@ -703,7 +703,7 @@ type ListClosingStoreAccountsParams struct {
 }
 
 type ListClosingStoreAccountsRow struct {
-	StoreID   uuid.UUID
+	StoreID   ids.StoreID
 	AccountID ids.AccountID
 }
 
@@ -736,12 +736,12 @@ LIMIT $2
 `
 
 type ListLiveStoreAccountsParams struct {
-	AfterStoreID uuid.UUID
+	AfterStoreID ids.StoreID
 	PageSize     int32
 }
 
 type ListLiveStoreAccountsRow struct {
-	StoreID   uuid.UUID
+	StoreID   ids.StoreID
 	AccountID ids.AccountID
 }
 
@@ -834,7 +834,7 @@ WHERE store_id = $1
 FOR NO KEY UPDATE
 `
 
-func (q *Queries) LockStore(ctx context.Context, storeID uuid.UUID) (SellerStore, error) {
+func (q *Queries) LockStore(ctx context.Context, storeID ids.StoreID) (SellerStore, error) {
 	row := q.db.QueryRow(ctx, lockStore, storeID)
 	var i SellerStore
 	err := row.Scan(
@@ -882,7 +882,7 @@ WHERE store_id = $1
 FOR KEY SHARE
 `
 
-func (q *Queries) LockStoreKeyShare(ctx context.Context, storeID uuid.UUID) (SellerStore, error) {
+func (q *Queries) LockStoreKeyShare(ctx context.Context, storeID ids.StoreID) (SellerStore, error) {
 	row := q.db.QueryRow(ctx, lockStoreKeyShare, storeID)
 	var i SellerStore
 	err := row.Scan(
@@ -930,7 +930,7 @@ WHERE store_id = $1
 FOR SHARE
 `
 
-func (q *Queries) LockStoreShared(ctx context.Context, storeID uuid.UUID) (SellerStore, error) {
+func (q *Queries) LockStoreShared(ctx context.Context, storeID ids.StoreID) (SellerStore, error) {
 	row := q.db.QueryRow(ctx, lockStoreShared, storeID)
 	var i SellerStore
 	err := row.Scan(
@@ -980,7 +980,7 @@ WHERE store_id = $2 AND status = 'ACTIVE'
 
 type MarkClosingParams struct {
 	Now     time.Time
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 }
 
 func (q *Queries) MarkClosing(ctx context.Context, arg MarkClosingParams) error {
@@ -994,7 +994,7 @@ VALUES ($1, $2)
 `
 
 type OpenStoreClosureParams struct {
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 	Now     time.Time
 }
 
@@ -1014,7 +1014,7 @@ ORDER BY k.tax_id, s.store_id, k.created_at DESC
 
 type OpenStoresByTaxIDsRow struct {
 	TaxID       string
-	StoreID     uuid.UUID
+	StoreID     ids.StoreID
 	StoreName   *string
 	CompanyName *string
 	KycStatus   string
@@ -1077,7 +1077,7 @@ RETURNING store_id, store_code, account_id, status, version, store_name, currenc
 
 type ReopenStoreParams struct {
 	Now     time.Time
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 }
 
 func (q *Queries) ReopenStore(ctx context.Context, arg ReopenStoreParams) (SellerStore, error) {
@@ -1132,7 +1132,7 @@ RETURNING store_id, store_code, account_id, status, version, store_name, currenc
 
 type ResumeStoreParams struct {
 	Now     time.Time
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 }
 
 func (q *Queries) ResumeStore(ctx context.Context, arg ResumeStoreParams) (SellerStore, error) {
@@ -1229,7 +1229,7 @@ FROM seller.stores
 WHERE store_id = $1
 `
 
-func (q *Queries) StoreByID(ctx context.Context, storeID uuid.UUID) (SellerStore, error) {
+func (q *Queries) StoreByID(ctx context.Context, storeID ids.StoreID) (SellerStore, error) {
 	row := q.db.QueryRow(ctx, storeByID, storeID)
 	var i SellerStore
 	err := row.Scan(
@@ -1277,7 +1277,7 @@ WHERE store_id = $1
 ORDER BY closed_at
 `
 
-func (q *Queries) StoreClosures(ctx context.Context, storeID uuid.UUID) ([]SellerStoreClosure, error) {
+func (q *Queries) StoreClosures(ctx context.Context, storeID ids.StoreID) ([]SellerStoreClosure, error) {
 	rows, err := q.db.Query(ctx, storeClosures, storeID)
 	if err != nil {
 		return nil, err
@@ -1309,15 +1309,15 @@ WHERE account_id = $1
 ORDER BY store_id
 `
 
-func (q *Queries) StoreIDsByAccount(ctx context.Context, accountID ids.AccountID) ([]uuid.UUID, error) {
+func (q *Queries) StoreIDsByAccount(ctx context.Context, accountID ids.AccountID) ([]ids.StoreID, error) {
 	rows, err := q.db.Query(ctx, storeIDsByAccount, accountID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.StoreID{}
 	for rows.Next() {
-		var store_id uuid.UUID
+		var store_id ids.StoreID
 		if err := rows.Scan(&store_id); err != nil {
 			return nil, err
 		}
@@ -1479,7 +1479,7 @@ type UpdateCoverParams struct {
 	CoverKey        *string
 	CoverAssetID    *uuid.UUID
 	Now             time.Time
-	StoreID         uuid.UUID
+	StoreID         ids.StoreID
 	ExpectedVersion int64
 }
 
@@ -1545,7 +1545,7 @@ type UpdateLogoParams struct {
 	LogoKey         *string
 	LogoAssetID     *uuid.UUID
 	Now             time.Time
-	StoreID         uuid.UUID
+	StoreID         ids.StoreID
 	ExpectedVersion int64
 }
 
@@ -1640,7 +1640,7 @@ type UpdateProfileParams struct {
 	WebsiteUrl          *string
 	OnboardingCompleted bool
 	Now                 time.Time
-	StoreID             uuid.UUID
+	StoreID             ids.StoreID
 	ExpectedVersion     int64
 }
 

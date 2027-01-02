@@ -13,6 +13,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1/catalogv1connect"
@@ -143,7 +144,7 @@ func TestOwnerAndDelegatedRetriesReturnTheFirstResponseUntilItExpires(t *testing
 	wantCode(t, err, connect.CodeAborted)
 }
 
-func (m *monolith) delegateAgain(t *testing.T, key string, store uuid.UUID, caps ...delegation.Capability) delegatedSession {
+func (m *monolith) delegateAgain(t *testing.T, key string, store ids.StoreID, caps ...delegation.Capability) delegatedSession {
 	t.Helper()
 	ctx := t.Context()
 	a, err := m.identity.Authenticate(ctx, m.adminToken)
@@ -164,7 +165,7 @@ func (m *monolith) delegateAgain(t *testing.T, key string, store uuid.UUID, caps
 	}
 }
 
-func (m *monolith) products(t *testing.T, storeID uuid.UUID) int {
+func (m *monolith) products(t *testing.T, storeID ids.StoreID) int {
 	t.Helper()
 	var n int
 	if err := m.db.Pool().QueryRow(t.Context(), `SELECT count(*) FROM catalog.products WHERE store_id = $1`, storeID).Scan(&n); err != nil {
@@ -177,7 +178,7 @@ func TestTheSameRequestIDFromAnotherSessionDoesNotRerun(t *testing.T) {
 	m := startMonolith(t)
 	ctx := t.Context()
 	token, store := m.newCustomer(t, true)
-	storeID := uuid.MustParse(store)
+	storeID := ids.MustParse[ids.StoreID](store)
 	owner := m.ownerClient(token)
 	a := m.delegate(t, "idem-a", store, productCaps...)
 	category := m.leafCategory(t)
@@ -218,7 +219,7 @@ func TestAnInFlightRequestWithTheSameKeyIsAbortedWithARetryableReason(t *testing
 	m := startMonolith(t)
 	ctx := t.Context()
 	token, store := m.newCustomer(t, true)
-	storeID := uuid.MustParse(store)
+	storeID := ids.MustParse[ids.StoreID](store)
 	owner := m.ownerClient(token)
 	category := m.leafCategory(t)
 
@@ -315,7 +316,7 @@ func TestAMediaWaitIsNotStoredAndTheSameKeyRunsAgain(t *testing.T) {
 	if m.storeRequests(t, rid) != 1 {
 		t.Fatal("成功後應留一筆冪等紀錄")
 	}
-	storeID := uuid.MustParse(store)
+	storeID := ids.MustParse[ids.StoreID](store)
 	if n := m.products(t, storeID); n != 1 {
 		t.Fatalf("商品數 = %d，預期 1", n)
 	}

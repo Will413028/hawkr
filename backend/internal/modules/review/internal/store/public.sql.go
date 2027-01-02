@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -230,7 +231,7 @@ LIMIT $6
 `
 
 type ListStoreReviewsAnonymousParams struct {
-	StoreID        uuid.UUID
+	StoreID        ids.StoreID
 	Rating         int16
 	WithImages     bool
 	AfterCreatedAt *time.Time
@@ -300,7 +301,7 @@ LIMIT $7
 `
 
 type ListStoreReviewsForViewerParams struct {
-	StoreID        uuid.UUID
+	StoreID        ids.StoreID
 	ViewerBuyerID  uuid.UUID
 	Rating         int16
 	WithImages     bool
@@ -409,7 +410,7 @@ ORDER BY r.store_id
 `
 
 type StoreRatingStatsRow struct {
-	StoreID    uuid.UUID
+	StoreID    ids.StoreID
 	TotalCount int64
 	AvgRating  float64
 }
@@ -459,7 +460,7 @@ type StoreStatsRow struct {
 	Rating1Count int64
 }
 
-func (q *Queries) StoreStats(ctx context.Context, storeID uuid.UUID) (StoreStatsRow, error) {
+func (q *Queries) StoreStats(ctx context.Context, storeID ids.StoreID) (StoreStatsRow, error) {
 	row := q.db.QueryRow(ctx, storeStats, storeID)
 	var i StoreStatsRow
 	err := row.Scan(

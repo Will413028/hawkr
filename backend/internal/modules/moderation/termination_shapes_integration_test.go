@@ -11,6 +11,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/measure"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -47,13 +48,13 @@ func TestTerminationShapesAgreeAcrossStateOfAndTheStateQueries(t *testing.T) {
 		{"停權：晚 1µs 才開始", "SUSPENSION", "", now.Add(us), at(time.Hour), false, StateScheduled},
 		{"停權：剛好開始", "SUSPENSION", "", now, at(time.Hour), false, StateActive},
 	}
-	ids := make([]uuid.UUID, len(shapes))
+	measureIDs := make([]uuid.UUID, len(shapes))
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
 		c := f.db.Conn(ctx)
 		for i, sh := range shapes {
-			ids[i] = uuid.NewV7()
+			measureIDs[i] = uuid.NewV7()
 			account := idfixture.Account(int64(200000 + i))
-			var storeID uuid.UUID
+			var storeID ids.StoreID
 			if err := c.QueryRow(ctx, `INSERT INTO seller.stores (store_id, store_code, account_id, store_name, currency, created_at, updated_at) VALUES (uuidv7(), $1, $2, 'x', 'TWD', $3, $3) RETURNING store_id`,
 				3100000000+int64(i), account, now).Scan(&storeID); err != nil {
 				return err
@@ -73,14 +74,14 @@ func TestTerminationShapesAgreeAcrossStateOfAndTheStateQueries(t *testing.T) {
 			if _, err := c.Exec(ctx, `INSERT INTO moderation.measures (id, account_id, store_id, kind, basis, risk_ground, review_by, termination_ground, statement, ends_at, status,
 					current_revision, created_by_admin_id, created_at, updated_at, starts_at, revoked_reason, revoked_by_admin_id, revoked_at)
 				VALUES ($1, $2, $3, $4, $5, $6, $7, NULLIF($8, ''), 'x', $9, $10, 1, '00000000-0000-7000-8000-000000000001', $11, $11, $12, $13, $14, $15)`,
-				ids[i], account, storeID, sh.kind, basis, risk, review, sh.ground, sh.ends, status, sh.created, starts, reason, by, revokedAt); err != nil {
+				measureIDs[i], account, storeID, sh.kind, basis, risk, review, sh.ground, sh.ends, status, sh.created, starts, reason, by, revokedAt); err != nil {
 				return err
 			}
 			if _, err := c.Exec(ctx, `INSERT INTO moderation.measure_revisions (measure_id, revision, statement, ends_at, admin_id, created_at) VALUES ($1, 1, 'x', $2, '00000000-0000-7000-8000-000000000001', $3)`,
-				ids[i], sh.ends, sh.created); err != nil {
+				measureIDs[i], sh.ends, sh.created); err != nil {
 				return err
 			}
-			if err := f.writeRestriction(ctx, ids[i]); err != nil {
+			if err := f.writeRestriction(ctx, measureIDs[i]); err != nil {
 				return err
 			}
 		}
@@ -103,7 +104,7 @@ func TestTerminationShapesAgreeAcrossStateOfAndTheStateQueries(t *testing.T) {
 	}
 	for i, sh := range shapes {
 		var row store.ModerationMeasure
-		stored, err := q.MeasureByID(ctx, ids[i])
+		stored, err := q.MeasureByID(ctx, measureIDs[i])
 		must(t, err)
 		row = stored
 		got := sanction.StateOf(MeasureStatus(row.Status), MeasureKind(row.Kind), row.StartsAt, row.EndsAt, now)
@@ -111,11 +112,11 @@ func TestTerminationShapesAgreeAcrossStateOfAndTheStateQueries(t *testing.T) {
 			t.Errorf("%s：StateOf=%s want=%s", sh.name, got, sh.want)
 		}
 		wantActive, wantScheduled := sh.want == StateActive, sh.want == StateScheduled
-		if restricted[ids[i]] != wantActive {
-			t.Errorf("%s：EffectiveSanctions=%v want active=%v", sh.name, restricted[ids[i]], wantActive)
+		if restricted[measureIDs[i]] != wantActive {
+			t.Errorf("%s：EffectiveSanctions=%v want active=%v", sh.name, restricted[measureIDs[i]], wantActive)
 		}
-		if scheduled[ids[i]] != wantScheduled {
-			t.Errorf("%s：ScheduledMeasureIDs=%v want=%v", sh.name, scheduled[ids[i]], wantScheduled)
+		if scheduled[measureIDs[i]] != wantScheduled {
+			t.Errorf("%s：ScheduledMeasureIDs=%v want=%v", sh.name, scheduled[measureIDs[i]], wantScheduled)
 		}
 	}
 	state := StateEnded
@@ -124,7 +125,7 @@ func TestTerminationShapesAgreeAcrossStateOfAndTheStateQueries(t *testing.T) {
 	endedWant := map[uuid.UUID]bool{}
 	for i, sh := range shapes {
 		if sh.want == StateEnded {
-			endedWant[ids[i]] = true
+			endedWant[measureIDs[i]] = true
 		}
 	}
 	endedGot := map[uuid.UUID]bool{}

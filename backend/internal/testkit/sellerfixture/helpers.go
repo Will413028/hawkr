@@ -58,7 +58,7 @@ func ValidApply(accountID ids.AccountID) seller.ApplyInput {
 	}
 }
 
-func SetContact(t testing.TB, d *db.DB, storeID uuid.UUID) {
+func SetContact(t testing.TB, d *db.DB, storeID ids.StoreID) {
 	t.Helper()
 	if _, err := d.Conn(context.Background()).Exec(context.Background(),
 		"UPDATE seller.stores SET contact_name = '王小明', contact_mobile = '0912345678', support_email = 'owner@example.com' WHERE store_id = $1", storeID); err != nil {

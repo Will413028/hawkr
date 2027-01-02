@@ -147,7 +147,7 @@ func (h *Admin) CreateAuthorityOrder(ctx context.Context, req *connect.Request[a
 		}
 		target := moderation.AuthorityTargetInput{AccountID: account, ProductIDs: t.GetProductIds()}
 		if raw := t.GetStoreId(); raw != "" {
-			store, err := rpc.ParseID("targets["+strconv.Itoa(i)+"].store_id", raw)
+			store, err := rpc.ParseEntityID[ids.StoreID]("targets["+strconv.Itoa(i)+"].store_id", raw)
 			if err != nil {
 				return nil, err
 			}

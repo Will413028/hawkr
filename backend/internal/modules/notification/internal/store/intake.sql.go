@@ -38,7 +38,7 @@ type InsertDeliveryParams struct {
 	IntentID  uuid.UUID
 	AccountID ids.AccountID
 	Audience  string
-	StoreID   *uuid.UUID
+	StoreID   *ids.StoreID
 	Channel   string
 	Now       time.Time
 }
@@ -192,7 +192,7 @@ type UpsertInboxItemParams struct {
 	ID              uuid.UUID
 	AccountID       ids.AccountID
 	Audience        string
-	StoreID         *uuid.UUID
+	StoreID         *ids.StoreID
 	Type            string
 	Params          []byte
 	AggregationKey  *string

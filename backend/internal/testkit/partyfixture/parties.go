@@ -16,11 +16,11 @@ import (
 func DB(d *db.DB) retention.PartyAccounts {
 	return retention.PartyAccounts{
 		Buyers: buyerKeyed(lookup(d, "SELECT buyer_id, account_id FROM buyer.buyers WHERE buyer_id = ANY($1::uuid[])")),
-		Stores: lookup(d, "SELECT store_id, account_id FROM seller.stores WHERE store_id = ANY($1::uuid[])"),
+		Stores: storeKeyed(lookup(d, "SELECT store_id, account_id FROM seller.stores WHERE store_id = ANY($1::uuid[])")),
 	}
 }
 
-func Each(buyer func(context.Context, ids.BuyerID) (ids.AccountID, error), store func(context.Context, uuid.UUID) (ids.AccountID, error)) retention.PartyAccounts {
+func Each(buyer func(context.Context, ids.BuyerID) (ids.AccountID, error), store func(context.Context, ids.StoreID) (ids.AccountID, error)) retention.PartyAccounts {
 	return retention.PartyAccounts{Buyers: batched(buyer), Stores: batched(store)}
 }
 
@@ -33,6 +33,20 @@ func buyerKeyed(accounts func(context.Context, []uuid.UUID) (map[uuid.UUID]ids.A
 		out := make(map[ids.BuyerID]ids.AccountID, len(found))
 		for id, account := range found {
 			out[ids.From[ids.BuyerID](id)] = account
+		}
+		return out, nil
+	}
+}
+
+func storeKeyed(accounts func(context.Context, []uuid.UUID) (map[uuid.UUID]ids.AccountID, error)) func(context.Context, []ids.StoreID) (map[ids.StoreID]ids.AccountID, error) {
+	return func(ctx context.Context, storeIDs []ids.StoreID) (map[ids.StoreID]ids.AccountID, error) {
+		found, err := accounts(ctx, ids.UUIDs(storeIDs))
+		if err != nil {
+			return nil, err
+		}
+		out := make(map[ids.StoreID]ids.AccountID, len(found))
+		for id, account := range found {
+			out[ids.From[ids.StoreID](id)] = account
 		}
 		return out, nil
 	}

@@ -3,6 +3,8 @@ package model
 import (
 	"time"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type AuthorizationSource string
@@ -61,7 +63,7 @@ const (
 
 type DelegationAuthorization struct {
 	ID                    uuid.UUID
-	StoreID               uuid.UUID
+	StoreID               ids.StoreID
 	Source                AuthorizationSource
 	SourceReference       string
 	Capabilities          []Capability
@@ -84,7 +86,7 @@ type DelegationAuthorization struct {
 type AuthorizationAuditEntry struct {
 	ID              uuid.UUID
 	AuthorizationID uuid.UUID
-	StoreID         uuid.UUID
+	StoreID         ids.StoreID
 	Action          AuthorizationAction
 	ActorAdminID    uuid.UUID
 
@@ -104,7 +106,7 @@ type AuthorizationAuditEntry struct {
 type DelegationAuthorizationFilter struct {
 	Status AuthorizationStatusFilter
 
-	StoreID *uuid.UUID
+	StoreID *ids.StoreID
 }
 
 type ListDelegationAuthorizationsInput struct {
@@ -115,7 +117,7 @@ type ListDelegationAuthorizationsInput struct {
 
 type DelegationAuthorizationHistoryInput struct {
 	AdminID uuid.UUID
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 	Paging  DelegationPaging
 }
 
@@ -135,7 +137,7 @@ type DelegationAuthorizationPanel struct {
 
 type DelegationAuthorizationChange struct {
 	AdminID         uuid.UUID
-	StoreID         uuid.UUID
+	StoreID         ids.StoreID
 	Source          AuthorizationSource
 	SourceReference string
 	Capabilities    []Capability
@@ -154,7 +156,7 @@ type GrantedAuthorization struct {
 
 type DelegationAuthorizationRevocation struct {
 	AdminID uuid.UUID
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 
 	Reason        string
 	RequestID     string

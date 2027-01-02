@@ -59,7 +59,7 @@ type ExpiredIdentityHashStoresParams struct {
 }
 
 type ExpiredIdentityHashStoresRow struct {
-	StoreID   uuid.UUID
+	StoreID   ids.StoreID
 	AccountID ids.AccountID
 }
 
@@ -188,7 +188,7 @@ type PurgeStoresParams struct {
 }
 
 type PurgeStoresRow struct {
-	StoreID   uuid.UUID
+	StoreID   ids.StoreID
 	StoreCode int64
 }
 
@@ -236,7 +236,7 @@ type RetireDueStoresParams struct {
 }
 
 type RetireDueStoresRow struct {
-	StoreID      uuid.UUID
+	StoreID      ids.StoreID
 	StoreCode    int64
 	AccountID    ids.AccountID
 	LogoAssetID  *uuid.UUID
@@ -296,15 +296,15 @@ type RetireStoresParams struct {
 	StoreIds []uuid.UUID
 }
 
-func (q *Queries) RetireStores(ctx context.Context, arg RetireStoresParams) ([]uuid.UUID, error) {
+func (q *Queries) RetireStores(ctx context.Context, arg RetireStoresParams) ([]ids.StoreID, error) {
 	rows, err := q.db.Query(ctx, retireStores, arg.Now, arg.StoreIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.StoreID{}
 	for rows.Next() {
-		var store_id uuid.UUID
+		var store_id ids.StoreID
 		if err := rows.Scan(&store_id); err != nil {
 			return nil, err
 		}

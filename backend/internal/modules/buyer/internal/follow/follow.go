@@ -34,7 +34,7 @@ type Service struct {
 
 func New(deps Deps) *Service { return &Service{deps: deps} }
 
-func (service *Service) Add(ctx context.Context, buyerID ids.BuyerID, id uuid.UUID) error {
+func (service *Service) Add(ctx context.Context, buyerID ids.BuyerID, id ids.StoreID) error {
 	if err := cmp.Or(model.Positive(buyerID), model.Positive(id)); err != nil {
 		return err
 	}
@@ -103,7 +103,7 @@ func (service *Service) List(ctx context.Context, input model.ListInput) (model.
 	return model.PageOf(items, count), nil
 }
 
-func (service *Service) Remove(ctx context.Context, buyerID ids.BuyerID, id uuid.UUID) error {
+func (service *Service) Remove(ctx context.Context, buyerID ids.BuyerID, id ids.StoreID) error {
 	if err := cmp.Or(model.Positive(buyerID), model.Positive(id)); err != nil {
 		return err
 	}
@@ -121,25 +121,25 @@ func (service *Service) Remove(ctx context.Context, buyerID ids.BuyerID, id uuid
 	})
 }
 
-func (service *Service) Check(ctx context.Context, buyerID ids.BuyerID, id uuid.UUID) (bool, error) {
+func (service *Service) Check(ctx context.Context, buyerID ids.BuyerID, id ids.StoreID) (bool, error) {
 	if err := cmp.Or(model.Positive(buyerID), model.Positive(id)); err != nil {
 		return false, err
 	}
 	return store.New(service.deps.DB.Conn(ctx)).CheckFollow(ctx, store.CheckFollowParams{BuyerID: buyerID, StoreID: id})
 }
 
-func (service *Service) BatchCheck(ctx context.Context, buyerID ids.BuyerID, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
+func (service *Service) BatchCheck(ctx context.Context, buyerID ids.BuyerID, storeIDs []ids.StoreID) (map[ids.StoreID]bool, error) {
 	if err := model.Positive(buyerID); err != nil {
 		return nil, err
 	}
-	if err := model.BatchIDs(ids); err != nil {
+	if err := model.BatchIDs(storeIDs); err != nil {
 		return nil, err
 	}
-	rows, err := store.New(service.deps.DB.Conn(ctx)).BatchFollow(ctx, store.BatchFollowParams{BuyerID: buyerID, Column2: ids})
+	rows, err := store.New(service.deps.DB.Conn(ctx)).BatchFollow(ctx, store.BatchFollowParams{BuyerID: buyerID, Column2: ids.UUIDs(storeIDs)})
 	if err != nil {
 		return nil, err
 	}
-	result := make(map[uuid.UUID]bool, len(rows))
+	result := make(map[ids.StoreID]bool, len(rows))
 	for _, id := range rows {
 		result[id] = true
 	}
@@ -153,7 +153,7 @@ func (service *Service) Count(ctx context.Context, buyerID ids.BuyerID) (int64, 
 	return store.New(service.deps.DB.Conn(ctx)).FollowCount(ctx, buyerID)
 }
 
-func (service *Service) IDs(ctx context.Context, buyerID ids.BuyerID) ([]uuid.UUID, error) {
+func (service *Service) IDs(ctx context.Context, buyerID ids.BuyerID) ([]ids.StoreID, error) {
 	if err := model.Positive(buyerID); err != nil {
 		return nil, err
 	}
@@ -198,16 +198,16 @@ func (service *Service) Subscribers(ctx context.Context, input model.Subscribers
 	return model.SubscriberPageOf(result, count), nil
 }
 
-func (service *Service) SubscriberCounts(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]int64, error) {
-	if err := model.BatchIDs(ids); err != nil {
+func (service *Service) SubscriberCounts(ctx context.Context, storeIDs []ids.StoreID) (map[ids.StoreID]int64, error) {
+	if err := model.BatchIDs(storeIDs); err != nil {
 		return nil, err
 	}
-	rows, err := store.New(service.deps.DB.Conn(ctx)).SubscriberCounts(ctx, ids)
+	rows, err := store.New(service.deps.DB.Conn(ctx)).SubscriberCounts(ctx, ids.UUIDs(storeIDs))
 	if err != nil {
 		return nil, err
 	}
-	result := map[uuid.UUID]int64{}
-	for _, id := range ids {
+	result := map[ids.StoreID]int64{}
+	for _, id := range storeIDs {
 		result[id] = 0
 	}
 	for _, row := range rows {
@@ -216,7 +216,7 @@ func (service *Service) SubscriberCounts(ctx context.Context, ids []uuid.UUID) (
 	return result, err
 }
 
-func (service *Service) SubscriberStats(ctx context.Context, storeID uuid.UUID, windows []model.TimeWindow) (model.SubscriberStats, error) {
+func (service *Service) SubscriberStats(ctx context.Context, storeID ids.StoreID, windows []model.TimeWindow) (model.SubscriberStats, error) {
 	if err := model.Positive(storeID); err != nil {
 		return model.SubscriberStats{}, err
 	}
@@ -244,8 +244,8 @@ func (service *Service) SubscriberStats(ctx context.Context, storeID uuid.UUID, 
 	return out, nil
 }
 
-func (service *Service) ListLiveFollowerAccounts(ctx context.Context, storeID uuid.UUID, afterBuyerID ids.BuyerID, limit int, followedBy time.Time) ([]model.AccountRef, error) {
-	if storeID == uuid.Nil() || limit < 1 || limit > model.MaxLiveAccountsPage || followedBy.IsZero() {
+func (service *Service) ListLiveFollowerAccounts(ctx context.Context, storeID ids.StoreID, afterBuyerID ids.BuyerID, limit int, followedBy time.Time) ([]model.AccountRef, error) {
+	if storeID.IsZero() || limit < 1 || limit > model.MaxLiveAccountsPage || followedBy.IsZero() {
 		return nil, apperr.DeveloperOnly(apperr.KindInvalidInput, "invalid subscriber page parameters")
 	}
 	rows, err := store.New(service.deps.DB.Conn(ctx)).ListLiveFollowerAccounts(ctx, store.ListLiveFollowerAccountsParams{

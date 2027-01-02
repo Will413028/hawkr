@@ -52,11 +52,11 @@ func (publicModule) ListPublicStores(context.Context, seller.ListPublicStoresInp
 	return seller.PublicStorePage{Items: []seller.PublicStore{{Store: seller.Store{Profile: seller.Profile{StoreName: "範例小農"}, StoreID: idfixture.Store(11), StoreCode: 2600000001}}}}, nil
 }
 
-func (publicModule) StoreCards(_ context.Context, ids []uuid.UUID) ([]seller.StoreCard, error) {
+func (publicModule) StoreCards(_ context.Context, storeIDs []ids.StoreID) ([]seller.StoreCard, error) {
 	name := "範例小農"
-	out := make([]seller.StoreCard, len(ids))
-	for i, id := range ids {
-		out[i] = seller.StoreCard{StoreID: id, StoreCode: idfixture.Number(id) + 2600000000, Name: &name, Status: seller.CardOpen}
+	out := make([]seller.StoreCard, len(storeIDs))
+	for i, id := range storeIDs {
+		out[i] = seller.StoreCard{StoreID: id, StoreCode: idfixture.Number(id.UUID()) + 2600000000, Name: &name, Status: seller.CardOpen}
 	}
 	return out, nil
 }
@@ -81,9 +81,9 @@ func (emptyCatalogProducts) CollectionFirstPage(context.Context, uuid.UUID, int3
 
 type publicFollowers struct{}
 
-func (publicFollowers) SubscriberCounts(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]int64, error) {
-	out := make(map[uuid.UUID]int64, len(ids))
-	for _, id := range ids {
+func (publicFollowers) SubscriberCounts(_ context.Context, storeIDs []ids.StoreID) (map[ids.StoreID]int64, error) {
+	out := make(map[ids.StoreID]int64, len(storeIDs))
+	for _, id := range storeIDs {
 		out[id] = 1
 	}
 	return out, nil
@@ -91,8 +91,8 @@ func (publicFollowers) SubscriberCounts(_ context.Context, ids []uuid.UUID) (map
 
 type publicRatings struct{}
 
-func (publicRatings) StoreRatingStats(context.Context, []uuid.UUID) (map[uuid.UUID]httpseller.RatingStats, error) {
-	return map[uuid.UUID]httpseller.RatingStats{}, nil
+func (publicRatings) StoreRatingStats(context.Context, []ids.StoreID) (map[ids.StoreID]httpseller.RatingStats, error) {
+	return map[ids.StoreID]httpseller.RatingStats{}, nil
 }
 
 type publicRanking struct{}

@@ -1,6 +1,8 @@
 package model
 
-import "uuid"
+import (
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
+)
 
 type CardStatus string
 
@@ -25,7 +27,7 @@ func CardStatusOf(status Status, exposable bool) CardStatus {
 }
 
 type StoreCard struct {
-	StoreID            uuid.UUID
+	StoreID            ids.StoreID
 	StoreCode          int64
 	Name               *string
 	RegionCode         *string

@@ -3,7 +3,6 @@ package imageai
 import (
 	"context"
 	"log/slog"
-	"uuid"
 
 	"connectrpc.com/connect"
 
@@ -12,13 +11,14 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/imageai"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
 )
 
 type Module interface {
 	Transform(ctx context.Context, in imageai.TransformInput) (imageai.TransformOutput, error)
 	ListStyles(ctx context.Context, category imageai.StyleCategory) (imageai.StyleList, error)
-	CurrentUsage(ctx context.Context, storeID uuid.UUID) (imageai.Usage, error)
+	CurrentUsage(ctx context.Context, storeID ids.StoreID) (imageai.Usage, error)
 }
 
 type App struct {
@@ -40,13 +40,13 @@ var (
 	listPaths      = rpc.FieldPaths{"Category": "category"}
 )
 
-func (h *App) store(ctx context.Context) (uuid.UUID, error) {
+func (h *App) store(ctx context.Context) (ids.StoreID, error) {
 	st, err := h.caller.Store(ctx)
 	if err != nil {
 		if apperr.KindOf(err) == apperr.KindNotFound {
-			return uuid.Nil(), rpc.CommonFailure(ctx, connect.CodePermissionDenied)
+			return ids.StoreID{}, rpc.CommonFailure(ctx, connect.CodePermissionDenied)
 		}
-		return uuid.Nil(), err
+		return ids.StoreID{}, err
 	}
 	return st.StoreID, nil
 }

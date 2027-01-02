@@ -4,6 +4,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 )
 
@@ -41,7 +42,7 @@ type Zone struct {
 
 type Profile struct {
 	ID           uuid.UUID
-	StoreID      uuid.UUID
+	StoreID      ids.StoreID
 	Name         string
 	IsDefault    bool
 	HandlingDays int32

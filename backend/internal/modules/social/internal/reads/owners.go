@@ -7,20 +7,21 @@ import (
 	. "github.com/go-jet/jet/v2/postgres"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/visibility"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type OwnerRow struct {
-	ActorKind string    `db:"actor_kind"`
-	ActorID   uuid.UUID `db:"actor_id"`
-	StoreID   uuid.UUID `db:"store_id"`
-	ExistsNow bool      `db:"exists_now"`
-	Readable  bool      `db:"readable"`
+	ActorKind string      `db:"actor_kind"`
+	ActorID   uuid.UUID   `db:"actor_id"`
+	StoreID   ids.StoreID `db:"store_id"`
+	ExistsNow bool        `db:"exists_now"`
+	Readable  bool        `db:"readable"`
 }
 
 type PostOwnerRow struct {
-	StoreID   uuid.UUID `db:"store_id"`
-	ExistsNow bool      `db:"exists_now"`
-	Readable  bool      `db:"readable"`
+	StoreID   ids.StoreID `db:"store_id"`
+	ExistsNow bool        `db:"exists_now"`
+	Readable  bool        `db:"readable"`
 }
 
 func GetCommentOwner(id uuid.UUID, now time.Time) SelectStatement {

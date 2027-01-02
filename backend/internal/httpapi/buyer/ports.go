@@ -12,7 +12,7 @@ import (
 
 type ProductInfo struct {
 	ID           uuid.UUID
-	StoreID      uuid.UUID
+	StoreID      ids.StoreID
 	Name         string
 	ImageKey     string
 	MinPrice     int64
@@ -24,7 +24,7 @@ type ProductInfo struct {
 }
 
 type MerchantSummary struct {
-	StoreID  uuid.UUID
+	StoreID  ids.StoreID
 	Spent    int64
 	Refunded int64
 }
@@ -68,16 +68,16 @@ type Skus interface {
 }
 
 type Stores interface {
-	StoreCards(ctx context.Context, storeIDs []uuid.UUID) ([]seller.StoreCard, error)
-	PublicStores(ctx context.Context, storeIDs []uuid.UUID) ([]seller.Store, error)
-	StoreCurrency(ctx context.Context, storeID uuid.UUID) (string, error)
+	StoreCards(ctx context.Context, storeIDs []ids.StoreID) ([]seller.StoreCard, error)
+	PublicStores(ctx context.Context, storeIDs []ids.StoreID) ([]seller.Store, error)
+	StoreCurrency(ctx context.Context, storeID ids.StoreID) (string, error)
 }
 
 type Orders interface {
 	MerchantSummary(context.Context, ids.BuyerID) ([]MerchantSummary, error)
-	SpendingRecords(context.Context, ids.BuyerID, uuid.UUID, *SpendingPosition, int) (SpendingPage, error)
+	SpendingRecords(context.Context, ids.BuyerID, ids.StoreID, *SpendingPosition, int) (SpendingPage, error)
 }
 
 type CRM interface {
-	VIPStatuses(context.Context, ids.BuyerID, []uuid.UUID) (map[uuid.UUID]bool, error)
+	VIPStatuses(context.Context, ids.BuyerID, []ids.StoreID) (map[ids.StoreID]bool, error)
 }

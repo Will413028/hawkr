@@ -5,7 +5,6 @@ package refusal_test
 import (
 	"context"
 	"testing"
-	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
@@ -45,7 +44,7 @@ func category(kind contentkind.Kind) commonpb.PolicyCategory {
 	return rpc.EnumToProto[commonpb.PolicyCategory](policy.ReporterSelectableFor(kind)[0])
 }
 
-func (w *world) reportStore(who actor, storeID uuid.UUID, description, orderNo string, evidence ...string) (*connect.Response[pb.SubmitReportResponse], error) {
+func (w *world) reportStore(who actor, storeID ids.StoreID, description, orderNo string, evidence ...string) (*connect.Response[pb.SubmitReportResponse], error) {
 	return w.moderation().SubmitReport(context.Background(), as(who, &pb.SubmitReportRequest{
 		Target:   &pb.ReportTarget{Kind: commonpb.SubjectKind_SUBJECT_KIND_STORE, Id: storeID.String()},
 		Category: category(contentkind.Store), Description: description, OrderNo: orderNo, EvidenceStagedTokens: evidence, RequestId: newUUID(),
@@ -67,7 +66,7 @@ func (w *world) reportsOf(buyerIDs ...ids.BuyerID) func(t *testing.T) string {
 
 type report struct{ id, description string }
 
-func (w *world) report(t *testing.T, reporter actor, storeID uuid.UUID) report {
+func (w *world) report(t *testing.T, reporter actor, storeID ids.StoreID) report {
 	t.Helper()
 	description := "檢舉說明" + nonce()
 	res, err := w.reportStore(reporter, storeID, description, "")

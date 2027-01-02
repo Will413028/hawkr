@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 	"unicode"
-	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
@@ -21,7 +20,7 @@ import (
 
 type exposureCase struct {
 	name        string
-	storeID     uuid.UUID
+	storeID     ids.StoreID
 	missing     []Requirement
 	exposableAt map[time.Duration]bool
 }
@@ -48,17 +47,17 @@ func TestExposureRuleAgreesBetweenSQLAndGoOnADataset(t *testing.T) {
 		return out
 	}
 	var cases []exposureCase
-	add := func(name string, storeID uuid.UUID, missing []Requirement, exposableAt map[time.Duration]bool) {
+	add := func(name string, storeID ids.StoreID, missing []Requirement, exposableAt map[time.Duration]bool) {
 		if exposableAt == nil {
 			exposableAt = always(len(missing) == 0)
 		}
 		cases = append(cases, exposureCase{name: name, storeID: storeID, missing: missing, exposableAt: exposableAt})
 	}
-	exposable := func() (ids.AccountID, uuid.UUID) {
+	exposable := func() (ids.AccountID, ids.StoreID) {
 		accountID, s := f.exposable(t)
 		return accountID, s.StoreID
 	}
-	kyc := func(storeID uuid.UUID, sql string) {
+	kyc := func(storeID ids.StoreID, sql string) {
 		exec("UPDATE seller.kyc_applications SET "+sql+" WHERE store_id = $1 AND status <> 'CANCELLED'", storeID)
 	}
 
@@ -113,7 +112,7 @@ func TestExposureRuleAgreesBetweenSQLAndGoOnADataset(t *testing.T) {
 	exec("UPDATE seller.payout_capabilities SET transfers_active = false WHERE store_id = $1", id)
 	add("收款帳戶的轉帳能力未啟用", id, []Requirement{RequirementOnboardingComplete}, nil)
 
-	measured := make([]uuid.UUID, 5)
+	measured := make([]ids.StoreID, 5)
 	for i := range measured {
 		_, measured[i] = exposable()
 	}
@@ -143,24 +142,24 @@ func TestExposureRuleAgreesBetweenSQLAndGoOnADataset(t *testing.T) {
 	f.terminate(t, id, GroundNotice)
 	add("預告終止", id, nil, map[time.Duration]bool{0: true, timedEnds - us: true, timedEnds: true, notice - us: true, notice: false})
 
-	ids := make([]uuid.UUID, len(cases))
+	storeIDs := make([]ids.StoreID, len(cases))
 	for i, c := range cases {
-		ids[i] = c.storeID
+		storeIDs[i] = c.storeID
 	}
 	q := store.New(f.db.Conn(ctx))
 	for _, d := range times {
 		at := base.Add(d)
 		f.now = at
-		rows, err := f.db.Conn(ctx).Query(ctx, "SELECT store_id FROM seller.pub_exposable_stores($1) WHERE store_id = ANY($2)", at, ids)
+		rows, err := f.db.Conn(ctx).Query(ctx, "SELECT store_id FROM seller.pub_exposable_stores($1) WHERE store_id = ANY($2)", at, storeIDs)
 		must(t, err)
-		var fromSQL []uuid.UUID
+		var fromSQL []ids.StoreID
 		for rows.Next() {
-			var sid uuid.UUID
+			var sid ids.StoreID
 			must(t, rows.Scan(&sid))
 			fromSQL = append(fromSQL, sid)
 		}
 		must(t, rows.Err())
-		fromModule := f.exposed(t, ids...)
+		fromModule := f.exposed(t, storeIDs...)
 		for _, c := range cases {
 			want := c.exposableAt[d]
 			cur, err := f.module.Store(ctx, c.storeID)
@@ -182,33 +181,33 @@ func TestExposureRuleAgreesBetweenSQLAndGoOnADataset(t *testing.T) {
 		}
 	}
 
-	applications, err := q.CurrentKYCStatuses(ctx, ids)
+	applications, err := q.CurrentKYCStatuses(ctx, ids.UUIDs(storeIDs))
 	must(t, err)
-	approvedApplication := map[uuid.UUID]bool{}
+	approvedApplication := map[ids.StoreID]bool{}
 	for _, a := range applications {
 		approvedApplication[a.StoreID] = model.KYCStatus(a.Status) == model.KYCStatusApproved
 	}
-	transfers := map[uuid.UUID]bool{}
-	rows, err := f.db.Conn(ctx).Query(ctx, "SELECT store_id, transfers_active FROM seller.payout_capabilities WHERE store_id = ANY($1)", ids)
+	transfers := map[ids.StoreID]bool{}
+	rows, err := f.db.Conn(ctx).Query(ctx, "SELECT store_id, transfers_active FROM seller.payout_capabilities WHERE store_id = ANY($1)", storeIDs)
 	must(t, err)
 	for rows.Next() {
-		var id uuid.UUID
+		var id ids.StoreID
 		var active bool
 		must(t, rows.Scan(&id, &active))
 		transfers[id] = active
 	}
 	must(t, rows.Err())
 	rows.Close()
-	flags, err := q.StoreRequirementFlags(ctx, ids)
+	flags, err := q.StoreRequirementFlags(ctx, ids.UUIDs(storeIDs))
 	must(t, err)
-	if len(flags) != len(ids) {
-		t.Fatalf("條件列 %d 筆，店家 %d 家", len(flags), len(ids))
+	if len(flags) != len(storeIDs) {
+		t.Fatalf("條件列 %d 筆，店家 %d 家", len(flags), len(storeIDs))
 	}
-	viewComplete := map[uuid.UUID]bool{}
-	completeRows, err := f.db.Conn(ctx).Query(ctx, "SELECT store_id, onboarding_complete FROM seller.store_requirement_flags WHERE store_id = ANY($1)", ids)
+	viewComplete := map[ids.StoreID]bool{}
+	completeRows, err := f.db.Conn(ctx).Query(ctx, "SELECT store_id, onboarding_complete FROM seller.store_requirement_flags WHERE store_id = ANY($1)", storeIDs)
 	must(t, err)
 	for completeRows.Next() {
-		var id uuid.UUID
+		var id ids.StoreID
 		var complete bool
 		must(t, completeRows.Scan(&id, &complete))
 		viewComplete[id] = complete

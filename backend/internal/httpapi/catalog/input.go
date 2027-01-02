@@ -12,6 +12,7 @@ import (
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/money"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -193,7 +194,7 @@ func sharedFilter(l uitext.Locale, prefix string, in filterFields) (catalog.Publ
 		f.CategoryIDs = append(f.CategoryIDs, id)
 	}
 	for _, raw := range in.storeIDs {
-		id, err := rpc.ParseID(prefix+".store_ids", raw)
+		id, err := rpc.ParseEntityID[ids.StoreID](prefix+".store_ids", raw)
 		if err != nil {
 			return f, err
 		}

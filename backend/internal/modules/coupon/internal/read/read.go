@@ -61,7 +61,7 @@ func size(n int32) int {
 func rowLimit(want int) int32 { return int32(want + 1) } //nolint:gosec // want 最多 MaxPageSize
 
 type StoreAmount struct {
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 	Amount  int64
 }
 
@@ -229,7 +229,7 @@ func rejection(err error) error {
 
 type ClaimableInput struct {
 	BuyerID ids.BuyerID
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 	Size    int32
 	After   *Cursor
 	Members model.MemberStores
@@ -241,8 +241,8 @@ type CampaignPage struct {
 }
 
 func (s *Service) ListClaimable(ctx context.Context, in ClaimableInput) (CampaignPage, error) {
-	var storeID *uuid.UUID
-	if in.StoreID != uuid.Nil() {
+	var storeID *ids.StoreID
+	if !in.StoreID.IsZero() {
 		storeID = &in.StoreID
 	}
 	want := size(in.Size)
@@ -255,7 +255,7 @@ func (s *Service) ListClaimable(ctx context.Context, in ClaimableInput) (Campaig
 		for {
 			at, id := after.args()
 			batch, err := q.ListClaimCandidates(ctx, store.ListClaimCandidatesParams{
-				StoreID: storeID, BuyerID: in.BuyerID, Now: now, AfterCreatedAt: at, AfterID: id, MaxRows: scanBatch})
+				StoreID: ids.UUIDPtr(storeID), BuyerID: in.BuyerID, Now: now, AfterCreatedAt: at, AfterID: id, MaxRows: scanBatch})
 			if err != nil {
 				return err
 			}
@@ -285,7 +285,7 @@ func (s *Service) ListClaimable(ctx context.Context, in ClaimableInput) (Campaig
 }
 
 type SellerListInput struct {
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 	Status  model.CampaignStatus
 	Size    int32
 	After   *Cursor
@@ -304,7 +304,7 @@ type SellerCampaign struct {
 }
 
 func (s *Service) ListSellerCampaigns(ctx context.Context, in SellerListInput) (SellerCampaignPage, error) {
-	if in.StoreID == uuid.Nil() {
+	if in.StoreID.IsZero() {
 		return SellerCampaignPage{}, model.Invalid(ctx, "StoreID", model.InvalidStoreInvalid)
 	}
 	var status *string
@@ -343,7 +343,7 @@ func (s *Service) ListSellerCampaigns(ctx context.Context, in SellerListInput) (
 	return out, err
 }
 
-func (s *Service) quota(ctx context.Context, q *store.Queries, storeID uuid.UUID) (int32, error) {
+func (s *Service) quota(ctx context.Context, q *store.Queries, storeID ids.StoreID) (int32, error) {
 	n, err := q.GetSellerQuota(ctx, storeID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return model.DefaultSellerQuota, nil
@@ -351,8 +351,8 @@ func (s *Service) quota(ctx context.Context, q *store.Queries, storeID uuid.UUID
 	return n, err
 }
 
-func (s *Service) GetSellerQuota(ctx context.Context, storeID uuid.UUID) (int32, error) {
-	if storeID == uuid.Nil() {
+func (s *Service) GetSellerQuota(ctx context.Context, storeID ids.StoreID) (int32, error) {
+	if storeID.IsZero() {
 		return 0, model.Invalid(ctx, "StoreID", model.InvalidStoreInvalid)
 	}
 	_, err := qualify.RequireStoreExists(ctx, s.d.StoreFacts, storeID)
@@ -371,8 +371,8 @@ type CampaignDetail struct {
 	Voided       int32
 }
 
-func (s *Service) GetSellerCampaign(ctx context.Context, storeID uuid.UUID, id uuid.UUID) (CampaignDetail, error) {
-	if storeID == uuid.Nil() {
+func (s *Service) GetSellerCampaign(ctx context.Context, storeID ids.StoreID, id uuid.UUID) (CampaignDetail, error) {
+	if storeID.IsZero() {
 		return CampaignDetail{}, model.Invalid(ctx, "StoreID", model.InvalidStoreInvalid)
 	}
 	return s.detail(ctx, id, func(c model.Campaign) bool {
@@ -427,7 +427,7 @@ func (s *Service) detail(ctx context.Context, id uuid.UUID, hidden func(model.Ca
 type AdminListInput struct {
 	Status       model.CampaignStatus
 	PlatformOnly bool
-	StoreID      uuid.UUID
+	StoreID      ids.StoreID
 	Size         int32
 	After        *Cursor
 }
@@ -438,7 +438,7 @@ type AdminCampaignPage struct {
 }
 
 func (s *Service) ListCampaigns(ctx context.Context, in AdminListInput) (AdminCampaignPage, error) {
-	if in.PlatformOnly && in.StoreID != uuid.Nil() {
+	if in.PlatformOnly && !in.StoreID.IsZero() {
 		return AdminCampaignPage{}, model.Invalid(ctx, "StoreID", model.InvalidStoreInvalid)
 	}
 	p := store.ListAdminCampaignsParams{MaxRows: rowLimit(size(in.Size))}
@@ -448,9 +448,9 @@ func (s *Service) ListCampaigns(ctx context.Context, in AdminListInput) (AdminCa
 	switch {
 	case in.PlatformOnly:
 		p.IssuerType = rows.Ptr("ADMIN")
-	case in.StoreID != uuid.Nil():
+	case !in.StoreID.IsZero():
 		p.IssuerType = rows.Ptr("SELLER")
-		p.IssuerStoreID = rows.Ptr(in.StoreID)
+		p.IssuerStoreID = ids.UUIDPtr(rows.Ptr(in.StoreID))
 	}
 	p.AfterCreatedAt, p.AfterID = in.After.args()
 	want := size(in.Size)

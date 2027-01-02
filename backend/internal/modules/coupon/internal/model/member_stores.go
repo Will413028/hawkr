@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
@@ -12,14 +11,14 @@ import (
 type MemberStores struct {
 	provided bool
 	buyerID  ids.BuyerID
-	members  []uuid.UUID
+	members  []ids.StoreID
 }
 
-func NewMemberStores(buyerID ids.BuyerID, members []uuid.UUID) MemberStores {
+func NewMemberStores(buyerID ids.BuyerID, members []ids.StoreID) MemberStores {
 	return MemberStores{provided: true, buyerID: buyerID, members: slices.Clone(members)}
 }
 
-func (m MemberStores) Spent(buyerID ids.BuyerID, storeID uuid.UUID) (bool, error) {
+func (m MemberStores) Spent(buyerID ids.BuyerID, storeID ids.StoreID) (bool, error) {
 	if !m.provided {
 		return false, errors.New("coupon：呼叫端沒有提供買家消費過的店家")
 	}

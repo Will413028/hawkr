@@ -28,7 +28,7 @@ func TestNotifyIsDeliveredOnlyAfterCommit(t *testing.T) {
 	ctx := context.Background()
 	raw := f.listenRaw(t)
 	err := f.db.InTx(ctx, func(ctx context.Context) error {
-		if _, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(b1.UUID()), CounterpartID: f.s1, Type: im.TypeText, Text: "rolled back"}); err != nil {
+		if _, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(b1), CounterpartID: f.s1.UUID(), Type: im.TypeText, Text: "rolled back"}); err != nil {
 			return err
 		}
 		return errRollback
@@ -40,12 +40,12 @@ func TestNotifyIsDeliveredOnlyAfterCommit(t *testing.T) {
 		t.Fatalf("回滾後有 %d 則訊息", got)
 	}
 	if err := f.db.InTx(ctx, func(ctx context.Context) error {
-		_, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(b1.UUID()), CounterpartID: f.s1, Type: im.TypeText, Text: "committed"})
+		_, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(b1), CounterpartID: f.s1.UUID(), Type: im.TypeText, Text: "committed"})
 		return err
 	}); err != nil {
 		t.Fatal(err)
 	}
-	f.say(t, f.buyerParty(b1.UUID()), f.s1, "sentinel")
+	f.say(t, f.buyerParty(b1), f.s1, "sentinel")
 	got := raw.waitFor(t, f, 2)
 	conv := f.conversation(t, b1, f.s1)
 	want := []live.Payload{live.Message(conv, b1, f.s1, 1), live.Message(conv, b1, f.s1, 2)}
@@ -62,7 +62,7 @@ func TestSubscriberOnAnotherModuleReceivesTheMessage(t *testing.T) {
 	f.run(t, other)
 	sub := f.subscribe(t, other, f.storeParty(t, f.s1), nil)
 	untilReady(t, sub)
-	sent := f.say(t, f.buyerParty(b1.UUID()), f.s1, "across processes")
+	sent := f.say(t, f.buyerParty(b1), f.s1, "across processes")
 	evs := collectUntil(t, sub, messageSeq(sent.ConversationID, 1))
 	if m := messages(evs, false); len(m) != 1 || m[0].ID != sent.ID {
 		t.Fatalf("B 應收到 A 送出的那一則：%+v", m)
@@ -86,14 +86,14 @@ func TestListenerReconnectBackfillsDeliveredConversations(t *testing.T) {
 	}
 	m := f.newModule(cfg)
 	f.run(t, m)
-	first := f.say(t, f.buyerParty(b1.UUID()), f.s1, "m1")
+	first := f.say(t, f.buyerParty(b1), f.s1, "m1")
 	conv := first.ConversationID
 	sub := f.subscribe(t, m, f.storeParty(t, f.s1), map[uuid.UUID]int64{conv: 0})
 	untilReady(t, sub)
 	f.exec(t, `SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid() AND query LIKE 'SELECT now()%'`)
 	<-slept
 	for i := 2; i <= 4; i++ {
-		f.say(t, f.buyerParty(b1.UUID()), f.s1, fmt.Sprintf("m%d", i))
+		f.say(t, f.buyerParty(b1), f.s1, fmt.Sprintf("m%d", i))
 	}
 	close(gate)
 	evs := collectUntil(t, sub, messageSeq(conv, 4))
@@ -101,7 +101,7 @@ func TestListenerReconnectBackfillsDeliveredConversations(t *testing.T) {
 	for _, e := range messages(evs, false) {
 		seqs = append(seqs, e.Seq)
 	}
-	f.say(t, f.buyerParty(b1.UUID()), f.s1, "sentinel")
+	f.say(t, f.buyerParty(b1), f.s1, "sentinel")
 	more := collectUntil(t, sub, messageSeq(conv, 5))
 	for _, e := range messages(more, false) {
 		seqs = append(seqs, e.Seq)
@@ -127,8 +127,8 @@ func TestListenerReconnectResyncsOnlyActiveUnknownConversations(t *testing.T) {
 		}
 	}
 	m := f.newModule(cfg)
-	a := f.say(t, f.buyerParty(b1.UUID()), f.s1, "a0").ConversationID
-	f.say(t, f.buyerParty(b2.UUID()), f.s1, "b0")
+	a := f.say(t, f.buyerParty(b1), f.s1, "a0").ConversationID
+	f.say(t, f.buyerParty(b2), f.s1, "b0")
 	f.run(t, m)
 	var subs []*im.Subscription
 	for range 10 {
@@ -138,7 +138,7 @@ func TestListenerReconnectResyncsOnlyActiveUnknownConversations(t *testing.T) {
 	}
 	f.exec(t, `SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid() AND query LIKE 'SELECT now()%'`)
 	<-slept
-	f.say(t, f.buyerParty(b1.UUID()), f.s1, "a1")
+	f.say(t, f.buyerParty(b1), f.s1, "a1")
 	close(gate)
 	for i, s := range subs {
 		evs := collectUntil(t, s, func(e im.Event) bool { return e.Kind == im.EventResync })
@@ -153,15 +153,15 @@ func TestRegisterPrecedesBackfill(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	f.run(t, f.m)
-	conv := f.say(t, f.buyerParty(b1.UUID()), f.s1, "m1").ConversationID
+	conv := f.say(t, f.buyerParty(b1), f.s1, "m1").ConversationID
 	im.SetLiveHooks(f.m,
-		func() { f.say(t, f.buyerParty(b1.UUID()), f.s1, "before backfill") },
-		func() { f.say(t, f.buyerParty(b1.UUID()), f.s1, "after backfill") },
+		func() { f.say(t, f.buyerParty(b1), f.s1, "before backfill") },
+		func() { f.say(t, f.buyerParty(b1), f.s1, "after backfill") },
 	)
 	sub := f.subscribe(t, f.m, f.storeParty(t, f.s1), map[uuid.UUID]int64{conv: 1})
 	evs := collectUntil(t, sub, messageSeq(conv, 3))
 	im.SetLiveHooks(f.m, nil, nil)
-	f.say(t, f.buyerParty(b1.UUID()), f.s1, "sentinel")
+	f.say(t, f.buyerParty(b1), f.s1, "sentinel")
 	evs = append(evs, collectUntil(t, sub, messageSeq(conv, 4))...)
 	var seqs []int64
 	for _, m := range messages(evs, false) {
@@ -177,11 +177,11 @@ func TestHideAndRestoreNotifyOnlyAfterCommit(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	f.run(t, f.m)
-	buyerSub := f.subscribe(t, f.m, f.buyerParty(b1.UUID()), nil)
+	buyerSub := f.subscribe(t, f.m, f.buyerParty(b1), nil)
 	storeSub := f.subscribe(t, f.m, f.storeParty(t, f.s1), nil)
 	untilReady(t, buyerSub)
 	untilReady(t, storeSub)
-	sent := f.say(t, f.buyerParty(b1.UUID()), f.s1, "to be hidden")
+	sent := f.say(t, f.buyerParty(b1), f.s1, "to be hidden")
 	conv := sent.ConversationID
 	for _, s := range []*im.Subscription{buyerSub, storeSub} {
 		collectUntil(t, s, messageSeq(conv, 1))
@@ -194,7 +194,7 @@ func TestHideAndRestoreNotifyOnlyAfterCommit(t *testing.T) {
 	}); !errors.Is(err, errRollback) {
 		t.Fatal(err)
 	}
-	f.say(t, f.buyerParty(b1.UUID()), f.s1, "sentinel")
+	f.say(t, f.buyerParty(b1), f.s1, "sentinel")
 	for name, s := range map[string]*im.Subscription{"買家": buyerSub, "店家": storeSub} {
 		if n := len(messages(collectUntil(t, s, messageSeq(conv, 2)), true)); n != 0 {
 			t.Fatalf("%s：回滾的隱藏不該有更新，得到 %d", name, n)
@@ -229,10 +229,10 @@ func TestPartyIdentityIsolation(t *testing.T) {
 	f.run(t, f.m)
 	var otherBuyer = idfixture.Buyer(7)
 	sameID := f.s1
-	seedBuyers(t, f.db, []ids.BuyerID{ids.From[ids.BuyerID](sameID)})
-	x := f.say(t, f.buyerParty(sameID), f.s2, "buyer to another store").ConversationID
-	y := f.say(t, f.buyerParty(otherBuyer.UUID()), sameID, "another buyer to same id store").ConversationID
-	buyer := f.subscribe(t, f.m, f.buyerParty(sameID), map[uuid.UUID]int64{y: 0})
+	seedBuyers(t, f.db, []ids.BuyerID{ids.From[ids.BuyerID](sameID.UUID())})
+	x := f.say(t, f.buyerParty(ids.From[ids.BuyerID](sameID.UUID())), f.s2, "buyer to another store").ConversationID
+	y := f.say(t, f.buyerParty(otherBuyer), sameID, "another buyer to same id store").ConversationID
+	buyer := f.subscribe(t, f.m, f.buyerParty(ids.From[ids.BuyerID](sameID.UUID())), map[uuid.UUID]int64{y: 0})
 	store := f.subscribe(t, f.m, f.storeParty(t, sameID), map[uuid.UUID]int64{x: 0})
 	for name, s := range map[string]*im.Subscription{"買家": buyer, "店家": store} {
 		before, _ := untilReady(t, s)
@@ -240,9 +240,9 @@ func TestPartyIdentityIsolation(t *testing.T) {
 			t.Fatalf("%s：別人的對話 ID 作游標要被忽略，卻收到 %+v", name, before)
 		}
 	}
-	f.exec(t, "SELECT pg_notify('im_events', $1)", live.Message(y, ids.From[ids.BuyerID](sameID), f.s2, 1).Encode())
-	f.say(t, f.buyerParty(sameID), f.s2, "buyer 2")
-	f.say(t, f.buyerParty(otherBuyer.UUID()), sameID, "store 2")
+	f.exec(t, "SELECT pg_notify('im_events', $1)", live.Message(y, ids.From[ids.BuyerID](sameID.UUID()), f.s2, 1).Encode())
+	f.say(t, f.buyerParty(ids.From[ids.BuyerID](sameID.UUID())), f.s2, "buyer 2")
+	f.say(t, f.buyerParty(otherBuyer), sameID, "store 2")
 	evs := collectUntil(t, buyer, messageSeq(x, 2))
 	for _, m := range messages(evs, false) {
 		if m.ConversationID == y {
@@ -274,7 +274,7 @@ func TestStalledSubscriberDoesNotBlockSendAndResyncsOnResume(t *testing.T) {
 	go func() {
 		defer close(done)
 		for i := range 1000 {
-			f.say(t, f.buyerParty(idfixture.Buyer(int64(100+i%600)).UUID()), f.s1, "x")
+			f.say(t, f.buyerParty(idfixture.Buyer(int64(100+i%600))), f.s1, "x")
 		}
 	}()
 	select {
@@ -318,7 +318,7 @@ func TestRevalidateEndsOnClosedStoreButNotOnSuspension(t *testing.T) {
 	if err := sub2.Revalidate(ctx, suspended); err != nil {
 		t.Fatalf("停權不結束串流：%v", err)
 	}
-	sent := f.say(t, f.buyerParty(b1.UUID()), f.s1, "after suspension")
+	sent := f.say(t, f.buyerParty(b1), f.s1, "after suspension")
 	collectUntil(t, sub2, messageSeq(sent.ConversationID, 1))
 }
 
@@ -330,7 +330,7 @@ func TestRunShutdownEndsEverySubscriptionAndDeletesRows(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	stop := f.run(t, f.m)
-	a := f.subscribe(t, f.m, f.buyerParty(b1.UUID()), nil)
+	a := f.subscribe(t, f.m, f.buyerParty(b1), nil)
 	b := f.subscribe(t, f.m, f.storeParty(t, f.s1), nil)
 	if got := f.scalar(t, "SELECT count(*) FROM im.presence_streams"); got != 2 {
 		t.Fatalf("存活標記 %d，預期 2", got)
@@ -362,7 +362,7 @@ func TestUnreadEvents(t *testing.T) {
 	received := im.LiveReceived(m)
 	var conv uuid.UUID
 	for i := range 3 {
-		conv = f.say(t, f.buyerParty(b1.UUID()), f.s1, fmt.Sprintf("u%d", i)).ConversationID
+		conv = f.say(t, f.buyerParty(b1), f.s1, fmt.Sprintf("u%d", i)).ConversationID
 	}
 	f.eventually(t, "三則通知抵達", func() bool { return im.LiveReceived(m)-received >= 3 })
 	evs := collectUntil(t, sub, func(e im.Event) bool { return e.Kind == im.EventUnread })
@@ -374,7 +374,7 @@ func TestUnreadEvents(t *testing.T) {
 		t.Fatalf("Unread %d，UnreadTotal %d（%v），預期都是 3", evs[len(evs)-1].Unread, total, err)
 	}
 	collectUntil(t, second, func(e im.Event) bool { return e.Kind == im.EventUnread })
-	f.say(t, f.buyerParty(b1.UUID()), f.s1, "fourth")
+	f.say(t, f.buyerParty(b1), f.s1, "fourth")
 
 	if err := f.m.MarkRead(ctx, conv, store, 4); err != nil {
 		t.Fatal(err)
@@ -387,13 +387,13 @@ func TestUnreadEvents(t *testing.T) {
 	}
 
 	raw := f.listenRaw(t)
-	f.say(t, f.buyerParty(b1.UUID()), f.s1, "again")
-	f.say(t, f.buyerParty(b2.UUID()), f.s1, "other conversation")
+	f.say(t, f.buyerParty(b1), f.s1, "again")
+	f.say(t, f.buyerParty(b2), f.s1, "other conversation")
 	raw.waitFor(t, f, 2)
 	if err := f.m.MarkAllRead(ctx, store); err != nil {
 		t.Fatal(err)
 	}
-	f.say(t, f.buyerParty(b2.UUID()), f.s1, "tail")
+	f.say(t, f.buyerParty(b2), f.s1, "tail")
 	all := raw.waitFor(t, f, 4)
 	var batch int
 	var reads int
@@ -415,9 +415,9 @@ func TestPeerReadOnlyWhenTheCursorAdvances(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	f.run(t, f.m)
-	buyerSub := f.subscribe(t, f.m, f.buyerParty(b1.UUID()), nil)
+	buyerSub := f.subscribe(t, f.m, f.buyerParty(b1), nil)
 	untilReady(t, buyerSub)
-	conv := f.say(t, f.buyerParty(b1.UUID()), f.s1, "hello").ConversationID
+	conv := f.say(t, f.buyerParty(b1), f.s1, "hello").ConversationID
 	store := f.storeParty(t, f.s1)
 	raw := f.listenRaw(t)
 	if err := f.m.MarkRead(ctx, conv, store, 1); err != nil {
@@ -426,7 +426,7 @@ func TestPeerReadOnlyWhenTheCursorAdvances(t *testing.T) {
 	if err := f.m.MarkRead(ctx, conv, store, 1); err != nil {
 		t.Fatal(err)
 	}
-	f.say(t, f.buyerParty(b1.UUID()), f.s1, "second")
+	f.say(t, f.buyerParty(b1), f.s1, "second")
 	got := raw.waitFor(t, f, 2)
 	if len(got) != 2 || got[0].Kind != live.KindRead || got[0].Seq != 1 || got[0].Side != live.SideStore || got[1].Kind != live.KindMessage {
 		t.Fatalf("游標沒前進不發通知：%+v", got)
@@ -449,7 +449,7 @@ func TestPeerReadOnlyWhenTheCursorAdvances(t *testing.T) {
 	if err := f.m.MarkAllRead(ctx, store); err != nil {
 		t.Fatal(err)
 	}
-	f.say(t, f.buyerParty(b1.UUID()), f.s1, "third")
+	f.say(t, f.buyerParty(b1), f.s1, "third")
 	evs = collectUntil(t, buyerSub, messageSeq(conv, 3))
 	if n := count(evs, im.EventPeerRead); n != 0 {
 		t.Fatalf("MarkAllRead 不產生 PeerRead，得到 %d", n)
@@ -473,8 +473,8 @@ func TestPresence(t *testing.T) {
 	}
 	m := f.newModule(cfg)
 	f.run(t, m)
-	conv := f.say(t, f.buyerParty(b1.UUID()), f.s1, "hi").ConversationID
-	buyerP := f.buyerParty(b1.UUID())
+	conv := f.say(t, f.buyerParty(b1), f.s1, "hi").ConversationID
+	buyerP := f.buyerParty(b1)
 	online := func() bool {
 		st, err := f.m.Presence(ctx, buyerP, []uuid.UUID{conv})
 		if err != nil || len(st) != 1 || st[0].ConversationID != conv {
@@ -524,7 +524,7 @@ func TestPresence(t *testing.T) {
 		t.Fatal("封鎖查詢失敗要回錯誤，不放行")
 	}
 	f.stores.blockErr = nil
-	if _, err := f.m.Presence(ctx, f.buyerParty(b2.UUID()), []uuid.UUID{conv}); kindOf(err) != apperr.KindNotFound {
+	if _, err := f.m.Presence(ctx, f.buyerParty(b2), []uuid.UUID{conv}); kindOf(err) != apperr.KindNotFound {
 		t.Fatalf("非共有對話要 NotFound：%v", err)
 	}
 	sub.Close()
@@ -562,9 +562,9 @@ func TestPresenceStoreCallerAndBatch(t *testing.T) {
 	ctx := context.Background()
 	m := f.newModule(im.LiveConfig{Logger: slog.New(slog.DiscardHandler)})
 	f.run(t, m)
-	c1 := f.say(t, f.buyerParty(b1.UUID()), f.s1, "hi").ConversationID
-	c2 := f.say(t, f.buyerParty(b2.UUID()), f.s1, "hi").ConversationID
-	other := f.say(t, f.buyerParty(b1.UUID()), f.s2, "hi").ConversationID
+	c1 := f.say(t, f.buyerParty(b1), f.s1, "hi").ConversationID
+	c2 := f.say(t, f.buyerParty(b2), f.s1, "hi").ConversationID
+	other := f.say(t, f.buyerParty(b1), f.s2, "hi").ConversationID
 	storeP := f.storeParty(t, f.s1)
 	states := func(ids ...uuid.UUID) []bool {
 		st, err := f.m.Presence(ctx, storeP, ids)
@@ -580,7 +580,7 @@ func TestPresenceStoreCallerAndBatch(t *testing.T) {
 		}
 		return out
 	}
-	sub := f.subscribe(t, m, f.buyerParty(b1.UUID()), nil)
+	sub := f.subscribe(t, m, f.buyerParty(b1), nil)
 	defer sub.Close()
 	if got := states(c2, c1, c1); got[0] || !got[1] || !got[2] {
 		t.Fatalf("只有 b1 開了串流，重複的 ID 各回一筆：%v", got)
@@ -620,7 +620,7 @@ func TestSubscribeLimitsAndAuthorization(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	m1, m2 := f.newModule(im.LiveConfig{Logger: slog.New(slog.DiscardHandler)}), f.newModule(im.LiveConfig{Logger: slog.New(slog.DiscardHandler)})
-	p := f.buyerParty(b1.UUID())
+	p := f.buyerParty(b1)
 
 	closed := f.storeParty(t, f.s1)
 	st := *closed.Store
@@ -658,7 +658,7 @@ func TestSubscribeLimitsAndAuthorization(t *testing.T) {
 		s.Close()
 	}
 
-	other := f.buyerParty(b2.UUID())
+	other := f.buyerParty(b2)
 	var wg sync.WaitGroup
 	var mu sync.Mutex
 	ok, exhausted := 0, 0
@@ -691,7 +691,7 @@ func TestSubscribeLimitsAndAuthorization(t *testing.T) {
 
 	seedBuyers(t, f.db, []ids.BuyerID{idfixture.Buyer(99)})
 	f.exec(t, "ALTER TABLE im.presence_streams RENAME TO presence_streams_gone")
-	_, err = m1.Subscribe(ctx, f.buyerParty(idfixture.Buyer(99).UUID()), nil)
+	_, err = m1.Subscribe(ctx, f.buyerParty(idfixture.Buyer(99)), nil)
 	if err == nil || kindOf(err) == apperr.KindResourceExhausted {
 		t.Fatalf("寫入失敗要讓 Subscribe 失敗：%v", err)
 	}
@@ -711,7 +711,7 @@ func TestConcurrentSendsAreDeliveredInSeqOrder(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	f.run(t, f.m)
-	conv := f.say(t, f.buyerParty(b1.UUID()), f.s1, "first").ConversationID
+	conv := f.say(t, f.buyerParty(b1), f.s1, "first").ConversationID
 	sub := f.subscribe(t, f.m, f.storeParty(t, f.s1), map[uuid.UUID]int64{conv: 1})
 	untilReady(t, sub)
 	var wg sync.WaitGroup
@@ -719,7 +719,7 @@ func TestConcurrentSendsAreDeliveredInSeqOrder(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			f.say(t, f.buyerParty(b1.UUID()), f.s1, fmt.Sprintf("c%d", i))
+			f.say(t, f.buyerParty(b1), f.s1, fmt.Sprintf("c%d", i))
 		}()
 	}
 	wg.Wait()
@@ -756,9 +756,9 @@ func TestListenerReconnectResyncsDeliveredConversationsWithHiddenAndReadChanges(
 	}
 	m := f.newModule(cfg)
 	f.run(t, m)
-	sent := f.say(t, f.buyerParty(b1.UUID()), f.s1, "m1")
+	sent := f.say(t, f.buyerParty(b1), f.s1, "m1")
 	conv := sent.ConversationID
-	sub := f.subscribe(t, m, f.buyerParty(b1.UUID()), map[uuid.UUID]int64{conv: 1})
+	sub := f.subscribe(t, m, f.buyerParty(b1), map[uuid.UUID]int64{conv: 1})
 	untilReady(t, sub)
 	f.exec(t, `SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid() AND query LIKE 'SELECT now()%'`)
 	<-slept
@@ -778,7 +778,7 @@ func TestListenerReconnectResyncsDeliveredConversationsWithHiddenAndReadChanges(
 func TestStreamOpenedBeforeTheFirstListenReceivesLaterCommits(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
-	conv := f.say(t, f.buyerParty(b1.UUID()), f.s1, "m1").ConversationID
+	conv := f.say(t, f.buyerParty(b1), f.s1, "m1").ConversationID
 	m := f.newModule(fastBackoff())
 	dialing := make(chan struct{}, 1)
 	gate := make(chan struct{})
@@ -798,7 +798,7 @@ func TestStreamOpenedBeforeTheFirstListenReceivesLaterCommits(t *testing.T) {
 	}
 	sub := f.subscribe(t, m, f.storeParty(t, f.s1), map[uuid.UUID]int64{conv: 1})
 	untilReady(t, sub)
-	f.say(t, f.buyerParty(b1.UUID()), f.s1, "m2")
+	f.say(t, f.buyerParty(b1), f.s1, "m2")
 	close(gate)
 	collectUntil(t, sub, messageSeq(conv, 2))
 }
@@ -818,7 +818,7 @@ func TestPresenceExtendReinsertsSweptRows(t *testing.T) {
 	}
 	m := f.newModule(cfg)
 	f.run(t, m)
-	sub := f.subscribe(t, m, f.buyerParty(b1.UUID()), nil)
+	sub := f.subscribe(t, m, f.buyerParty(b1), nil)
 	untilReady(t, sub)
 	if n := f.scalar(t, `SELECT count(*) FROM im.presence_streams WHERE kind = 'BUYER' AND party_id = $1`, b1); n != 1 {
 		t.Fatalf("訂閱後應有 1 列，得到 %d", n)
@@ -835,7 +835,7 @@ func TestConcurrentMarkReadNotifiesOnce(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	conv := f.say(t, f.buyerParty(b1.UUID()), f.s1, "hello").ConversationID
+	conv := f.say(t, f.buyerParty(b1), f.s1, "hello").ConversationID
 	store := f.storeParty(t, f.s1)
 	raw := f.listenRaw(t)
 	first := make(chan struct{})
@@ -864,7 +864,7 @@ func TestConcurrentMarkReadNotifiesOnce(t *testing.T) {
 	if err := <-second; err != nil {
 		t.Fatal(err)
 	}
-	f.say(t, f.buyerParty(b1.UUID()), f.s1, "sentinel")
+	f.say(t, f.buyerParty(b1), f.s1, "sentinel")
 	got := raw.waitFor(t, f, 2)
 	reads := 0
 	for _, p := range got {
@@ -880,8 +880,8 @@ func TestConcurrentMarkReadNotifiesOnce(t *testing.T) {
 func TestMessageTimeIsTheConversationLastMessageTime(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
-	f.say(t, f.buyerParty(b1.UUID()), f.s1, "first")
-	f.say(t, f.buyerParty(b1.UUID()), f.s1, "second")
+	f.say(t, f.buyerParty(b1), f.s1, "first")
+	f.say(t, f.buyerParty(b1), f.s1, "second")
 	n := f.scalar(t, `SELECT count(*) FROM im.messages m JOIN im.conversations c ON c.id = m.conversation_id AND c.last_seq = m.seq WHERE m.created_at = c.last_message_at`)
 	if n != 1 {
 		t.Fatalf("最後一則訊息的 created_at 應等於 last_message_at，符合的對話 %d", n)

@@ -25,6 +25,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
@@ -42,7 +43,7 @@ type env struct {
 	h       *Admin
 	audit   *adminaudit.Log
 	adminID uuid.UUID
-	store   uuid.UUID
+	store   ids.StoreID
 	ctx     context.Context
 	now     time.Time
 }
@@ -84,7 +85,7 @@ func req[T any](m *T) *connect.Request[T] {
 	return r
 }
 
-func (e *env) grant(t *testing.T, store uuid.UUID, caps ...dpb.Capability) *adminpb.Authorization {
+func (e *env) grant(t *testing.T, store ids.StoreID, caps ...dpb.Capability) *adminpb.Authorization {
 	t.Helper()
 	res, err := e.h.GrantAuthorization(e.ctx, req(&adminpb.GrantAuthorizationRequest{
 		RequestId: uuid.New().String(), StoreId: store.String(),
@@ -96,12 +97,12 @@ func (e *env) grant(t *testing.T, store uuid.UUID, caps ...dpb.Capability) *admi
 	return res.Msg.GetAuthorization()
 }
 
-func (e *env) start(t *testing.T, store uuid.UUID, caps ...dpb.Capability) *adminpb.Session {
+func (e *env) start(t *testing.T, store ids.StoreID, caps ...dpb.Capability) *adminpb.Session {
 	t.Helper()
 	return e.startWith(t, uuid.New().String(), store, caps...).GetSession()
 }
 
-func (e *env) startWith(t *testing.T, requestID string, store uuid.UUID, caps ...dpb.Capability) *adminpb.StartDelegationResponse {
+func (e *env) startWith(t *testing.T, requestID string, store ids.StoreID, caps ...dpb.Capability) *adminpb.StartDelegationResponse {
 	t.Helper()
 	res, err := e.h.StartDelegation(e.ctx, req(&adminpb.StartDelegationRequest{
 		RequestId: requestID, StoreId: store.String(), Reason: dpb.DelegationReason_DELEGATION_REASON_SELLER_REQUEST,

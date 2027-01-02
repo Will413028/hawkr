@@ -193,8 +193,8 @@ func TestMeasureRevokedAndEndedSkipTheAcceptedRequestDisposition(t *testing.T) {
 
 func TestReportMarkedInsufficientNoticeSplitsBuyerAndStoreReporters(t *testing.T) {
 	id := uuid.MustParse("0190a000-0000-7000-8000-000000000004")
-	for want, got := range map[string][2]uuid.UUID{"report_insufficient": {idfixture.Buyer(7).UUID(), uuid.Nil()}, "store_report_insufficient": {uuid.Nil(), idfixture.Store(7)}} {
-		if name, err := reporterNotice(id, ids.From[ids.BuyerID](got[0]), got[1], "report_insufficient", "store_report_insufficient"); err != nil || name != want {
+	for want, got := range map[string][2]uuid.UUID{"report_insufficient": {idfixture.Buyer(7).UUID(), uuid.Nil()}, "store_report_insufficient": {uuid.Nil(), idfixture.Store(7).UUID()}} {
+		if name, err := reporterNotice(id, ids.From[ids.BuyerID](got[0]), ids.From[ids.StoreID](got[1]), "report_insufficient", "store_report_insufficient"); err != nil || name != want {
 			t.Errorf("%s：%q %v", want, name, err)
 		}
 	}

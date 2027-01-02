@@ -11,6 +11,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/llm"
 )
 
@@ -31,11 +32,11 @@ type Deps struct {
 }
 
 type storeReader interface {
-	Store(ctx context.Context, storeID uuid.UUID) (seller.Store, error)
+	Store(ctx context.Context, storeID ids.StoreID) (seller.Store, error)
 }
 
 type storeGuard interface {
-	LockNotRetired(ctx context.Context, storeID uuid.UUID) error
+	LockNotRetired(ctx context.Context, storeID ids.StoreID) error
 }
 
 type ports struct {

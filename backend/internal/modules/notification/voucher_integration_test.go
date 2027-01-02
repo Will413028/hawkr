@@ -109,7 +109,7 @@ func setupVoucher(t *testing.T) *voucherEnv {
 	m := newModule(ports{
 		Preservation:  preservation.New(preservation.Deps{DB: d, Now: clock.Now}),
 		StoreAccounts: partyfixture.DB(d).Stores,
-		DB:            d, Identity: id, Buyer: buyers, Seller: &fakeStores{retired: map[uuid.UUID]bool{}}, Resolver: buyerResolver{buyers: buyers}, Validity: vouchers,
+		DB:            d, Identity: id, Buyer: buyers, Seller: &fakeStores{retired: map[ids.StoreID]bool{}}, Resolver: buyerResolver{buyers: buyers}, Validity: vouchers,
 		Jobs: rec, Now: clock.Now, NewID: uuid.NewV7, Logger: log,
 		Contacts: contacts, Locales: id, Push: push, Mail: mail, ImageURL: testImageURL, SuppressionKeys: testSuppressionKeys,
 	}, testRegistry{})

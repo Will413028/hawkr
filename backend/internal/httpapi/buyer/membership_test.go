@@ -26,7 +26,7 @@ import (
 
 type fakeOrders struct {
 	summaries []MerchantSummary
-	records   map[uuid.UUID][]SpendingRecord
+	records   map[ids.StoreID][]SpendingRecord
 	calls     int
 	stuck     bool
 }
@@ -35,7 +35,7 @@ func (f *fakeOrders) MerchantSummary(context.Context, ids.BuyerID) ([]MerchantSu
 	return append([]MerchantSummary(nil), f.summaries...), nil
 }
 
-func (f *fakeOrders) SpendingRecords(_ context.Context, _ ids.BuyerID, storeID uuid.UUID, after *SpendingPosition, size int) (SpendingPage, error) {
+func (f *fakeOrders) SpendingRecords(_ context.Context, _ ids.BuyerID, storeID ids.StoreID, after *SpendingPosition, size int) (SpendingPage, error) {
 	f.calls++
 	if f.stuck {
 		return SpendingPage{Next: &SpendingPosition{}}, nil
@@ -57,8 +57,8 @@ func (f *fakeOrders) SpendingRecords(_ context.Context, _ ids.BuyerID, storeID u
 
 type fakeCRM struct{}
 
-func (fakeCRM) VIPStatuses(context.Context, ids.BuyerID, []uuid.UUID) (map[uuid.UUID]bool, error) {
-	return map[uuid.UUID]bool{}, nil
+func (fakeCRM) VIPStatuses(context.Context, ids.BuyerID, []ids.StoreID) (map[ids.StoreID]bool, error) {
+	return map[ids.StoreID]bool{}, nil
 }
 
 func membershipFixture(t *testing.T, orders *fakeOrders, stores []seller.StoreCard) (*App, context.Context) {
@@ -96,7 +96,7 @@ func TestSpendingRecordsWalkAndKeyset(t *testing.T) {
 	for i := range all {
 		all[i] = SpendingRecord{OrderNo: fmt.Sprintf("O%03d", i), OrderTime: base.Add(time.Duration(i%3) * time.Hour), Amount: 10, Refunded: 2, CouponApplied: i%2 == 0}
 	}
-	orders := &fakeOrders{records: map[uuid.UUID][]SpendingRecord{idfixture.Store(3): all, idfixture.Store(4): all[:1]}}
+	orders := &fakeOrders{records: map[ids.StoreID][]SpendingRecord{idfixture.Store(3): all, idfixture.Store(4): all[:1]}}
 	h, ctx := membershipFixture(t, orders, nil)
 	var token string
 	var got []string
@@ -156,7 +156,7 @@ func TestMembershipFailsWhenTheStoreCurrencyCannotBeRead(t *testing.T) {
 	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: idfixture.Account(1)})
 	orders := &fakeOrders{
 		summaries: []MerchantSummary{{StoreID: idfixture.Store(1), Spent: 30}},
-		records:   map[uuid.UUID][]SpendingRecord{idfixture.Store(3): {{OrderNo: "O1", OrderTime: time.Now(), Amount: 1}}},
+		records:   map[ids.StoreID][]SpendingRecord{idfixture.Store(3): {{OrderNo: "O1", OrderTime: time.Now(), Amount: 1}}},
 	}
 	stores := fakeStores{cards: []seller.StoreCard{openStoreCard(idfixture.Store(1), "a", "")}, currencyErr: errors.New("seller 無回應")}
 	h := mustApp(t, fakeModule{profile: model.Profile{BuyerID: idfixture.Buyer(7), AccountID: idfixture.Account(1)}}, rpc.Images{}, Ports{Orders: orders, Stores: stores, CRM: fakeCRM{}}, testStats(&countedRatings{}))

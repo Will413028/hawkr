@@ -36,10 +36,10 @@ func TestSeqIsConsecutiveUnderConcurrentFirstSends(t *testing.T) {
 	var mu sync.Mutex
 	var seqs []int64
 	var wg sync.WaitGroup
-	send := func(from im.Party, counterpart uuid.UUID) {
+	send := func(from im.Party, counterpart interface{ UUID() uuid.UUID }) {
 		defer wg.Done()
 		for i := range 50 {
-			m, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: from, CounterpartID: counterpart, Type: im.TypeText, Text: fmt.Sprintf("m%d", i)})
+			m, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: from, CounterpartID: counterpart.UUID(), Type: im.TypeText, Text: fmt.Sprintf("m%d", i)})
 			if err != nil {
 				t.Error(err)
 				return
@@ -50,8 +50,8 @@ func TestSeqIsConsecutiveUnderConcurrentFirstSends(t *testing.T) {
 		}
 	}
 	wg.Add(2)
-	go send(f.buyerParty(b1.UUID()), f.s1)
-	go send(f.storeParty(t, f.s1), b1.UUID())
+	go send(f.buyerParty(b1), f.s1)
+	go send(f.storeParty(t, f.s1), b1)
 	wg.Wait()
 	if t.Failed() {
 		return
@@ -81,11 +81,11 @@ func TestUnreadEquationAndMarkRead(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	for i := range 3 {
-		f.say(t, f.buyerParty(b1.UUID()), f.s1, fmt.Sprintf("m%d", i))
+		f.say(t, f.buyerParty(b1), f.s1, fmt.Sprintf("m%d", i))
 	}
 	conv := f.conversation(t, b1, f.s1)
 	store := f.storeParty(t, f.s1)
-	buyerP := f.buyerParty(b1.UUID())
+	buyerP := f.buyerParty(b1)
 	unread := func(p im.Party) int64 {
 		n, err := f.m.UnreadTotal(ctx, p)
 		if err != nil {
@@ -123,7 +123,7 @@ func TestUnreadEquationAndMarkRead(t *testing.T) {
 			t.Fatalf("CHECK 要擋下：%s", sql)
 		}
 	}
-	f.say(t, f.buyerParty(b1.UUID()), f.s1, "again")
+	f.say(t, f.buyerParty(b1), f.s1, "again")
 	if err := f.m.MarkAllRead(ctx, store); err != nil {
 		t.Fatal(err)
 	}
@@ -136,15 +136,15 @@ func TestReadsDoNotMoveTheReadCursors(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	f.say(t, f.buyerParty(b1.UUID()), f.s1, "a")
-	f.say(t, f.storeParty(t, f.s1), b1.UUID(), "b")
-	f.say(t, f.buyerParty(b1.UUID()), f.s1, "c")
+	f.say(t, f.buyerParty(b1), f.s1, "a")
+	f.say(t, f.storeParty(t, f.s1), b1, "b")
+	f.say(t, f.buyerParty(b1), f.s1, "c")
 	conv := f.conversation(t, b1, f.s1)
 	cursors := func() [2]int64 {
 		return [2]int64{f.scalar(t, "SELECT buyer_last_read_seq FROM im.conversations"), f.scalar(t, "SELECT store_last_read_seq FROM im.conversations")}
 	}
 	before := cursors()
-	for _, p := range []im.Party{f.buyerParty(b1.UUID()), f.storeParty(t, f.s1)} {
+	for _, p := range []im.Party{f.buyerParty(b1), f.storeParty(t, f.s1)} {
 		if _, err := f.m.ListMessages(ctx, conv, p, 0, 10); err != nil {
 			t.Fatal(err)
 		}
@@ -168,10 +168,10 @@ func TestListMessagesKeysetPagesAreStable(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	for i := range 25 {
-		f.say(t, f.buyerParty(b1.UUID()), f.s1, fmt.Sprintf("m%d", i))
+		f.say(t, f.buyerParty(b1), f.s1, fmt.Sprintf("m%d", i))
 	}
 	conv := f.conversation(t, b1, f.s1)
-	p := f.buyerParty(b1.UUID())
+	p := f.buyerParty(b1)
 	var seen []int64
 	var before int64
 	for page := range 3 {
@@ -190,7 +190,7 @@ func TestListMessagesKeysetPagesAreStable(t *testing.T) {
 		}
 		before = got.Items[len(got.Items)-1].Seq
 		if page == 0 {
-			f.say(t, f.buyerParty(b1.UUID()), f.s1, "inserted between pages")
+			f.say(t, f.buyerParty(b1), f.s1, "inserted between pages")
 		}
 	}
 	if len(seen) != 25 {
@@ -211,10 +211,10 @@ func TestConversationAuthorizationIsByIDAndSide(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	seedBuyers(t, f.db, []ids.BuyerID{ids.From[ids.BuyerID](f.s1), ids.From[ids.BuyerID](f.s2)})
-	f.say(t, f.buyerParty(f.s2), f.s1, "hi")
-	conv := f.conversation(t, ids.From[ids.BuyerID](f.s2), f.s1)
-	wrong := []im.Party{f.buyerParty(b2.UUID()), f.buyerParty(f.s1), f.storeParty(t, f.s2)}
+	seedBuyers(t, f.db, []ids.BuyerID{ids.From[ids.BuyerID](f.s1.UUID()), ids.From[ids.BuyerID](f.s2.UUID())})
+	f.say(t, f.buyerParty(ids.From[ids.BuyerID](f.s2.UUID())), f.s1, "hi")
+	conv := f.conversation(t, ids.From[ids.BuyerID](f.s2.UUID()), f.s1)
+	wrong := []im.Party{f.buyerParty(b2), f.buyerParty(ids.From[ids.BuyerID](f.s1.UUID())), f.storeParty(t, f.s2)}
 	for i, p := range wrong {
 		if _, err := f.m.ListMessages(ctx, conv, p, 0, 10); kindOf(err) != apperr.KindNotFound {
 			t.Fatalf("案例 %d ListMessages：%v", i, err)
@@ -237,7 +237,7 @@ func TestConversationAuthorizationIsByIDAndSide(t *testing.T) {
 	if n := f.scalar(t, "SELECT count(*) FROM im.messages"); n != 1 {
 		t.Fatalf("越權的送出留下了訊息：%d", n)
 	}
-	if _, err := f.m.ListMessages(ctx, uuid.New(), f.buyerParty(b1.UUID()), 0, 10); kindOf(err) != apperr.KindNotFound {
+	if _, err := f.m.ListMessages(ctx, uuid.New(), f.buyerParty(b1), 0, 10); kindOf(err) != apperr.KindNotFound {
 		t.Fatalf("不存在的對話：%v", err)
 	}
 }
@@ -248,7 +248,7 @@ func TestSendFailsClosedAndWritesNothing(t *testing.T) {
 	t.Run("store lookup fails", func(t *testing.T) {
 		f := setup(t)
 		f.stores.err = fmt.Errorf("seller down")
-		_, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(b1.UUID()), CounterpartID: f.s1, Type: im.TypeText, Text: "hi"})
+		_, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(b1), CounterpartID: f.s1.UUID(), Type: im.TypeText, Text: "hi"})
 		if kindOf(err) != apperr.KindUnavailable {
 			t.Fatalf("err = %v", err)
 		}
@@ -260,7 +260,7 @@ func TestSendFailsClosedAndWritesNothing(t *testing.T) {
 		f := setup(t)
 		f.buyers.blocking = true
 		f.orders.err = fmt.Errorf("ordering down")
-		_, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(b1.UUID()), CounterpartID: f.s1, Type: im.TypeText, Text: "hi"})
+		_, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(b1), CounterpartID: f.s1.UUID(), Type: im.TypeText, Text: "hi"})
 		if kindOf(err) != apperr.KindUnavailable {
 			t.Fatalf("err = %v", err)
 		}
@@ -272,7 +272,7 @@ func TestSendFailsClosedAndWritesNothing(t *testing.T) {
 		f := setup(t)
 		f.stores.block = true
 		f.orders.open = true
-		f.say(t, f.storeParty(t, f.s1), b1.UUID(), "about your order")
+		f.say(t, f.storeParty(t, f.s1), b1, "about your order")
 	})
 }
 
@@ -280,9 +280,9 @@ func TestPreviewIsDerivedFromTheLastMessage(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	f.say(t, f.buyerParty(b1.UUID()), f.s1, "first")
-	last := f.say(t, f.buyerParty(b1.UUID()), f.s1, "秘密內容")
-	p := f.buyerParty(b1.UUID())
+	f.say(t, f.buyerParty(b1), f.s1, "first")
+	last := f.say(t, f.buyerParty(b1), f.s1, "秘密內容")
+	p := f.buyerParty(b1)
 	preview := func() im.Preview {
 		page, err := f.m.ListConversations(ctx, p, nil, 10)
 		if err != nil || len(page.Items) != 1 {
@@ -342,7 +342,7 @@ func (f *fixture) buyerErasable(t *testing.T, buyerID ids.BuyerID) {
 	}
 }
 
-func (f *fixture) storeRetired(t *testing.T, storeID uuid.UUID) {
+func (f *fixture) storeRetired(t *testing.T, storeID ids.StoreID) {
 	t.Helper()
 	ctx := context.Background()
 	store, err := f.stores.owner.Store(ctx, storeID)
@@ -370,10 +370,10 @@ func TestErasureIsPerIdentity(t *testing.T) {
 	ctx := context.Background()
 	f.buyers.accounts[b1] = idfixture.Account(5000)
 	f.stores.byID[f.s1] = activeStore(f.s1, idfixture.Account(5000))
-	f.say(t, f.buyerParty(b1.UUID()), f.s2, "buyer identity message")
-	f.say(t, f.storeParty(t, f.s1), b2.UUID(), "store identity message")
-	f.say(t, f.buyerParty(b2.UUID()), f.s1, "other buyer")
-	f.say(t, f.storeParty(t, f.s2), b1.UUID(), "other store")
+	f.say(t, f.buyerParty(b1), f.s2, "buyer identity message")
+	f.say(t, f.storeParty(t, f.s1), b2, "store identity message")
+	f.say(t, f.buyerParty(b2), f.s1, "other buyer")
+	f.say(t, f.storeParty(t, f.s2), b1, "other store")
 
 	f.buyerDeleted(t, b1)
 	if err := f.m.ErasePartyMessages(ctx, im.PartyBuyer, b1.UUID()); err != nil {
@@ -390,7 +390,7 @@ func TestErasureIsPerIdentity(t *testing.T) {
 	}
 
 	f.storeRetired(t, f.s1)
-	if err := f.m.ErasePartyMessages(ctx, im.PartyStore, f.s1); err != nil {
+	if err := f.m.ErasePartyMessages(ctx, im.PartyStore, f.s1.UUID()); err != nil {
 		t.Fatal(err)
 	}
 	if n := f.scalar(t, "SELECT count(*) FROM im.messages WHERE erased_at IS NOT NULL"); n != 2 {
@@ -408,8 +408,8 @@ func TestPartiesCannotSendOrReceiveAfterClosedOrRetired(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	f.say(t, f.buyerParty(b1.UUID()), f.s1, "hi")
-	f.say(t, f.buyerParty(b2.UUID()), f.s2, "to the store that will retire")
+	f.say(t, f.buyerParty(b1), f.s1, "hi")
+	f.say(t, f.buyerParty(b2), f.s2, "to the store that will retire")
 	var relayID uuid.UUID
 	if err := f.db.Conn(ctx).QueryRow(ctx, "SELECT m.id FROM im.messages m JOIN im.conversations c ON c.id = m.conversation_id WHERE c.buyer_id = $1 AND m.sender_kind = 'BUYER'", b2).Scan(&relayID); err != nil {
 		t.Fatal(err)
@@ -419,7 +419,7 @@ func TestPartiesCannotSendOrReceiveAfterClosedOrRetired(t *testing.T) {
 	}
 
 	f.buyerDeleted(t, b1)
-	if _, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(b1.UUID()), CounterpartID: f.s1, Type: im.TypeText, Text: "again"}); kindOf(err) != apperr.KindFailedPrecondition {
+	if _, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(b1), CounterpartID: f.s1.UUID(), Type: im.TypeText, Text: "again"}); kindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("已關閉的寄件人：%v", err)
 	}
 	_, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: f.storeParty(t, f.s1), CounterpartID: b1.UUID(), Type: im.TypeText, Text: "anyone there"})
@@ -428,7 +428,7 @@ func TestPartiesCannotSendOrReceiveAfterClosedOrRetired(t *testing.T) {
 	}
 
 	f.storeRetired(t, f.s2)
-	_, err = f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(b2.UUID()), CounterpartID: f.s2, Type: im.TypeText, Text: "to retired"})
+	_, err = f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(b2), CounterpartID: f.s2.UUID(), Type: im.TypeText, Text: "to retired"})
 	if kindOf(err) != apperr.KindFailedPrecondition || im.ReasonOf(err) != im.ReasonReceiverDeleted {
 		t.Fatalf("寄給已退場的店：%v", err)
 	}
@@ -462,12 +462,12 @@ func TestPendingDeletionBuyerCanStillSend(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	f.say(t, f.buyerParty(b1.UUID()), f.s1, "before")
+	f.say(t, f.buyerParty(b1), f.s1, "before")
 	if err := f.buyers.owner.BeginDeletion(ctx, b1); err != nil {
 		t.Fatal(err)
 	}
-	f.say(t, f.buyerParty(b1.UUID()), f.s1, "buyer while pending")
-	f.say(t, f.storeParty(t, f.s1), b1.UUID(), "store to pending buyer")
+	f.say(t, f.buyerParty(b1), f.s1, "buyer while pending")
+	f.say(t, f.storeParty(t, f.s1), b1, "store to pending buyer")
 	if n := f.jobs.count("im.erase_party"); n != 0 {
 		t.Fatalf("刪除申請不排抹除 job：%d", n)
 	}
@@ -478,7 +478,7 @@ func TestPendingDeletionBuyerCanStillSend(t *testing.T) {
 	if n := f.jobs.count("im.hide_buyer"); n != 1 || f.jobs.count("im.erase_party") != 0 {
 		t.Fatalf("關閉之後只排隱藏 job：%d", n)
 	}
-	if _, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(b1.UUID()), CounterpartID: f.s1, Type: im.TypeText, Text: "after"}); kindOf(err) != apperr.KindFailedPrecondition {
+	if _, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(b1), CounterpartID: f.s1.UUID(), Type: im.TypeText, Text: "after"}); kindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("關閉之後被擋：%v", err)
 	}
 }
@@ -488,7 +488,7 @@ func TestSendCallsOrdersOutsideTheWriteTransaction(t *testing.T) {
 	f := setup(t)
 	f.stores.block = true
 	f.orders.open = true
-	f.say(t, f.buyerParty(b1.UUID()), f.s1, "blocked but open order")
+	f.say(t, f.buyerParty(b1), f.s1, "blocked but open order")
 	f.orders.mu.Lock()
 	defer f.orders.mu.Unlock()
 	if f.orders.calls == 0 {
@@ -523,7 +523,7 @@ func TestAStoreOpensAConversationOnlyWithABuyerWhoPaidIt(t *testing.T) {
 	if err != nil || again.ID != opened.ID {
 		t.Fatalf("重送 = %v, %v, want %v", again.ID, err, opened.ID)
 	}
-	f.say(t, f.storeParty(t, f.s1), b1.UUID(), "follow up")
+	f.say(t, f.storeParty(t, f.s1), b1, "follow up")
 
 	f.orders.mu.Lock()
 	defer f.orders.mu.Unlock()
@@ -538,7 +538,7 @@ func TestAStoreOpensAConversationOnlyWithABuyerWhoPaidIt(t *testing.T) {
 func TestSubscriberEnqueuesTheHideThenTheEraseJob(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
-	f.say(t, f.buyerParty(b1.UUID()), f.s1, "hi")
+	f.say(t, f.buyerParty(b1), f.s1, "hi")
 	f.buyerDeleted(t, b1)
 	if n := f.jobs.count("im.hide_buyer"); n != 1 || f.jobs.count("im.erase_party") != 0 {
 		t.Fatalf("停用只排隱藏 job %d 個", n)
@@ -556,7 +556,7 @@ func TestEraseJobBatchesAndIsRerunnable(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	f.say(t, f.buyerParty(b1.UUID()), f.s1, "seed")
+	f.say(t, f.buyerParty(b1), f.s1, "seed")
 	conv := f.conversation(t, b1, f.s1)
 	f.exec(t, `INSERT INTO im.messages (id, conversation_id, seq, sender_kind, message_type, content, created_at, request_id)
 		SELECT uuidv7(), $1, 1 + g, 'BUYER', 'TEXT', 'bulk ' || g, now(), gen_random_uuid() FROM generate_series(1, 450) AS g`, conv)
@@ -584,7 +584,7 @@ func TestEraseJobBatchesAndIsRerunnable(t *testing.T) {
 	if again := f.scalar(t, "SELECT extract(epoch FROM max(erased_at))::bigint FROM im.messages"); again != firstRun {
 		t.Fatalf("重跑改了已抹除的列：%d -> %d", firstRun, again)
 	}
-	if err := f.m.ErasePartyMessages(ctx, "ROBOT", idfixture.Store(1)); err == nil {
+	if err := f.m.ErasePartyMessages(ctx, "ROBOT", idfixture.Store(1).UUID()); err == nil {
 		t.Fatal("不認得的身分要回錯誤")
 	}
 }
@@ -593,7 +593,7 @@ func TestSweepRequeuesDroppedEraseJobs(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	f.say(t, f.buyerParty(b1.UUID()), f.s1, "hi")
+	f.say(t, f.buyerParty(b1), f.s1, "hi")
 	f.buyerDeleted(t, b1)
 	f.jobs.reset()
 	if n, err := f.m.SweepErase(ctx); err != nil || n != 0 {
@@ -657,7 +657,7 @@ func TestImageMessageConfirmsTheAssetAndEraseMarksItDeleted(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	token, asset := f.stage(t, idfixture.Account(idfixture.Number(idfixture.Offset(b1.UUID(), int64(1000)))))
-	m, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(b1.UUID()), CounterpartID: f.s1, Type: im.TypeImage, StagedToken: token})
+	m, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(b1), CounterpartID: f.s1.UUID(), Type: im.TypeImage, StagedToken: token})
 	if err != nil || m.Image == nil || m.Image.AssetID != asset {
 		t.Fatalf("%+v %v", m, err)
 	}
@@ -688,7 +688,7 @@ func TestRolledBackImageSendLeavesTheAssetStaged(t *testing.T) {
 		}
 		return nil
 	})
-	in := im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(b1.UUID()), CounterpartID: f.s1, Type: im.TypeImage, StagedToken: token}
+	in := im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(b1), CounterpartID: f.s1.UUID(), Type: im.TypeImage, StagedToken: token}
 	if _, err := f.m.Send(ctx, in); err == nil {
 		t.Fatal("訂閱者失敗應讓送出回滾")
 	}
@@ -708,7 +708,7 @@ func TestImageSendRefusesATokenStagedByAnotherAccount(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	token, asset := f.stage(t, idfixture.Account(idfixture.Number(idfixture.Offset(b2.UUID(), int64(1000)))))
-	if _, err := f.m.Send(context.Background(), im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(b1.UUID()), CounterpartID: f.s1, Type: im.TypeImage, StagedToken: token}); err == nil {
+	if _, err := f.m.Send(context.Background(), im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(b1), CounterpartID: f.s1.UUID(), Type: im.TypeImage, StagedToken: token}); err == nil {
 		t.Fatal("別的帳號的 token 應被拒絕")
 	}
 	if got := f.assetState(t, asset); got != "STAGED" {
@@ -736,14 +736,14 @@ func TestReleasingAnotherMeasureLeavesTheMessageHidden(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	f.say(t, f.buyerParty(b1.UUID()), f.s1, "first")
-	last := f.say(t, f.buyerParty(b1.UUID()), f.s1, "內容")
+	f.say(t, f.buyerParty(b1), f.s1, "first")
+	last := f.say(t, f.buyerParty(b1), f.s1, "內容")
 	measure, err := f.hide(ctx, last.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	hidden := func() bool {
-		msgs, err := f.m.ListMessages(ctx, f.conversation(t, b1, f.s1), f.buyerParty(b1.UUID()), 0, 10)
+		msgs, err := f.m.ListMessages(ctx, f.conversation(t, b1, f.s1), f.buyerParty(b1), 0, 10)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -767,8 +767,8 @@ func TestABuyerTakedownRefusesAStoreMessage(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	f.say(t, f.buyerParty(b1.UUID()), f.s1, "first")
-	reply := f.say(t, f.storeParty(t, f.s1), b1.UUID(), "店家回覆")
+	f.say(t, f.buyerParty(b1), f.s1, "first")
+	reply := f.say(t, f.storeParty(t, f.s1), b1, "店家回覆")
 	var refused *im.TakedownContentError
 	if _, err := f.hide(ctx, reply.ID); !errors.As(err, &refused) {
 		t.Fatalf("買家處分不得下架店家的訊息：%v", err)
@@ -782,16 +782,16 @@ func TestMessageForReportReturnsTombstonesForHiddenContext(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	buyerSide := f.buyerParty(b1.UUID())
+	buyerSide := f.buyerParty(b1)
 	visibleText := f.say(t, buyerSide, f.s1, "可見的文字")
 	hiddenText := f.say(t, buyerSide, f.s1, "被隱藏的文字")
 	hidToken, _ := f.stage(t, idfixture.Account(idfixture.Number(idfixture.Offset(b1.UUID(), int64(1000)))))
-	hiddenImage, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: buyerSide, CounterpartID: f.s1, Type: im.TypeImage, StagedToken: hidToken})
+	hiddenImage, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: buyerSide, CounterpartID: f.s1.UUID(), Type: im.TypeImage, StagedToken: hidToken})
 	if err != nil {
 		t.Fatal(err)
 	}
 	visToken, visAsset := f.stage(t, idfixture.Account(idfixture.Number(idfixture.Offset(b1.UUID(), int64(1000)))))
-	visibleImage, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: buyerSide, CounterpartID: f.s1, Type: im.TypeImage, StagedToken: visToken})
+	visibleImage, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: buyerSide, CounterpartID: f.s1.UUID(), Type: im.TypeImage, StagedToken: visToken})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -830,8 +830,8 @@ func TestStoreConversationByBuyerIsScopedToTheCallersStore(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	f.say(t, f.buyerParty(b1.UUID()), f.s1, "hi")
-	f.say(t, f.buyerParty(b2.UUID()), f.s2, "other store")
+	f.say(t, f.buyerParty(b1), f.s1, "hi")
+	f.say(t, f.buyerParty(b2), f.s2, "other store")
 
 	c, err := f.m.StoreConversationByBuyer(ctx, f.storeParty(t, f.s1), b1)
 	if err != nil {
@@ -850,7 +850,7 @@ func TestStoreConversationByBuyerIsScopedToTheCallersStore(t *testing.T) {
 			_, err := f.m.StoreConversationByBuyer(ctx, f.storeParty(t, f.s1), idfixture.Buyer(999))
 			return err
 		},
-		"買家方": func() error { _, err := f.m.StoreConversationByBuyer(ctx, f.buyerParty(b1.UUID()), b1); return err },
+		"買家方": func() error { _, err := f.m.StoreConversationByBuyer(ctx, f.buyerParty(b1), b1); return err },
 	} {
 		if err := call(); kindOf(err) != apperr.KindNotFound {
 			t.Errorf("%s：%v", name, err)

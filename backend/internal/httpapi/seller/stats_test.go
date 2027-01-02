@@ -6,7 +6,6 @@ import (
 	"log/slog"
 	"slices"
 	"testing"
-	"uuid"
 
 	"connectrpc.com/connect"
 
@@ -14,22 +13,23 @@ import (
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type batchRatings struct {
-	stats map[uuid.UUID]RatingStats
+	stats map[ids.StoreID]RatingStats
 	err   error
-	calls [][]uuid.UUID
+	calls [][]ids.StoreID
 }
 
-func (f *batchRatings) StoreRatingStats(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]RatingStats, error) {
-	f.calls = append(f.calls, slices.Clone(ids))
+func (f *batchRatings) StoreRatingStats(_ context.Context, idList []ids.StoreID) (map[ids.StoreID]RatingStats, error) {
+	f.calls = append(f.calls, slices.Clone(idList))
 	if f.err != nil {
 		return nil, f.err
 	}
-	out := map[uuid.UUID]RatingStats{}
-	for _, id := range ids {
+	out := map[ids.StoreID]RatingStats{}
+	for _, id := range idList {
 		if s, ok := f.stats[id]; ok {
 			out[id] = s
 		}
@@ -45,9 +45,9 @@ func cardFixture() []model.StoreCard {
 	}
 }
 
-func batchGet(t *testing.T, h *Public, ids ...string) (*pb.BatchGetStoresResponse, error) {
+func batchGet(t *testing.T, h *Public, idList ...string) (*pb.BatchGetStoresResponse, error) {
 	t.Helper()
-	resp, err := h.BatchGetStores(context.Background(), connect.NewRequest(&pb.BatchGetStoresRequest{Ids: ids}))
+	resp, err := h.BatchGetStores(context.Background(), connect.NewRequest(&pb.BatchGetStoresRequest{Ids: idList}))
 	if err != nil {
 		return nil, err
 	}
@@ -56,7 +56,7 @@ func batchGet(t *testing.T, h *Public, ids ...string) (*pb.BatchGetStoresRespons
 
 func TestGetMyStoreCarriesStatsEvenWhenTheStoreIsNotPublic(t *testing.T) {
 	notExposable := &fakeModule{}
-	followers := fakeFollowerCounts{counts: map[uuid.UUID]int64{idfixture.Store(11): 5}}
+	followers := fakeFollowerCounts{counts: map[ids.StoreID]int64{idfixture.Store(11): 5}}
 	get := func(ratings Ratings) *pb.StoreStats {
 		t.Helper()
 		h := mustApp(t, notExposable, nil, rpc.Images{}, Dashboard{Log: slog.New(slog.DiscardHandler)}, testStats(followers, ratings))
@@ -69,7 +69,7 @@ func TestGetMyStoreCarriesStatsEvenWhenTheStoreIsNotPublic(t *testing.T) {
 		}
 		return resp.Msg.GetStats()
 	}
-	st := get(fakeRatings{stats: map[uuid.UUID]RatingStats{idfixture.Store(11): {Count: 3, Average: 4.5}}})
+	st := get(fakeRatings{stats: map[ids.StoreID]RatingStats{idfixture.Store(11): {Count: 3, Average: 4.5}}})
 	if st == nil || st.FollowerCount == nil || *st.FollowerCount != 5 || st.ReviewCount == nil || *st.ReviewCount != 3 || st.RatingAverage == nil || *st.RatingAverage != 4.5 {
 		t.Fatalf("stats=%v", st)
 	}
@@ -80,7 +80,7 @@ func TestGetMyStoreCarriesStatsEvenWhenTheStoreIsNotPublic(t *testing.T) {
 }
 
 func TestBatchGetStoresCardsCarryTownAndRatingsFromOneRead(t *testing.T) {
-	ratings := &batchRatings{stats: map[uuid.UUID]RatingStats{idfixture.Store(5): {Count: 12, Average: 4.5}}}
+	ratings := &batchRatings{stats: map[ids.StoreID]RatingStats{idfixture.Store(5): {Count: 12, Average: 4.5}}}
 	images, err := rpc.NewImages("https://media.example.test")
 	if err != nil {
 		t.Fatal(err)
@@ -90,7 +90,7 @@ func TestBatchGetStoresCardsCarryTownAndRatingsFromOneRead(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(ratings.calls) != 1 || !slices.Equal(ratings.calls[0], []uuid.UUID{idfixture.Store(5), idfixture.Store(6), idfixture.Store(7)}) {
+	if len(ratings.calls) != 1 || !slices.Equal(ratings.calls[0], []ids.StoreID{idfixture.Store(5), idfixture.Store(6), idfixture.Store(7)}) {
 		t.Fatalf("評價讀了 %v，預期一次批次讀取三家", ratings.calls)
 	}
 	a, b, c := got.GetStores()[0], got.GetStores()[1], got.GetStores()[2]
@@ -128,16 +128,16 @@ func TestBatchGetStoresSurvivesAFailedRatingRead(t *testing.T) {
 
 func TestRateCardsSplitsLargeBatches(t *testing.T) {
 	const n = 250
-	ids := make([]uuid.UUID, n)
+	idList := make([]ids.StoreID, n)
 	cards := make([]*commonpb.StoreCard, n)
-	stats := map[uuid.UUID]RatingStats{}
-	for i := range ids {
-		ids[i] = idfixture.Store(int64(i + 1))
+	stats := map[ids.StoreID]RatingStats{}
+	for i := range idList {
+		idList[i] = idfixture.Store(int64(i + 1))
 		cards[i] = &commonpb.StoreCard{}
-		stats[ids[i]] = RatingStats{Count: int64(i + 1), Average: 4}
+		stats[idList[i]] = RatingStats{Count: int64(i + 1), Average: 4}
 	}
 	ratings := &batchRatings{stats: stats}
-	testStats(fakeFollowerCounts{}, ratings).RateCards(context.Background(), ids, cards)
+	testStats(fakeFollowerCounts{}, ratings).RateCards(context.Background(), idList, cards)
 	if len(ratings.calls) != 3 || len(ratings.calls[0]) != 100 || len(ratings.calls[1]) != 100 || len(ratings.calls[2]) != 50 {
 		t.Fatalf("批次=%d", len(ratings.calls))
 	}

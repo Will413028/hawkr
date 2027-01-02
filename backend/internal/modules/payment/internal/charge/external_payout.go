@@ -52,7 +52,7 @@ func (s *Service) RecordExternalPayout(ctx context.Context, actor adminActor, or
 		if err != nil {
 			return err
 		}
-		if _, err := q.LockClosedStoreShared(ctx, order.StoreID); errors.Is(err, pgx.ErrNoRows) {
+		if _, err := q.LockClosedStoreShared(ctx, order.StoreID.UUID()); errors.Is(err, pgx.ErrNoRows) {
 			return apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentStoreNotClosed())
 		} else if err != nil {
 			return fmt.Errorf("charge：確認店家是否已關閉：%w", err)

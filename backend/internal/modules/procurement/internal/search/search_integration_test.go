@@ -55,8 +55,8 @@ type fakes struct {
 	pages     map[int]candidate.Page
 	pageErr   error
 	queries   []candidate.Query
-	closed    map[uuid.UUID]struct{}
-	blocked   map[uuid.UUID]struct{}
+	closed    map[ids.StoreID]struct{}
+	blocked   map[ids.StoreID]struct{}
 	blockErr  error
 	notLeaf   bool
 	leafErr   error
@@ -93,10 +93,10 @@ func (f *fakes) Page(_ context.Context, q candidate.Query, after candidate.Curso
 	return pg, nil
 }
 
-func (f *fakes) OpenStoreIDs(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]struct{}, error) {
+func (f *fakes) OpenStoreIDs(_ context.Context, storeIDs []ids.StoreID) (map[ids.StoreID]struct{}, error) {
 	f.noTx()
-	out := map[uuid.UUID]struct{}{}
-	for _, id := range ids {
+	out := map[ids.StoreID]struct{}{}
+	for _, id := range storeIDs {
 		if _, closed := f.closed[id]; !closed {
 			out[id] = struct{}{}
 		}
@@ -104,13 +104,13 @@ func (f *fakes) OpenStoreIDs(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]
 	return out, nil
 }
 
-func (f *fakes) StoreIDsBlockingBuyer(_ context.Context, _ ids.BuyerID, ids []uuid.UUID) (map[uuid.UUID]struct{}, error) {
+func (f *fakes) StoreIDsBlockingBuyer(_ context.Context, _ ids.BuyerID, storeIDs []ids.StoreID) (map[ids.StoreID]struct{}, error) {
 	f.noTx()
 	if f.blockErr != nil {
 		return nil, f.blockErr
 	}
-	out := map[uuid.UUID]struct{}{}
-	for _, id := range ids {
+	out := map[ids.StoreID]struct{}{}
+	for _, id := range storeIDs {
 		if _, b := f.blocked[id]; b {
 			out[id] = struct{}{}
 		}
@@ -253,10 +253,10 @@ func (f *fixture) eventTypes(id uuid.UUID) []string {
 	return out
 }
 
-func hits(stores ...uuid.UUID) candidate.Page {
+func hits(stores ...ids.StoreID) candidate.Page {
 	var h []candidate.Hit
 	for _, s := range stores {
-		h = append(h, candidate.Hit{ProductID: categoryID(int(idfixture.Number(s) * 100)), StoreID: s})
+		h = append(h, candidate.Hit{ProductID: categoryID(int(idfixture.Number(s.UUID()) * 100)), StoreID: s})
 	}
 	return candidate.Page{Hits: h}
 }
@@ -272,8 +272,8 @@ func reasonOf(err error) (apperr.Reason, apperr.Kind) {
 func TestSuccessWritesRankedCandidatesMovesToMatchingAndSucceeds(t *testing.T) {
 	f := newFixture(t, "REQUIREMENT_READY", "CATEGORY_CONFIRMED")
 	f.fakes.pages = map[int]candidate.Page{1: hits(idfixture.Store(30), idfixture.Store(10), idfixture.Store(20))}
-	f.fakes.closed = map[uuid.UUID]struct{}{idfixture.Store(10): {}}
-	f.fakes.blocked = map[uuid.UUID]struct{}{idfixture.Store(20): {}}
+	f.fakes.closed = map[ids.StoreID]struct{}{idfixture.Store(10): {}}
+	f.fakes.blocked = map[ids.StoreID]struct{}{idfixture.Store(20): {}}
 	s := f.mustStart()
 	if err := f.dispatch(s.RunID); err != nil {
 		t.Fatal(err)

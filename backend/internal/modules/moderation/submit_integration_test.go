@@ -20,7 +20,7 @@ import (
 )
 
 type world struct {
-	storeID       uuid.UUID
+	storeID       ids.StoreID
 	storeAccount  ids.AccountID
 	post          social.Post
 	author        ids.BuyerID

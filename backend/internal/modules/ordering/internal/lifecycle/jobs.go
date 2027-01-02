@@ -7,6 +7,7 @@ import (
 
 	"github.com/riverqueue/river"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
@@ -44,8 +45,8 @@ func (ClosePaymentArgs) InsertOpts() river.InsertOpts {
 }
 
 type CancelStorePendingOrdersArgs struct {
-	StoreID           uuid.UUID `json:"store_id"`
-	SuspensionEventID uuid.UUID `json:"suspension_event_id"`
+	StoreID           ids.StoreID `json:"store_id"`
+	SuspensionEventID uuid.UUID   `json:"suspension_event_id"`
 }
 
 func (CancelStorePendingOrdersArgs) Kind() string { return KindCancelStorePendingOrders }

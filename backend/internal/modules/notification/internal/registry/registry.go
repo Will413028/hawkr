@@ -98,7 +98,7 @@ type AnnouncementText struct{ Title, Body string }
 type Sources interface {
 	Announcements(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]AnnouncementText, error)
 
-	StoreCodes(ctx context.Context, storeIDs []uuid.UUID) (map[uuid.UUID]int64, error)
+	StoreCodes(ctx context.Context, storeIDs []ids.StoreID) (map[ids.StoreID]int64, error)
 }
 
 type Validity interface {
@@ -113,7 +113,7 @@ type Loaded struct {
 
 type Recipient struct {
 	AccountID ids.AccountID
-	StoreID   uuid.UUID
+	StoreID   ids.StoreID
 }
 
 type Resolved struct {
@@ -409,7 +409,7 @@ func (e *entry[P]) resolve(p P) (Resolved, error) {
 	if r.AccountID.IsZero() {
 		return Resolved{}, fmt.Errorf("通知型別 %s 的參數沒有收件帳號", d.Name)
 	}
-	if (d.Audiences[0] == model.AudienceStore) != (r.StoreID != uuid.Nil()) {
+	if (d.Audiences[0] == model.AudienceStore) != (!r.StoreID.IsZero()) {
 		return Resolved{}, fmt.Errorf("通知型別 %s：受眾 %s 的收件人 StoreID 是 %s（STORE 一定有、BUYER 一定沒有）", d.Name, d.Audiences[0], r.StoreID)
 	}
 	out := Resolved{Recipient: r}
@@ -449,7 +449,7 @@ func (e *entry[P]) Expand(ctx context.Context, r Resolver, params json.RawMessag
 	out := Expanded{Resolved: Resolved{Recipient: x.Recipient, AggregationKey: e.aggregationKey(p)}, Actors: x.Actors}
 	selfID := x.BuyerID.UUID()
 	if d.Audiences[0] == model.AudienceStore {
-		selfID = x.Recipient.StoreID
+		selfID = x.Recipient.StoreID.UUID()
 	}
 	out.Self = NewPrincipal(d.Audiences[0], selfID)
 	for _, a := range x.Actors {
@@ -680,22 +680,22 @@ func (r echoResolver) BuyerAccounts(_ context.Context, ids []ids.BuyerID) (map[i
 	return echo(ids), nil
 }
 
-func (r echoResolver) StoreAccounts(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]ids.AccountID, error) {
+func (r echoResolver) StoreAccounts(_ context.Context, ids []ids.StoreID) (map[ids.StoreID]ids.AccountID, error) {
 	return echo(ids), nil
 }
 
-func (echoResolver) StoreSuspended(context.Context, uuid.UUID) (bool, error) { return false, nil }
+func (echoResolver) StoreSuspended(context.Context, ids.StoreID) (bool, error) { return false, nil }
 
 func (echoResolver) BuyersBlockedBetween(context.Context, ids.BuyerID, ids.BuyerID) (bool, error) {
 	return false, nil
 }
-func (echoResolver) BuyerBlocksStore(context.Context, ids.BuyerID, uuid.UUID) (bool, error) {
+func (echoResolver) BuyerBlocksStore(context.Context, ids.BuyerID, ids.StoreID) (bool, error) {
 	return false, nil
 }
-func (echoResolver) StoreBlocksBuyer(context.Context, uuid.UUID, ids.BuyerID) (bool, error) {
+func (echoResolver) StoreBlocksBuyer(context.Context, ids.StoreID, ids.BuyerID) (bool, error) {
 	return false, nil
 }
-func (echoResolver) StoreFollowers(context.Context, uuid.UUID, ids.BuyerID, int, time.Time) ([]FollowerRef, error) {
+func (echoResolver) StoreFollowers(context.Context, ids.StoreID, ids.BuyerID, int, time.Time) ([]FollowerRef, error) {
 	return nil, nil
 }
 

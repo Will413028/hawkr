@@ -46,15 +46,17 @@ func (stubBuyers) AccountIDByBuyerID(_ context.Context, buyerID ids.BuyerID) (id
 
 type stubStores struct{}
 
-func (stubStores) LockOpen(context.Context, []uuid.UUID) error { return nil }
-func (stubStores) StoreIDsByAccount(context.Context, ids.AccountID) ([]uuid.UUID, error) {
+func (stubStores) LockOpen(context.Context, []ids.StoreID) error { return nil }
+func (stubStores) StoreIDsByAccount(context.Context, ids.AccountID) ([]ids.StoreID, error) {
 	return nil, nil
 }
-func (stubStores) QuoteStoreShippingFee(context.Context, uuid.UUID, []shipping.ShippingQuoteLine, postaladdr.Address) (shipping.ShippingQuote, error) {
+func (stubStores) QuoteStoreShippingFee(context.Context, ids.StoreID, []shipping.ShippingQuoteLine, postaladdr.Address) (shipping.ShippingQuote, error) {
 	return shipping.ShippingQuote{}, nil
 }
 
-func (stubStores) Store(context.Context, uuid.UUID) (seller.Store, error) { return seller.Store{}, nil }
+func (stubStores) Store(context.Context, ids.StoreID) (seller.Store, error) {
+	return seller.Store{}, nil
+}
 
 type stubCatalog struct{}
 
@@ -183,6 +185,6 @@ func noBuyerAccounts(context.Context, []ids.BuyerID) (map[ids.BuyerID]ids.Accoun
 	return nil, nil
 }
 
-func noAccounts(context.Context, []uuid.UUID) (map[uuid.UUID]ids.AccountID, error) {
-	return map[uuid.UUID]ids.AccountID{}, nil
+func noAccounts(context.Context, []ids.StoreID) (map[ids.StoreID]ids.AccountID, error) {
+	return map[ids.StoreID]ids.AccountID{}, nil
 }

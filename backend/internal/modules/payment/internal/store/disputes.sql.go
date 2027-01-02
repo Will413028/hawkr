@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -28,7 +29,7 @@ type AdminDisputeOrdersRow struct {
 	DisputeID        uuid.UUID
 	PaymentOrderID   uuid.UUID
 	OrderNo          string
-	StoreID          uuid.UUID
+	StoreID          ids.StoreID
 	OrderAmount      int64
 	Currency         string
 	Allocated        bool

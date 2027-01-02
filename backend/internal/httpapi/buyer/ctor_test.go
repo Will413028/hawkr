@@ -19,13 +19,13 @@ import (
 
 type noFollowerCounts struct{}
 
-func (noFollowerCounts) SubscriberCounts(context.Context, []uuid.UUID) (map[uuid.UUID]int64, error) {
+func (noFollowerCounts) SubscriberCounts(context.Context, []ids.StoreID) (map[ids.StoreID]int64, error) {
 	return nil, nil
 }
 
 type noRatings struct{}
 
-func (noRatings) StoreRatingStats(context.Context, []uuid.UUID) (map[uuid.UUID]httpseller.RatingStats, error) {
+func (noRatings) StoreRatingStats(context.Context, []ids.StoreID) (map[ids.StoreID]httpseller.RatingStats, error) {
 	return nil, nil
 }
 
@@ -43,7 +43,7 @@ func (unusedBlocking) MessageParties(context.Context, uuid.UUID) (im.Conversatio
 func (unusedBlocking) AccountIDByBuyerID(context.Context, ids.BuyerID) (ids.AccountID, error) {
 	panic("unused")
 }
-func (unusedBlocking) Store(context.Context, uuid.UUID) (seller.Store, error) { panic("unused") }
+func (unusedBlocking) Store(context.Context, ids.StoreID) (seller.Store, error) { panic("unused") }
 
 func unusedSources() blocks.Sources {
 	return blocks.Sources{Authors: unusedBlocking{}, Reviews: unusedBlocking{}, Messages: unusedBlocking{}, Identities: blocks.Identities{Buyers: unusedBlocking{}, Stores: unusedBlocking{}}}

@@ -66,7 +66,7 @@ func (r *contentRecorder) FreezeMatched(context.Context, contentkind.ContentRef,
 	return contentkind.EvidenceSnapshotRef{OwnerKind: contentkind.EvidenceOwnerCatalog, SnapshotID: uuid.NewV7()}, true, nil
 }
 
-func (r *contentRecorder) SnapshotPrints(_ context.Context, ref contentkind.EvidenceSnapshotRef, _ contentkind.ContentRef, _ uuid.UUID) ([]contentaction.ImagePrint, error) {
+func (r *contentRecorder) SnapshotPrints(_ context.Context, ref contentkind.EvidenceSnapshotRef, _ contentkind.ContentRef, _ ids.StoreID) ([]contentaction.ImagePrint, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.prints[ref.SnapshotID], nil
@@ -209,7 +209,7 @@ func validApply(accountID ids.AccountID) seller.ApplyInput {
 	return sellerfixture.ValidApply(accountID)
 }
 
-func (f *fixture) setContact(t *testing.T, storeID uuid.UUID) {
+func (f *fixture) setContact(t *testing.T, storeID ids.StoreID) {
 	t.Helper()
 	sellerfixture.SetContact(t, f.db, storeID)
 }

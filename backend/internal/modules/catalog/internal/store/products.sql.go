@@ -139,7 +139,7 @@ WHERE p.store_id = $1 AND p.deleted_at IS NULL
 `
 
 type CountSellerProductsParams struct {
-	StoreID          uuid.UUID
+	StoreID          ids.StoreID
 	Status           string
 	StockStatus      string
 	DefaultThreshold int32
@@ -217,7 +217,7 @@ type GetAdminProductParams struct {
 
 type GetAdminProductRow struct {
 	ID                uuid.UUID
-	StoreID           uuid.UUID
+	StoreID           ids.StoreID
 	CategoryID        uuid.UUID
 	Title             string
 	Description       []byte
@@ -289,12 +289,12 @@ FROM catalog.products p WHERE p.id = $1 AND p.store_id = $2 AND p.deleted_at IS 
 
 type GetOwnProductParams struct {
 	ID      uuid.UUID
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 }
 
 type GetOwnProductRow struct {
 	ID                uuid.UUID
-	StoreID           uuid.UUID
+	StoreID           ids.StoreID
 	CategoryID        uuid.UUID
 	Title             string
 	Description       []byte
@@ -374,7 +374,7 @@ type GetPublicProductParams struct {
 
 type GetPublicProductRow struct {
 	ID                uuid.UUID
-	StoreID           uuid.UUID
+	StoreID           ids.StoreID
 	CategoryID        uuid.UUID
 	Title             string
 	Description       []byte
@@ -473,7 +473,7 @@ VALUES ($1, $2, $3, $4, $5, $6, $7,
 
 type InsertProductParams struct {
 	ID                uuid.UUID
-	StoreID           uuid.UUID
+	StoreID           ids.StoreID
 	CategoryID        uuid.UUID
 	Title             string
 	Description       []byte
@@ -624,7 +624,7 @@ type ListAdminProductsParams struct {
 
 type ListAdminProductsRow struct {
 	ID                uuid.UUID
-	StoreID           uuid.UUID
+	StoreID           ids.StoreID
 	CategoryID        uuid.UUID
 	Title             string
 	Status            string
@@ -895,7 +895,7 @@ type ListPublicProductsLatestParams struct {
 
 type ListPublicProductsLatestRow struct {
 	ID                uuid.UUID
-	StoreID           uuid.UUID
+	StoreID           ids.StoreID
 	CategoryID        uuid.UUID
 	Title             string
 	Status            string
@@ -1024,7 +1024,7 @@ type ListPublicProductsPriceAscParams struct {
 
 type ListPublicProductsPriceAscRow struct {
 	ID                uuid.UUID
-	StoreID           uuid.UUID
+	StoreID           ids.StoreID
 	CategoryID        uuid.UUID
 	Title             string
 	Status            string
@@ -1153,7 +1153,7 @@ type ListPublicProductsPriceDescParams struct {
 
 type ListPublicProductsPriceDescRow struct {
 	ID                uuid.UUID
-	StoreID           uuid.UUID
+	StoreID           ids.StoreID
 	CategoryID        uuid.UUID
 	Title             string
 	Status            string
@@ -1282,7 +1282,7 @@ type ListPublicProductsRatingParams struct {
 
 type ListPublicProductsRatingRow struct {
 	ID                uuid.UUID
-	StoreID           uuid.UUID
+	StoreID           ids.StoreID
 	CategoryID        uuid.UUID
 	Title             string
 	Status            string
@@ -1415,7 +1415,7 @@ type ListPublicProductsRelevanceParams struct {
 
 type ListPublicProductsRelevanceRow struct {
 	ID                uuid.UUID
-	StoreID           uuid.UUID
+	StoreID           ids.StoreID
 	CategoryID        uuid.UUID
 	Title             string
 	Status            string
@@ -1545,7 +1545,7 @@ type ListPublicProductsSalesParams struct {
 
 type ListPublicProductsSalesRow struct {
 	ID                uuid.UUID
-	StoreID           uuid.UUID
+	StoreID           ids.StoreID
 	CategoryID        uuid.UUID
 	Title             string
 	Status            string
@@ -1634,19 +1634,19 @@ LIMIT $2
 `
 
 type ListRetiredStoresWithProductsParams struct {
-	AfterStoreID uuid.UUID
+	AfterStoreID ids.StoreID
 	MaxRows      int32
 }
 
-func (q *Queries) ListRetiredStoresWithProducts(ctx context.Context, arg ListRetiredStoresWithProductsParams) ([]uuid.UUID, error) {
+func (q *Queries) ListRetiredStoresWithProducts(ctx context.Context, arg ListRetiredStoresWithProductsParams) ([]ids.StoreID, error) {
 	rows, err := q.db.Query(ctx, listRetiredStoresWithProducts, arg.AfterStoreID, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.StoreID{}
 	for rows.Next() {
-		var store_id uuid.UUID
+		var store_id ids.StoreID
 		if err := rows.Scan(&store_id); err != nil {
 			return nil, err
 		}
@@ -1692,7 +1692,7 @@ LIMIT $8
 `
 
 type ListSellerProductsParams struct {
-	StoreID          uuid.UUID
+	StoreID          ids.StoreID
 	Status           string
 	StockStatus      string
 	DefaultThreshold int32
@@ -1704,7 +1704,7 @@ type ListSellerProductsParams struct {
 
 type ListSellerProductsRow struct {
 	ID                uuid.UUID
-	StoreID           uuid.UUID
+	StoreID           ids.StoreID
 	CategoryID        uuid.UUID
 	Title             string
 	Status            string
@@ -1833,7 +1833,7 @@ FOR UPDATE
 `
 
 type LockLiveStoreProductBatchParams struct {
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 	MaxRows int32
 }
 
@@ -1865,7 +1865,7 @@ FOR UPDATE
 
 type LockOwnProductParams struct {
 	ID      uuid.UUID
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 }
 
 type LockOwnProductRow struct {
@@ -1904,7 +1904,7 @@ type LockProductForEvidenceParams struct {
 
 type LockProductForEvidenceRow struct {
 	ID      uuid.UUID
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 }
 
 func (q *Queries) LockProductForEvidence(ctx context.Context, arg LockProductForEvidenceParams) (LockProductForEvidenceRow, error) {
@@ -1941,7 +1941,7 @@ WHERE store_id = $1 AND shipping_profile_id = $2
 `
 
 type ReleaseShippingProfileParams struct {
-	StoreID   uuid.UUID
+	StoreID   ids.StoreID
 	ProfileID *uuid.UUID
 }
 
@@ -1981,7 +1981,7 @@ type ShippingProfileUsageRow struct {
 	Products  int64
 }
 
-func (q *Queries) ShippingProfileUsage(ctx context.Context, storeID uuid.UUID) ([]ShippingProfileUsageRow, error) {
+func (q *Queries) ShippingProfileUsage(ctx context.Context, storeID ids.StoreID) ([]ShippingProfileUsageRow, error) {
 	rows, err := q.db.Query(ctx, shippingProfileUsage, storeID)
 	if err != nil {
 		return nil, err

@@ -20,7 +20,7 @@ ON CONFLICT (store_id, buyer_id) DO NOTHING
 `
 
 type AddStoreBlockParams struct {
-	StoreID   uuid.UUID
+	StoreID   ids.StoreID
 	BuyerID   ids.BuyerID
 	CreatedAt time.Time
 }
@@ -41,7 +41,7 @@ ORDER BY buyer_id
 `
 
 type BuyersBlockedByStoreParams struct {
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 	Column2 []uuid.UUID
 }
 
@@ -125,7 +125,7 @@ LIMIT $5
 `
 
 type ListStoreBlocksParams struct {
-	StoreID   uuid.UUID
+	StoreID   ids.StoreID
 	HasAfter  bool
 	AfterTime time.Time
 	AfterID   uuid.UUID
@@ -171,15 +171,15 @@ ORDER BY store_id
 FOR UPDATE
 `
 
-func (q *Queries) LockStoreBlocksAgainstBuyer(ctx context.Context, buyerID ids.BuyerID) ([]uuid.UUID, error) {
+func (q *Queries) LockStoreBlocksAgainstBuyer(ctx context.Context, buyerID ids.BuyerID) ([]ids.StoreID, error) {
 	rows, err := q.db.Query(ctx, lockStoreBlocksAgainstBuyer, buyerID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.StoreID{}
 	for rows.Next() {
-		var store_id uuid.UUID
+		var store_id ids.StoreID
 		if err := rows.Scan(&store_id); err != nil {
 			return nil, err
 		}
@@ -198,7 +198,7 @@ WHERE store_id = $1 AND buyer_id = $2
 `
 
 type RemoveStoreBlockParams struct {
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 	BuyerID ids.BuyerID
 }
 
@@ -214,7 +214,7 @@ const storeAccountID = `-- name: StoreAccountID :one
 SELECT account_id FROM seller.stores WHERE store_id = $1
 `
 
-func (q *Queries) StoreAccountID(ctx context.Context, storeID uuid.UUID) (ids.AccountID, error) {
+func (q *Queries) StoreAccountID(ctx context.Context, storeID ids.StoreID) (ids.AccountID, error) {
 	row := q.db.QueryRow(ctx, storeAccountID, storeID)
 	var account_id ids.AccountID
 	err := row.Scan(&account_id)
@@ -228,7 +228,7 @@ WHERE store_id = $1 AND buyer_id = $2)
 `
 
 type StoreBlocksBuyerParams struct {
-	StoreID uuid.UUID
+	StoreID ids.StoreID
 	BuyerID ids.BuyerID
 }
 
@@ -243,7 +243,7 @@ const storeExists = `-- name: StoreExists :one
 SELECT EXISTS(SELECT 1 FROM seller.stores WHERE store_id = $1)
 `
 
-func (q *Queries) StoreExists(ctx context.Context, storeID uuid.UUID) (bool, error) {
+func (q *Queries) StoreExists(ctx context.Context, storeID ids.StoreID) (bool, error) {
 	row := q.db.QueryRow(ctx, storeExists, storeID)
 	var exists bool
 	err := row.Scan(&exists)
@@ -262,15 +262,15 @@ type StoresBlockingBuyerParams struct {
 	Column2 []uuid.UUID
 }
 
-func (q *Queries) StoresBlockingBuyer(ctx context.Context, arg StoresBlockingBuyerParams) ([]uuid.UUID, error) {
+func (q *Queries) StoresBlockingBuyer(ctx context.Context, arg StoresBlockingBuyerParams) ([]ids.StoreID, error) {
 	rows, err := q.db.Query(ctx, storesBlockingBuyer, arg.BuyerID, arg.Column2)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.StoreID{}
 	for rows.Next() {
-		var store_id uuid.UUID
+		var store_id ids.StoreID
 		if err := rows.Scan(&store_id); err != nil {
 			return nil, err
 		}

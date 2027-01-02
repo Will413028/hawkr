@@ -47,7 +47,7 @@ const (
 	HolderAppeal         = register.HolderAppeal
 )
 
-func Store(storeID uuid.UUID) Subject { return register.Store(storeID) }
+func Store(storeID ids.StoreID) Subject { return register.Store(storeID) }
 
 func Account(accountID ids.AccountID) Subject { return register.Account(accountID) }
 
@@ -97,7 +97,7 @@ func (m *Module) PeekHeldSubjects(ctx context.Context, subjects []Subject, now t
 	return m.register.PeekHeldSubjects(ctx, subjects, now, holders...)
 }
 
-func (m *Module) HeldPartiesForClearing(ctx context.Context, stores []uuid.UUID, accounts []ids.AccountID) (map[uuid.UUID]bool, map[ids.AccountID]bool, error) {
+func (m *Module) HeldPartiesForClearing(ctx context.Context, stores []ids.StoreID, accounts []ids.AccountID) (map[ids.StoreID]bool, map[ids.AccountID]bool, error) {
 	return m.register.HeldPartiesForClearing(ctx, stores, accounts)
 }
 

@@ -95,7 +95,7 @@ type ReadSnapshotImageInput struct {
 
 type Violation struct {
 	ID                          uuid.UUID
-	StoreID                     uuid.UUID
+	StoreID                     ids.StoreID
 	AccountID                   ids.AccountID
 	CaseID                      *uuid.UUID
 	Category                    policy.Category
@@ -138,7 +138,7 @@ type ViolationCursor struct {
 func (c ViolationCursor) Valid() bool { return c.ID != uuid.Nil() && !c.CreatedAt.IsZero() }
 
 type ViolationListInput struct {
-	StoreID   uuid.UUID
+	StoreID   ids.StoreID
 	AccountID ids.AccountID
 	Status    *ViolationStatus
 	PageSize  int32

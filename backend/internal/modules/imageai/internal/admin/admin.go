@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -29,11 +30,11 @@ type Queries interface {
 	ClearDefaultStyle(ctx context.Context, arg store.ClearDefaultStyleParams) ([]uuid.UUID, error)
 	MarkStyleDefault(ctx context.Context, arg store.MarkStyleDefaultParams) (store.ImageaiStyle, error)
 	DeleteStyle(ctx context.Context, id uuid.UUID) (int64, error)
-	GetQuota(ctx context.Context, storeID uuid.UUID) (store.ImageaiQuota, error)
-	LockQuota(ctx context.Context, storeID uuid.UUID) (store.ImageaiQuota, error)
+	GetQuota(ctx context.Context, storeID ids.StoreID) (store.ImageaiQuota, error)
+	LockQuota(ctx context.Context, storeID ids.StoreID) (store.ImageaiQuota, error)
 	InsertQuota(ctx context.Context, arg store.InsertQuotaParams) (store.ImageaiQuota, error)
 	UpdateQuota(ctx context.Context, arg store.UpdateQuotaParams) (store.ImageaiQuota, error)
-	DeleteQuota(ctx context.Context, storeID uuid.UUID) (int64, error)
+	DeleteQuota(ctx context.Context, storeID ids.StoreID) (int64, error)
 }
 
 func QueriesOf(d *db.DB) func(ctx context.Context) Queries {
@@ -45,8 +46,8 @@ type Audit interface {
 }
 
 type Stores interface {
-	Exists(ctx context.Context, storeID uuid.UUID) error
-	LockNotRetired(ctx context.Context, storeID uuid.UUID) error
+	Exists(ctx context.Context, storeID ids.StoreID) error
+	LockNotRetired(ctx context.Context, storeID ids.StoreID) error
 }
 
 type Deps struct {
@@ -57,7 +58,7 @@ type Deps struct {
 	Media  model.Media
 	Stores Stores
 
-	Used  func(ctx context.Context, storeID uuid.UUID) (int32, error)
+	Used  func(ctx context.Context, storeID ids.StoreID) (int32, error)
 	NewID func() uuid.UUID
 	Now   func() time.Time
 }

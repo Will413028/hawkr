@@ -27,17 +27,17 @@ import (
 
 type Reads interface {
 	ListCustomers(ctx context.Context, in crm.CustomerListInput) (crm.CustomerPage, error)
-	GetCustomer(ctx context.Context, storeID uuid.UUID, buyerID ids.BuyerID) (crm.Customer, error)
-	ListTags(ctx context.Context, storeID uuid.UUID) ([]crm.Tag, error)
+	GetCustomer(ctx context.Context, storeID ids.StoreID, buyerID ids.BuyerID) (crm.Customer, error)
+	ListTags(ctx context.Context, storeID ids.StoreID) ([]crm.Tag, error)
 }
 
 type Writes interface {
-	SetCustomerType(ctx context.Context, storeID uuid.UUID, buyerID ids.BuyerID, t crm.CustomerType) (crm.Customer, error)
-	CreateTag(ctx context.Context, storeID uuid.UUID, name string) (crm.Tag, error)
-	RenameTag(ctx context.Context, storeID uuid.UUID, tagID uuid.UUID, name string) (crm.Tag, error)
-	DeleteTag(ctx context.Context, storeID uuid.UUID, tagID uuid.UUID) error
-	AddCustomerTags(ctx context.Context, storeID uuid.UUID, buyerID ids.BuyerID, names []string) (crm.Customer, error)
-	RemoveCustomerTag(ctx context.Context, storeID uuid.UUID, buyerID ids.BuyerID, tagID uuid.UUID) (crm.Customer, error)
+	SetCustomerType(ctx context.Context, storeID ids.StoreID, buyerID ids.BuyerID, t crm.CustomerType) (crm.Customer, error)
+	CreateTag(ctx context.Context, storeID ids.StoreID, name string) (crm.Tag, error)
+	RenameTag(ctx context.Context, storeID ids.StoreID, tagID uuid.UUID, name string) (crm.Tag, error)
+	DeleteTag(ctx context.Context, storeID ids.StoreID, tagID uuid.UUID) error
+	AddCustomerTags(ctx context.Context, storeID ids.StoreID, buyerID ids.BuyerID, names []string) (crm.Customer, error)
+	RemoveCustomerTag(ctx context.Context, storeID ids.StoreID, buyerID ids.BuyerID, tagID uuid.UUID) (crm.Customer, error)
 }
 
 type Buyers interface {
@@ -75,7 +75,7 @@ func newApp(table map[string]rpc.SellerAccess, reads Reads, writes Writes, buyer
 	return &App{reads: reads, writes: writes, buyers: buyers, caller: caller, images: images, log: log, reasonOf: crm.ReasonOf}, nil
 }
 
-func (h *App) ownStore(ctx context.Context, storeID uuid.UUID) error {
+func (h *App) ownStore(ctx context.Context, storeID ids.StoreID) error {
 	st, err := h.caller.Store(ctx)
 	if err != nil {
 		return err
@@ -161,7 +161,7 @@ func lists(mask *fieldmaskpb.FieldMask, field string) bool {
 func (h *App) ListCustomers(ctx context.Context, req *connect.Request[pb.ListCustomersRequest]) (*connect.Response[pb.ListCustomersResponse], error) {
 	msg := req.Msg
 	const procedure = crmv1connect.CrmAppServiceListCustomersProcedure
-	storeID, err := rpc.ParseID("store_id", msg.GetStoreId())
+	storeID, err := rpc.ParseEntityID[ids.StoreID]("store_id", msg.GetStoreId())
 	if err != nil {
 		return nil, err
 	}
@@ -224,7 +224,7 @@ func (h *App) GetCustomer(ctx context.Context, req *connect.Request[pb.GetCustom
 
 func (h *App) UpdateCustomer(ctx context.Context, req *connect.Request[pb.UpdateCustomerRequest]) (*connect.Response[pb.UpdateCustomerResponse], error) {
 	msg := req.Msg
-	storeID, err := rpc.ParseID("store_id", msg.GetStoreId())
+	storeID, err := rpc.ParseEntityID[ids.StoreID]("store_id", msg.GetStoreId())
 	if err != nil {
 		return nil, err
 	}
@@ -258,7 +258,7 @@ func (h *App) UpdateCustomer(ctx context.Context, req *connect.Request[pb.Update
 }
 
 func (h *App) CreateTag(ctx context.Context, req *connect.Request[pb.CreateTagRequest]) (*connect.Response[pb.CreateTagResponse], error) {
-	storeID, err := rpc.ParseID("store_id", req.Msg.GetStoreId())
+	storeID, err := rpc.ParseEntityID[ids.StoreID]("store_id", req.Msg.GetStoreId())
 	if err != nil {
 		return nil, err
 	}
@@ -273,7 +273,7 @@ func (h *App) CreateTag(ctx context.Context, req *connect.Request[pb.CreateTagRe
 }
 
 func (h *App) ListTags(ctx context.Context, req *connect.Request[pb.ListTagsRequest]) (*connect.Response[pb.ListTagsResponse], error) {
-	storeID, err := rpc.ParseID("store_id", req.Msg.GetStoreId())
+	storeID, err := rpc.ParseEntityID[ids.StoreID]("store_id", req.Msg.GetStoreId())
 	if err != nil {
 		return nil, err
 	}
@@ -289,7 +289,7 @@ func (h *App) ListTags(ctx context.Context, req *connect.Request[pb.ListTagsRequ
 
 func (h *App) UpdateTag(ctx context.Context, req *connect.Request[pb.UpdateTagRequest]) (*connect.Response[pb.UpdateTagResponse], error) {
 	msg := req.Msg
-	storeID, err := rpc.ParseID("store_id", msg.GetStoreId())
+	storeID, err := rpc.ParseEntityID[ids.StoreID]("store_id", msg.GetStoreId())
 	if err != nil {
 		return nil, err
 	}
@@ -319,7 +319,7 @@ func (h *App) UpdateTag(ctx context.Context, req *connect.Request[pb.UpdateTagRe
 }
 
 func (h *App) DeleteTag(ctx context.Context, req *connect.Request[pb.DeleteTagRequest]) (*connect.Response[pb.DeleteTagResponse], error) {
-	storeID, err := rpc.ParseID("store_id", req.Msg.GetStoreId())
+	storeID, err := rpc.ParseEntityID[ids.StoreID]("store_id", req.Msg.GetStoreId())
 	if err != nil {
 		return nil, err
 	}
@@ -355,7 +355,7 @@ func (h *App) AddCustomerTags(ctx context.Context, req *connect.Request[pb.AddCu
 
 func (h *App) RemoveCustomerTag(ctx context.Context, req *connect.Request[pb.RemoveCustomerTagRequest]) (*connect.Response[pb.RemoveCustomerTagResponse], error) {
 	msg := req.Msg
-	storeID, err := rpc.ParseID("store_id", msg.GetStoreId())
+	storeID, err := rpc.ParseEntityID[ids.StoreID]("store_id", msg.GetStoreId())
 	if err != nil {
 		return nil, err
 	}
@@ -381,15 +381,15 @@ func (h *App) RemoveCustomerTag(ctx context.Context, req *connect.Request[pb.Rem
 	return connect.NewResponse(&pb.RemoveCustomerTagResponse{Customer: c}), nil
 }
 
-func (h *App) customerKey(ctx context.Context, rawStoreID, rawBuyerID, buyerField string) (storeID uuid.UUID, buyerID ids.BuyerID, err error) {
-	if storeID, err = rpc.ParseID("store_id", rawStoreID); err != nil {
-		return uuid.Nil(), ids.BuyerID{}, err
+func (h *App) customerKey(ctx context.Context, rawStoreID, rawBuyerID, buyerField string) (storeID ids.StoreID, buyerID ids.BuyerID, err error) {
+	if storeID, err = rpc.ParseEntityID[ids.StoreID]("store_id", rawStoreID); err != nil {
+		return ids.StoreID{}, ids.BuyerID{}, err
 	}
 	if buyerID, err = rpc.ParseEntityID[ids.BuyerID](buyerField, rawBuyerID); err != nil {
-		return uuid.Nil(), ids.BuyerID{}, err
+		return ids.StoreID{}, ids.BuyerID{}, err
 	}
 	if err := h.ownStore(ctx, storeID); err != nil {
-		return uuid.Nil(), ids.BuyerID{}, err
+		return ids.StoreID{}, ids.BuyerID{}, err
 	}
 	return storeID, buyerID, nil
 }

@@ -42,7 +42,7 @@ type fakeAdminModule struct {
 	endIn      coupon.EndCampaignInput
 	issueIn    coupon.IssueInput
 	voidIn     coupon.VoidVoucherInput
-	quotaStore uuid.UUID
+	quotaStore ids.StoreID
 	quotaMax   int32
 	quotaValue int32
 	listIn     coupon.AdminListInput
@@ -85,12 +85,12 @@ func (f *fakeAdminModule) AdminVoidVoucher(_ context.Context, a adminaudit.Actor
 	return f.err
 }
 
-func (f *fakeAdminModule) AdminSetSellerQuota(_ context.Context, a adminaudit.Actor, storeID uuid.UUID, maxCount int32) error {
+func (f *fakeAdminModule) AdminSetSellerQuota(_ context.Context, a adminaudit.Actor, storeID ids.StoreID, maxCount int32) error {
 	f.calls, f.actor, f.quotaStore, f.quotaMax = append(f.calls, "Quota"), a, storeID, maxCount
 	return f.err
 }
 
-func (f *fakeAdminModule) AdminGetSellerQuota(_ context.Context, storeID uuid.UUID) (int32, error) {
+func (f *fakeAdminModule) AdminGetSellerQuota(_ context.Context, storeID ids.StoreID) (int32, error) {
 	f.calls, f.quotaStore = append(f.calls, "GetQuota"), storeID
 	return f.quotaValue, f.err
 }
@@ -124,11 +124,11 @@ type adminRig struct {
 type fakeAdminStores struct {
 	cards  []seller.StoreCard
 	err    error
-	asked  [][]uuid.UUID
+	asked  [][]ids.StoreID
 	events *[]string
 }
 
-func (f *fakeAdminStores) StoreCards(_ context.Context, ids []uuid.UUID) ([]seller.StoreCard, error) {
+func (f *fakeAdminStores) StoreCards(_ context.Context, ids []ids.StoreID) ([]seller.StoreCard, error) {
 	f.asked = append(f.asked, slices.Clone(ids))
 	if f.events != nil {
 		*f.events = append(*f.events, "StoreCards")
@@ -307,7 +307,7 @@ func TestAdminWritesCarryTheActorToTheModule(t *testing.T) {
 	if !slices.Equal(r.module.issueIn.BuyerIDs, []ids.BuyerID{idfixture.Buyer(9), idfixture.Buyer(10)}) || r.module.issueIn.CampaignID != campID {
 		t.Errorf("發放的輸入 = %+v", r.module.issueIn)
 	}
-	if r.module.endIn.CampaignID != campID || r.module.endIn.AdminID != idfixture.Admin(0) || r.module.endIn.StoreID != uuid.Nil() {
+	if r.module.endIn.CampaignID != campID || r.module.endIn.AdminID != idfixture.Admin(0) || !r.module.endIn.StoreID.IsZero() {
 		t.Errorf("結束的輸入 = %+v：身分與店家範圍由模組依 actor 填，請求不帶", r.module.endIn)
 	}
 	if r.module.quotaStore != idfixture.Store(11) || r.module.quotaMax != 8 {
@@ -428,7 +428,7 @@ func TestAdminCreateCampaignRejectsBadInputWithoutCallingTheModule(t *testing.T)
 		t.Fatal(err)
 	}
 	got := r.module.createIn
-	if got.StoreID != uuid.Nil() || got.TargetType != coupon.TargetDesignated || !slices.Equal(got.TargetBuyers, []ids.BuyerID{idfixture.Buyer(9)}) || got.Title != "平台券" || got.DiscountAmount != 50 || got.ThresholdAmount != 200 || got.Issuer != (coupon.Issuer{}) {
+	if !got.StoreID.IsZero() || got.TargetType != coupon.TargetDesignated || !slices.Equal(got.TargetBuyers, []ids.BuyerID{idfixture.Buyer(9)}) || got.Title != "平台券" || got.DiscountAmount != 50 || got.ThresholdAmount != 200 || got.Issuer != (coupon.Issuer{}) {
 		t.Fatalf("交給模組的輸入 = %+v", got)
 	}
 }
@@ -505,14 +505,14 @@ func TestAdminListCampaignsFiltersAndBindsThePageTokenToThem(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := r.module.listIn; got.Status != coupon.StatusEnded || !got.PlatformOnly || got.StoreID != uuid.Nil() || got.Size != 2 {
+	if got := r.module.listIn; got.Status != coupon.StatusEnded || !got.PlatformOnly || !got.StoreID.IsZero() || got.Size != 2 {
 		t.Fatalf("交給模組的篩選 = %+v", got)
 	}
 	cs := res.Msg.GetCampaigns()
 	if len(cs) != 2 || cs[0].GetIssuerAdminId() != idfixture.Admin(77).String() || !cs[0].GetCampaign().GetExpired() || cs[1].GetIssuerStoreId() != idfixture.Store(11).String() || cs[1].GetIssuerAdminId() != "" {
 		t.Fatalf("回應的活動 = %+v，預期第一個是管理員 77 發行且 expired、第二個是店家 11", cs)
 	}
-	if cs[1].GetCampaign().GetCampaign().GetStore().GetName() != "店家" || len(r.stores.asked) != 1 || !slices.Equal(r.stores.asked[0], []uuid.UUID{callerStoreID}) {
+	if cs[1].GetCampaign().GetCampaign().GetStore().GetName() != "店家" || len(r.stores.asked) != 1 || !slices.Equal(r.stores.asked[0], []ids.StoreID{callerStoreID}) {
 		t.Fatalf("店家活動的卡片 = %+v，StoreCards 批次 = %v", cs[1].GetCampaign().GetCampaign().GetStore(), r.stores.asked)
 	}
 	token := res.Msg.GetNextPageToken()

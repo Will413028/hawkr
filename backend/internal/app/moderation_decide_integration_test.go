@@ -72,7 +72,7 @@ func (f *moderationDecideFixture) newBuyer(t *testing.T) (buyerID ids.BuyerID, a
 	return p.BuyerID, accountID
 }
 
-func (f *moderationDecideFixture) post(t *testing.T, storeID uuid.UUID, body string) social.Post {
+func (f *moderationDecideFixture) post(t *testing.T, storeID ids.StoreID, body string) social.Post {
 	t.Helper()
 	ctx := context.Background()
 	st, err := f.sellers.Store(ctx, storeID)
@@ -178,7 +178,7 @@ func (f *moderationDecideFixture) assertNoLockProblems(t *testing.T) {
 	}
 }
 
-func (f *moderationDecideFixture) exposableStore(t *testing.T) uuid.UUID {
+func (f *moderationDecideFixture) exposableStore(t *testing.T) ids.StoreID {
 	t.Helper()
 	_, ownerAccount := f.newBuyer(t)
 	storeID, err := sellerfixture.ExposableStore(context.Background(), f.db, ownerAccount, time.Now(), shippingfixture.DefaultProfile(f.db, func() time.Time { return time.Now() }))

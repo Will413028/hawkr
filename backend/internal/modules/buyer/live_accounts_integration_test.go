@@ -98,10 +98,10 @@ func TestListLiveFollowerAccountsPagesByBuyerIDForOneStore(t *testing.T) {
 		t.Errorf("沒有人追蹤的店 = %v（%v），預期空", page, err)
 	}
 	for name, c := range map[string]struct {
-		store uuid.UUID
+		store ids.StoreID
 		after ids.BuyerID
 		limit int
-	}{"limit 0": {idfixture.Store(5), ids.BuyerID{}, 0}, "limit 過大": {idfixture.Store(5), ids.BuyerID{}, MaxLiveAccountsPage + 1}, "店不合法": {uuid.Nil(), ids.BuyerID{}, 1}} {
+	}{"limit 0": {idfixture.Store(5), ids.BuyerID{}, 0}, "limit 過大": {idfixture.Store(5), ids.BuyerID{}, MaxLiveAccountsPage + 1}, "店不合法": {ids.StoreID{}, ids.BuyerID{}, 1}} {
 		if _, err := fixture.module.ListLiveFollowerAccounts(ctx, c.store, c.after, c.limit, fixture.now); apperr.KindOf(err) != apperr.KindInvalidInput {
 			t.Errorf("%s：%v，預期 InvalidInput", name, err)
 		}

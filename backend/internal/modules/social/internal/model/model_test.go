@@ -24,7 +24,7 @@ func TestTruncateRunesNeverSplitsACharacter(t *testing.T) {
 
 func TestCallerIdentity(t *testing.T) {
 	var c Caller
-	if c.OwnsStore(idfixture.Store(1)) || c.IsAuthor(Actor{Kind: ActorBuyer, ID: idfixture.Buyer(1).UUID()}) || c.IsAuthor(Actor{Kind: ActorStore, ID: idfixture.Store(1)}) {
+	if c.OwnsStore(idfixture.Store(1)) || c.IsAuthor(Actor{Kind: ActorBuyer, ID: idfixture.Buyer(1).UUID()}) || c.IsAuthor(Actor{Kind: ActorStore, ID: idfixture.Store(1).UUID()}) {
 		t.Fatal("沒有身分")
 	}
 	c.BuyerID = idfixture.Buyer(7)

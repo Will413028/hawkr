@@ -11,12 +11,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
-func checkBatch[I comparable](ids []I) error {
-	if len(ids) > model.MaxBatchIDs {
+func checkBatch[I comparable](idList []I) error {
+	if len(idList) > model.MaxBatchIDs {
 		return model.Invalid("IDs", model.ReasonTooMany)
 	}
 	var zero I
-	for _, id := range ids {
+	for _, id := range idList {
 		if id == zero {
 			return model.Invalid("IDs", model.ReasonInvalid)
 		}
@@ -24,15 +24,15 @@ func checkBatch[I comparable](ids []I) error {
 	return nil
 }
 
-func (s *Service) Cards(ctx context.Context, at time.Time, ids []uuid.UUID, includeInactive bool) (map[uuid.UUID]model.ProductCard, error) {
-	if err := checkBatch(ids); err != nil {
+func (s *Service) Cards(ctx context.Context, at time.Time, idList []uuid.UUID, includeInactive bool) (map[uuid.UUID]model.ProductCard, error) {
+	if err := checkBatch(idList); err != nil {
 		return nil, err
 	}
-	out := make(map[uuid.UUID]model.ProductCard, len(ids))
-	if len(ids) == 0 {
+	out := make(map[uuid.UUID]model.ProductCard, len(idList))
+	if len(idList) == 0 {
 		return out, nil
 	}
-	rows, err := s.q(ctx).GetProductCards(ctx, store.GetProductCardsParams{Ids: ids, IncludeInactive: includeInactive, At: at})
+	rows, err := s.q(ctx).GetProductCards(ctx, store.GetProductCardsParams{Ids: idList, IncludeInactive: includeInactive, At: at})
 	if err != nil {
 		return nil, err
 	}
@@ -42,7 +42,7 @@ func (s *Service) Cards(ctx context.Context, at time.Time, ids []uuid.UUID, incl
 	return out, nil
 }
 
-func (s *Service) VerifyLinkable(ctx context.Context, productID uuid.UUID, storeID uuid.UUID) error {
+func (s *Service) VerifyLinkable(ctx context.Context, productID uuid.UUID, storeID ids.StoreID) error {
 	cards, err := s.Cards(ctx, s.d.Now(), []uuid.UUID{productID}, false)
 	if err != nil {
 		return err
@@ -57,15 +57,15 @@ func (s *Service) VerifyLinkable(ctx context.Context, productID uuid.UUID, store
 	return nil
 }
 
-func (s *Service) StoreIDs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
-	if err := checkBatch(ids); err != nil {
+func (s *Service) StoreIDsByProducts(ctx context.Context, idList []uuid.UUID) (map[uuid.UUID]ids.StoreID, error) {
+	if err := checkBatch(idList); err != nil {
 		return nil, err
 	}
-	out := make(map[uuid.UUID]uuid.UUID, len(ids))
-	if len(ids) == 0 {
+	out := make(map[uuid.UUID]ids.StoreID, len(idList))
+	if len(idList) == 0 {
 		return out, nil
 	}
-	rows, err := s.q(ctx).GetProductStoreIDs(ctx, ids)
+	rows, err := s.q(ctx).GetProductStoreIDs(ctx, idList)
 	if err != nil {
 		return nil, err
 	}
@@ -75,12 +75,12 @@ func (s *Service) StoreIDs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]
 	return out, nil
 }
 
-func (s *Service) StoresWithPublicProducts(ctx context.Context, at time.Time) ([]uuid.UUID, error) {
-	ids, err := s.q(ctx).ListStoresWithPublicProducts(ctx, at)
+func (s *Service) StoresWithPublicProducts(ctx context.Context, at time.Time) ([]ids.StoreID, error) {
+	storeIDs, err := s.q(ctx).ListStoresWithPublicProducts(ctx, at)
 	if err != nil {
 		return nil, err
 	}
-	return nonNil(ids), nil
+	return nonNil(storeIDs), nil
 }
 
 func (s *Service) SkuSnapshots(ctx context.Context, skuIDs []ids.SkuID) (map[ids.SkuID]model.SkuSnapshot, error) {
