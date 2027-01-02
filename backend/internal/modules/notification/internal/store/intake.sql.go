@@ -13,19 +13,6 @@ import (
 	"uuid"
 )
 
-const inboxItemIntentLinked = `-- name: InboxItemIntentLinked :one
-SELECT EXISTS (
-    SELECT 1 FROM notification.inbox_item_intents WHERE intent_id = $1
-) AS linked
-`
-
-func (q *Queries) InboxItemIntentLinked(ctx context.Context, intentID uuid.UUID) (bool, error) {
-	row := q.db.QueryRow(ctx, inboxItemIntentLinked, intentID)
-	var linked bool
-	err := row.Scan(&linked)
-	return linked, err
-}
-
 const insertDelivery = `-- name: InsertDelivery :one
 INSERT INTO notification.deliveries (id, intent_id, account_id, audience, store_id, channel, status, created_at, updated_at)
 VALUES ($1, $2, $3, $4, $5, $6, 'PENDING', $7, $7)
