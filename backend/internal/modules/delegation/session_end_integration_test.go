@@ -220,11 +220,11 @@ func TestAdminOperationCountAndDefaultListExcludeSucceededReads(t *testing.T) {
 	if err != nil || sum.OperationCount != 1 {
 		t.Fatalf("admin 的操作數不含讀取：%+v, %v", sum, err)
 	}
-	page, err := f.m.DelegationAuditLogs(ctx, AuditLogFilter{SessionID: &s.Session.ID}, DelegationPaging{})
+	page, err := f.m.DelegationAuditLogs(ctx, AuditLogFilter{SessionID: &s.Session.ID}, DelegationPaging[ids.AdminAuditLogID]{})
 	if err != nil || page.Total != 2 || len(page.Logs) != 2 {
 		t.Fatalf("預設清單不含成功的讀取、保留被拒的讀取：%+v, %v", page, err)
 	}
-	page, err = f.m.DelegationAuditLogs(ctx, AuditLogFilter{SessionID: &s.Session.ID, Action: model.AuditProductRead}, DelegationPaging{})
+	page, err = f.m.DelegationAuditLogs(ctx, AuditLogFilter{SessionID: &s.Session.ID, Action: model.AuditProductRead}, DelegationPaging[ids.AdminAuditLogID]{})
 	if err != nil || page.Total != 4 {
 		t.Fatalf("指定讀取動作時列出全部讀取：%+v, %v", page, err)
 	}
@@ -256,7 +256,7 @@ func TestStoreActivityShowsOnlyThatStoresSessionsAndActions(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	page, err := f.m.StoreDelegationSessions(ctx, testStore, DelegationPaging{})
+	page, err := f.m.StoreDelegationSessions(ctx, testStore, DelegationPaging[ids.DelegationSessionID]{})
 	if err != nil || len(page.Sessions) != 1 || page.Sessions[0].ID != mine.Session.ID {
 		t.Fatalf("只列本店的 session：%+v, %v", page, err)
 	}
@@ -265,14 +265,14 @@ func TestStoreActivityShowsOnlyThatStoresSessionsAndActions(t *testing.T) {
 		got.EndReason != EndedByOperator || got.Active || got.ChangeCount != 1 || got.RevealCount != 1 {
 		t.Fatalf("session = %+v", got)
 	}
-	if page, err := f.m.StoreDelegationSessions(ctx, idfixture.OffsetStore(testStore, 1), DelegationPaging{}); err != nil || len(page.Sessions) != 1 || page.Sessions[0].ID != theirs.Session.ID || !page.Sessions[0].Active {
+	if page, err := f.m.StoreDelegationSessions(ctx, idfixture.OffsetStore(testStore, 1), DelegationPaging[ids.DelegationSessionID]{}); err != nil || len(page.Sessions) != 1 || page.Sessions[0].ID != theirs.Session.ID || !page.Sessions[0].Active {
 		t.Fatalf("別家店看到自己的：%+v, %v", page, err)
 	}
-	if page, err := f.m.StoreDelegationSessions(ctx, idfixture.OffsetStore(testStore, 2), DelegationPaging{}); err != nil || len(page.Sessions) != 0 {
+	if page, err := f.m.StoreDelegationSessions(ctx, idfixture.OffsetStore(testStore, 2), DelegationPaging[ids.DelegationSessionID]{}); err != nil || len(page.Sessions) != 0 {
 		t.Fatalf("沒有代行的店家是空清單：%+v, %v", page, err)
 	}
 
-	actions, err := f.m.StoreDelegationActions(ctx, testStore, mine.Session.ID, DelegationPaging{})
+	actions, err := f.m.StoreDelegationActions(ctx, testStore, mine.Session.ID, DelegationPaging[ids.AdminAuditLogID]{})
 	if err != nil || len(actions.Actions) != 2 {
 		t.Fatalf("動作含揭露：%+v, %v", actions, err)
 	}
@@ -283,9 +283,9 @@ func TestStoreActivityShowsOnlyThatStoresSessionsAndActions(t *testing.T) {
 	if !seen[AuditProductUpdate] || !seen[AuditOrderPIIReveal] {
 		t.Fatalf("動作 = %+v", actions.Actions)
 	}
-	_, err = f.m.StoreDelegationActions(ctx, testStore, theirs.Session.ID, DelegationPaging{})
+	_, err = f.m.StoreDelegationActions(ctx, testStore, theirs.Session.ID, DelegationPaging[ids.AdminAuditLogID]{})
 	wantDenial(t, err, DenialSessionNotFound)
-	_, err = f.m.StoreDelegationActions(ctx, idfixture.OffsetStore(testStore, 1), mine.Session.ID, DelegationPaging{})
+	_, err = f.m.StoreDelegationActions(ctx, idfixture.OffsetStore(testStore, 1), mine.Session.ID, DelegationPaging[ids.AdminAuditLogID]{})
 	wantDenial(t, err, DenialSessionNotFound)
 }
 
@@ -306,7 +306,7 @@ func TestStoreActivityPagesWithTokensNewestFirst(t *testing.T) {
 		f.now = f.now.Add(time.Minute)
 	}
 	var got []ids.DelegationSessionID
-	p := DelegationPaging{PageSize: 2}
+	p := DelegationPaging[ids.DelegationSessionID]{PageSize: 2}
 	for range 5 {
 		page, err := f.m.StoreDelegationSessions(ctx, testStore, p)
 		if err != nil {

@@ -41,7 +41,7 @@ func recordsExpired(issuedAt, now time.Time) bool {
 	return issuedAt.Before(model.AuditRetentionCutoff(now))
 }
 
-func (m *Module) StoreSessions(ctx context.Context, storeID ids.StoreID, p model.DelegationPaging) (model.SellerSessionPage, error) {
+func (m *Module) StoreSessions(ctx context.Context, storeID ids.StoreID, p model.DelegationPaging[ids.DelegationSessionID]) (model.SellerSessionPage, error) {
 	if storeID.IsZero() {
 		return model.SellerSessionPage{}, model.DenyDeveloper(model.DenialInvalidCommand, "storeId is invalid")
 	}
@@ -51,13 +51,13 @@ func (m *Module) StoreSessions(ctx context.Context, storeID ids.StoreID, p model
 	}
 	q := m.q(ctx)
 	rows, err := q.ListStoreDelegationSessions(ctx, store.ListStoreDelegationSessionsParams{
-		TargetStoreID: storeID, AfterCreatedAt: afterTime(p.After), AfterID: afterUUID(p.After), RowLimit: p.Limit(),
+		TargetStoreID: storeID, AfterCreatedAt: model.AfterTime(p.After), AfterID: model.AfterUUID(p.After), RowLimit: p.Limit(),
 	})
 	if err != nil {
 		return model.SellerSessionPage{}, fmt.Errorf("delegation：列出本店的代行：%w", err)
 	}
-	rows, next := model.TrimPage(rows, p, func(r store.DelegationDelegatedOperationSession) model.PageKey {
-		return model.PageKey{CreatedAt: r.CreatedAt, ID: r.ID.String()}
+	rows, next := model.TrimPage(rows, p, func(r store.DelegationDelegatedOperationSession) model.PageKey[ids.DelegationSessionID] {
+		return model.PageKey[ids.DelegationSessionID]{CreatedAt: r.CreatedAt, ID: r.ID}
 	})
 	sessionIDs := make([]ids.DelegationSessionID, len(rows))
 	for i, r := range rows {

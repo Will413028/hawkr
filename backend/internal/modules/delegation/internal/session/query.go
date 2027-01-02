@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"time"
-	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
@@ -118,7 +117,7 @@ func (m *Module) DelegationSessionSummary(ctx context.Context, id ids.Delegation
 	}, nil
 }
 
-func (m *Module) DelegationSessions(ctx context.Context, f model.DelegationSessionFilter, p model.DelegationPaging) (model.DelegationSessionPage, error) {
+func (m *Module) DelegationSessions(ctx context.Context, f model.DelegationSessionFilter, p model.DelegationPaging[ids.DelegationSessionID]) (model.DelegationSessionPage, error) {
 	switch {
 	case f.AdminID != nil && f.AdminID.IsZero():
 		return model.DelegationSessionPage{}, model.Deny(model.DenialInvalidCommand, text.DelegationAdminActorIdInvalid())
@@ -137,14 +136,14 @@ func (m *Module) DelegationSessions(ctx context.Context, f model.DelegationSessi
 	q := m.q(ctx)
 	rows, err := q.ListDelegationSessions(ctx, store.ListDelegationSessionsParams{
 		ActorAdminID: ids.UUIDPtr(f.AdminID), TargetStoreID: ids.UUIDPtr(f.StoreID), DisplayCode: f.DisplayCode, DateFrom: f.From, DateTo: f.To,
-		AfterCreatedAt: afterTime(p.After), AfterID: afterUUID(p.After),
+		AfterCreatedAt: model.AfterTime(p.After), AfterID: model.AfterUUID(p.After),
 		RowLimit: p.Limit(),
 	})
 	if err != nil {
 		return model.DelegationSessionPage{}, fmt.Errorf("delegation：列出代行：%w", err)
 	}
-	rows, next := model.TrimPage(rows, p, func(r store.DelegationDelegatedOperationSession) model.PageKey {
-		return model.PageKey{CreatedAt: r.CreatedAt, ID: r.ID.String()}
+	rows, next := model.TrimPage(rows, p, func(r store.DelegationDelegatedOperationSession) model.PageKey[ids.DelegationSessionID] {
+		return model.PageKey[ids.DelegationSessionID]{CreatedAt: r.CreatedAt, ID: r.ID}
 	})
 	total, err := q.CountDelegationSessions(ctx, store.CountDelegationSessionsParams{
 		ActorAdminID: ids.UUIDPtr(f.AdminID), TargetStoreID: ids.UUIDPtr(f.StoreID), DisplayCode: f.DisplayCode, DateFrom: f.From, DateTo: f.To,
@@ -170,24 +169,6 @@ func (m *Module) DelegationSessions(ctx context.Context, f model.DelegationSessi
 		page.Sessions = append(page.Sessions, s)
 	}
 	return page, nil
-}
-
-func afterTime(k *model.PageKey) *time.Time {
-	if k == nil {
-		return nil
-	}
-	return &k.CreatedAt
-}
-
-func afterUUID(k *model.PageKey) *uuid.UUID {
-	if k == nil {
-		return nil
-	}
-	id, err := uuid.Parse(k.ID)
-	if err != nil {
-		return nil
-	}
-	return &id
 }
 
 func validDisplayCode(s string) bool {

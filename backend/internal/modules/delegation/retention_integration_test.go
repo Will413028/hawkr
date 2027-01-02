@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
 
@@ -107,7 +108,7 @@ func TestSessionRecordsExpireAtTheRetentionCutoff(t *testing.T) {
 		want bool
 	}{{730 * 24 * time.Hour, false}, {730*24*time.Hour + time.Microsecond, true}} {
 		f.now = s.Session.IssuedAt.Add(c.age)
-		page, err := f.m.StoreDelegationSessions(ctx, testStore, DelegationPaging{})
+		page, err := f.m.StoreDelegationSessions(ctx, testStore, DelegationPaging[ids.DelegationSessionID]{})
 		if err != nil || len(page.Sessions) != 1 || page.Sessions[0].RecordsExpired != c.want || page.AuditRetentionDays != model.DelegationAuditRetentionDays {
 			t.Fatalf("經過 %s：%+v, %v", c.age, page, err)
 		}

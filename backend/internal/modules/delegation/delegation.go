@@ -56,9 +56,9 @@ type auditor interface {
 	SucceededOperationExists(ctx context.Context, id ids.AdminAuditLogID) (bool, error)
 	RecordOperation(ctx context.Context, in model.OperationAuditInput, outcome model.OperationOutcome) error
 	RecordFailure(ctx context.Context, in model.FailureAuditInput) error
-	DelegationAuditLogs(ctx context.Context, f model.AuditLogFilter, p model.DelegationPaging) (model.AuditLogPage, error)
+	DelegationAuditLogs(ctx context.Context, f model.AuditLogFilter, p model.DelegationPaging[ids.AdminAuditLogID]) (model.AuditLogPage, error)
 	RecordScheduledPublish(ctx context.Context, in model.ScheduledPublishAuditInput) error
-	StoreSessionActions(ctx context.Context, storeID ids.StoreID, sessionID ids.DelegationSessionID, p model.DelegationPaging) (model.SellerActionPage, error)
+	StoreSessionActions(ctx context.Context, storeID ids.StoreID, sessionID ids.DelegationSessionID, p model.DelegationPaging[ids.AdminAuditLogID]) (model.SellerActionPage, error)
 	PurgeExpired(ctx context.Context) (int64, error)
 }
 
@@ -165,7 +165,7 @@ type DelegationAuthorizationPanel = model.DelegationAuthorizationPanel
 type DelegationAuthorizationRevocation = model.DelegationAuthorizationRevocation
 type DelegationDenial = model.DelegationDenial
 type DelegationError = model.DelegationError
-type DelegationPaging = model.DelegationPaging
+type DelegationPaging[I any] = model.DelegationPaging[I]
 type DelegationPreflight = model.DelegationPreflight
 type DelegationPreflightInput = model.DelegationPreflightInput
 type DelegationReason = model.DelegationReason
@@ -299,7 +299,7 @@ const DelegationMaxBatch = model.DelegationMaxBatch
 const DelegationTTL = model.DelegationTTL
 const DelegationIdleTimeout = model.DelegationIdleTimeout
 
-type PageKey = model.PageKey
+type PageKey[I any] = model.PageKey[I]
 
 const AuditReplayed = model.AuditReplayed
 
@@ -389,7 +389,7 @@ func (m *Module) DelegationSessionSummary(ctx context.Context, id ids.Delegation
 	return m.session.DelegationSessionSummary(ctx, id)
 }
 
-func (m *Module) DelegationSessions(ctx context.Context, f DelegationSessionFilter, p DelegationPaging) (DelegationSessionPage, error) {
+func (m *Module) DelegationSessions(ctx context.Context, f DelegationSessionFilter, p DelegationPaging[ids.DelegationSessionID]) (DelegationSessionPage, error) {
 	return m.session.DelegationSessions(ctx, f, p)
 }
 
@@ -417,7 +417,7 @@ func (m *Module) RevokeDelegation(ctx context.Context, in RevokeDelegationInput)
 	return m.session.RevokeDelegation(ctx, in)
 }
 
-func (m *Module) DelegationAuditLogs(ctx context.Context, f AuditLogFilter, p DelegationPaging) (AuditLogPage, error) {
+func (m *Module) DelegationAuditLogs(ctx context.Context, f AuditLogFilter, p DelegationPaging[ids.AdminAuditLogID]) (AuditLogPage, error) {
 	return m.audit.DelegationAuditLogs(ctx, f, p)
 }
 

@@ -759,7 +759,7 @@ func TestSucceededDelegatedReadLeavesOneAuditRowAndCountsInTheSummary(t *testing
 	if ok, failed := f.resultRows(t, sid, "SUCCEEDED"), f.resultRows(t, sid, "FAILED"); ok != 1 || failed != 1 {
 		t.Fatalf("讀取失敗只寫 FAILED、不寫成功列：SUCCEEDED %d、FAILED %d", ok, failed)
 	}
-	page, err := f.m.StoreDelegationActions(ctx, o.session.Session.Target.StoreID, sid, DelegationPaging{PageSize: 10})
+	page, err := f.m.StoreDelegationActions(ctx, o.session.Session.Target.StoreID, sid, DelegationPaging[ids.AdminAuditLogID]{PageSize: 10})
 	if err != nil || len(page.Actions) != 2 || page.Actions[0].Action != AuditPostRead || page.Actions[1].Action != AuditPostRead {
 		t.Fatalf("賣家的活動頁要看到成功與失敗的讀取：%+v %v", page, err)
 	}

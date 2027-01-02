@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -299,19 +300,34 @@ type StoreState struct {
 	UnavailableText uitext.Message
 }
 
-type PageKey struct {
+type PageKey[I any] struct {
 	CreatedAt time.Time
-	ID        string
+	ID        I
 }
 
-type DelegationPaging struct {
+type DelegationPaging[I any] struct {
 	PageSize int32
-	After    *PageKey
+	After    *PageKey[I]
 }
 
-func (p DelegationPaging) Limit() int32 { return p.PageSize + 1 }
+func (p DelegationPaging[I]) Limit() int32 { return p.PageSize + 1 }
 
-func TrimPage[T any](rows []T, p DelegationPaging, key func(T) PageKey) ([]T, *PageKey) {
+func AfterTime[I any](k *PageKey[I]) *time.Time {
+	if k == nil {
+		return nil
+	}
+	return &k.CreatedAt
+}
+
+func AfterUUID[I interface{ UUID() uuid.UUID }](k *PageKey[I]) *uuid.UUID {
+	if k == nil {
+		return nil
+	}
+	id := k.ID.UUID()
+	return &id
+}
+
+func TrimPage[T, I any](rows []T, p DelegationPaging[I], key func(T) PageKey[I]) ([]T, *PageKey[I]) {
 	if int32(len(rows)) <= p.PageSize { //nolint:gosec // page size is at most 50
 		return rows, nil
 	}
@@ -320,7 +336,7 @@ func TrimPage[T any](rows []T, p DelegationPaging, key func(T) PageKey) ([]T, *P
 	return rows, &k
 }
 
-func (p DelegationPaging) Normalize() (DelegationPaging, error) {
+func (p DelegationPaging[I]) Normalize() (DelegationPaging[I], error) {
 	if p.PageSize == 0 {
 		p.PageSize = delegationDefaultPageSize
 	}
