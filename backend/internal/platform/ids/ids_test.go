@@ -175,3 +175,15 @@ func TestEntitiesCannotBeMixed(t *testing.T) {
 		t.Error("沒有幽靈欄位的泛型要能互轉，這個檢查才有鑑別力")
 	}
 }
+
+func TestMustParse(t *testing.T) {
+	if got := ids.MustParse[ids.SkuID](low); got != sku(low) {
+		t.Fatalf("MustParse = %s", got)
+	}
+	defer func() {
+		if recover() == nil {
+			t.Fatal("格式錯誤要 panic")
+		}
+	}()
+	ids.MustParse[ids.SkuID]("不是 uuid")
+}

@@ -58,6 +58,14 @@ func Parse[I any, P Pointer[I]](s string) (I, error) {
 	return From[I, P](u), nil
 }
 
+func MustParse[I any, P Pointer[I]](s string) I {
+	id, err := Parse[I, P](s)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 func UUIDs[I interface{ UUID() uuid.UUID }](in []I) []uuid.UUID {
 	if in == nil {
 		return nil
